@@ -11,11 +11,10 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Dreamcast-inspired multi-touch virtual gamepad overlay for GTA2:
- * - Left: 2D stick for optional Modern 8-Way on-foot walking (auto-synthesizes Left/Right/Up,
- *   falls back to Left/Right steering in cars), or horizontal steer slider when disabled.
- * - Right: dedicated GO (Forward/Accelerate) and REV (Back/Brake) buttons plus
- *   FIRE, JUMP/Handbrake, CAR (Enter/Exit & Confirm), HORN, W-/W+, ESC, and OPT.
+ * Context-aware multi-touch virtual gamepad overlay for GTA2:
+ * - MODE_MENU (0): Clean D-Pad + OK / BACK + OPT
+ * - MODE_ON_FOOT (1): 2D 8-way stick (or horizontal steer + GO/REV when disabled) + FIRE/JUMP/CAR/HORN/W-/W+
+ * - MODE_IN_CAR (2): Horizontal Dreamcast steer slider + GAS/BRK/HBRK/EXIT/FIRE/HORN/W-/W+
  */
 class TouchControlsOverlay(
     context: Context,
@@ -23,6 +22,12 @@ class TouchControlsOverlay(
     private val onModernStick: (dx: Float, dy: Float, active: Boolean) -> Unit,
     private val onOpenSettings: () -> Unit
 ) : View(context) {
+
+    companion object {
+        const val MODE_MENU = 0
+        const val MODE_ON_FOOT = 1
+        const val MODE_IN_CAR = 2
+    }
 
     var overlayAlpha: Float = 0.65f
         set(value) {
@@ -43,11 +48,16 @@ class TouchControlsOverlay(
         set(value) {
             if (field != value) {
                 field = value
-                stickPointerId = -1
-                knobX = stickCx
-                knobY = stickCy
-                setSteer(false, false)
-                onModernStick(0f, 0f, false)
+                releaseStick()
+                invalidate()
+            }
+        }
+
+    var controlMode: Int = MODE_MENU
+        set(value) {
+            if (field != value) {
+                field = value
+                releaseAll()
                 invalidate()
             }
         }
@@ -68,8 +78,17 @@ class TouchControlsOverlay(
         var pressed: Boolean = false
     )
 
-    private val buttons = listOf(
-        // Dreamcast-inspired primary right-hand buttons: dedicated Forward (A) & Reverse (Y)
+    private val menuButtons = listOf(
+        ActionButton("m_up", "^", InputMapper.DIK_UP, 0x26),
+        ActionButton("m_down", "v", InputMapper.DIK_DOWN, 0x28),
+        ActionButton("m_left", "<", InputMapper.DIK_LEFT, 0x25),
+        ActionButton("m_right", ">", InputMapper.DIK_RIGHT, 0x27),
+        ActionButton("m_ok", "OK", InputMapper.DIK_RETURN, 0x0D, 13, tintR = 20, tintG = 90, tintB = 40),
+        ActionButton("m_back", "BACK", InputMapper.DIK_ESCAPE, 0x1B, 27, tintR = 110, tintG = 28, tintB = 28),
+        ActionButton("m_cfg", "OPT", 0, 0, 0, isSettings = true)
+    )
+
+    private val gameButtons = listOf(
         ActionButton("go", "GO", InputMapper.DIK_UP, 0x26, tintR = 20, tintG = 90, tintB = 40),
         ActionButton("rev", "REV", InputMapper.DIK_DOWN, 0x28, tintR = 110, tintG = 28, tintB = 28),
         ActionButton("fire", "FIRE", InputMapper.DIK_LCONTROL, 0x11, tintR = 130, tintG = 65, tintB = 18),
@@ -82,7 +101,7 @@ class TouchControlsOverlay(
         ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
     )
 
-    // Left stick geometry (supports both 2D modern stick and horizontal steer slider)
+    // Left stick geometry
     private var stickCx = 0f
     private var stickCy = 0f
     private var stickRadius = 0f
@@ -109,6 +128,30 @@ class TouchControlsOverlay(
         isFakeBoldText = true
     }
 
+    private fun use2DStick(): Boolean = controlMode == MODE_ON_FOOT && modern8WayWalk
+
+    private fun activeButtons(): List<ActionButton> {
+        if (controlMode == MODE_MENU) return menuButtons
+        if (controlMode == MODE_ON_FOOT && modern8WayWalk) {
+            // In 8-way walk mode, left stick handles movement; hide GO/REV to keep screen clean
+            return gameButtons.filter { it.id != "go" && it.id != "rev" }
+        }
+        return gameButtons
+    }
+
+    private fun displayLabel(b: ActionButton): String {
+        if (controlMode == MODE_IN_CAR) {
+            return when (b.id) {
+                "go" -> "GAS"
+                "rev" -> "BRK"
+                "jump" -> "HBRK"
+                "car" -> "EXIT"
+                else -> b.label
+            }
+        }
+        return b.label
+    }
+
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         layoutControls(w, h)
@@ -117,6 +160,7 @@ class TouchControlsOverlay(
     private fun layoutControls(w: Int, h: Int) {
         val unit = (min(w, h) / 10f) * controlsScale
 
+        // Left stick
         stickRadius = unit * 1.85f
         stickHalfW = unit * 2.15f
         stickHalfH = unit * 1.05f
@@ -137,25 +181,40 @@ class TouchControlsOverlay(
         val rx = w - unit * 1.45f
         val by = h - unit * 1.45f
 
-        fun setBtn(id: String, cx: Float, cy: Float, r: Float) {
-            buttons.first { it.id == id }.apply {
-                this.cx = cx
-                this.cy = cy
-                this.r = r
+        fun setGameBtn(id: String, cx: Float, cy: Float, r: Float) {
+            gameButtons.first { it.id == id }.apply {
+                this.cx = cx; this.cy = cy; this.r = r
+            }
+        }
+        fun setMenuBtn(id: String, cx: Float, cy: Float, r: Float) {
+            menuButtons.first { it.id == id }.apply {
+                this.cx = cx; this.cy = cy; this.r = r
             }
         }
 
-        // Primary Dreamcast-style right cluster: GO (Gas/Walk) + REV (Brake/Back)
-        setBtn("go", rx, by, rBig)
-        setBtn("rev", rx - unit * 2.15f, by + unit * 0.2f, rMed)
-        setBtn("fire", rx - unit * 1.55f, by - unit * 1.75f, rMed)
-        setBtn("jump", rx + unit * 0.15f, by - unit * 2.15f, rMed * 0.92f)
-        setBtn("car", rx - unit * 3.45f, by - unit * 1.35f, rMed * 0.92f)
-        setBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
-        setBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
-        setBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
-        setBtn("esc", unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
-        setBtn("cfg", w - unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
+        // Gameplay buttons
+        setGameBtn("go", rx, by, rBig)
+        setGameBtn("rev", rx - unit * 2.15f, by + unit * 0.2f, rMed)
+        setGameBtn("fire", rx - unit * 1.55f, by - unit * 1.75f, rMed)
+        setGameBtn("jump", rx + unit * 0.15f, by - unit * 2.15f, rMed * 0.92f)
+        setGameBtn("car", rx - unit * 3.45f, by - unit * 1.35f, rMed * 0.92f)
+        setGameBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
+        setGameBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
+        setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
+        setGameBtn("esc", unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
+        setGameBtn("cfg", w - unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
+
+        // Menu D-pad + OK/BACK
+        val dCx = unit * 2.5f
+        val dCy = h - unit * 2.4f
+        val dStep = unit * 1.35f
+        setMenuBtn("m_up", dCx, dCy - dStep, rMed * 0.92f)
+        setMenuBtn("m_down", dCx, dCy + dStep, rMed * 0.92f)
+        setMenuBtn("m_left", dCx - dStep, dCy, rMed * 0.92f)
+        setMenuBtn("m_right", dCx + dStep, dCy, rMed * 0.92f)
+        setMenuBtn("m_ok", rx, by - unit * 0.4f, rBig)
+        setMenuBtn("m_back", rx - unit * 2.1f, by + unit * 0.1f, rMed)
+        setMenuBtn("m_cfg", w - unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
 
         textPaint.textSize = unit * 0.40f
     }
@@ -164,30 +223,31 @@ class TouchControlsOverlay(
         super.onDraw(canvas)
         val a = (overlayAlpha * 255).toInt()
 
-        fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
-        strokePaint.color = Color.argb(a, 220, 220, 240)
+        if (controlMode != MODE_MENU) {
+            fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
+            strokePaint.color = Color.argb(a, 220, 220, 240)
 
-        if (modern8WayWalk) {
-            canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
-            canvas.drawCircle(stickCx, stickCy, stickRadius, strokePaint)
+            if (use2DStick()) {
+                canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
+                canvas.drawCircle(stickCx, stickCy, stickRadius, strokePaint)
 
-            fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-            canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
-        } else {
-            canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
-            canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
+                fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+                canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
+            } else {
+                canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
+                canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
 
-            textPaint.alpha = (a * 0.75f).toInt()
-            val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
-            canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
+                textPaint.alpha = (a * 0.75f).toInt()
+                val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
+                canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
+                canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
 
-            fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-            canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+                fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+                canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+            }
         }
 
-        // Action buttons
-        for (b in buttons) {
+        for (b in activeButtons()) {
             fillPaint.color = if (b.pressed) {
                 Color.argb(a, 255, 180, 30)
             } else {
@@ -199,7 +259,7 @@ class TouchControlsOverlay(
 
             textPaint.alpha = a
             val ty = b.cy - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(b.label, b.cx, ty, textPaint)
+            canvas.drawText(displayLabel(b), b.cx, ty, textPaint)
         }
     }
 
@@ -212,7 +272,7 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = event.getX(idx)
                 val y = event.getY(idx)
-                val hitBtn = buttons.firstOrNull { hypot(x - it.cx, y - it.cy) <= it.r * 1.25f }
+                val hitBtn = activeButtons().firstOrNull { hypot(x - it.cx, y - it.cy) <= it.r * 1.25f }
                 if (hitBtn != null) {
                     if (hitBtn.isSettings) {
                         onOpenSettings()
@@ -224,7 +284,7 @@ class TouchControlsOverlay(
                     invalidate()
                     return true
                 }
-                if (stickPointerId == -1 && x < width * 0.45f && y > height * 0.25f) {
+                if (controlMode != MODE_MENU && stickPointerId == -1 && x < width * 0.45f && y > height * 0.25f) {
                     stickPointerId = pid
                     updateStick(x, y)
                     invalidate()
@@ -233,7 +293,7 @@ class TouchControlsOverlay(
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (stickPointerId != -1) {
+                if (stickPointerId != -1 && controlMode != MODE_MENU) {
                     val pIdx = event.findPointerIndex(stickPointerId)
                     if (pIdx >= 0) {
                         updateStick(event.getX(pIdx), event.getY(pIdx))
@@ -244,11 +304,7 @@ class TouchControlsOverlay(
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
-                    stickPointerId = -1
-                    knobX = stickCx
-                    knobY = stickCy
-                    setSteer(false, false)
-                    onModernStick(0f, 0f, false)
+                    releaseStick()
                     invalidate()
                 }
                 val btn = buttonPointers.remove(pid)
@@ -258,11 +314,7 @@ class TouchControlsOverlay(
                     invalidate()
                 }
                 if (action == MotionEvent.ACTION_CANCEL) {
-                    for ((_, b) in buttonPointers) {
-                        b.pressed = false
-                        onKey(b.dik, b.vk, false, b.ch)
-                    }
-                    buttonPointers.clear()
+                    releaseAll()
                     invalidate()
                 }
             }
@@ -270,8 +322,25 @@ class TouchControlsOverlay(
         return true
     }
 
+    private fun releaseStick() {
+        stickPointerId = -1
+        knobX = stickCx
+        knobY = stickCy
+        setSteer(false, false)
+        onModernStick(0f, 0f, false)
+    }
+
+    private fun releaseAll() {
+        releaseStick()
+        for ((_, b) in buttonPointers) {
+            b.pressed = false
+            onKey(b.dik, b.vk, false, b.ch)
+        }
+        buttonPointers.clear()
+    }
+
     private fun updateStick(x: Float, y: Float) {
-        if (modern8WayWalk) {
+        if (use2DStick()) {
             val dx = x - stickCx
             val dy = y - stickCy
             val dist = hypot(dx, dy)

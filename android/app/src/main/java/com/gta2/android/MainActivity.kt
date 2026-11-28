@@ -127,9 +127,16 @@ class MainActivity : AppCompatActivity() {
                     updateViewWidth(width, height)
                 }
 
+                private var lastControlMode = -1
+
                 override fun onDrawFrame(gl: GL10?) {
                     if (gameRunning) {
                         NativeEngine.nativeDrawFrame()
+                        val mode = NativeEngine.nativeGetControlMode()
+                        if (mode != lastControlMode) {
+                            lastControlMode = mode
+                            runOnUiThread { touchOverlay?.controlMode = mode }
+                        }
                     }
                 }
             })

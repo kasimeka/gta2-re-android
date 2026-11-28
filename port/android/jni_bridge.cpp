@@ -257,6 +257,22 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetModernStick(J
     gModernStickActive = (active != 0);
 }
 
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeGetControlMode(JNIEnv*, jclass)
+{
+    if (!gGame_0x40_67E008)
+    {
+        return 0; // MENU
+    }
+    Ped* ped = gGame_0x40_67E008->field_38_local_player
+                   ? gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped
+                   : nullptr;
+    if (ped && ped->field_16C_car != nullptr)
+    {
+        return 2; // IN_CAR
+    }
+    return 1; // ON_FOOT
+}
+
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetPaused(JNIEnv*, jclass, jboolean paused)
 {
     if (gPaused && !paused && gEngineStarted)
