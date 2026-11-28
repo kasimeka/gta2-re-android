@@ -50,6 +50,32 @@ bool gSynthLeft = false;
 bool gSynthRight = false;
 bool gSynthUp = false;
 
+// Push-based control mode callback (no Kotlin polling)
+jclass gEngineClass = nullptr;
+jmethodID gOnControlModeChanged = nullptr;
+int gLastPushedControlMode = -1;
+
+void NotifyControlModeIfChanged(JNIEnv* env)
+{
+    if (!gEngineClass || !gOnControlModeChanged)
+    {
+        return;
+    }
+    int mode = 0; // MENU
+    if (gGame_0x40_67E008)
+    {
+        Ped* ped = gGame_0x40_67E008->field_38_local_player
+                       ? gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped
+                       : nullptr;
+        mode = (ped && ped->field_16C_car != nullptr) ? 2 : 1; // IN_CAR : ON_FOOT
+    }
+    if (mode != gLastPushedControlMode)
+    {
+        gLastPushedControlMode = mode;
+        env->CallStaticVoidMethod(gEngineClass, gOnControlModeChanged, static_cast<jint>(mode));
+    }
+}
+
 void SetSynthDirs(bool left, bool right, bool up)
 {
     if (left != gSynthLeft)
@@ -166,8 +192,13 @@ void SeedDefaultRegistry()
 
 extern "C" {
 
-JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* env, jclass, jstring jGameDir)
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* env, jclass cls, jstring jGameDir)
 {
+    if (!gEngineClass)
+    {
+        gEngineClass = static_cast<jclass>(env->NewGlobalRef(cls));
+        gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
+    }
     if (gEngineStarted) return 0;
 
     const char* dir = env->GetStringUTFChars(jGameDir, nullptr);
@@ -211,7 +242,7 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSurfaceChanged(J
 
 extern "C" uint32_t gta2_port_present_count();
 
-JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv*, jclass)
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv* env, jclass)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
@@ -225,6 +256,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv
     }
     const uint32_t before = gta2_port_present_count();
     const int r = Gta2Port_RunLoopSlice();
+    NotifyControlModeIfChanged(env);
     if (gta2_port_present_count() == before)
     {
         gta2_gl_re_present();
@@ -255,22 +287,6 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetModernStick(J
     gModernStickX = dx;
     gModernStickY = dy;
     gModernStickActive = (active != 0);
-}
-
-JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeGetControlMode(JNIEnv*, jclass)
-{
-    if (!gGame_0x40_67E008)
-    {
-        return 0; // MENU
-    }
-    Ped* ped = gGame_0x40_67E008->field_38_local_player
-                   ? gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped
-                   : nullptr;
-    if (ped && ped->field_16C_car != nullptr)
-    {
-        return 2; // IN_CAR
-    }
-    return 1; // ON_FOOT
 }
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetPaused(JNIEnv*, jclass, jboolean paused)

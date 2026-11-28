@@ -10,8 +10,15 @@ object NativeEngine {
     external fun nativeSurfaceChanged(width: Int, height: Int)
     external fun nativeDrawFrame(): Int
     external fun nativeSetKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
+    @Volatile
+    var controlModeListener: ((Int) -> Unit)? = null
+
+    @JvmStatic
+    fun onControlModeChanged(mode: Int) {
+        controlModeListener?.invoke(mode)
+    }
+
     external fun nativeSetModernStick(dx: Float, dy: Float, active: Boolean)
-    external fun nativeGetControlMode(): Int
     external fun nativeReleaseAllKeys()
     external fun nativeSetPaused(paused: Boolean)
     external fun nativeSetViewWidth(width: Int): Int
