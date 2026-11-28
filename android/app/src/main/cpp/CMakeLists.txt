@@ -57,6 +57,7 @@ target_compile_options(gta2native PRIVATE
     -DGTA2_PORT=1
     -DGTA2_PORT_64BIT=1
     -DGTA2_PORT_ANDROID=1
+    -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen
     -O2
