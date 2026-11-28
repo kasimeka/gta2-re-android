@@ -85,6 +85,25 @@ void TextTable::RemapExtendedChars_5B5930(wchar_t* pStr)
 MATCH_FUNC(0x5B5960)
 void TextTable::TKEY_Load_5B5960(u32 chunk_size)
 {
+#ifdef GTA2_PORT_64BIT
+    struct DiskTextKeyEntry { u32 offset; char key[8]; };
+    const u32 count = chunk_size / sizeof(DiskTextKeyEntry);
+    field_0_tKey.field_4_tKey_count = count;
+    field_0_tKey.field_0_tKey = new TextKeyEntry[count];
+    if (!field_0_tKey.field_0_tKey)
+    {
+        FatalError_4A38C0(Gta2Error::OutOfMemoryNewOperator, "C:\\Splitting\\Gta2\\Source\\text.cpp", 218);
+    }
+    DiskTextKeyEntry* raw = new DiskTextKeyEntry[count];
+    File::Global_Read_4A71C0(raw, chunk_size);
+    for (u32 i = 0; i < count; ++i)
+    {
+        field_0_tKey.field_0_tKey[i].field_0_pwstr = reinterpret_cast<wchar_t*>(static_cast<uintptr_t>(raw[i].offset));
+        memcpy(&field_0_tKey.field_0_tKey[i].field_4_key, raw[i].key, 8);
+        field_0_tKey.field_0_tKey[i].field_8_key_tail = 0;
+    }
+    delete[] raw;
+#else
     // TODO: probably an inline
     field_0_tKey.field_4_tKey_count = chunk_size / sizeof(TextKeyEntry);
     field_0_tKey.field_0_tKey = new TextKeyEntry[field_0_tKey.field_4_tKey_count];
@@ -94,6 +113,7 @@ void TextTable::TKEY_Load_5B5960(u32 chunk_size)
     }
 
     File::Global_Read_4A71C0(field_0_tKey.field_0_tKey, chunk_size);
+#endif
 }
 
 MATCH_FUNC(0x5B59B0)
