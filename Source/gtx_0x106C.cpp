@@ -618,8 +618,25 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
 MATCH_FUNC(0x5AAF80)
 void gtx_0x106C::load_sprite_index_5AAF80(u32 sprx_chunk_size)
 {
+#ifdef GTA2_PORT_64BIT
+    const u32 count = sprx_chunk_size >> 3;
+    struct DiskSpriteIndex { u32 offset; u8 width; u8 height; u16 pad; };
+    DiskSpriteIndex* raw = static_cast<DiskSpriteIndex*>(Memory::malloc_4FE4D0(sprx_chunk_size));
+    File::Global_Read_4A71C0(raw, sprx_chunk_size);
+    field_20_sprite_index = static_cast<sprite_index*>(Memory::malloc_4FE4D0((count + 1) * sizeof(sprite_index)));
+    memset(field_20_sprite_index, 0, (count + 1) * sizeof(sprite_index));
+    for (u32 i = 0; i < count; ++i)
+    {
+        field_20_sprite_index[i].field_0_pData = reinterpret_cast<u8*>(static_cast<uintptr_t>(raw[i].offset));
+        field_20_sprite_index[i].field_4_width = raw[i].width;
+        field_20_sprite_index[i].field_5_height = raw[i].height;
+        field_20_sprite_index[i].field_6_pad = raw[i].pad;
+    }
+    crt::free(raw);
+#else
     field_20_sprite_index = static_cast<sprite_index*>(Memory::malloc_4FE4D0(sprx_chunk_size + 8));
     File::Global_Read_4A71C0(field_20_sprite_index, sprx_chunk_size);
+#endif
     if ((sprx_chunk_size & ~7u) > 524280)
     {
         FatalError_4A38C0(Gta2Error::TooManySprites, "C:\\Splitting\\Gta2\\Source\\style.cpp", 1198, sprx_chunk_size >> 3);
