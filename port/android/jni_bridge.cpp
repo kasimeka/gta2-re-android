@@ -128,15 +128,24 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSurfaceChanged(J
     gta2_gl_resize(w, h);
 }
 
+extern "C" uint32_t gta2_port_present_count();
+
 JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv*, jclass)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
+        gta2_gl_re_present();
         return 0;
     }
+    const uint32_t before = gta2_port_present_count();
     const int r = Gta2Port_RunLoopSlice();
+    if (gta2_port_present_count() == before)
+    {
+        gta2_gl_re_present();
+    }
     if (r != -1)
     {
+        LOGI("Gta2Port_RunLoopSlice exited with %d", r);
         gExited = true;
         return r;
     }

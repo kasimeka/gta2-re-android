@@ -74,6 +74,9 @@ struct PendingTex
     std::vector<uint8_t> rgba;
 };
 std::vector<PendingTex> gPendingUploads;
+std::vector<FrameCommand> gLastCmds;
+std::vector<FrameVertex> gLastVerts;
+int gLastRefWidth = 640;
 
 GLuint CompileShader(GLenum type, const char* src)
 {
@@ -242,6 +245,16 @@ void gta2_gl_free_all_textures()
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
+    if (cmds && cmdCount > 0)
+        gLastCmds.assign(cmds, cmds + cmdCount);
+    else
+        gLastCmds.clear();
+    if (verts && vertCount > 0)
+        gLastVerts.assign(verts, verts + vertCount);
+    else
+        gLastVerts.clear();
+    gLastRefWidth = refWidth;
+
     if (!gGlReady || !gProgram)
     {
         return;
@@ -346,6 +359,12 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
         glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
     }
+}
+
+void gta2_gl_re_present()
+{
+    if (!gGlReady || !gProgram || gLastCmds.empty()) return;
+    gta2_gl_present(gLastCmds.data(), static_cast<int>(gLastCmds.size()), gLastVerts.data(), static_cast<int>(gLastVerts.size()), gLastRefWidth);
 }
 
 } // extern "C"
