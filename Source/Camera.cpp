@@ -569,6 +569,10 @@ void Camera::ApplyShake_436140()
     field_30_shake_amount = kFpThreeQuarters_6766F4 * field_30_shake_amount;
 }
 
+#ifdef GTA2_PORT_ANDROID
+extern "C" float gGta2PortHudScale;
+#endif
+
 MATCH_FUNC(0x4361B0)
 void Camera::SetScreenSize_4361B0(u32 width, u32 height)
 {
@@ -581,7 +585,11 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
     field_60_screen_scale.x = Fix16(-1);
     field_60_screen_scale.y = Fix16(-1);
 
+#ifdef GTA2_PORT_ANDROID
+    field_A8_ui_scale = Fix16(static_cast<f32>(width) / 640.0f * gGta2PortHudScale);
+#else
     field_A8_ui_scale = Fix16(width) / 640;
+#endif
 }
 
 

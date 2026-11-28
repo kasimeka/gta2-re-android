@@ -18,7 +18,8 @@ data class GameSettings(
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 65,
-    var touchScale: Int = 72
+    var touchScale: Int = 72,
+    var hudScale: Int = 100
 )
 
 object SettingsDialog {
@@ -69,6 +70,7 @@ object SettingsDialog {
         addSlider("Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider("Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
         addSlider("Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
+        addSlider("In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
 
         val scroll = ScrollView(context).apply { addView(container) }
         AlertDialog.Builder(context)

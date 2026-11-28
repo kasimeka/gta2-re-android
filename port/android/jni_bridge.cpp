@@ -31,6 +31,7 @@ extern "C" void Gta2Port_SetFrameLayout(int32_t width, int32_t hudOffsetX);
 extern "C" void gta2_port_set_camera(int mode, float heightBias);
 extern "C" void gta2_port_set_interpolation(int on);
 extern "C" void gta2_port_set_hud_edges(int on);
+extern "C" float gGta2PortHudScale = 1.0f;
 extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
 extern "C" void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
 
@@ -318,6 +319,15 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetInterpolation
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudEdges(JNIEnv*, jclass, jboolean on)
 {
     gta2_port_set_hud_edges(on ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudScale(JNIEnv*, jclass, jfloat scale)
+{
+    gGta2PortHudScale = scale < 0.5f ? 0.5f : scale > 1.5f ? 1.5f : scale;
+    if (gGame_0x40_67E008)
+    {
+        gGame_0x40_67E008->SetScreenSize_4B8E00(gta2_port_get_view_width(), 480);
+    }
 }
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetMasterVolume(JNIEnv*, jclass, jint vol)

@@ -25,6 +25,7 @@ object NativeEngine {
     external fun nativeSetCamera(mode: Int, heightBias: Float)
     external fun nativeSetInterpolation(on: Boolean)
     external fun nativeSetHudEdges(on: Boolean)
+    external fun nativeSetHudScale(scale: Float)
     external fun nativeSetMasterVolume(volume: Int)
     external fun nativeShutdown()
 }

@@ -172,6 +172,7 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
         NativeEngine.nativeSetInterpolation(settings.interpolation)
         NativeEngine.nativeSetHudEdges(settings.hudEdges)
+        NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
         NativeEngine.nativeSetMasterVolume(settings.masterVolume)
         glView?.let { updateViewWidth(it.width, it.height) }
         touchOverlay?.apply {
