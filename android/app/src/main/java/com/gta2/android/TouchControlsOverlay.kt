@@ -159,12 +159,12 @@ class TouchControlsOverlay(
     private fun layoutControls(w: Int, h: Int) {
         val unit = (min(w, h) / 10f) * controlsScale
 
-        // Left stick
+        // Left stick (shifted up and inward from bottom-left corner)
         stickRadius = unit * 1.85f
         stickHalfW = unit * 2.15f
         stickHalfH = unit * 1.05f
-        stickCx = unit * 2.55f
-        stickCy = h - unit * 2.35f
+        stickCx = unit * 3.15f
+        stickCy = h - unit * 2.85f
         knobX = stickCx
         knobY = stickCy
         trackRect.set(
@@ -177,8 +177,8 @@ class TouchControlsOverlay(
         val rBig = unit * 0.96f
         val rMed = unit * 0.82f
         val rSmall = unit * 0.64f
-        val rx = w - unit * 1.45f
-        val by = h - unit * 1.45f
+        val rx = w - unit * 2.05f
+        val by = h - unit * 2.05f
 
         fun setGameBtn(id: String, cx: Float, cy: Float, r: Float) {
             gameButtons.first { it.id == id }.apply {
@@ -201,13 +201,13 @@ class TouchControlsOverlay(
         setGameBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
         setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
         // Place ESC and OPT side-by-side at bottom-center, clear of city names and corner HUDs
-        val bottomY = h - unit * 0.85f
+        val bottomY = h - unit * 1.15f
         setGameBtn("esc", w * 0.5f - unit * 0.8f, bottomY, rSmall * 0.88f)
         setGameBtn("cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
 
         // Menu D-pad + OK/BACK
-        val dCx = unit * 2.5f
-        val dCy = h - unit * 2.4f
+        val dCx = unit * 3.1f
+        val dCy = h - unit * 2.85f
         val dStep = unit * 1.35f
         setMenuBtn("m_up", dCx, dCy - dStep, rMed * 0.92f)
         setMenuBtn("m_down", dCx, dCy + dStep, rMed * 0.92f)
