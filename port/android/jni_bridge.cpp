@@ -1,0 +1,196 @@
+// Android JNI bridge for native GTA2 engine.
+#include <jni.h>
+#include <android/log.h>
+#include <unistd.h>
+#include <string>
+#include <cstring>
+#include <windows.h>
+
+#include "winmain.hpp"
+#include "render/gl_renderer.h"
+#include "audio/audio_android.h"
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
+
+int __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd);
+extern "C" int Gta2Port_RunLoopSlice();
+extern "C" void Gta2Port_StaticInit();
+
+extern "C" void gta2_port_key(int scancode, int vk, int down, int ch);
+extern "C" void gta2_port_release_all_keys();
+extern "C" int gta2_port_set_view_width(int width);
+extern "C" void gta2_port_set_camera(int mode, float heightBias);
+extern "C" void gta2_port_set_interpolation(int on);
+extern "C" void gta2_port_set_hud_edges(int on);
+extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
+extern "C" void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
+
+namespace
+{
+constexpr int kRunning = 0x7FFFFFFF;
+bool gEngineStarted = false;
+bool gPaused = false;
+bool gExited = false;
+std::string gGameDir;
+
+void SeedDefaultRegistry()
+{
+    const char* hkcu_screen = "hkcu\\software\\dma design ltd\\gta2\\screen";
+    const char* hklm_screen = "hklm\\software\\dma design ltd\\gta2\\screen";
+    const char* hkcu_sound = "hkcu\\software\\dma design ltd\\gta2\\sound";
+    const char* hkcu_option = "hkcu\\software\\dma design ltd\\gta2\\option";
+    const char* hkcu_control = "hkcu\\software\\dma design ltd\\gta2\\control";
+
+    for (const char* screen : {hkcu_screen, hklm_screen})
+    {
+        gta2_port_reg_set_string(screen, "rendername", "d3ddll.dll");
+        gta2_port_reg_set_string(screen, "videoname", "dmavideo.dll");
+        gta2_port_reg_set_dword(screen, "window_width", 640);
+        gta2_port_reg_set_dword(screen, "window_height", 480);
+        gta2_port_reg_set_dword(screen, "full_width", 640);
+        gta2_port_reg_set_dword(screen, "full_height", 480);
+        gta2_port_reg_set_dword(screen, "start_mode", 0);
+        gta2_port_reg_set_dword(screen, "lighting", 1);
+        gta2_port_reg_set_dword(screen, "exploding_scores", 1);
+        gta2_port_reg_set_dword(screen, "text_speed", 3);
+        gta2_port_reg_set_dword(screen, "show_player_names", 1);
+        gta2_port_reg_set_dword(screen, "gamma", 10);
+        gta2_port_reg_set_dword(screen, "do_play_movie", 0);
+    }
+
+    gta2_port_reg_set_dword("hklm\\software\\freeloader.com\\gta2", "cityinstalled", 2);
+
+    gta2_port_reg_set_dword(hkcu_sound, "sfxvolume", 100);
+    gta2_port_reg_set_dword(hkcu_sound, "cdvolume", 80);
+    gta2_port_reg_set_dword(hkcu_sound, "3dsound", 0);
+    gta2_port_reg_set_dword(hkcu_sound, "do_audio", 1);
+
+    gta2_port_reg_set_string(hkcu_option, "language", "e");
+
+    // Default keyboard bindings (DIK scan codes)
+    gta2_port_reg_set_dword(hkcu_control, "0", 0xC8); // Up
+    gta2_port_reg_set_dword(hkcu_control, "1", 0xD0); // Down
+    gta2_port_reg_set_dword(hkcu_control, "2", 0xCB); // Left
+    gta2_port_reg_set_dword(hkcu_control, "3", 0xCD); // Right
+    gta2_port_reg_set_dword(hkcu_control, "4", 0x1D); // Attack (LControl)
+    gta2_port_reg_set_dword(hkcu_control, "5", 0x1C); // Enter/Exit (Enter)
+    gta2_port_reg_set_dword(hkcu_control, "6", 0x39); // Handbrake/Jump (Space)
+    gta2_port_reg_set_dword(hkcu_control, "7", 0x2C); // Prev weapon (Z)
+    gta2_port_reg_set_dword(hkcu_control, "8", 0x2D); // Next weapon (X)
+    gta2_port_reg_set_dword(hkcu_control, "9", 0x0F); // Special (Tab)
+    gta2_port_reg_set_dword(hkcu_control, "10", 0x2A); // Special 2 (LShift)
+}
+} // namespace
+
+extern "C" {
+
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* env, jclass, jstring jGameDir)
+{
+    if (gEngineStarted) return 0;
+
+    const char* dir = env->GetStringUTFChars(jGameDir, nullptr);
+    gGameDir = dir ? dir : "";
+    env->ReleaseStringUTFChars(jGameDir, dir);
+
+    if (chdir(gGameDir.c_str()) != 0)
+    {
+        LOGE("chdir failed for %s", gGameDir.c_str());
+        return -1;
+    }
+
+    gta2_audio_init();
+    SeedDefaultRegistry();
+    Gta2Port_StaticInit();
+
+    static char cmd[64] = "";
+    const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
+    if (r != kRunning)
+    {
+        LOGE("WinMain_5E53F0 exited early with %d", r);
+        gExited = true;
+        return r;
+    }
+
+    gEngineStarted = true;
+    gExited = false;
+    LOGI("GTA2 native engine started in %s", gGameDir.c_str());
+    return 0;
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSurfaceCreated(JNIEnv*, jclass)
+{
+    gta2_gl_init();
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSurfaceChanged(JNIEnv*, jclass, jint w, jint h)
+{
+    gta2_gl_resize(w, h);
+}
+
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv*, jclass)
+{
+    if (!gEngineStarted || gPaused || gExited)
+    {
+        return 0;
+    }
+    const int r = Gta2Port_RunLoopSlice();
+    if (r != -1)
+    {
+        gExited = true;
+        return r;
+    }
+    return 0;
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetKey(JNIEnv*, jclass, jint scancode, jint vk, jboolean down, jint ch)
+{
+    gta2_port_key(scancode, vk, down ? 1 : 0, ch);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeReleaseAllKeys(JNIEnv*, jclass)
+{
+    gta2_port_release_all_keys();
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetPaused(JNIEnv*, jclass, jboolean paused)
+{
+    if (gPaused && !paused && gEngineStarted)
+    {
+        ResetFrameTimer_4DA830();
+    }
+    gPaused = paused;
+}
+
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeSetViewWidth(JNIEnv*, jclass, jint width)
+{
+    return gta2_port_set_view_width(width);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetCamera(JNIEnv*, jclass, jint mode, jfloat heightBias)
+{
+    gta2_port_set_camera(mode, heightBias);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetInterpolation(JNIEnv*, jclass, jboolean on)
+{
+    gta2_port_set_interpolation(on ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudEdges(JNIEnv*, jclass, jboolean on)
+{
+    gta2_port_set_hud_edges(on ? 1 : 0);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetMasterVolume(JNIEnv*, jclass, jint vol)
+{
+    gta2_audio_set_master_volume(vol);
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeShutdown(JNIEnv*, jclass)
+{
+    gta2_audio_shutdown();
+    gta2_gl_shutdown();
+}
+
+} // extern "C"
