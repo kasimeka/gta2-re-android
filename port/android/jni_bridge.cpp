@@ -24,6 +24,8 @@ extern "C" void Gta2Port_StaticInit();
 extern "C" void gta2_port_key(int scancode, int vk, int down, int ch);
 extern "C" void gta2_port_release_all_keys();
 extern "C" int gta2_port_set_view_width(int width);
+extern "C" int gta2_port_get_view_width();
+extern "C" void Gta2Port_SetFrameLayout(int32_t width, int32_t hudOffsetX);
 extern "C" void gta2_port_set_camera(int mode, float heightBias);
 extern "C" void gta2_port_set_interpolation(int on);
 extern "C" void gta2_port_set_hud_edges(int on);
@@ -215,6 +217,10 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv
         return 0;
     }
     UpdateModernStick();
+    if (gGame_0x40_67E008)
+    {
+        Gta2Port_SetFrameLayout(gta2_port_get_view_width(), 0);
+    }
     const uint32_t before = gta2_port_present_count();
     const int r = Gta2Port_RunLoopSlice();
     if (gta2_port_present_count() == before)

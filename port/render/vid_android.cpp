@@ -59,6 +59,11 @@ int gta2_port_set_view_width(int width)
     return gViewWidth;
 }
 
+int gta2_port_get_view_width()
+{
+    return gViewWidth;
+}
+
 void gta2_port_set_activation_margin(int on)
 {
     gGta2PortActivationMargin = on ? 1 : 0;
