@@ -331,13 +331,14 @@ class TouchControlsOverlay(
         onModernStick(0f, 0f, false)
     }
 
-    private fun releaseAll() {
+    fun releaseAll() {
         releaseStick()
         for ((_, b) in buttonPointers) {
             b.pressed = false
             onKey(b.dik, b.vk, false, b.ch)
         }
         buttonPointers.clear()
+        invalidate()
     }
 
     private fun updateStick(x: Float, y: Float) {

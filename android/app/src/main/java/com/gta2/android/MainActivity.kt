@@ -157,12 +157,21 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettingsDialog(openManagerTab: Boolean = false) {
-        glView?.queueEvent { NativeEngine.nativeSetPaused(true) }
+        touchOverlay?.releaseAll()
+        glView?.queueEvent {
+            NativeEngine.nativeReleaseAllKeys()
+            NativeEngine.nativeSetPaused(true)
+        }
         SettingsDialog.show(
             this,
             settings,
             openManagerTab = openManagerTab,
-            onDismiss = { glView?.queueEvent { NativeEngine.nativeSetPaused(false) } }
+            onDismiss = {
+                glView?.queueEvent {
+                    NativeEngine.nativeReleaseAllKeys()
+                    NativeEngine.nativeSetPaused(false)
+                }
+            }
         ) {
             applySettings()
         }
