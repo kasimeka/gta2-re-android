@@ -302,7 +302,7 @@ struct CarThreadTriggerCmd : SCR_CMD_HEADER
     union
     {
         u16 field_8_idx;
-        ScriptThread* field_8_thread;
+        SCR_PTR(ScriptThread) field_8_thread;
     };
     u16 field_C_thread_id;
     s16 field_E_thread_start_cmd;
