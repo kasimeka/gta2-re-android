@@ -11,6 +11,8 @@
 #include "Game.hpp"
 #include "Player.hpp"
 #include "Ped.hpp"
+#include "char.hpp"
+#include "sprite.hpp"
 #include "render/gl_renderer.h"
 #include "audio/audio_android.h"
 
@@ -86,21 +88,21 @@ void UpdateModernStick()
     Ped* ped = (gGame_0x40_67E008 && gGame_0x40_67E008->field_38_local_player)
                    ? gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped
                    : nullptr;
-    if (ped && ped->field_16C_car == nullptr)
+    if (ped && ped->field_16C_car == nullptr && ped->field_168_game_object && ped->field_168_game_object->field_80_sprite_ptr)
     {
         // Ang16: 0..1439, 0 = North (up), 360 = East (right), 720 = South (down), 1080 = West (left)
         const float rad = atan2f(gModernStickX, -gModernStickY);
         int target = static_cast<int>(roundf(rad * (720.0f / 3.14159265f))) % 1440;
         if (target < 0) target += 1440;
 
-        int cur = static_cast<int>(ped->field_134_rotation.rValue) % 1440;
+        int cur = static_cast<int>(ped->field_168_game_object->field_80_sprite_ptr->field_0_rotation.rValue) % 1440;
         if (cur < 0) cur += 1440;
 
         int diff = target - cur;
         if (diff > 720) diff -= 1440;
         if (diff < -720) diff += 1440;
 
-        constexpr int kTurnDeadzone = 36; // ~9 degrees
+        constexpr int kTurnDeadzone = 40; // ~10 degrees
         const bool turnRight = diff > kTurnDeadzone;
         const bool turnLeft = diff < -kTurnDeadzone;
         const bool walkFwd = (diff > -360 && diff < 360);
