@@ -581,7 +581,11 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
     field_60_screen_scale.x = Fix16(-1);
     field_60_screen_scale.y = Fix16(-1);
 
+#ifdef GTA2_PORT_ANDROID
+    field_A8_ui_scale = Fix16(height) / 480;
+#else
     field_A8_ui_scale = Fix16(width) / 640;
+#endif
 }
 
 
