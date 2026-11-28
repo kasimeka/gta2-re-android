@@ -10,6 +10,7 @@ object NativeEngine {
     external fun nativeSurfaceChanged(width: Int, height: Int)
     external fun nativeDrawFrame(): Int
     external fun nativeSetKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
+    external fun nativeSetModernStick(dx: Float, dy: Float, active: Boolean)
     external fun nativeReleaseAllKeys()
     external fun nativeSetPaused(paused: Boolean)
     external fun nativeSetViewWidth(width: Int): Int

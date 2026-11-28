@@ -14,6 +14,7 @@ data class GameSettings(
     var interpolation: Boolean = true,
     var hudEdges: Boolean = true,
     var showTouchControls: Boolean = true,
+    var modern8WayWalk: Boolean = true,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 65
@@ -63,6 +64,7 @@ object SettingsDialog {
         addSwitch("60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
         addSwitch("Anchor HUD to Screen Edges", settings.hudEdges) { settings.hudEdges = it }
         addSwitch("Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
+        addSwitch("Modern 8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider("Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider("Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
 

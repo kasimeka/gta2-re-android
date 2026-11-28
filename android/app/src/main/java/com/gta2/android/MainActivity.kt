@@ -139,6 +139,7 @@ class MainActivity : AppCompatActivity() {
         val overlay = TouchControlsOverlay(
             context = this,
             onKey = { dik, vk, down, ch -> NativeEngine.nativeSetKey(dik, vk, down, ch) },
+            onModernStick = { dx, dy, active -> NativeEngine.nativeSetModernStick(dx, dy, active) },
             onOpenSettings = {
                 NativeEngine.nativeSetPaused(true)
                 SettingsDialog.show(this, settings) {
@@ -173,6 +174,7 @@ class MainActivity : AppCompatActivity() {
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
             overlayAlpha = settings.touchOpacity / 100f
+            modern8WayWalk = settings.modern8WayWalk
         }
     }
 

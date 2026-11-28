@@ -12,13 +12,15 @@ import kotlin.math.min
 
 /**
  * Dreamcast-inspired multi-touch virtual gamepad overlay for GTA2:
- * - Left: horizontal steering/turning stick (Left / Right only, no accidental forward/back)
+ * - Left: 2D stick for optional Modern 8-Way on-foot walking (auto-synthesizes Left/Right/Up,
+ *   falls back to Left/Right steering in cars), or horizontal steer slider when disabled.
  * - Right: dedicated GO (Forward/Accelerate) and REV (Back/Brake) buttons plus
  *   FIRE, JUMP/Handbrake, CAR (Enter/Exit & Confirm), HORN, W-/W+, ESC, and OPT.
  */
 class TouchControlsOverlay(
     context: Context,
     private val onKey: (dik: Int, vk: Int, down: Boolean, ch: Int) -> Unit,
+    private val onModernStick: (dx: Float, dy: Float, active: Boolean) -> Unit,
     private val onOpenSettings: () -> Unit
 ) : View(context) {
 
@@ -26,6 +28,19 @@ class TouchControlsOverlay(
         set(value) {
             field = value.coerceIn(0.15f, 1.0f)
             invalidate()
+        }
+
+    var modern8WayWalk: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                stickPointerId = -1
+                knobX = stickCx
+                knobY = stickCy
+                setSteer(false, false)
+                onModernStick(0f, 0f, false)
+                invalidate()
+            }
         }
 
     private data class ActionButton(
@@ -58,12 +73,14 @@ class TouchControlsOverlay(
         ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
     )
 
-    // Left horizontal steering track (Left/Right only)
+    // Left stick geometry (supports both 2D modern stick and horizontal steer slider)
     private var stickCx = 0f
     private var stickCy = 0f
+    private var stickRadius = 0f
     private var stickHalfW = 0f
     private var stickHalfH = 0f
     private var knobX = 0f
+    private var knobY = 0f
     private var stickPointerId = -1
     private val trackRect = RectF()
 
@@ -87,12 +104,13 @@ class TouchControlsOverlay(
         super.onSizeChanged(w, h, oldw, oldh)
         val unit = min(w, h) / 10f
 
-        // Left horizontal steering slider
+        stickRadius = unit * 1.85f
         stickHalfW = unit * 2.15f
         stickHalfH = unit * 1.05f
-        stickCx = unit * 2.75f
-        stickCy = h - unit * 2.0f
+        stickCx = unit * 2.55f
+        stickCy = h - unit * 2.35f
         knobX = stickCx
+        knobY = stickCy
         trackRect.set(
             stickCx - stickHalfW,
             stickCy - stickHalfH,
@@ -133,21 +151,27 @@ class TouchControlsOverlay(
         super.onDraw(canvas)
         val a = (overlayAlpha * 255).toInt()
 
-        // Horizontal steer track
         fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
         strokePaint.color = Color.argb(a, 220, 220, 240)
-        canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
-        canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
 
-        // Left / Right arrows on track
-        textPaint.alpha = (a * 0.75f).toInt()
-        val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
-        canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
-        canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
+        if (modern8WayWalk) {
+            canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
+            canvas.drawCircle(stickCx, stickCy, stickRadius, strokePaint)
 
-        // Steer knob
-        fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+            fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+            canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
+        } else {
+            canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
+            canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
+
+            textPaint.alpha = (a * 0.75f).toInt()
+            val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
+            canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
+            canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
+
+            fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+            canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+        }
 
         // Action buttons
         for (b in buttons) {
@@ -189,7 +213,7 @@ class TouchControlsOverlay(
                 }
                 if (stickPointerId == -1 && x < width * 0.45f && y > height * 0.25f) {
                     stickPointerId = pid
-                    updateStick(x)
+                    updateStick(x, y)
                     invalidate()
                     return true
                 }
@@ -199,7 +223,7 @@ class TouchControlsOverlay(
                 if (stickPointerId != -1) {
                     val pIdx = event.findPointerIndex(stickPointerId)
                     if (pIdx >= 0) {
-                        updateStick(event.getX(pIdx))
+                        updateStick(event.getX(pIdx), event.getY(pIdx))
                         invalidate()
                     }
                 }
@@ -209,7 +233,9 @@ class TouchControlsOverlay(
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
                     stickPointerId = -1
                     knobX = stickCx
+                    knobY = stickCy
                     setSteer(false, false)
+                    onModernStick(0f, 0f, false)
                     invalidate()
                 }
                 val btn = buttonPointers.remove(pid)
@@ -231,13 +257,30 @@ class TouchControlsOverlay(
         return true
     }
 
-    private fun updateStick(x: Float) {
-        val maxOffset = stickHalfW - stickHalfH * 0.72f
-        val dx = (x - stickCx).coerceIn(-maxOffset, maxOffset)
-        knobX = stickCx + dx
+    private fun updateStick(x: Float, y: Float) {
+        if (modern8WayWalk) {
+            val dx = x - stickCx
+            val dy = y - stickCy
+            val dist = hypot(dx, dy)
+            val clamped = min(dist, stickRadius)
+            if (dist > 1e-3f) {
+                knobX = stickCx + dx / dist * clamped
+                knobY = stickCy + dy / dist * clamped
+                onModernStick((knobX - stickCx) / stickRadius, (knobY - stickCy) / stickRadius, true)
+            } else {
+                knobX = stickCx
+                knobY = stickCy
+                onModernStick(0f, 0f, false)
+            }
+        } else {
+            val maxOffset = stickHalfW - stickHalfH * 0.72f
+            val dx = (x - stickCx).coerceIn(-maxOffset, maxOffset)
+            knobX = stickCx + dx
+            knobY = stickCy
 
-        val dead = maxOffset * 0.20f
-        setSteer(left = dx < -dead, right = dx > dead)
+            val dead = maxOffset * 0.20f
+            setSteer(left = dx < -dead, right = dx > dead)
+        }
     }
 
     private fun setSteer(left: Boolean, right: Boolean) {

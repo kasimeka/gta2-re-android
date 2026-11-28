@@ -4,9 +4,13 @@
 #include <unistd.h>
 #include <string>
 #include <cstring>
+#include <cmath>
 #include <windows.h>
 
 #include "winmain.hpp"
+#include "Game.hpp"
+#include "Player.hpp"
+#include "Ped.hpp"
 #include "render/gl_renderer.h"
 #include "audio/audio_android.h"
 
@@ -33,6 +37,79 @@ bool gEngineStarted = false;
 bool gPaused = false;
 bool gExited = false;
 std::string gGameDir;
+
+// Modern 8-way on-foot stick state (synthesizes standard DIK_LEFT/RIGHT/UP keys)
+float gModernStickX = 0.0f;
+float gModernStickY = 0.0f;
+bool gModernStickActive = false;
+bool gSynthLeft = false;
+bool gSynthRight = false;
+bool gSynthUp = false;
+
+void SetSynthDirs(bool left, bool right, bool up)
+{
+    if (left != gSynthLeft)
+    {
+        gSynthLeft = left;
+        gta2_port_key(0xCB, 0x25, left ? 1 : 0, 0);
+    }
+    if (right != gSynthRight)
+    {
+        gSynthRight = right;
+        gta2_port_key(0xCD, 0x27, right ? 1 : 0, 0);
+    }
+    if (up != gSynthUp)
+    {
+        gSynthUp = up;
+        gta2_port_key(0xC8, 0x26, up ? 1 : 0, 0);
+    }
+}
+
+void UpdateModernStick()
+{
+    if (!gModernStickActive)
+    {
+        SetSynthDirs(false, false, false);
+        return;
+    }
+
+    const float mag = sqrtf(gModernStickX * gModernStickX + gModernStickY * gModernStickY);
+    if (mag < 0.20f)
+    {
+        SetSynthDirs(false, false, false);
+        return;
+    }
+
+    // If in gameplay and local player is on foot (not in a car), steer toward stick angle + walk forward
+    Ped* ped = (gGame_0x40_67E008 && gGame_0x40_67E008->field_38_local_player)
+                   ? gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped
+                   : nullptr;
+    if (ped && ped->field_16C_car == nullptr)
+    {
+        // Ang16: 0..1439, 0 = North (up), 360 = East (right), 720 = South (down), 1080 = West (left)
+        const float rad = atan2f(gModernStickX, -gModernStickY);
+        int target = static_cast<int>(roundf(rad * (720.0f / 3.14159265f))) % 1440;
+        if (target < 0) target += 1440;
+
+        int cur = static_cast<int>(ped->field_134_rotation.rValue) % 1440;
+        if (cur < 0) cur += 1440;
+
+        int diff = target - cur;
+        if (diff > 720) diff -= 1440;
+        if (diff < -720) diff += 1440;
+
+        constexpr int kTurnDeadzone = 36; // ~9 degrees
+        const bool turnRight = diff > kTurnDeadzone;
+        const bool turnLeft = diff < -kTurnDeadzone;
+        const bool walkFwd = (diff > -360 && diff < 360);
+        SetSynthDirs(turnLeft, turnRight, walkFwd);
+    }
+    else
+    {
+        // In car or menu: pure horizontal steering (Dreamcast-style, use GO/REV for gas/brake)
+        SetSynthDirs(gModernStickX < -0.25f, gModernStickX > 0.25f, false);
+    }
+}
 
 void SeedDefaultRegistry()
 {
@@ -137,6 +214,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv
         gta2_gl_re_present();
         return 0;
     }
+    UpdateModernStick();
     const uint32_t before = gta2_port_present_count();
     const int r = Gta2Port_RunLoopSlice();
     if (gta2_port_present_count() == before)
@@ -159,7 +237,16 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetKey(JNIEnv*, 
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeReleaseAllKeys(JNIEnv*, jclass)
 {
+    gModernStickActive = false;
+    gSynthLeft = gSynthRight = gSynthUp = false;
     gta2_port_release_all_keys();
+}
+
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetModernStick(JNIEnv*, jclass, jfloat dx, jfloat dy, jboolean active)
+{
+    gModernStickX = dx;
+    gModernStickY = dy;
+    gModernStickActive = (active != 0);
 }
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetPaused(JNIEnv*, jclass, jboolean paused)
