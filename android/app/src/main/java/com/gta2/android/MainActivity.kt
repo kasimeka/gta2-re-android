@@ -37,6 +37,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        settings.load(this)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
 
@@ -172,6 +173,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applySettings() {
+        settings.save(this)
         val viewW = glView?.width ?: 0
         val viewH = glView?.height ?: 0
         glView?.queueEvent {

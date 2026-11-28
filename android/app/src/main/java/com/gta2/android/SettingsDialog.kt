@@ -9,6 +9,8 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.Switch
 import android.widget.TextView
+import java.io.File
+import java.util.Properties
 
 data class GameSettings(
     var widescreen: Boolean = true,
@@ -33,7 +35,79 @@ data class GameSettings(
     var gamma: Int = 10,
     var sfxVolume: Int = 127,
     var musicVolume: Int = 100
-)
+) {
+    @Suppress("DEPRECATION")
+    private fun settingsFile(context: Context): File {
+        val dir = context.externalMediaDirs.firstOrNull()
+            ?: context.getExternalFilesDir(null)
+            ?: context.filesDir
+        dir.mkdirs()
+        return File(dir, "settings.properties")
+    }
+
+    fun load(context: Context) {
+        runCatching {
+            val f = settingsFile(context)
+            if (!f.exists()) return
+            val p = Properties()
+            f.inputStream().use { p.load(it) }
+            fun b(k: String, d: Boolean) = p.getProperty(k)?.toBooleanStrictOrNull() ?: d
+            fun i(k: String, d: Int) = p.getProperty(k)?.toIntOrNull() ?: d
+            fun fl(k: String, d: Float) = p.getProperty(k)?.toFloatOrNull() ?: d
+
+            widescreen = b("widescreen", widescreen)
+            modernCamera = b("modernCamera", modernCamera)
+            interpolation = b("interpolation", interpolation)
+            hudEdges = b("hudEdges", hudEdges)
+            showTouchControls = b("showTouchControls", showTouchControls)
+            modern8WayWalk = b("modern8WayWalk", modern8WayWalk)
+            cameraBias = fl("cameraBias", cameraBias)
+            masterVolume = i("masterVolume", masterVolume)
+            touchOpacity = i("touchOpacity", touchOpacity)
+            touchScale = i("touchScale", touchScale)
+            hudScale = i("hudScale", hudScale)
+            duskLighting = b("duskLighting", duskLighting)
+            explodingScores = b("explodingScores", explodingScores)
+            maxFrameRate = b("maxFrameRate", maxFrameRate)
+            showPlayerNames = b("showPlayerNames", showPlayerNames)
+            do3dSound = b("do3dSound", do3dSound)
+            playIntroMovie = b("playIntroMovie", playIntroMovie)
+            textSpeed = i("textSpeed", textSpeed)
+            gamma = i("gamma", gamma)
+            sfxVolume = i("sfxVolume", sfxVolume)
+            musicVolume = i("musicVolume", musicVolume)
+        }
+    }
+
+    fun save(context: Context) {
+        runCatching {
+            val p = Properties().apply {
+                setProperty("widescreen", widescreen.toString())
+                setProperty("modernCamera", modernCamera.toString())
+                setProperty("interpolation", interpolation.toString())
+                setProperty("hudEdges", hudEdges.toString())
+                setProperty("showTouchControls", showTouchControls.toString())
+                setProperty("modern8WayWalk", modern8WayWalk.toString())
+                setProperty("cameraBias", cameraBias.toString())
+                setProperty("masterVolume", masterVolume.toString())
+                setProperty("touchOpacity", touchOpacity.toString())
+                setProperty("touchScale", touchScale.toString())
+                setProperty("hudScale", hudScale.toString())
+                setProperty("duskLighting", duskLighting.toString())
+                setProperty("explodingScores", explodingScores.toString())
+                setProperty("maxFrameRate", maxFrameRate.toString())
+                setProperty("showPlayerNames", showPlayerNames.toString())
+                setProperty("do3dSound", do3dSound.toString())
+                setProperty("playIntroMovie", playIntroMovie.toString())
+                setProperty("textSpeed", textSpeed.toString())
+                setProperty("gamma", gamma.toString())
+                setProperty("sfxVolume", sfxVolume.toString())
+                setProperty("musicVolume", musicVolume.toString())
+            }
+            settingsFile(context).outputStream().use { p.store(it, "GTA2 Android Settings") }
+        }
+    }
+}
 
 object SettingsDialog {
     fun show(
