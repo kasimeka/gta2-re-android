@@ -29,13 +29,13 @@ class TouchControlsOverlay(
         const val MODE_IN_CAR = 2
     }
 
-    var overlayAlpha: Float = 0.65f
+    var overlayAlpha: Float = 0.30f
         set(value) {
             field = value.coerceIn(0.15f, 1.0f)
             invalidate()
         }
 
-    var controlsScale: Float = 0.72f
+    var controlsScale: Float = 0.75f
         set(value) {
             field = value.coerceIn(0.40f, 1.30f)
             if (width > 0 && height > 0) {
