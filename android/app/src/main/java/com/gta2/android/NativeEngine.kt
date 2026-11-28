@@ -1,0 +1,21 @@
+package com.gta2.android
+
+object NativeEngine {
+    init {
+        System.loadLibrary("gta2native")
+    }
+
+    external fun nativeStart(gameDir: String): Int
+    external fun nativeSurfaceCreated()
+    external fun nativeSurfaceChanged(width: Int, height: Int)
+    external fun nativeDrawFrame(): Int
+    external fun nativeSetKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
+    external fun nativeReleaseAllKeys()
+    external fun nativeSetPaused(paused: Boolean)
+    external fun nativeSetViewWidth(width: Int): Int
+    external fun nativeSetCamera(mode: Int, heightBias: Float)
+    external fun nativeSetInterpolation(on: Boolean)
+    external fun nativeSetHudEdges(on: Boolean)
+    external fun nativeSetMasterVolume(volume: Int)
+    external fun nativeShutdown()
+}
