@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_title">GTA2 Native ARM64</string>
+    <string name="setup_info">Select your GTA2 folder (e.g. /sdcard/GTA2) to import game data.</string>
+    <string name="setup_select_folder">Select GTA2 Folder</string>
+    <string name="setup_retry">Retry Launch</string>
+    <string name="setup_scanning">Scanning selected folder…</string>
+    <string name="setup_no_data">No GTA2 data/ folder found in selected directory.</string>
+    <plurals name="setup_importing">
+        <item quantity="one">Importing GTA2 data… (%1$d file)</item>
+        <item quantity="other">Importing GTA2 data… (%1$d files)</item>
+    </plurals>
+    <plurals name="setup_import_incomplete">
+        <item quantity="one">Import finished (%1$d file), but data/ still not found.</item>
+        <item quantity="other">Import finished (%1$d files), but data/ still not found.</item>
+    </plurals>
+    <string name="setup_import_failed">Import failed: %1$s</string>
+    <string name="tab_android">Android</string>
+    <string name="tab_manager">GTA2 Manager</string>
+    <string name="slider_value">%1$s: %2$d</string>
+</resources>

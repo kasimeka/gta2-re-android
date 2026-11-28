@@ -5,6 +5,7 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
+import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
@@ -22,6 +23,14 @@ class TouchControlsOverlay(
     private val onModernStick: (dx: Float, dy: Float, active: Boolean) -> Unit,
     private val onOpenSettings: () -> Unit
 ) : View(context) {
+
+    @JvmOverloads
+    constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) : this(
+        context,
+        { _, _, _, _ -> },
+        { _, _, _ -> },
+        {}
+    )
 
     companion object {
         const val MODE_MENU = 0
@@ -264,7 +273,15 @@ class TouchControlsOverlay(
         }
     }
 
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_UP) {
+            performClick()
+        }
         val action = event.actionMasked
         val idx = event.actionIndex
         val pid = event.getPointerId(idx)

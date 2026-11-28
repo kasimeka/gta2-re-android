@@ -7,8 +7,8 @@ import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
-import android.widget.Switch
 import android.widget.TextView
+import androidx.appcompat.widget.SwitchCompat
 import java.io.File
 import java.util.Properties
 
@@ -127,8 +127,8 @@ object SettingsDialog {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 0, 0, pad / 2)
         }
-        val btnAndroid = Button(context).apply { text = "Android" }
-        val btnManager = Button(context).apply { text = "GTA2 Manager" }
+        val btnAndroid = Button(context).apply { text = context.getString(R.string.tab_android) }
+        val btnManager = Button(context).apply { text = context.getString(R.string.tab_manager) }
         val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         tabBar.addView(btnAndroid, lp)
         tabBar.addView(btnManager, lp)
@@ -144,7 +144,7 @@ object SettingsDialog {
         }
 
         fun addSwitch(parent: LinearLayout, title: String, initial: Boolean, onChange: (Boolean) -> Unit) {
-            val sw = Switch(context).apply {
+            val sw = SwitchCompat(context).apply {
                 text = title
                 isChecked = initial
                 setPadding(0, pad / 2, 0, pad / 2)
@@ -155,7 +155,7 @@ object SettingsDialog {
 
         fun addSlider(parent: LinearLayout, title: String, max: Int, initial: Int, onChange: (Int) -> Unit) {
             val label = TextView(context).apply {
-                text = "$title: $initial"
+                text = context.getString(R.string.slider_value, title, initial)
                 setPadding(0, pad / 2, 0, 4)
             }
             val bar = SeekBar(context).apply {
@@ -163,7 +163,7 @@ object SettingsDialog {
                 progress = initial
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                        label.text = "$title: $p"
+                        label.text = context.getString(R.string.slider_value, title, p)
                         onChange(p)
                     }
                     override fun onStartTrackingTouch(sb: SeekBar?) {}

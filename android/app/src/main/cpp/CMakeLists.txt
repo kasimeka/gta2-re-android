@@ -60,8 +60,15 @@ target_compile_options(gta2native PRIVATE
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen
-    -O2
+    -O3
+    -ffunction-sections
+    -fdata-sections
     -include "${GTA2_PORT}/compat/port_prefix.h"
+)
+
+target_link_options(gta2native PRIVATE
+    -Wl,--gc-sections
+    -Wl,--as-needed
 )
 
 target_link_libraries(gta2native

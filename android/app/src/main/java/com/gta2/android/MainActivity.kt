@@ -1,8 +1,12 @@
 package com.gta2.android
 
+import android.content.Intent
 import android.graphics.Color
+import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.os.Bundle
+import android.provider.DocumentsContract
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -28,6 +32,23 @@ class MainActivity : AppCompatActivity() {
     private var touchOverlay: TouchControlsOverlay? = null
     private val settings = GameSettings()
     private var gameRunning = false
+    private var setupInfoText: TextView? = null
+    private var selectFolderBtn: Button? = null
+
+    private val pickFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+            importFromTreeUri(treeUri)
+        }
+    }
 
     // Analog stick state for physical gamepads
     private var padUp = false
@@ -63,13 +84,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun findGameDataDir(): File? {
         val candidates = listOf(
-            File(filesDir, "gta2"),
             File(getExternalFilesDir(null), "gta2"),
-            File("/sdcard/GTA2"),
-            File("/sdcard/Download/GTA2")
+            File(filesDir, "gta2")
         )
         return candidates.firstOrNull { dir ->
-            File(dir, "data").isDirectory || File(dir, "DATA").isDirectory
+            listOf(File(dir, "data"), File(dir, "DATA")).any { d ->
+                d.isDirectory && d.canRead() &&
+                    (File(d, "e.gxt").canRead() || File(d, "E.GXT").canRead())
+            }
         }
     }
 
@@ -81,32 +103,129 @@ class MainActivity : AppCompatActivity() {
             setPadding(64, 48, 64, 48)
         }
         val title = TextView(this).apply {
-            text = "GTA2 Native ARM64"
+            text = getString(R.string.setup_title)
             textSize = 26f
             setTextColor(Color.rgb(255, 196, 40))
             gravity = Gravity.CENTER
         }
-        val expectedPath = File(getExternalFilesDir(null), "gta2").absolutePath
         val info = TextView(this).apply {
-            text = "Place your GTA2 'data/' folder inside:\n\n$expectedPath\nor\n/sdcard/GTA2\n\nThen tap Retry."
+            text = getString(R.string.setup_info)
             textSize = 15f
             setTextColor(Color.LTGRAY)
             gravity = Gravity.CENTER
             setPadding(0, 24, 0, 32)
         }
+        setupInfoText = info
+        val pickBtn = Button(this).apply {
+            text = getString(R.string.setup_select_folder)
+            setOnClickListener {
+                pickFolderLauncher.launch(null)
+            }
+        }
+        selectFolderBtn = pickBtn
         val retryBtn = Button(this).apply {
-            text = "Retry Launch"
+            text = getString(R.string.setup_retry)
             setOnClickListener {
                 findGameDataDir()?.let { launchGame(it) }
             }
         }
         box.addView(title)
         box.addView(info)
+        box.addView(pickBtn)
         box.addView(retryBtn)
         rootLayout.addView(box)
     }
 
+    private fun importFromTreeUri(treeUri: Uri) {
+        selectFolderBtn?.isEnabled = false
+        setupInfoText?.text = getString(R.string.setup_scanning)
+        Thread {
+            try {
+                val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+                val childrenUri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, rootDocId)
+                var dataDocId: String? = null
+                var hasGmpOrSty = false
+
+                val projection = arrayOf(
+                    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+                    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+                    DocumentsContract.Document.COLUMN_MIME_TYPE
+                )
+                contentResolver.query(childrenUri, projection, null, null, null)?.use { cursor ->
+                    while (cursor.moveToNext()) {
+                        val id = cursor.getString(0)
+                        val name = cursor.getString(1) ?: ""
+                        val mime = cursor.getString(2) ?: ""
+                        if (mime == DocumentsContract.Document.MIME_TYPE_DIR && name.equals("data", ignoreCase = true)) {
+                            dataDocId = id
+                            break
+                        }
+                        if (name.endsWith(".gmp", ignoreCase = true) || name.endsWith(".sty", ignoreCase = true)) {
+                            hasGmpOrSty = true
+                        }
+                    }
+                }
+
+                val sourceDocId = dataDocId ?: if (hasGmpOrSty) rootDocId else null
+                if (sourceDocId == null) {
+                    runOnUiThread {
+                        setupInfoText?.text = getString(R.string.setup_no_data)
+                        selectFolderBtn?.isEnabled = true
+                    }
+                    return@Thread
+                }
+
+                val targetDataDir = File(getExternalFilesDir(null), "gta2/data")
+                targetDataDir.mkdirs()
+                var copied = 0
+
+                fun copyDir(docId: String, destDir: File) {
+                    destDir.mkdirs()
+                    val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
+                    contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
+                        while (cursor.moveToNext()) {
+                            val childId = cursor.getString(0)
+                            val name = cursor.getString(1) ?: continue
+                            val mime = cursor.getString(2) ?: ""
+                            if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
+                                copyDir(childId, File(destDir, name))
+                            } else {
+                                val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
+                                val outFile = File(destDir, name)
+                                contentResolver.openInputStream(docUri)?.use { input ->
+                                    outFile.outputStream().use { output ->
+                                        input.copyTo(output)
+                                    }
+                                }
+                                copied++
+                                if (copied % 10 == 0) {
+                                    val count = copied
+                                    runOnUiThread {
+                                        setupInfoText?.text = resources.getQuantityString(R.plurals.setup_importing, count, count)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+
+                copyDir(sourceDocId, targetDataDir)
+                runOnUiThread {
+                    selectFolderBtn?.isEnabled = true
+                    findGameDataDir()?.let { launchGame(it) }
+                        ?: run { setupInfoText?.text = resources.getQuantityString(R.plurals.setup_import_incomplete, copied, copied) }
+                }
+            } catch (e: Exception) {
+                runOnUiThread {
+                    setupInfoText?.text = getString(R.string.setup_import_failed, e.message ?: "")
+                    selectFolderBtn?.isEnabled = true
+                }
+            }
+        }.start()
+    }
+
     private fun launchGame(gameDir: File) {
+        File(gameDir, "player").mkdirs()
         rootLayout.removeAllViews()
         val surfaceView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
@@ -177,7 +296,7 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateViewWidth(surfaceW: Int, surfaceH: Int) {
+    internal fun updateViewWidth(surfaceW: Int, surfaceH: Int) {
         if (!gameRunning) return
         val refW = if (settings.widescreen && surfaceH > 0) {
             ((480.0 * surfaceW / surfaceH).toInt()).coerceIn(640, 1280) and 1.inv()
@@ -187,7 +306,7 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.nativeSetViewWidth(refW)
     }
 
-    private fun applySettings() {
+    internal fun applySettings() {
         settings.save(this)
         val viewW = glView?.width ?: 0
         val viewH = glView?.height ?: 0
@@ -269,6 +388,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()
+        if (!gameRunning) {
+            findGameDataDir()?.let { launchGame(it) }
+        }
         glView?.onResume()
         NativeEngine.nativeSetPaused(false)
     }
