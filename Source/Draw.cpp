@@ -34,11 +34,11 @@ static inline Fix16 AnchorHudX(Fix16 x)
 {
     const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
     const Fix16 sw(static_cast<s32>(gViewCamera_676978->field_68_screen_px_width));
-    if (x > Fix16(420))
+    if (x > Fix16(500))
     {
         return sw - (Fix16(640) - x) * s;
     }
-    if (x >= Fix16(220))
+    if (x >= Fix16(140))
     {
         return (sw / 2) + (x - Fix16(320)) * s;
     }
