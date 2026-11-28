@@ -82,7 +82,11 @@ void __stdcall File::CheckReadOnlyFile_4A6BE0(const char_type* FileName, s32 exp
 }
 
 MATCH_FUNC(0x4A6C80)
+#ifdef GTA2_PORT_64BIT
+void* __stdcall File::ReadFileToBuffer_4A6C80(const char_type* FileName, u32* pAllocatedBufferSize)
+#else
 void* __stdcall File::ReadFileToBuffer_4A6C80(const char_type* FileName, size_t* pAllocatedBufferSize)
+#endif
 {
     Error_SetName_4A0770(FileName);
     FILE* hFileRead1 = crt::fopen(FileName, "rb");
@@ -131,7 +135,11 @@ size_t __stdcall File::Read_4A6D90(void* Buffer, size_t ElementSize, size_t Elem
 
 // Reads the whole file into the caller's buffer, which holds at most *pMaxSize bytes
 MATCH_FUNC(0x4A6DB0)
+#ifdef GTA2_PORT_64BIT
+size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, u32* pMaxSize)
+#else
 size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, size_t* pMaxSize)
+#endif
 {
     Error_SetName_4A0770(FileName);
     FILE* hFile = crt::fopen(FileName, "rb");
@@ -161,7 +169,11 @@ size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, v
 }
 
 MATCH_FUNC(0x4A6E80)
+#ifdef GTA2_PORT_64BIT
+void __stdcall File::WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, u32* pBufferSize)
+#else
 void __stdcall File::WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, size_t* pBufferSize)
+#endif
 {
     Error_SetName_4A0770(FileName);
     if (!*pBufferSize)
@@ -194,7 +206,11 @@ size_t __stdcall File::Write_4A6F30(void* Buffer, size_t ElementSize, size_t Ele
 }
 
 MATCH_FUNC(0x4A6F50)
+#ifdef GTA2_PORT_64BIT
+void __stdcall File::AppendBufferToFile_4A6F50(const char_type* FileName, void* pBuffer, u32* pBufferSize)
+#else
 void __stdcall File::AppendBufferToFile_4A6F50(const char_type* FileName, void* pBuffer, size_t* pBufferSize)
+#endif
 {
     Error_SetName_4A0770(FileName);
     if (!*pBufferSize)

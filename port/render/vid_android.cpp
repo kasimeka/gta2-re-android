@@ -11,7 +11,7 @@
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "dma_video.hpp"
 #include "render/frame.h"
-#include "Game_0x40.hpp"
+#include "Game.hpp"
 #include "winmain.hpp"
 
 namespace
@@ -29,8 +29,8 @@ s32 gViewWidth = 640;
 // Read by the game's camera (Camera.hpp): the activation margin (D07/D17).
 extern "C" s32 gGta2PortActivationMargin = 1;
 // Defined with the Modern camera (Source/port_modern_camera.cpp).
-extern "C" s32 gGta2PortCameraMode;
-extern "C" f32 gGta2PortCameraHeightBias;
+extern "C" s32 gGta2PortCameraMode = 1;
+extern "C" f32 gGta2PortCameraHeightBias = 0.0f;
 
 extern "C" {
 
@@ -51,7 +51,7 @@ int gta2_port_set_view_width(int width)
     {
         gVideo->field_48_rect_right = gViewWidth;
     }
-    if (gGame_0x40_67E008 && gGame_0x40_67E008->field_38_orf1)
+    if (gGame_0x40_67E008)
     {
         gCachedScreenDimension_706C58 = 0; // the original only re-applies on a height change
         UpdateGameScreenSize_5D8E00();

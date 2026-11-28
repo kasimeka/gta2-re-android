@@ -1127,6 +1127,21 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
 {
     // Inline asm in the original (lodsw, rep movsb). Each entry is a u16 offset from the end
     // of the previous run, a u8 length and that many bytes.
+#ifdef GTA2_PORT_ANDROID
+    const u8* src = reinterpret_cast<const u8*>(field_0_pData);
+    const u8* end = src + field_4_len;
+    u8* dst = pArray;
+    while (src < end)
+    {
+        u16 off = static_cast<u16>(src[0] | (src[1] << 8));
+        u8 len = src[2];
+        src += 3;
+        dst += off;
+        memcpy(dst, src, len);
+        dst += len;
+        src += len;
+    }
+#else
     sprite_delta* pThis = this;
     __asm
     {
@@ -1150,6 +1165,7 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
         pop esi
         pop edi
     }
+#endif
 }
 
 // https://decomp.me/scratch/Cc0Dx Not fully working
@@ -1158,6 +1174,28 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
 {
     // Inline asm in the original (lodsw / loop)
     // Each entry: u16 offset, u8 len, then len bytes written backwards from the end of the row
+#ifdef GTA2_PORT_ANDROID
+    const u8* src = reinterpret_cast<const u8*>(field_0_pData);
+    const u8* end = src + field_4_len;
+    u8* dst = pArray + width - 1;
+    while (src < end)
+    {
+        u32 eax = static_cast<u32>(src[0] | (src[1] << 8));
+        u8 len = src[2];
+        src += 3;
+        dst += eax;
+        u32 low2 = (eax & 0xFFu) << 1;
+        dst -= low2;
+        if (low2 >= 0x100u)
+        {
+            dst += 0x200;
+        }
+        for (u32 i = 0; i < len; ++i)
+        {
+            *dst-- = *src++;
+        }
+    }
+#else
     __asm
     {
         push edi
@@ -1194,6 +1232,7 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
         pop esi
         pop edi
     }
+#endif
 }
 
 MATCH_FUNC(0x5abaa0)

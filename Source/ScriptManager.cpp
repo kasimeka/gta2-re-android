@@ -402,9 +402,15 @@ void ScriptManager::SaveGame_511E10(const char_type* pFileName)
 MATCH_FUNC(0x511f80)
 void ScriptManager::LoadSave_511F80(const char_type* pFileName)
 {
+#ifdef GTA2_PORT_64BIT
+    u32 mapSubLen;
+    u32 blockInfoLen;
+    u32 colDataLen;
+#else
     size_t mapSubLen;
     size_t blockInfoLen;
     size_t colDataLen;
+#endif
     u16** pColData;
     gmp_block_info* pBlockInfo;
     DmapInfoList* pMapSub;

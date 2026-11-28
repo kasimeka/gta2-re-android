@@ -98,7 +98,7 @@ void Gta2Port_HudReplay()
 }
 
 // Read by the game (Source/port_interpolation.cpp): display-rate interpolation on/off.
-extern "C" int32_t gGta2PortInterpolate;
+extern "C" int32_t gGta2PortInterpolate = 1;
 void gta2_port_set_interpolation(int on)
 {
     gGta2PortInterpolate = on ? 1 : 0;

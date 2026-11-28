@@ -1569,6 +1569,11 @@ GUID IID_IDirectDrawSurface4_ = {0x0B2B8630, 0xAD35, 0x11D0, 0x8E, 0xA6, 0x00, 0
 MATCH_FUNC(0x4C4EC0)
 EXPORT void __stdcall GetDirectXVersion_4C4EC0(u32* pDXVer, u32* osKind)
 {
+#ifdef GTA2_PORT_ANDROID
+    if (pDXVer) *pDXVer = 0x700;
+    if (osKind) *osKind = 2;
+    return;
+#else
     HMODULE hDInput;
     FARPROC pDirectInputCreateA;
     HMODULE hDDraw;
@@ -1737,6 +1742,7 @@ EXPORT void __stdcall GetDirectXVersion_4C4EC0(u32* pDXVer, u32* osKind)
     {
         *pDXVer = 0x601;
     }
+#endif
 }
 
 const char_type* kDefaultDllNames_626A00[2] = {"d3ddll.dll", "dmavideo.dll"};
@@ -2381,6 +2387,9 @@ s32 __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR
         UpdateWinXY_5D8E70();
         ApplyChangedScreenSettings_5D9690();
 
+#ifdef GTA2_PORT_ANDROID
+        return 0x7FFFFFFF;
+#endif
         while (true)
         {
             MSG msg;
@@ -2632,6 +2641,11 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
 MATCH_FUNC(0x5E5D60)
 EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
 {
+#ifdef GTA2_PORT_ANDROID
+    if (pVerMinor) *pVerMinor = 10;
+    if (pVerMajor) *pVerMajor = 5;
+    return;
+#else
     DWORD dwHandle;
     DWORD dwSize = GetFileVersionInfoSizeA("GTA2.EXE", &dwHandle);
     BYTE* pAlloc = new BYTE[dwSize];
@@ -2645,4 +2659,93 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
         *pVerMajor = pFileInfo->dwProductVersionMS & 0xFFFF;
     }
     delete[] pAlloc;
+#endif
 }
+
+#ifdef GTA2_PORT_ANDROID
+extern "C" void Gta2Port_StaticInit() {}
+
+extern "C" int Gta2Port_RunLoopSlice()
+{
+    static bool sNeedsStageSetup = false;
+    static bool sQuit = false;
+    static s32 sState = MENUPAGE_START_MENU;
+
+    if (sNeedsStageSetup)
+    {
+        sNeedsStageSetup = false;
+        sQuit = false;
+        if (bDoFrontEnd_626B68)
+        {
+            Frontend::create_4ACFA0();
+            gFrontend_67DC84->ChangeMenuPage_4B3170(sState);
+        }
+        else
+        {
+            InitializeGame_4DA4D0();
+        }
+        UpdateWinXY_5D8E70();
+        ApplyChangedScreenSettings_5D9690();
+    }
+
+    MSG msg;
+    while (PeekMessageA(&msg, NULL, 0, 0, PM_REMOVE))
+    {
+        if (msg.message == WM_QUIT)
+        {
+            Input::DInputRelease_498710();
+            return static_cast<int>(msg.wParam);
+        }
+        TranslateMessage(&msg);
+        DispatchMessageA(&msg);
+    }
+
+    if (!sQuit && gMinimizedState_70827C != 2 && !bVideoModeResetPending_706C5D)
+    {
+        if (bDoFrontEnd_626B68)
+        {
+            s32 t = gFrontend_67DC84->Run_4AEDB0();
+            if (t == Quit_1)
+            {
+                sQuit = true;
+                Frontend::destroy_4AD070();
+                DestroyWindow(gHwnd_707F04);
+                return -1;
+            }
+            else if (t == Start_Game_3)
+            {
+                Frontend::destroy_4AD070();
+                bDoFrontEnd_626B68 = false;
+                sNeedsStageSetup = true;
+                return -1;
+            }
+            else if (t == Start_Replay_4)
+            {
+                Frontend::destroy_4AD070();
+                bDoFrontEnd_626B68 = false;
+                bReplayMode_6F5B71 = true;
+                sNeedsStageSetup = true;
+                return -1;
+            }
+            return -1;
+        }
+
+        sQuit = RunGameFrame_4DA850();
+        if (sQuit)
+        {
+            if (bSkip_frontend_67D53B)
+            {
+                DestroyWindow(gHwnd_707F04);
+            }
+            else
+            {
+                sState = MENUPAGE_START_MENU;
+                Shutdown_4DA740();
+                bDoFrontEnd_626B68 = true;
+                sNeedsStageSetup = true;
+            }
+        }
+    }
+    return -1;
+}
+#endif

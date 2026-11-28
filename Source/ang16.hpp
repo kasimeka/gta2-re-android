@@ -242,10 +242,18 @@ class Ang16
     }
 
     // 9.6f 0x41FC20: the table value is the left operand (this) of the multiply
+#ifdef GTA2_PORT_ANDROID
+    inline static void __stdcall PolarToCartesian_41FC20(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2);
+#else
     inline static void __stdcall PolarToCartesian_41FC20(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2);
+#endif
 
     // Non-inlined version of above function
+#ifdef GTA2_PORT_ANDROID
+    EXPORT static void __stdcall PolarToCartesian_451730(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2);
+#else
     EXPORT static void __stdcall PolarToCartesian_451730(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2);
+#endif
 
     EXPORT static s32 __stdcall GetAngleFace_4F78F0(const Ang16& angle);
 
@@ -317,7 +325,11 @@ class Ang16
     }
 
     // 9.6f func: 0x401C40
+#ifdef GTA2_PORT_ANDROID
+    Ang16(const Fix16& value, u8 zero)
+#else
     Ang16(Fix16& value, u8 zero)
+#endif
     {
         rValue = value.ToInt();
         Normalize();
@@ -367,7 +379,11 @@ class Ang16
 
 #pragma warning(push)
 #pragma warning(disable : 4101)
+#ifdef GTA2_PORT_ANDROID
+inline void __stdcall Ang16::PolarToCartesian_41FC20(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2)
+#else
 inline void __stdcall Ang16::PolarToCartesian_41FC20(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2)
+#endif
 {
     // Never read: its optimizer entry is needed by CarAI::UpdateStateMachine_44E560 (docs/match_attempts.md)
     s32 unused;
@@ -393,6 +409,15 @@ class Ang8
     u8 rValue;
 };
 
+#ifdef GTA2_PORT_ANDROID
+inline void __stdcall RotateAndTranslatePoint_42A720(const Fix16& inX,
+                                                         const Fix16& inY,
+                                                         const Ang16& rotation,
+                                                         const Fix16& transX,
+                                                         const Fix16& transY,
+                                                         Fix16& outX,
+                                                         Fix16& outY)
+#else
 inline void __stdcall RotateAndTranslatePoint_42A720(Fix16& inX,
                                                          Fix16& inY,
                                                          Ang16& rotation,
@@ -400,6 +425,7 @@ inline void __stdcall RotateAndTranslatePoint_42A720(Fix16& inX,
                                                          Fix16& transY,
                                                          Fix16& outX,
                                                          Fix16& outY)
+#endif
 {
     outX = (((inX - transX) * Ang16::cosine_40F520(rotation)) + ((inY - transY) * Ang16::sine_40F500(rotation)));
     outY = ((-(inX - transX) * Ang16::sine_40F500(rotation)) + ((inY - transY) * Ang16::cosine_40F520(rotation)));

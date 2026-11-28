@@ -854,11 +854,13 @@ void InputRecorder_67F8B0::VerifyAttractFilesExist_4CE650()
     {
         struct _finddata_t fileInfo;
         long hFind = _findfirst(pAttractFile->field_0_path, &fileInfo);
+#ifndef GTA2_PORT_ANDROID
         if (hFind == -1)
         {
             strcpy(gErrStr_67C29C, pAttractFile->field_0_path);
             FatalError_4A38C0(Gta2Error::CouldntFindAttractModeFile, "C:\\Splitting\\Gta2\\Source\\input.cpp", 524);
         }
+#endif
         _findclose(hFind);
         ++pAttractFile;
     }

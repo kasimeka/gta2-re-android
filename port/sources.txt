@@ -88,7 +88,6 @@ Source/CrimeReportQueue.cpp
 Source/Firefighters.cpp
 Source/CollisionSoundQueue.cpp
 Source/SpriteGrid.cpp
-Source/NetUi.cpp
 Source/PedGroup.cpp
 Source/rng.cpp
 Source/PlayerScoreTracker.cpp

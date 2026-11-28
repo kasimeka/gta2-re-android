@@ -646,3 +646,34 @@ typedef IUnknown *LPUNKNOWN;
 #endif
 
 #endif
+
+#ifndef LANG_FRENCH
+#define LANG_FRENCH 0x0c
+#endif
+
+#ifndef LANG_GERMAN
+#define LANG_GERMAN 0x07
+#define LANG_ITALIAN 0x10
+#define LANG_SPANISH 0x0a
+#define LANG_JAPANESE 0x11
+#endif
+
+#ifndef LANG_PORTUGUESE
+#define LANG_PORTUGUESE 0x16
+#endif
+
+#ifndef LANG_RUSSIAN
+#define LANG_RUSSIAN 0x19
+#endif
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+static inline BOOL GetUserNameA(LPSTR buf, LPDWORD len)
+{
+    if (buf && len && *len > 0) { buf[0] = 'P'; buf[1] = 0; *len = 2; }
+    return 1;
+}
+#ifdef __cplusplus
+}
+#endif

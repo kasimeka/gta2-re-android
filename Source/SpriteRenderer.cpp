@@ -72,6 +72,9 @@ SpriteRenderer::~SpriteRenderer()
 MATCH_FUNC(0x5BEE90)
 EXPORT s32 get_rdtsc_5BEE90()
 {
+#ifdef GTA2_PORT_ANDROID
+    return 0;
+#else
     // NOTE: Actually is inline assembly, surprisingly
     unsigned __int64 t;
     __asm
@@ -87,6 +90,7 @@ EXPORT s32 get_rdtsc_5BEE90()
         popad
     }
     return static_cast<s32>(t);
+#endif
 }
 
 // Converts a cycle count from get_rdtsc_5BEE90 to milliseconds for the profiler display

@@ -209,7 +209,11 @@ class Char
     }
 
     // strange, the same 9.6f func but Ped::ChaseTargetStateMachine_46B170 only matches if it pass by ref
+#ifdef GTA2_PORT_ANDROID
+    inline void RegulateVelocityByRef_433970(const Fix16& threshold)
+#else
     inline void RegulateVelocityByRef_433970(Fix16& threshold)
+#endif
     {
         if (field_38_velocity < threshold)
         {
