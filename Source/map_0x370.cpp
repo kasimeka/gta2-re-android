@@ -4547,7 +4547,11 @@ void Map_0x370::build_zone_list_4E90E0(u32 chunk_size)
         in_use_size += zone_data_size;
         pZone = reinterpret_cast<gmp_map_zone*>(reinterpret_cast<u8*>(pZone) + zone_data_size);
     }
+#ifdef GTA2_PORT_64BIT
+    field_32C_pZones = static_cast<gmp_zone_list*>(Memory::malloc_4FE4D0(sizeof(gmp_zone_list) + num_zones * sizeof(gmp_map_zone*)));
+#else
     field_32C_pZones = static_cast<gmp_zone_list*>(Memory::malloc_4FE4D0(4 * num_zones + 4));
+#endif
 
     in_use_size = 0;
     field_32C_pZones->field_0_num_zones = num_zones;
