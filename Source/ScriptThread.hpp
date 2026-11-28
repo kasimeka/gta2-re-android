@@ -20,6 +20,70 @@ class ScriptThread;
 class Hud_Arrow;
 class AttachedSprite;
 
+#ifdef GTA2_PORT_64BIT
+struct ScrPtr32Table
+{
+    static constexpr u32 kMaxHandles = 65536;
+    static void** Storage()
+    {
+        static void* sTable[kMaxHandles] = {};
+        return sTable;
+    }
+    static u32& NextHandle()
+    {
+        static u32 sNext = 1;
+        return sNext;
+    }
+    static void* Get(u32 handle)
+    {
+        if (handle == 0 || handle >= kMaxHandles)
+        {
+            return NULL;
+        }
+        return Storage()[handle];
+    }
+    static u32 Register(void* p)
+    {
+        if (!p)
+        {
+            return 0;
+        }
+        void** tbl = Storage();
+        u32& next = NextHandle();
+        if (next >= kMaxHandles)
+        {
+            next = 1;
+        }
+        u32 h = next++;
+        tbl[h] = p;
+        return h;
+    }
+};
+
+template<typename T>
+struct ScrPtr32
+{
+    u32 handle;
+
+    ScrPtr32& operator=(T* p)
+    {
+        handle = ScrPtr32Table::Register(p);
+        return *this;
+    }
+    operator T*() const
+    {
+        return static_cast<T*>(ScrPtr32Table::Get(handle));
+    }
+    T* operator->() const
+    {
+        return static_cast<T*>(ScrPtr32Table::Get(handle));
+    }
+};
+#define SCR_PTR(T) ScrPtr32<T>
+#else
+#define SCR_PTR(T) T*
+#endif
+
 struct SCR_CMD_HEADER
 {
     s16 field_0_cmd_this;
@@ -38,7 +102,7 @@ struct SCR_ONEVAR_RECT : SCR_CMD_HEADER
 struct SCR_PLAYER_PED
 {
     SCR_CMD_HEADER field_0_header;
-    Ped* field_8_ped;
+    SCR_PTR(Ped) field_8_ped;
     Fix16_Vec field_C_pos;
     Ang16 field_18_rot;
     s16 field_1A_remap;
@@ -57,7 +121,7 @@ struct SCR_CAR_DATA_DEC : SCR_CMD_HEADER
 
 struct SCR_CHAR_DATA_DEC : SCR_CMD_HEADER
 {
-    Ped* field_8_char;
+    SCR_PTR(Ped) field_8_char;
     Fix16_Vec field_C_pos;
     Ang16 field_18_rot;
     s16 field_1A_remap;
@@ -67,7 +131,7 @@ struct SCR_CHAR_DATA_DEC : SCR_CMD_HEADER
 
 struct SCR_OBJ_DATA : SCR_CMD_HEADER
 {
-    Object* field_8_obj;
+    SCR_PTR(Object) field_8_obj;
     Fix16_Vec field_C_pos;
     u16 field_18_obj_id;
     Ang16 field_1A_rot;
@@ -129,13 +193,13 @@ struct SCR_POINTER : SCR_CMD_HEADER
 {
     union
     {
-        Ped* field_8_char;
-        Car* field_8_car;
-        Object* field_8_obj;
-        Crane* field_8_crane;
-        Light* field_8_light;
-        Door* field_8_door;
-        Crusher* field_8_crusher;
+        SCR_PTR(Ped) field_8_char;
+        SCR_PTR(Car) field_8_car;
+        SCR_PTR(Object) field_8_obj;
+        SCR_PTR(Crane) field_8_crane;
+        SCR_PTR(Light) field_8_light;
+        SCR_PTR(Door) field_8_door;
+        SCR_PTR(Crusher) field_8_crusher;
         s32 field_8_counter;
         u16 field_8_index;
         union
@@ -143,9 +207,9 @@ struct SCR_POINTER : SCR_CMD_HEADER
             u16 field_6;
             u16 field_8;
         } words;
-        Generator* field_8_generator;
-        Hud_Arrow* field_8_arrow;
-        AttachedSprite* field_8_sprite;
+        SCR_PTR(Generator) field_8_generator;
+        SCR_PTR(Hud_Arrow) field_8_arrow;
+        SCR_PTR(AttachedSprite) field_8_sprite;
     };
 };
 
@@ -166,7 +230,7 @@ struct SCR_LOC_SEC_CHAR : SCR_CMD_HEADER
 
 struct SCR_THREAD : SCR_CMD_HEADER
 {
-    ScriptThread* field_8_script_thread;
+    SCR_PTR(ScriptThread) field_8_script_thread;
     s16 field_C_thread_id;
     u16 field_E_thread_start_cmd;
     union
@@ -190,7 +254,7 @@ struct SCR_THREAD : SCR_CMD_HEADER
 
 struct SCR_CHAR_AREA_ANY : SCR_CMD_HEADER
 {
-    ScriptThread* field_8_script_thread;
+    SCR_PTR(ScriptThread) field_8_script_thread;
     s16 field_C_unused;
     u16 field_E_unused;
     Fix16 field_10_x;
@@ -273,7 +337,7 @@ struct SCR_RADIOSTATION_DEC : SCR_CMD_HEADER
 
 struct SCR_CRANE_TARGET_DEC : SCR_CMD_HEADER
 {
-    Crane* field_8_crane;
+    SCR_PTR(Crane) field_8_crane;
     u32 field_C_homecrane;
     SCR_XY_f field_10_pos;
     u16 field_18_home_rotation;
@@ -285,7 +349,7 @@ struct SCR_CRANE_TARGET_DEC : SCR_CMD_HEADER
 
 struct SCR_CRANE_BASIC_DEC : SCR_CMD_HEADER
 {
-    Crane* field_8_crane;
+    SCR_PTR(Crane) field_8_crane;
     u32 field_C_homecrane;
     SCR_XY_f field_10_pos;
     u16 field_18_home_rotation;
@@ -449,7 +513,7 @@ struct SCR_IF_JUMP : SCR_CMD_HEADER
 
 struct SCR_DOOR_DATA_DEC : SCR_CMD_HEADER
 {
-    Door* field_8_door;
+    SCR_PTR(Door) field_8_door;
     SCR_XYZ_uc field_C_block;
     u8 field_F_face;
     u8 field_10_gr_id;
@@ -822,9 +886,9 @@ struct SCR_ARROW_ENTITY : SCR_CMD_HEADER
 {
     union
     {
-        Car* field_8_car;
-        Ped* field_8_char;
-        Object* field_8_obj;
+        SCR_PTR(Car) field_8_car;
+        SCR_PTR(Ped) field_8_char;
+        SCR_PTR(Object) field_8_obj;
     };
 };
 

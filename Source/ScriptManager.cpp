@@ -255,7 +255,11 @@ char_type ScriptManager::AddCranePowerupTrigger_511B10(s16 idx)
     SCR_POINTER* pGenerator = static_cast<SCR_POINTER*>(GetBasePointer_512770(pCmd->field_A_generator));
     return gCarThreadTriggers_214_705F20->AddThreadTrigger_5C86C0(car_thread_trigger_type::any_car_1,
                                        car_thread_trigger_action::set_generator_car_type_3,
+#ifdef GTA2_PORT_64BIT
+                                       reinterpret_cast<SCR_THREAD*>(static_cast<Generator*>(pGenerator->field_8_generator)),
+#else
                                        reinterpret_cast<SCR_THREAD*>(pGenerator->field_8_generator),
+#endif
                                        Fix16(pCmd->field_C_pos.field_0_x) + kFpHalf_6F75F0,
                                        Fix16(pCmd->field_C_pos.field_1_y) + kFpHalf_6F75F0,
                                        Fix16(pCmd->field_C_pos.field_2_z),
