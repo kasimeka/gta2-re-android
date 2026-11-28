@@ -142,9 +142,12 @@ class MainActivity : AppCompatActivity() {
             onModernStick = { dx, dy, active -> NativeEngine.nativeSetModernStick(dx, dy, active) },
             onOpenSettings = {
                 NativeEngine.nativeSetPaused(true)
-                SettingsDialog.show(this, settings) {
+                SettingsDialog.show(
+                    this,
+                    settings,
+                    onDismiss = { glView?.queueEvent { NativeEngine.nativeSetPaused(false) } }
+                ) {
                     applySettings()
-                    NativeEngine.nativeSetPaused(false)
                 }
             }
         )
@@ -169,24 +172,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun applySettings() {
-        NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
-        NativeEngine.nativeSetInterpolation(settings.interpolation)
-        NativeEngine.nativeSetHudEdges(settings.hudEdges)
-        NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
-        NativeEngine.nativeSetMasterVolume(settings.masterVolume)
-        NativeEngine.nativeApplyManagerSettings(
-            lighting = if (settings.duskLighting) 1 else 0,
-            explodingScores = if (settings.explodingScores) 1 else 0,
-            maxFrameRate = if (settings.maxFrameRate) 1 else 0,
-            showPlayerNames = if (settings.showPlayerNames) 1 else 0,
-            textSpeed = settings.textSpeed,
-            gamma = settings.gamma,
-            sfxVol = settings.sfxVolume,
-            cdVol = settings.musicVolume,
-            do3dSound = if (settings.do3dSound) 1 else 0,
-            playMovie = if (settings.playIntroMovie) 1 else 0
-        )
-        glView?.let { updateViewWidth(it.width, it.height) }
+        val viewW = glView?.width ?: 0
+        val viewH = glView?.height ?: 0
+        glView?.queueEvent {
+            NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
+            NativeEngine.nativeSetInterpolation(settings.interpolation)
+            NativeEngine.nativeSetHudEdges(settings.hudEdges)
+            NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
+            NativeEngine.nativeSetMasterVolume(settings.masterVolume)
+            NativeEngine.nativeApplyManagerSettings(
+                lighting = if (settings.duskLighting) 1 else 0,
+                explodingScores = if (settings.explodingScores) 1 else 0,
+                maxFrameRate = if (settings.maxFrameRate) 1 else 0,
+                showPlayerNames = if (settings.showPlayerNames) 1 else 0,
+                textSpeed = settings.textSpeed,
+                gamma = settings.gamma,
+                sfxVol = settings.sfxVolume,
+                cdVol = settings.musicVolume,
+                do3dSound = if (settings.do3dSound) 1 else 0,
+                playMovie = if (settings.playIntroMovie) 1 else 0
+            )
+            if (viewW > 0 && viewH > 0) {
+                updateViewWidth(viewW, viewH)
+            }
+        }
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
             overlayAlpha = settings.touchOpacity / 100f

@@ -20,6 +20,7 @@
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
 
 int __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd);
+void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
 extern "C" int Gta2Port_RunLoopSlice();
 extern "C" void Gta2Port_StaticInit();
 

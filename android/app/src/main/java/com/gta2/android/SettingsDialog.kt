@@ -36,7 +36,12 @@ data class GameSettings(
 )
 
 object SettingsDialog {
-    fun show(context: Context, settings: GameSettings, onApply: (GameSettings) -> Unit) {
+    fun show(
+        context: Context,
+        settings: GameSettings,
+        onDismiss: () -> Unit = {},
+        onApply: (GameSettings) -> Unit
+    ) {
         val pad = (16 * context.resources.displayMetrics.density).toInt()
         val root = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -136,6 +141,7 @@ object SettingsDialog {
             .setView(root)
             .setPositiveButton("Apply") { _, _ -> onApply(settings) }
             .setNegativeButton("Close", null)
+            .setOnDismissListener { onDismiss() }
             .show()
     }
 }
