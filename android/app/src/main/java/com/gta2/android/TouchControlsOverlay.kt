@@ -30,6 +30,15 @@ class TouchControlsOverlay(
             invalidate()
         }
 
+    var controlsScale: Float = 0.72f
+        set(value) {
+            field = value.coerceIn(0.40f, 1.30f)
+            if (width > 0 && height > 0) {
+                layoutControls(width, height)
+            }
+            invalidate()
+        }
+
     var modern8WayWalk: Boolean = true
         set(value) {
             if (field != value) {
@@ -102,7 +111,11 @@ class TouchControlsOverlay(
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        val unit = min(w, h) / 10f
+        layoutControls(w, h)
+    }
+
+    private fun layoutControls(w: Int, h: Int) {
+        val unit = (min(w, h) / 10f) * controlsScale
 
         stickRadius = unit * 1.85f
         stickHalfW = unit * 2.15f

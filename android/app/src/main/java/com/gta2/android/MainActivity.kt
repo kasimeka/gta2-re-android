@@ -174,6 +174,7 @@ class MainActivity : AppCompatActivity() {
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
             overlayAlpha = settings.touchOpacity / 100f
+            controlsScale = settings.touchScale / 100f
             modern8WayWalk = settings.modern8WayWalk
         }
     }

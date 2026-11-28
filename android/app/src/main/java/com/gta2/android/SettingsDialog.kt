@@ -17,7 +17,8 @@ data class GameSettings(
     var modern8WayWalk: Boolean = true,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
-    var touchOpacity: Int = 65
+    var touchOpacity: Int = 65,
+    var touchScale: Int = 72
 )
 
 object SettingsDialog {
@@ -67,6 +68,7 @@ object SettingsDialog {
         addSwitch("Modern 8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider("Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider("Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
+        addSlider("Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
 
         val scroll = ScrollView(context).apply { addView(container) }
         AlertDialog.Builder(context)
