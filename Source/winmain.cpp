@@ -1938,6 +1938,11 @@ EXPORT void __stdcall ParseCommandLine_4DA320(char_type* pCommandLine)
 MATCH_FUNC(0x5E4DE0)
 EXPORT void Start_GTA2Manager_5E4DE0()
 {
+#ifdef GTA2_PORT_ANDROID
+    extern "C" void gta2_port_open_manager_ui();
+    gta2_port_open_manager_ui();
+    return;
+#endif
     ShowWindow(gHwnd_707F04, SW_SHOWMINNOACTIVE);
     HANDLE hMutex = OpenMutexA(MUTEX_ALL_ACCESS, FALSE, "GBH_BOB_MUTEX");
     if (hMutex)
