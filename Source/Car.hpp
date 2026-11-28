@@ -84,7 +84,11 @@ struct car_rng_list
 class CarThreadTrigger
 {
   public:
+#ifdef GTA2_PORT_64BIT
+    intptr_t field_0_pScriptCmd;
+#else
     s32 field_0_pScriptCmd;
+#endif
     Object* field_4_O2C;
     s32 field_8_type;
     s32 field_C_action;

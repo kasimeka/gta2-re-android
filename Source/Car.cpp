@@ -261,7 +261,11 @@ char_type CarThreadTriggers::AddThreadTrigger_5C86C0(const s32& type, const s32&
         {
             pIter->field_8_type = type;
             pIter->field_C_action = param;
+#ifdef GTA2_PORT_64BIT
+            pIter->field_0_pScriptCmd = reinterpret_cast<intptr_t>(pScriptThread);
+#else
             pIter->field_0_pScriptCmd = reinterpret_cast<s32>(pScriptThread);
+#endif
             pIter->field_14_enable_state = car_thread_trigger_state::armed_1;
             pIter->field_4_O2C = gObject_5C_6F8F84->NewTouchPoint_529950(objects::savepoint_161,
                                                                          xpos,
