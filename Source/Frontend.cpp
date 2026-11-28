@@ -2474,6 +2474,12 @@ PlySlot* Frontend::GetCurrPlayerStats_4B43E0()
 MATCH_FUNC(0x4B42E0)
 void Frontend::UpdateMenuForCurrPlayer_4B42E0()
 {
+#ifdef GTA2_PORT_ANDROID
+    if (!gPlyDat_6FEAC0)
+    {
+        return;
+    }
+#endif
     PlySlot* pPlayerStats = Frontend::GetCurrPlayerStats_4B43E0();
     u8 PlySlotIdx_4C59B0 = gGameSession_67E8E0.GetPlySlotIdx_4C59B0();
     MenuPage* pMenuPage = &field_136_menu_pages_array[field_132_current_page_idx];
