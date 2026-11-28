@@ -7,7 +7,8 @@
 
     <application
         android:allowBackup="true"
-        android:label="GTA2 Native"
+        android:icon="@mipmap/ic_launcher"
+        android:label="GTA2"
         android:theme="@style/Theme.Material3.Dark.NoActionBar"
         android:hardwareAccelerated="true">
 
