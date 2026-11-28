@@ -27,5 +27,17 @@ object NativeEngine {
     external fun nativeSetHudEdges(on: Boolean)
     external fun nativeSetHudScale(scale: Float)
     external fun nativeSetMasterVolume(volume: Int)
+    external fun nativeApplyManagerSettings(
+        lighting: Int,
+        explodingScores: Int,
+        maxFrameRate: Int,
+        showPlayerNames: Int,
+        textSpeed: Int,
+        gamma: Int,
+        sfxVol: Int,
+        cdVol: Int,
+        do3dSound: Int,
+        playMovie: Int
+    )
     external fun nativeShutdown()
 }

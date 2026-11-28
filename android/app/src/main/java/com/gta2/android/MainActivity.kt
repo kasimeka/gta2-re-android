@@ -174,6 +174,18 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.nativeSetHudEdges(settings.hudEdges)
         NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
         NativeEngine.nativeSetMasterVolume(settings.masterVolume)
+        NativeEngine.nativeApplyManagerSettings(
+            lighting = if (settings.duskLighting) 1 else 0,
+            explodingScores = if (settings.explodingScores) 1 else 0,
+            maxFrameRate = if (settings.maxFrameRate) 1 else 0,
+            showPlayerNames = if (settings.showPlayerNames) 1 else 0,
+            textSpeed = settings.textSpeed,
+            gamma = settings.gamma,
+            sfxVol = settings.sfxVolume,
+            cdVol = settings.musicVolume,
+            do3dSound = if (settings.do3dSound) 1 else 0,
+            playMovie = if (settings.playIntroMovie) 1 else 0
+        )
         glView?.let { updateViewWidth(it.width, it.height) }
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE

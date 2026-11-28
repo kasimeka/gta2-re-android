@@ -341,6 +341,32 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetMasterVolume(
     gta2_audio_set_master_volume(vol);
 }
 
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeApplyManagerSettings(
+    JNIEnv*, jclass,
+    jint lighting, jint explodingScores, jint maxFrameRate,
+    jint showPlayerNames, jint textSpeed, jint gamma,
+    jint sfxVol, jint cdVol, jint do3dSound, jint playMovie)
+{
+    const char* screen = "hkcu\\software\\dma design ltd\\gta2\\screen";
+    const char* sound = "hkcu\\software\\dma design ltd\\gta2\\sound";
+    gta2_port_reg_set_dword(screen, "lighting", static_cast<DWORD>(lighting));
+    gta2_port_reg_set_dword(screen, "exploding_on", static_cast<DWORD>(explodingScores));
+    gta2_port_reg_set_dword(screen, "max_frame_rate", static_cast<DWORD>(maxFrameRate));
+    gta2_port_reg_set_dword(screen, "show_player_names", static_cast<DWORD>(showPlayerNames));
+    gta2_port_reg_set_dword(screen, "text_speed", static_cast<DWORD>(textSpeed));
+    gta2_port_reg_set_dword(screen, "gamma", static_cast<DWORD>(gamma));
+    gta2_port_reg_set_dword(screen, "do_play_movie", static_cast<DWORD>(playMovie));
+
+    gta2_port_reg_set_dword(sound, "SFXVol", static_cast<DWORD>(sfxVol));
+    gta2_port_reg_set_dword(sound, "CDVol", static_cast<DWORD>(cdVol));
+    gta2_port_reg_set_dword(sound, "do_3d_sound", static_cast<DWORD>(do3dSound));
+
+    if (gEngineStarted)
+    {
+        Init_FrameRateLightingAndExplodingScores_5D8EB0();
+    }
+}
+
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeShutdown(JNIEnv*, jclass)
 {
     gta2_audio_shutdown();
