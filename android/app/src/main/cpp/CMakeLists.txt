@@ -42,6 +42,9 @@ target_include_directories(gta2native PRIVATE
 
 target_compile_options(gta2native PRIVATE
     -std=gnu++17
+    -fsigned-char
+    -U_FORTIFY_SOURCE
+    -D_FORTIFY_SOURCE=0
     -fshort-wchar
     -mms-bitfields
     -fno-strict-return
