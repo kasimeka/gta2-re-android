@@ -141,7 +141,11 @@ struct gmp_compressed_map_32
     u32 field_0_base[256][256];
     s32 field_40000_column_words;
     s32 field_40004_num_blocks;
+#ifdef GTA2_PORT_64BIT
+    u32* field_40008_pColumn;
+#else
     u16** field_40008_pColumn;
+#endif
     gmp_block_info* field_4000C_block;
 
     gmp_block_info* get_block(u32 block)
