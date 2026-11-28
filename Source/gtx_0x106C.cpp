@@ -428,7 +428,11 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
         for (u32 i = 0; i < pSrc->field_2_delta_count; i++)
         {
             pDst->field_4_deltas[i].field_4_len = pSrc->field_4_delta[i];
+#ifdef GTA2_PORT_64BIT
+            pDst->field_4_deltas[i].field_0_offset = total;
+#else
             pDst->field_4_deltas[i].field_0_pData = reinterpret_cast<delta_store_entry*>(total);
+#endif
             total += pDst->field_4_deltas[i].field_4_len;
         }
 
@@ -443,6 +447,9 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
 MATCH_FUNC(0x5AABF0)
 void gtx_0x106C::SetDeltaDataPtrs_5AABF0()
 {
+#ifdef GTA2_PORT_64BIT
+    return;
+#endif
     s32 size;
     delta_entry* pEntry = static_cast<delta_entry*>(field_50_delta_buffer);
 
@@ -1132,7 +1139,11 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
     // Inline asm in the original (lodsw, rep movsb). Each entry is a u16 offset from the end
     // of the previous run, a u8 length and that many bytes.
 #ifdef GTA2_PORT_ANDROID
+#ifdef GTA2_PORT_64BIT
+    const u8* src = reinterpret_cast<const u8*>(gGtx_0x106C_703DD4->field_48_delta_store) + field_0_offset;
+#else
     const u8* src = reinterpret_cast<const u8*>(field_0_pData);
+#endif
     const u8* end = src + field_4_len;
     u8* dst = pArray;
     while (src < end)
@@ -1179,7 +1190,11 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
     // Inline asm in the original (lodsw / loop)
     // Each entry: u16 offset, u8 len, then len bytes written backwards from the end of the row
 #ifdef GTA2_PORT_ANDROID
+#ifdef GTA2_PORT_64BIT
+    const u8* src = reinterpret_cast<const u8*>(gGtx_0x106C_703DD4->field_48_delta_store) + field_0_offset;
+#else
     const u8* src = reinterpret_cast<const u8*>(field_0_pData);
+#endif
     const u8* end = src + field_4_len;
     u8* dst = pArray + width - 1;
     while (src < end)

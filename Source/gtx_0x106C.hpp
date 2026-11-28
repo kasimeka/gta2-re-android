@@ -168,7 +168,11 @@ struct sprite_delta
     EXPORT void Delta_5ABA00(u8* pArray);
     EXPORT void Delta_5ABA40(u8* pArray, u32 width);
 
+#ifdef GTA2_PORT_64BIT
+    u32 field_0_offset;
+#else
     delta_store_entry* field_0_pData;
+#endif
     u16 field_4_len;
     u16 field_6_pad;
 };
