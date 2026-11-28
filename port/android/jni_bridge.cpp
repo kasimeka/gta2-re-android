@@ -192,11 +192,13 @@ void SeedDefaultRegistry()
 
 extern "C" {
 
-JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* env, jclass cls, jstring jGameDir)
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* env, jobject thiz, jstring jGameDir)
 {
     if (!gEngineClass)
     {
-        gEngineClass = static_cast<jclass>(env->NewGlobalRef(cls));
+        jclass localCls = env->GetObjectClass(thiz);
+        gEngineClass = static_cast<jclass>(env->NewGlobalRef(localCls));
+        env->DeleteLocalRef(localCls);
         gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
     }
     if (gEngineStarted) return 0;
