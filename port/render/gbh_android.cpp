@@ -267,6 +267,10 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
             v[i].diff = LitColour(v[i + 4], static_cast<u8>(baseColour), v[i].diff);
         }
     }
+    if (!tex->field_1C_ptr && tex->field_14_original_pixel_data_ptr)
+    {
+        UploadPaletted(tex);
+    }
     const u32 blend = (flags & kAdditive) ? kBlendAdditive : (flags & kAlphaBlend) ? kBlendAlpha : kBlendOpaque;
     const u32 texId = static_cast<u32>(reinterpret_cast<intptr_t>(tex->field_1C_ptr));
     static const int kFan[2][3] = {{0, 1, 2}, {0, 2, 3}};
@@ -490,7 +494,8 @@ STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, c
         t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].loaded);
         t->field_18_pPaltData = gPalettes[palId].data565;
     }
-    UploadPaletted(t);
+    // Lazy GPU upload on first Draw() so loading 30,000+ style remap textures
+    // does not stall or exhaust GLES texture memory on Android.
     return t;
 }
 void CC gbh_AssignPalette(STexture* t, s32 palId)
@@ -503,7 +508,7 @@ void CC gbh_AssignPalette(STexture* t, s32 palId)
     t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].loaded);
     if (!(t->field_13_flags & 1))
     {
-        UploadPaletted(t);
+        t->field_1C_ptr = nullptr;
     }
 }
 STexture* CC gbh_LockTexture(STexture* t)
