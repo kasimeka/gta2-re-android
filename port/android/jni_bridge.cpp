@@ -47,6 +47,7 @@ std::string gGameDir;
 float gModernStickX = 0.0f;
 float gModernStickY = 0.0f;
 bool gModernStickActive = false;
+bool gRevHeld = false;
 bool gSynthLeft = false;
 bool gSynthRight = false;
 bool gSynthUp = false;
@@ -132,7 +133,7 @@ void UpdateModernStick()
         constexpr int kTurnDeadzone = 40; // ~10 degrees
         const bool turnLeft = diff > kTurnDeadzone;
         const bool turnRight = diff < -kTurnDeadzone;
-        const bool walkFwd = (diff > -360 && diff < 360);
+        const bool walkFwd = !gRevHeld && (diff > -360 && diff < 360);
         SetSynthDirs(turnLeft, turnRight, walkFwd);
     }
     else
@@ -275,12 +276,17 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetKey(JNIEnv*, jclass, jint scancode, jint vk, jboolean down, jint ch)
 {
+    if (scancode == 0xD0)
+    {
+        gRevHeld = (down != 0);
+    }
     gta2_port_key(scancode, vk, down ? 1 : 0, ch);
 }
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeReleaseAllKeys(JNIEnv*, jclass)
 {
     gModernStickActive = false;
+    gRevHeld = false;
     gSynthLeft = gSynthRight = gSynthUp = false;
     gta2_port_release_all_keys();
 }
