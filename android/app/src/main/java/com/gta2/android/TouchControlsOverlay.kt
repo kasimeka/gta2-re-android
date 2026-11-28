@@ -200,10 +200,10 @@ class TouchControlsOverlay(
         setGameBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
         setGameBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
         setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
-        // Place ESC and OPT side-by-side at top-center, clear of corner HUDs
-        val topY = unit * 0.85f
-        setGameBtn("esc", w * 0.5f - unit * 0.8f, topY, rSmall * 0.88f)
-        setGameBtn("cfg", w * 0.5f + unit * 0.8f, topY, rSmall * 0.88f)
+        // Place ESC and OPT side-by-side at bottom-center, clear of city names and corner HUDs
+        val bottomY = h - unit * 0.85f
+        setGameBtn("esc", w * 0.5f - unit * 0.8f, bottomY, rSmall * 0.88f)
+        setGameBtn("cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
 
         // Menu D-pad + OK/BACK
         val dCx = unit * 2.5f
@@ -215,7 +215,7 @@ class TouchControlsOverlay(
         setMenuBtn("m_right", dCx + dStep, dCy, rMed * 0.92f)
         setMenuBtn("m_ok", rx, by - unit * 0.4f, rBig)
         setMenuBtn("m_back", rx - unit * 2.1f, by + unit * 0.1f, rMed)
-        setMenuBtn("m_cfg", w * 0.5f + unit * 0.8f, topY, rSmall * 0.88f)
+        setMenuBtn("m_cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
 
         textPaint.textSize = unit * 0.40f
     }
