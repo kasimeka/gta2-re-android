@@ -90,8 +90,9 @@ void UpdateModernStick()
                    : nullptr;
     if (ped && ped->field_16C_car == nullptr && ped->field_168_game_object && ped->field_168_game_object->field_80_sprite_ptr)
     {
-        // Ang16: 0..1439, 0 = North (up), 360 = East (right), 720 = South (down), 1080 = West (left)
-        const float rad = atan2f(gModernStickX, -gModernStickY);
+        // Ang16: 0..1439, CCW: 0 = North (up), 360 = West (left), 720 = South (down), 1080 = East (right)
+        // FromPolar(-speed, angle) => vx = -speed*sin(angle), vy = -speed*cos(angle)
+        const float rad = atan2f(-gModernStickX, -gModernStickY);
         int target = static_cast<int>(roundf(rad * (720.0f / 3.14159265f))) % 1440;
         if (target < 0) target += 1440;
 
@@ -103,8 +104,8 @@ void UpdateModernStick()
         if (diff < -720) diff += 1440;
 
         constexpr int kTurnDeadzone = 40; // ~10 degrees
-        const bool turnRight = diff > kTurnDeadzone;
-        const bool turnLeft = diff < -kTurnDeadzone;
+        const bool turnLeft = diff > kTurnDeadzone;
+        const bool turnRight = diff < -kTurnDeadzone;
         const bool walkFwd = (diff > -360 && diff < 360);
         SetSynthDirs(turnLeft, turnRight, walkFwd);
     }
