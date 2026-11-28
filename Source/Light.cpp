@@ -77,7 +77,11 @@ Light* Light::RemoveFromGrid_4D6DC0()
 MATCH_FUNC(0x4D6E00)
 void __stdcall LightGrid::AllocGrid_4D6E00()
 {
+#ifdef GTA2_PORT_64BIT
+    gLightGrid_6F5400 = static_cast<Light**>(crt::malloc(4096u * sizeof(Light*)));
+#else
     gLightGrid_6F5400 = static_cast<Light**>(crt::malloc(0x4000u));
+#endif
     for (s32 i = 0; i < 4096; i++)
     {
         gLightGrid_6F5400[i] = NULL;
