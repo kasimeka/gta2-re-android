@@ -133,8 +133,8 @@ class TouchControlsOverlay(
     private fun activeButtons(): List<ActionButton> {
         if (controlMode == MODE_MENU) return menuButtons
         if (controlMode == MODE_ON_FOOT && modern8WayWalk) {
-            // In 8-way walk mode, left stick handles movement; hide GO/REV to keep screen clean
-            return gameButtons.filter { it.id != "go" && it.id != "rev" }
+            // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
+            return gameButtons.filter { it.id != "go" }
         }
         return gameButtons
     }
