@@ -474,6 +474,7 @@ extern "C" int _findnext(intptr_t handle, struct _finddata_t* data)
 
 extern "C" int _findclose(intptr_t handle)
 {
+    if (handle == -1 || handle == 0) return -1;
     delete reinterpret_cast<FindState*>(handle);
     return 0;
 }
