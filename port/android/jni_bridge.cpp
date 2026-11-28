@@ -54,8 +54,10 @@ bool gSynthRight = false;
 bool gSynthUp = false;
 
 // Push-based control mode callback (no Kotlin polling)
+JavaVM* gJvm = nullptr;
 jclass gEngineClass = nullptr;
 jmethodID gOnControlModeChanged = nullptr;
+jmethodID gOnOpenManager = nullptr;
 int gLastPushedControlMode = -1;
 
 void NotifyControlModeIfChanged(JNIEnv* env)
@@ -199,10 +201,12 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
 {
     if (!gEngineClass)
     {
+        env->GetJavaVM(&gJvm);
         jclass localCls = env->GetObjectClass(thiz);
         gEngineClass = static_cast<jclass>(env->NewGlobalRef(localCls));
         env->DeleteLocalRef(localCls);
         gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
+        gOnOpenManager = env->GetStaticMethodID(gEngineClass, "onOpenManager", "()V");
     }
     if (gEngineStarted) return 0;
 
@@ -375,3 +379,16 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeShutdown(JNIEnv*
 }
 
 } // extern "C"
+
+extern "C" void gta2_port_open_manager_ui()
+{
+    if (!gJvm || !gEngineClass || !gOnOpenManager)
+    {
+        return;
+    }
+    JNIEnv* env = nullptr;
+    if (gJvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env)
+    {
+        env->CallStaticVoidMethod(gEngineClass, gOnOpenManager);
+    }
+}

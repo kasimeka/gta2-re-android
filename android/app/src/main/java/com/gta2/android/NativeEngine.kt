@@ -13,9 +13,17 @@ object NativeEngine {
     @Volatile
     var controlModeListener: ((Int) -> Unit)? = null
 
+    @Volatile
+    var openManagerListener: (() -> Unit)? = null
+
     @JvmStatic
     fun onControlModeChanged(mode: Int) {
         controlModeListener?.invoke(mode)
+    }
+
+    @JvmStatic
+    fun onOpenManager() {
+        openManagerListener?.invoke()
     }
 
     external fun nativeSetModernStick(dx: Float, dy: Float, active: Boolean)

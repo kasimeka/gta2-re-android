@@ -141,16 +141,7 @@ class MainActivity : AppCompatActivity() {
             context = this,
             onKey = { dik, vk, down, ch -> NativeEngine.nativeSetKey(dik, vk, down, ch) },
             onModernStick = { dx, dy, active -> NativeEngine.nativeSetModernStick(dx, dy, active) },
-            onOpenSettings = {
-                NativeEngine.nativeSetPaused(true)
-                SettingsDialog.show(
-                    this,
-                    settings,
-                    onDismiss = { glView?.queueEvent { NativeEngine.nativeSetPaused(false) } }
-                ) {
-                    applySettings()
-                }
-            }
+            onOpenSettings = { openSettingsDialog(openManagerTab = false) }
         )
 
         glView = surfaceView
@@ -158,8 +149,23 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.controlModeListener = { mode ->
             runOnUiThread { touchOverlay?.controlMode = mode }
         }
+        NativeEngine.openManagerListener = {
+            runOnUiThread { openSettingsDialog(openManagerTab = true) }
+        }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
+    }
+
+    private fun openSettingsDialog(openManagerTab: Boolean = false) {
+        glView?.queueEvent { NativeEngine.nativeSetPaused(true) }
+        SettingsDialog.show(
+            this,
+            settings,
+            openManagerTab = openManagerTab,
+            onDismiss = { glView?.queueEvent { NativeEngine.nativeSetPaused(false) } }
+        ) {
+            applySettings()
+        }
     }
 
     private fun updateViewWidth(surfaceW: Int, surfaceH: Int) {

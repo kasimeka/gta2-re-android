@@ -113,6 +113,7 @@ object SettingsDialog {
     fun show(
         context: Context,
         settings: GameSettings,
+        openManagerTab: Boolean = false,
         onDismiss: () -> Unit = {},
         onApply: (GameSettings) -> Unit
     ) {
@@ -133,10 +134,13 @@ object SettingsDialog {
         tabBar.addView(btnManager, lp)
         root.addView(tabBar)
 
-        val androidTab = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        val androidTab = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = if (openManagerTab) View.GONE else View.VISIBLE
+        }
         val managerTab = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
+            visibility = if (openManagerTab) View.VISIBLE else View.GONE
         }
 
         fun addSwitch(parent: LinearLayout, title: String, initial: Boolean, onChange: (Boolean) -> Unit) {
