@@ -11,9 +11,10 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /**
- * Multi-touch virtual gamepad overlay for GTA2:
- * - Left: responsive virtual thumbstick (drives Up/Down/Left/Right)
- * - Right: Fire, Enter/Car, Jump/Brake, Prev/Next Weapon, Horn, Pause/Menu
+ * Dreamcast-inspired multi-touch virtual gamepad overlay for GTA2:
+ * - Left: horizontal steering/turning stick (Left / Right only, no accidental forward/back)
+ * - Right: dedicated GO (Forward/Accelerate) and REV (Back/Brake) buttons plus
+ *   FIRE, JUMP/Handbrake, CAR (Enter/Exit & Confirm), HORN, W-/W+, ESC, and OPT.
  */
 class TouchControlsOverlay(
     context: Context,
@@ -34,6 +35,9 @@ class TouchControlsOverlay(
         val vk: Int,
         val ch: Int = 0,
         val isSettings: Boolean = false,
+        val tintR: Int = 20,
+        val tintG: Int = 20,
+        val tintB: Int = 28,
         var cx: Float = 0f,
         var cy: Float = 0f,
         var r: Float = 0f,
@@ -41,9 +45,12 @@ class TouchControlsOverlay(
     )
 
     private val buttons = listOf(
-        ActionButton("fire", "FIRE", InputMapper.DIK_LCONTROL, 0x11),
-        ActionButton("car", "CAR", InputMapper.DIK_RETURN, 0x0D, 13),
+        // Dreamcast-inspired primary right-hand buttons: dedicated Forward (A) & Reverse (Y)
+        ActionButton("go", "GO", InputMapper.DIK_UP, 0x26, tintR = 20, tintG = 90, tintB = 40),
+        ActionButton("rev", "REV", InputMapper.DIK_DOWN, 0x28, tintR = 110, tintG = 28, tintB = 28),
+        ActionButton("fire", "FIRE", InputMapper.DIK_LCONTROL, 0x11, tintR = 130, tintG = 65, tintB = 18),
         ActionButton("jump", "JUMP", InputMapper.DIK_SPACE, 0x20, 32),
+        ActionButton("car", "CAR", InputMapper.DIK_RETURN, 0x0D, 13, tintR = 25, tintG = 65, tintB = 115),
         ActionButton("horn", "HORN", InputMapper.DIK_TAB, 0x09, 9),
         ActionButton("wprev", "W-", InputMapper.DIK_Z, 0x5A, 'z'.code),
         ActionButton("wnext", "W+", InputMapper.DIK_X, 0x58, 'x'.code),
@@ -51,15 +58,15 @@ class TouchControlsOverlay(
         ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
     )
 
+    // Left horizontal steering track (Left/Right only)
     private var stickCx = 0f
     private var stickCy = 0f
-    private var stickRadius = 0f
+    private var stickHalfW = 0f
+    private var stickHalfH = 0f
     private var knobX = 0f
-    private var knobY = 0f
     private var stickPointerId = -1
+    private val trackRect = RectF()
 
-    private var dirUp = false
-    private var dirDown = false
     private var dirLeft = false
     private var dirRight = false
 
@@ -79,16 +86,25 @@ class TouchControlsOverlay(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         val unit = min(w, h) / 10f
-        stickRadius = unit * 1.85f
-        stickCx = unit * 2.4f
-        stickCy = h - unit * 2.5f
-        knobX = stickCx
-        knobY = stickCy
 
-        val rBig = unit * 0.92f
-        val rSmall = unit * 0.68f
-        val rx = w - unit * 1.7f
-        val by = h - unit * 1.6f
+        // Left horizontal steering slider
+        stickHalfW = unit * 2.15f
+        stickHalfH = unit * 1.05f
+        stickCx = unit * 2.75f
+        stickCy = h - unit * 2.0f
+        knobX = stickCx
+        trackRect.set(
+            stickCx - stickHalfW,
+            stickCy - stickHalfH,
+            stickCx + stickHalfW,
+            stickCy + stickHalfH
+        )
+
+        val rBig = unit * 0.96f
+        val rMed = unit * 0.82f
+        val rSmall = unit * 0.64f
+        val rx = w - unit * 1.45f
+        val by = h - unit * 1.45f
 
         fun setBtn(id: String, cx: Float, cy: Float, r: Float) {
             buttons.first { it.id == id }.apply {
@@ -98,38 +114,47 @@ class TouchControlsOverlay(
             }
         }
 
-        setBtn("fire", rx, by - unit * 0.3f, rBig)
-        setBtn("jump", rx - unit * 2.1f, by + unit * 0.2f, rBig * 0.88f)
-        setBtn("car", rx - unit * 1.8f, by - unit * 1.9f, rBig * 0.88f)
-        setBtn("horn", rx + unit * 0.1f, by - unit * 2.5f, rSmall)
-        setBtn("wprev", rx - unit * 3.6f, by - unit * 0.5f, rSmall)
-        setBtn("wnext", rx - unit * 3.6f, by - unit * 2.1f, rSmall)
-        setBtn("esc", unit * 1.2f, unit * 0.95f, rSmall * 0.9f)
-        setBtn("cfg", w - unit * 1.2f, unit * 0.95f, rSmall * 0.9f)
+        // Primary Dreamcast-style right cluster: GO (Gas/Walk) + REV (Brake/Back)
+        setBtn("go", rx, by, rBig)
+        setBtn("rev", rx - unit * 2.15f, by + unit * 0.2f, rMed)
+        setBtn("fire", rx - unit * 1.55f, by - unit * 1.75f, rMed)
+        setBtn("jump", rx + unit * 0.15f, by - unit * 2.15f, rMed * 0.92f)
+        setBtn("car", rx - unit * 3.45f, by - unit * 1.35f, rMed * 0.92f)
+        setBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
+        setBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
+        setBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
+        setBtn("esc", unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
+        setBtn("cfg", w - unit * 1.15f, unit * 0.9f, rSmall * 0.9f)
 
-        textPaint.textSize = unit * 0.42f
+        textPaint.textSize = unit * 0.40f
     }
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         val a = (overlayAlpha * 255).toInt()
 
-        // Stick base
+        // Horizontal steer track
         fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
         strokePaint.color = Color.argb(a, 220, 220, 240)
-        canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
-        canvas.drawCircle(stickCx, stickCy, stickRadius, strokePaint)
+        canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
+        canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
 
-        // Stick knob
+        // Left / Right arrows on track
+        textPaint.alpha = (a * 0.75f).toInt()
+        val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
+        canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
+        canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
+
+        // Steer knob
         fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        canvas.drawCircle(knobX, knobY, stickRadius * 0.42f, fillPaint)
+        canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
 
         // Action buttons
         for (b in buttons) {
             fillPaint.color = if (b.pressed) {
                 Color.argb(a, 255, 180, 30)
             } else {
-                Color.argb((a * 0.45f).toInt(), 20, 20, 28)
+                Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
             }
             strokePaint.color = Color.argb(a, 235, 235, 245)
             canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
@@ -164,7 +189,7 @@ class TouchControlsOverlay(
                 }
                 if (stickPointerId == -1 && x < width * 0.45f && y > height * 0.25f) {
                     stickPointerId = pid
-                    updateStick(x, y)
+                    updateStick(x)
                     invalidate()
                     return true
                 }
@@ -174,7 +199,7 @@ class TouchControlsOverlay(
                 if (stickPointerId != -1) {
                     val pIdx = event.findPointerIndex(stickPointerId)
                     if (pIdx >= 0) {
-                        updateStick(event.getX(pIdx), event.getY(pIdx))
+                        updateStick(event.getX(pIdx))
                         invalidate()
                     }
                 }
@@ -184,8 +209,7 @@ class TouchControlsOverlay(
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
                     stickPointerId = -1
                     knobX = stickCx
-                    knobY = stickCy
-                    setDirections(false, false, false, false)
+                    setSteer(false, false)
                     invalidate()
                 }
                 val btn = buttonPointers.remove(pid)
@@ -207,32 +231,23 @@ class TouchControlsOverlay(
         return true
     }
 
-    private fun updateStick(x: Float, y: Float) {
-        val dx = x - stickCx
-        val dy = y - stickCy
-        val dist = hypot(dx, dy)
-        val clamped = min(dist, stickRadius)
-        if (dist > 1e-3f) {
-            knobX = stickCx + dx / dist * clamped
-            knobY = stickCy + dy / dist * clamped
-        } else {
-            knobX = stickCx
-            knobY = stickCy
-        }
+    private fun updateStick(x: Float) {
+        val maxOffset = stickHalfW - stickHalfH * 0.72f
+        val dx = (x - stickCx).coerceIn(-maxOffset, maxOffset)
+        knobX = stickCx + dx
 
-        val dead = stickRadius * 0.24f
-        setDirections(
-            up = dy < -dead,
-            down = dy > dead,
-            left = dx < -dead,
-            right = dx > dead
-        )
+        val dead = maxOffset * 0.20f
+        setSteer(left = dx < -dead, right = dx > dead)
     }
 
-    private fun setDirections(up: Boolean, down: Boolean, left: Boolean, right: Boolean) {
-        if (up != dirUp) { dirUp = up; onKey(InputMapper.DIK_UP, 0x26, up, 0) }
-        if (down != dirDown) { dirDown = down; onKey(InputMapper.DIK_DOWN, 0x28, down, 0) }
-        if (left != dirLeft) { dirLeft = left; onKey(InputMapper.DIK_LEFT, 0x25, left, 0) }
-        if (right != dirRight) { dirRight = right; onKey(InputMapper.DIK_RIGHT, 0x27, right, 0) }
+    private fun setSteer(left: Boolean, right: Boolean) {
+        if (left != dirLeft) {
+            dirLeft = left
+            onKey(InputMapper.DIK_LEFT, 0x25, left, 0)
+        }
+        if (right != dirRight) {
+            dirRight = right
+            onKey(InputMapper.DIK_RIGHT, 0x27, right, 0)
+        }
     }
 }
