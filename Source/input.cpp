@@ -17,7 +17,9 @@ MATCH_FUNC(0x4986D0)
 void __stdcall Input::DirectInputCreate_4986D0(HINSTANCE hInstance)
 {
     #if defined(__clang__) || (_MSC_VER <= 1200)
+#ifndef GTA2_PORT_ANDROID
     #pragma comment(lib, "DInput.lib")
+#endif
     // VC6-compatible path
     if (DirectInputCreateA(hInstance, 0x0700, &gpDInput_67B804, NULL) < 0)
     {

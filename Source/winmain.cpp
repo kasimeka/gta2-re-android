@@ -2625,7 +2625,9 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
     return bRet;
 }
 
+#ifndef GTA2_PORT_ANDROID
 #pragma comment(lib, "Version.lib")
+#endif
 
 MATCH_FUNC(0x5E5D60)
 EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)

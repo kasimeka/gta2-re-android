@@ -8,6 +8,9 @@
 #include <stdio.h>
 #include <time.h>
 #include <windows.h>
+#ifdef GTA2_PORT_ANDROID
+#include <android/log.h>
+#endif
 
 DEFINE_GLOBAL(char_type, bDestroyed_6F5B70, 0x6F5B70);
 DEFINE_GLOBAL(HWND, gHwnd_707F04, 0x707F04);
@@ -2279,6 +2282,9 @@ EXPORT void FatalError_4A07C0(s32 code, const char_type* pFileName, s32 lineNo, 
 MATCH_FUNC(0x4A38C0)
 EXPORT void FatalError_4A38C0(s32 Code, const char_type* pSourceFile, s32 lineNo, ...)
 {
+#ifdef GTA2_PORT_ANDROID
+    __android_log_print(ANDROID_LOG_ERROR, "GTA2", "FatalError code=%d file=%s line=%d", Code, pSourceFile ? pSourceFile : "(null)", lineNo);
+#endif
     if (Code == Gta2Error::FreeloaderEpisodeUnknown)
     {
         const char_type destroyed = bDestroyed_6F5B70;

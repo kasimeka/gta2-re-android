@@ -34,7 +34,9 @@
 #include <stdio.h>
 #include <wchar.h>
 
+#ifndef GTA2_PORT_ANDROID
 #pragma comment(lib, "dxguid.lib")
+#endif
 
 void Start_GTA2Manager_5E4DE0();
 

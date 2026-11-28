@@ -249,7 +249,9 @@ bool InputDevices::game_pads_init_498BA0()
     if (gpDInput_67B804)
     {
 #if defined(__clang__) || (_MSC_VER <= 1200)
+#ifndef GTA2_PORT_ANDROID
     #pragma comment(lib, "DInput.lib")
+#endif
         // VC6-compatible path
         if (FAILED(DirectInputCreateA(gHInstance_708220, 0x700, &gpDInput_67B804, NULL)))
         {
