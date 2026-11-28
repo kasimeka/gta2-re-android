@@ -143,7 +143,6 @@ class TouchControlsOverlay(
         if (controlMode == MODE_IN_CAR) {
             return when (b.id) {
                 "go" -> "GAS"
-                "rev" -> "BRK"
                 "jump" -> "HBRK"
                 "car" -> "EXIT"
                 else -> b.label
