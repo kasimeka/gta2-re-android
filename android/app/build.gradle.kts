@@ -1,5 +1,12 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
+}
+
+val localProps = Properties().apply {
+    val f = rootProject.file("local.properties")
+    if (f.exists()) f.inputStream().use { load(it) }
 }
 
 android {
@@ -26,8 +33,21 @@ android {
         }
     }
 
+    signingConfigs {
+        val storePath = localProps.getProperty("release.storeFile")
+        if (!storePath.isNullOrBlank()) {
+            create("release") {
+                storeFile = file(storePath)
+                storePassword = localProps.getProperty("release.storePassword", "")
+                keyAlias = localProps.getProperty("release.keyAlias", "")
+                keyPassword = localProps.getProperty("release.keyPassword", "")
+            }
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
         }
