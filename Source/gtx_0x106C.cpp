@@ -487,7 +487,11 @@ void gtx_0x106C::build_delta_container_5AAC70()
         pIter = reinterpret_cast<sprite_deltas*>(reinterpret_cast<u8*>(pIter) + size);
     }
 
+#ifdef GTA2_PORT_64BIT
+    field_54_del = static_cast<delta_container*>(Memory::malloc_4FE4D0(sizeof(delta_container) + (maxSprite + 1) * sizeof(sprite_deltas*)));
+#else
     field_54_del = static_cast<delta_container*>(Memory::malloc_4FE4D0(4 * maxSprite + 8));
+#endif
     field_54_del->field_0_count = maxSprite + 1;
 
     for (u32 i = 0; i < field_54_del->field_0_count; i++)
