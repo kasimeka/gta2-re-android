@@ -29,12 +29,45 @@ EXTERN_GLOBAL(s32, window_height_706B50);
 DEFINE_GLOBAL(DWORD, gWindowRight_70675C, 0x70675C);
 DEFINE_GLOBAL(DWORD, gWindowBottom_70679C, 0x70679C);
 
+#ifdef GTA2_PORT_ANDROID
+static inline Fix16 AnchorHudX(Fix16 x)
+{
+    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
+    const Fix16 sw(static_cast<s32>(gViewCamera_676978->field_68_screen_px_width));
+    if (x > Fix16(420))
+    {
+        return sw - (Fix16(640) - x) * s;
+    }
+    if (x >= Fix16(220))
+    {
+        return (sw / 2) + (x - Fix16(320)) * s;
+    }
+    return x * s;
+}
+
+static inline Fix16 AnchorHudY(Fix16 y)
+{
+    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
+    const Fix16 sh(static_cast<s32>(gViewCamera_676978->field_6C_screen_px_height));
+    if (y > Fix16(320))
+    {
+        return sh - (Fix16(480) - y) * s;
+    }
+    return y * s;
+}
+#endif
+
 MATCH_FUNC(0x495470)
 void __stdcall DrawTextureScaled_495470(STexture* pTexture, Fix16 x_pos, Fix16 y_pos, u8 width, u8 height, Ang16 rotation, s32 alpha_value, u8 alpha_flag)
 {
     DrawTexture_5D8470(pTexture,
+#ifdef GTA2_PORT_ANDROID
+               AnchorHudX(x_pos),
+               AnchorHudY(y_pos),
+#else
                x_pos * gViewCamera_676978->field_A8_ui_scale,
                y_pos * gViewCamera_676978->field_A8_ui_scale,
+#endif
                width,
                height,
                rotation,
@@ -54,8 +87,13 @@ void __stdcall DrawFigureScaled_5D7670(s32 sprite_type, s16 sprite_idx, Fix16 x_
 {
     DrawFigure_5D7EC0(sprite_type,
                sprite_idx,
+#ifdef GTA2_PORT_ANDROID
+               AnchorHudX(x_pos),
+               AnchorHudY(y_pos),
+#else
                x_pos * gViewCamera_676978->field_A8_ui_scale,
                y_pos * gViewCamera_676978->field_A8_ui_scale,
+#endif
                rotation,
                gViewCamera_676978->field_A8_ui_scale,
                palette_type,
@@ -75,8 +113,13 @@ MATCH_FUNC(0x5D7720)
 void __stdcall DrawText_5D7720(const wchar_t* pStr, Fix16 xoff, Fix16 yoff, u16 fontType, const s32& palette_type, u16 palette, s32 alpha, u8 alpha_flag)
 {
     DrawText_5D8A10(pStr,
+#ifdef GTA2_PORT_ANDROID
+                    AnchorHudX(xoff),
+                    AnchorHudY(yoff),
+#else
                     xoff * gViewCamera_676978->field_A8_ui_scale,
                     yoff * gViewCamera_676978->field_A8_ui_scale,
+#endif
                     fontType,
                     gViewCamera_676978->field_A8_ui_scale,
                     palette_type,
@@ -89,8 +132,13 @@ MATCH_FUNC(0x5D77A0)
 void __stdcall DrawTextScaled_5D77A0(const wchar_t* pText, Fix16 xpos, Fix16 ypos, u16 font_type)
 {
     DrawText_5D8A10(pText,
+#ifdef GTA2_PORT_ANDROID
+                    AnchorHudX(xpos),
+                    AnchorHudY(ypos),
+#else
                     xpos * gViewCamera_676978->field_A8_ui_scale,
                     ypos * gViewCamera_676978->field_A8_ui_scale,
+#endif
                     font_type,
                     gViewCamera_676978->field_A8_ui_scale,
                     palette_types_enum::sprites_2,
