@@ -1,5 +1,9 @@
 // Touch and gamepad input: key events, the on-foot analog stick, and control-mode updates to Kotlin.
+#include <algorithm>
+#include <array>
 #include <cmath>
+#include <mutex>
+#include <utility>
 
 #include "Game.hpp"
 #include "Ped.hpp"
@@ -32,10 +36,42 @@ enum class ControlMode : int
 float gStickX = 0.0f;
 float gStickY = 0.0f;
 bool gStickActive = false;
-bool gReverseHeld = false;
-bool gSynthLeft = false;
-bool gSynthRight = false;
-bool gSynthUp = false;
+
+// A direction key has two sources: the on-foot stick's synthesized turns and steps, and the overlay's own presses
+// (car steering and throttle, REV). The game sees it held while either holds it, so one releasing never drops the
+// other's press, as when walking forward into a car hands the stick's forward over to the overlay's throttle.
+struct DirectionKey
+{
+    int dik;
+    int vk;
+    bool synth = false;
+    bool pressed = false;
+    bool sent = false;
+};
+std::array<DirectionKey, 4> gDirections = {{{kDikLeft, 0x25}, {kDikRight, 0x27}, {kDikUp, 0x26}, {kDikDown, 0x28}}};
+// Touches arrive on the UI thread, the stick is turned into keys on the GL thread.
+std::mutex gDirectionsMu;
+
+constexpr bool HeldBy(const DirectionKey& k)
+{
+    return k.synth || k.pressed;
+}
+
+DirectionKey* DirectionOf(int dik)
+{
+    const auto it = std::find_if(gDirections.begin(), gDirections.end(), [dik](const DirectionKey& k) { return k.dik == dik; });
+    return it == gDirections.end() ? nullptr : &*it;
+}
+
+// Sends the key's combined state to the game when it changed.
+void Sync(DirectionKey& k)
+{
+    if (HeldBy(k) != k.sent)
+    {
+        k.sent = HeldBy(k);
+        gta2_port_key(k.dik, k.vk, k.sent ? 1 : 0, 0);
+    }
+}
 
 jclass gControlsClass = nullptr;
 jmethodID gOnControlModeChanged = nullptr;
@@ -60,20 +96,22 @@ ControlMode CurrentControlMode()
     return (ped && ped->field_16C_car != nullptr) ? ControlMode::InCar : ControlMode::OnFoot;
 }
 
-void SetSynthKey(bool& held, bool want, int dik, int vk)
+void SetSynthDirs(bool left, bool right, bool up)
 {
-    if (held != want)
+    std::lock_guard<std::mutex> lk(gDirectionsMu);
+    const std::array<std::pair<int, bool>, 3> wanted = {{{kDikLeft, left}, {kDikRight, right}, {kDikUp, up}}};
+    for (const auto& [dik, held] : wanted)
     {
-        held = want;
-        gta2_port_key(dik, vk, want ? 1 : 0, 0);
+        DirectionKey& k = *DirectionOf(dik);
+        k.synth = held;
+        Sync(k);
     }
 }
 
-void SetSynthDirs(bool left, bool right, bool up)
+bool ReverseHeld()
 {
-    SetSynthKey(gSynthLeft, left, kDikLeft, 0x25);
-    SetSynthKey(gSynthRight, right, kDikRight, 0x27);
-    SetSynthKey(gSynthUp, up, kDikUp, 0x26);
+    std::lock_guard<std::mutex> lk(gDirectionsMu);
+    return DirectionOf(kDikDown)->pressed;
 }
 
 int WrapAngle(int angle)
@@ -111,7 +149,7 @@ void UpdateStick()
         }
 
         constexpr int kTurnDeadzone = 40; // ~10 degrees
-        SetSynthDirs(diff > kTurnDeadzone, diff < -kTurnDeadzone, !gReverseHeld && diff > -360 && diff < 360);
+        SetSynthDirs(diff > kTurnDeadzone, diff < -kTurnDeadzone, !ReverseHeld() && diff > -360 && diff < 360);
         return;
     }
     // In a car or a menu: horizontal steering only; GO and REV handle throttle.
@@ -120,9 +158,14 @@ void UpdateStick()
 
 void SetKey(JNIEnv*, jobject, jint scancode, jint vk, jboolean down, jint ch)
 {
-    if (scancode == kDikDown)
     {
-        gReverseHeld = (down != 0);
+        std::lock_guard<std::mutex> lk(gDirectionsMu);
+        if (DirectionKey* k = DirectionOf(scancode))
+        {
+            k->pressed = down != 0;
+            Sync(*k);
+            return;
+        }
     }
     gta2_port_key(scancode, vk, down ? 1 : 0, ch);
 }
@@ -130,8 +173,13 @@ void SetKey(JNIEnv*, jobject, jint scancode, jint vk, jboolean down, jint ch)
 void ReleaseAllKeys(JNIEnv*, jobject)
 {
     gStickActive = false;
-    gReverseHeld = false;
-    gSynthLeft = gSynthRight = gSynthUp = false;
+    {
+        std::lock_guard<std::mutex> lk(gDirectionsMu);
+        for (DirectionKey& k : gDirections)
+        {
+            k = {k.dik, k.vk};
+        }
+    }
     gta2_port_release_all_keys();
 }
 

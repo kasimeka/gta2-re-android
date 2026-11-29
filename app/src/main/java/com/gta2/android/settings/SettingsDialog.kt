@@ -3,6 +3,7 @@ package com.gta2.android.settings
 import android.app.AlertDialog
 import android.content.Context
 import android.text.SpannableStringBuilder
+import android.util.TypedValue
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.view.View
@@ -14,6 +15,7 @@ import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 import com.gta2.android.BuildConfig
 import com.gta2.android.R
 import com.gta2.android.controls.ControlScheme
@@ -67,6 +69,16 @@ object SettingsDialog {
             visibility = if (openManagerTab) View.VISIBLE else View.GONE
         }
 
+        // A setting's title, in the theme's primary text colour (plain TextViews default to a dimmer one).
+        val primaryText = TypedValue().let { value ->
+            context.theme.resolveAttribute(android.R.attr.textColorPrimary, value, true)
+            ContextCompat.getColorStateList(context, value.resourceId)
+        }
+        fun titleView(title: String) = TextView(context).apply {
+            text = title
+            primaryText?.let(::setTextColor)
+        }
+
         // A setting's description, in the secondary text style under its title.
         fun summaryView(summary: String) = TextView(context).apply {
             text = summary
@@ -82,7 +94,7 @@ object SettingsDialog {
             }
             val texts = LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
-                addView(TextView(context).apply { text = title })
+                addView(titleView(title))
                 addView(summaryView(summary))
             }
             val row = LinearLayout(context).apply {
@@ -98,10 +110,7 @@ object SettingsDialog {
 
         /** A title, then one radio button per choice, each with its own description under its label. */
         fun <T> addChoice(parent: LinearLayout, title: String, choices: List<Triple<T, String, String>>, initial: T, onChange: (T) -> Unit) {
-            parent.addView(TextView(context).apply {
-                text = title
-                setPadding(0, pad / 2, 0, 0)
-            })
+            parent.addView(titleView(title).apply { setPadding(0, pad / 2, 0, 0) })
             val group = RadioGroup(context)
             choices.forEach { (value, label, summary) ->
                 val button = RadioButton(context).apply {
@@ -132,8 +141,7 @@ object SettingsDialog {
             initial: Int,
             onChange: (Int) -> Unit
         ) {
-            val label = TextView(context).apply {
-                text = context.getString(R.string.slider_value, title, initial, unit)
+            val label = titleView(context.getString(R.string.slider_value, title, initial, unit)).apply {
                 setPadding(0, pad / 2, 0, 0)
             }
             val bar = SeekBar(context).apply {
