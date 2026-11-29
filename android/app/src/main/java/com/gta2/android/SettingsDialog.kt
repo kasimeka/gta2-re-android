@@ -181,7 +181,6 @@ object SettingsDialog {
         addSwitch(androidTab, "Widescreen Fill", settings.widescreen) { settings.widescreen = it }
         addSwitch(androidTab, "Modern Camera (Smooth Zoom)", settings.modernCamera) { settings.modernCamera = it }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
-        addSwitch(androidTab, "Anchor HUD to Screen Edges", settings.hudEdges) { settings.hudEdges = it }
         addSwitch(androidTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
         addSwitch(androidTab, "Simplified Portrait Controls", settings.portraitCompactControls) { settings.portraitCompactControls = it }
         addSwitch(androidTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }

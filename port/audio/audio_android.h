@@ -8,6 +8,7 @@ extern "C" {
 void gta2_audio_init();
 void gta2_audio_shutdown();
 void gta2_audio_reset();
+void gta2_audio_set_paused(int paused);
 void gta2_audio_set_master_volume(int volume);
 
 void gta2_audio_sample_start(int id, const void* data, int len, int rate, int format, int loops, int loopStart, int loopEnd,

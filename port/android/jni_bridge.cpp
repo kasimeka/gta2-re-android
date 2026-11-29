@@ -315,6 +315,10 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetPaused(JNIEnv
         ResetFrameTimer_4DA830();
     }
     gPaused = paused;
+    if (gEngineStarted)
+    {
+        gta2_audio_set_paused(paused ? 1 : 0);
+    }
 }
 
 JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeSetViewWidth(JNIEnv*, jclass, jint width)

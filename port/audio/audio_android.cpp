@@ -368,6 +368,41 @@ void gta2_audio_reset()
     gStreams.clear();
 }
 
+void gta2_audio_set_paused(int paused)
+{
+    if (paused)
+    {
+        if (gOutStream)
+        {
+            AAudioStream_requestPause(gOutStream);
+        }
+        return;
+    }
+    if (gOutStream)
+    {
+        aaudio_stream_state_t st = AAudioStream_getState(gOutStream);
+        if (st == AAUDIO_STREAM_STATE_DISCONNECTED ||
+            st == AAUDIO_STREAM_STATE_CLOSED ||
+            st == AAUDIO_STREAM_STATE_CLOSING ||
+            st == AAUDIO_STREAM_STATE_UNKNOWN)
+        {
+            AAudioStream_close(gOutStream);
+            gOutStream = nullptr;
+        }
+        else
+        {
+            aaudio_result_t r = AAudioStream_requestStart(gOutStream);
+            if (r == AAUDIO_OK)
+            {
+                return;
+            }
+            AAudioStream_close(gOutStream);
+            gOutStream = nullptr;
+        }
+    }
+    gta2_audio_init();
+}
+
 void gta2_audio_set_master_volume(int volume)
 {
     gMasterVol.store(std::clamp(volume, 0, 127) / 127.0f, std::memory_order_relaxed);

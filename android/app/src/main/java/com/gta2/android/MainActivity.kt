@@ -523,7 +523,7 @@ class MainActivity : AppCompatActivity() {
         glView?.queueEvent {
             NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
             NativeEngine.nativeSetInterpolation(settings.interpolation)
-            NativeEngine.nativeSetHudEdges(settings.hudEdges)
+            NativeEngine.nativeSetHudEdges(true)
             NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
             NativeEngine.nativeSetMasterVolume(settings.masterVolume)
             NativeEngine.nativeApplyManagerSettings(
