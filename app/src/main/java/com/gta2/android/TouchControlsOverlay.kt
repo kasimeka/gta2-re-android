@@ -350,15 +350,20 @@ class TouchControlsOverlay(
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
             val midY = h * 0.50f
             val stripTop = h * 0.67f
-            val stripBot = h * 0.77f
             val splitX = w * 0.42f
             // Top-left & top-right: solid backgrounds drawn in GL behind HUD; draw crisp 3D beveled borders here
             drawGta2Panel(canvas, 0f, midY, splitX, stripTop, Color.TRANSPARENT, Color.argb(255, 110, 150, 220), Color.argb(255, 12, 16, 30))
             drawGta2Panel(canvas, splitX, midY, w, stripTop, Color.TRANSPARENT, Color.argb(255, 210, 100, 95), Color.argb(255, 32, 8, 12))
-            // Middle utility strip: solid brighter industrial emerald panel
-            drawGta2Panel(canvas, 0f, stripTop, w, stripBot, Color.argb(255, 34, 78, 58), Color.argb(255, 110, 185, 145), Color.argb(255, 14, 34, 24))
-            // Bottom thumb controls: solid brighter brushed steel-slate panel
-            drawGta2Panel(canvas, 0f, stripBot, w, h, Color.argb(255, 46, 53, 69), Color.argb(255, 135, 148, 175), Color.argb(255, 18, 22, 30))
+            if (isPortraitCompact()) {
+                val stripBot = h * 0.77f
+                // Middle utility strip: solid brighter industrial emerald panel
+                drawGta2Panel(canvas, 0f, stripTop, w, stripBot, Color.argb(255, 34, 78, 58), Color.argb(255, 110, 185, 145), Color.argb(255, 14, 34, 24))
+                // Bottom thumb controls: solid brighter brushed steel-slate panel
+                drawGta2Panel(canvas, 0f, stripBot, w, h, Color.argb(255, 46, 53, 69), Color.argb(255, 135, 148, 175), Color.argb(255, 18, 22, 30))
+            } else {
+                // Classic portrait controls: single full bottom controls panel
+                drawGta2Panel(canvas, 0f, stripTop, w, h, Color.argb(255, 46, 53, 69), Color.argb(255, 135, 148, 175), Color.argb(255, 18, 22, 30))
+            }
         }
         val a = (overlayAlpha * 255).toInt()
 

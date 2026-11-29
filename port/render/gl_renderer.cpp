@@ -481,11 +481,13 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         }
         else if (dualActive && gHudCmdEndIdx > 0 && i == gHudCmdEndIdx)
         {
+            glEnable(GL_SCISSOR_TEST);
+            glScissor(vpX, vpY, vpW, vpH);
             glViewport(vpX, vpY, vpW, vpH);
             const float viewH = static_cast<float>(vpH) / portraitScale;
-            const float yOff = (viewH - kRefH) * 0.5f;
             const float s = gViewportHudScale;
-            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, (1.0f - 2.0f * yOff / viewH) * s);
+            const float yOff = (viewH - kRefH * s) * 0.5f;
+            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)
