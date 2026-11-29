@@ -35,7 +35,7 @@ import javax.microedition.khronos.opengles.GL10
 class MainActivity : AppCompatActivity() {
 
     companion object {
-        private const val DEFAULT_INSTALLER_URL = "https://gta.net.ua/files/iso/GTA2INSTALLER.ZIP"
+        private const val DEFAULT_INSTALLER_URL = "https://gtamp.com/GTA2/gta2-installer.exe"
     }
 
     private lateinit var rootLayout: FrameLayout
@@ -304,10 +304,18 @@ class MainActivity : AppCompatActivity() {
 
                 if (installerExeToUnpack != null) {
                     runOnUiThread { setupInfoText?.text = getString(R.string.setup_unpacking_installer) }
-                    val count = NativeEngine.nativeUnpackInstaller(
-                        installerExeToUnpack.absolutePath,
-                        targetGameDir.absolutePath
-                    )
+                    val count = if (NsisUnpacker.isNsisInstaller(installerExeToUnpack)) {
+                        NsisUnpacker.unpack(installerExeToUnpack, targetGameDir) { n ->
+                            runOnUiThread {
+                                setupInfoText?.text = resources.getQuantityString(R.plurals.setup_importing, n, n)
+                            }
+                        }
+                    } else {
+                        NativeEngine.nativeUnpackInstaller(
+                            installerExeToUnpack.absolutePath,
+                            targetGameDir.absolutePath
+                        )
+                    }
                     installerExeToUnpack.delete()
                     if (count <= 0) {
                         throw IllegalStateException("Unpack returned $count")
