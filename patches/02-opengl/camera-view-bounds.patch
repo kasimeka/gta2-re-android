@@ -1,0 +1,23 @@
+diff --git a/Source/Camera.cpp b/Source/Camera.cpp
+index 060711f..e016a01 100644
+--- a/Source/Camera.cpp
++++ b/Source/Camera.cpp
+@@ -1,6 +1,8 @@
+ #define FIX16_POINT_ZERO kZero_676818
+ #include "Camera.hpp"
+ extern "C" f32 gGta2PortCameraHeightBias;
++// Rows of the reference frame the renderer shows: 480 at 4:3, more in a tall portrait viewport.
++extern "C" f32 gGta2PortViewRows;
+ #include "Car.hpp"
+ #include "CarPhysics.hpp"
+ #include "Function.hpp"
+@@ -398,7 +400,8 @@ void Camera::UpdateBoundaries_435B90()
+         field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
+     }
+ 
+-    v *= kFpThreeQuarters_6768E0;
++    // The original assumes a 4:3 frame (3/4 of the width); use the rows actually on screen.
++    v *= Fix16(gGta2PortViewRows / 640.0f);
+ 
+     field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
+     if (field_78_view_bounds.field_8_top < kZero_676818)

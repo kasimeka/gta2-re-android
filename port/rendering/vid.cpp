@@ -27,8 +27,6 @@ constexpr s32 kModeId = 1;
 s32 gViewWidth = 640;
 } // namespace
 
-// Read by the game's camera (Camera.hpp): the activation margin (D07/D17).
-extern "C" s32 gGta2PortActivationMargin = 1;
 // Defined with the Modern camera (Source/port_modern_camera.cpp).
 extern "C" s32 gGta2PortCameraMode = 1;
 extern "C" f32 gGta2PortCameraHeightBias = 1.0f;
@@ -63,11 +61,6 @@ int gta2_port_set_view_width(int width)
 int gta2_port_get_view_width()
 {
     return gViewWidth;
-}
-
-void gta2_port_set_activation_margin(int on)
-{
-    gGta2PortActivationMargin = on ? 1 : 0;
 }
 
 // 0 = Classic (the original camera), 1 = Modern (D17). heightBias: blocks added to Modern's height.

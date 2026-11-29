@@ -8,6 +8,7 @@ plugins {
 fun feature(name: String) = (findProperty("gta2.$name") as String?)?.toBooleanStrict() ?: true
 val fancyLighting = feature("fancyLighting")
 val dualScreen = feature("dualScreen")
+val wideSpawn = feature("wideSpawn")
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
 val localProps = Properties().apply {
@@ -40,7 +41,8 @@ android {
                 arguments += listOf(
                     "-DANDROID_STL=c++_shared",
                     "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
-                    "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}"
+                    "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
+                    "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}"
                 )
             }
         }

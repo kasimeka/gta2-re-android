@@ -20,7 +20,7 @@ data class GameSettings(
     val portraitTouchScale: Int = 75,
     val landscapeTouchScale: Int = 75,
     val portraitHudScale: Int = 180,
-    val portraitViewportHudScale: Int = 90,
+    val portraitViewportHudScale: Int = 100,
     val landscapeHudScale: Int = 90,
     val portraitZoom: Int = 200,
     val landscapeZoom: Int = 100,

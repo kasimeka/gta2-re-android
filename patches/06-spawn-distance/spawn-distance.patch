@@ -1,0 +1,16 @@
+diff --git a/Source/Camera.cpp b/Source/Camera.cpp
+index e016a01..b5ba002 100644
+--- a/Source/Camera.cpp
++++ b/Source/Camera.cpp
+@@ -379,6 +379,11 @@ void Camera::UpdateBoundaries_435B90()
+     field_60_screen_scale.y = Fix16(640) * effectiveZoom;
+ 
+     Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
++#if GTA2_WIDE_SPAWN
++    // The view bounds also decide where cars and peds spawn and despawn (Car.cpp, Char_Pool.cpp, Game.cpp), just
++    // past their edges; grown by sqrt(2), twice the area, that happens well off screen.
++    v *= Fix16(1.41f);
++#endif
+ 
+     field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - v;
+     if (field_78_view_bounds.field_0_left < kZero_676818)

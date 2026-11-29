@@ -19,6 +19,9 @@
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GL", __VA_ARGS__)
 
+// Reference rows on screen: 480 for a 4:3 frame, more in a tall portrait viewport. Read by the game's camera.
+extern "C" float gGta2PortViewRows = 480.0f;
+
 namespace
 {
 constexpr float kRefH = 480.0f;
@@ -391,6 +394,8 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         vpX = dvp.x, vpY = dvp.y, vpW = dvp.w, vpH = dvp.h;
         PortDualScreen::MeasureHudContent(cmds, cmdCount, verts, {vpX, vpY, vpW, vpH}, refW, kRefH);
     }
+    // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
+    gGta2PortViewRows = dualActive ? PortDualScreen::WorldViewRows({vpX, vpY, vpW, vpH}, refW) : kRefH;
     glViewport(vpX, vpY, vpW, vpH);
     glUseProgram(gProgram);
     if (dualActive)

@@ -15,6 +15,11 @@ void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float leftR, float
 void gta2_gl_set_viewport_hud_scale(float scale);
 // Space below the centered viewport HUD in reference units; 0 outside portrait dual-screen.
 float gta2_gl_viewport_hud_bottom_gap();
+// Status bar and display cutout height at the top of the screen, in pixels.
+void gta2_gl_set_top_inset(float px);
+// How far to raise top-anchored viewport HUD (zone names) to sit just under the top inset, in HUD draw
+// units (divide by the UI scale before offsetting game coordinates); 0 outside portrait dual-screen.
+float gta2_gl_viewport_hud_top_lift();
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
 // Lowest HUD pixel left and right of the quadrant split from the last frame, view pixels; -1 = none.
 void gta2_gl_hud_content_bottoms(float* left, float* right);
@@ -40,6 +45,8 @@ struct Viewport
 bool Active(int cmdCount);
 // Top-half world viewport.
 Viewport WorldViewport();
+// Reference rows the top-half viewport shows when the frame fills its width (more than 480 when it is tall).
+float WorldViewRows(const Viewport& vp, float refW);
 // Writes the world view uniform (vec4 scale/offset) for the top-half viewport.
 void WorldViewUniform(int viewLoc, const Viewport& vp, float refW, float refH);
 // First HUD command: draws the solid panels and sets viewport/uniform for the lower HUD band.

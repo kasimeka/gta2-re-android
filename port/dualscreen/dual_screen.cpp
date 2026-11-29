@@ -35,7 +35,22 @@ int gSurfaceW = 1280;
 int gSurfaceH = 720;
 // Space below the centered viewport HUD, in reference units, from the last viewport-HUD pass.
 float gBottomGapRef = 0.0f;
+// Status bar and display cutout height at the top of the screen, in pixels (from the activity's insets).
+float gTopInsetPx = 0.0f;
+// How far to raise top-anchored viewport HUD so it sits just under that inset instead of where the
+// centred pass puts it, in HUD draw units; from the last viewport-HUD pass.
+float gTopLift = 0.0f;
 } // namespace
+
+extern "C" void gta2_gl_set_top_inset(float px)
+{
+    gTopInsetPx = px > 0.0f ? px : 0.0f;
+}
+
+extern "C" float gta2_gl_viewport_hud_top_lift()
+{
+    return gta2_gl_dual_screen_active() ? gTopLift : 0.0f;
+}
 
 extern "C" void gta2_gl_set_dual_screen(int on)
 {
@@ -115,10 +130,14 @@ Viewport WorldViewport()
     return {0, gSurfaceH - h, gSurfaceW, h};
 }
 
+float WorldViewRows(const Viewport& vp, float refW)
+{
+    return static_cast<float>(vp.h) * refW / static_cast<float>(gSurfaceW);
+}
+
 void WorldViewUniform(int viewLoc, const Viewport& vp, float refW, float refH)
 {
-    const float portraitScale = static_cast<float>(gSurfaceW) / refW;
-    const float viewH = static_cast<float>(vp.h) / portraitScale;
+    const float viewH = WorldViewRows(vp, refW);
     const float yOff = (viewH - refH) * 0.5f;
     glUniform4f(viewLoc, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
 }
@@ -224,6 +243,7 @@ void BeginViewportHudPass(int viewLoc, const Viewport& vp, float refW, float ref
     const float s = gViewportHudScale;
     const float yOff = (viewH - refH * s) * 0.5f;
     gBottomGapRef = yOff / s;
+    gTopLift = (yOff - gTopInsetPx / portraitScale) / s;
     glUniform4f(viewLoc, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
 }
 

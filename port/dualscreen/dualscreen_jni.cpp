@@ -28,6 +28,11 @@ void SetViewportHudScale(JNIEnv*, jobject, jfloat scale)
 {
     gta2_gl_set_viewport_hud_scale(scale);
 }
+
+void SetTopInset(JNIEnv*, jobject, jfloat px)
+{
+    gta2_gl_set_top_inset(px);
+}
 } // namespace
 
 namespace PortDualScreen
@@ -56,6 +61,7 @@ bool RegisterNatives(JNIEnv* env)
         {"setEnabled", "(Z)V", reinterpret_cast<void*>(SetEnabled)},
         {"setPanels", "(FFFFFFFF)V", reinterpret_cast<void*>(SetPanels)},
         {"setViewportHudScale", "(F)V", reinterpret_cast<void*>(SetViewportHudScale)},
+        {"setTopInset", "(F)V", reinterpret_cast<void*>(SetTopInset)},
     };
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {

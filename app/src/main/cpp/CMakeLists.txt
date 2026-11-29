@@ -43,6 +43,14 @@ else()
     list(APPEND PORT_SOURCES dualscreen/dual_screen_off.cpp)
 endif()
 
+# Patch-only feature (06-spawn-distance): no port sources, just the switch its #if reads.
+option(GTA2_ENABLE_WIDE_SPAWN "Cars and peds spawn and despawn well off screen" ON)
+if(GTA2_ENABLE_WIDE_SPAWN)
+    set(GTA2_WIDE_SPAWN_DEF "-DGTA2_WIDE_SPAWN=1")
+else()
+    set(GTA2_WIDE_SPAWN_DEF "-DGTA2_WIDE_SPAWN=0")
+endif()
+
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
@@ -114,6 +122,7 @@ target_compile_options(gta2native PRIVATE
     -DGTA2_PORT_64BIT=1
     -DGTA2_PORT_ANDROID=1
     ${GTA2_FANCY_LIGHTING_DEF}
+    ${GTA2_WIDE_SPAWN_DEF}
     "-I${GTA2_PORT}/lighting"
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS

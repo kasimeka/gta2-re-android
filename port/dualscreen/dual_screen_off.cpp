@@ -10,6 +10,11 @@ extern "C" float gta2_gl_viewport_hud_bottom_gap()
 {
     return 0.0f;
 }
+extern "C" void gta2_gl_set_top_inset(float) {}
+extern "C" float gta2_gl_viewport_hud_top_lift()
+{
+    return 0.0f;
+}
 extern "C" void gta2_gl_set_hud_cmd_range(int, int) {}
 extern "C" void gta2_gl_hud_content_bottoms(float* left, float* right)
 {
@@ -40,6 +45,10 @@ Viewport WorldViewport()
 {
     return {};
 }
+float WorldViewRows(const Viewport&, float)
+{
+    return 480.0f;
+}
 void WorldViewUniform(int, const Viewport&, float, float) {}
 void BeginHudPass(int, const Viewport&, float, float) {}
 void BeginViewportHudPass(int, const Viewport&, float, float) {}
@@ -61,6 +70,7 @@ bool RegisterNatives(JNIEnv* env)
         {"setEnabled", "(Z)V", reinterpret_cast<void*>(IgnoreBool)},
         {"setPanels", "(FFFFFFFF)V", reinterpret_cast<void*>(IgnorePanels)},
         {"setViewportHudScale", "(F)V", reinterpret_cast<void*>(IgnoreFloat)},
+        {"setTopInset", "(F)V", reinterpret_cast<void*>(IgnoreFloat)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/dualscreen/DualScreenNative", kMethods);
 }

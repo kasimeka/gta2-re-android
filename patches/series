@@ -9,6 +9,7 @@
 02-opengl/gbh-graphics-and-textures.patch
 02-opengl/widescreen-and-hud-anchoring.patch
 02-opengl/frame-interpolation-and-camera.patch
+02-opengl/camera-view-bounds.patch
 
 # 03-android: Android runloop, frontend, input shim
 03-android/android-runloop-and-manager.patch
@@ -24,3 +25,7 @@
 05-dual-screen/hud-quit-message-reflow.patch
 05-dual-screen/hud-wanted-level-position.patch
 05-dual-screen/hud-powerups-beside-weapon.patch
+05-dual-screen/hud-zone-name-under-status-bar.patch
+
+# 06-spawn-distance: cars and peds spawn and despawn well off screen
+06-spawn-distance/spawn-distance.patch

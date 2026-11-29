@@ -15,6 +15,9 @@ internal object DualScreenNative {
     )
     external fun setViewportHudScale(scale: Float)
 
+    /** Status bar and display cutout height at the top of the screen, in pixels; zone names sit just below it. */
+    external fun setTopInset(px: Float)
+
     /** Lowest HUD pixel left and right of the quadrant split, in view pixels; -1 when nothing is drawn there. */
     @Volatile
     var hudContentListener: ((left: Float, right: Float) -> Unit)? = null
