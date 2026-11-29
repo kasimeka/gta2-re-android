@@ -2,12 +2,14 @@ package com.gta2.android.controls
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import com.gta2.android.dualscreen.Box
 import com.gta2.android.dualscreen.DualScreenLayout
@@ -38,7 +40,7 @@ class TouchControlsOverlay(
     var overlayAlpha: Float = 0.30f
         set(value) {
             field = value.coerceIn(0.15f, 1.0f)
-            invalidate()
+            redrawAll()
         }
 
     var controlsScale: Float = 0.75f
@@ -47,7 +49,7 @@ class TouchControlsOverlay(
             if (width > 0 && height > 0) {
                 layoutControls(width, height)
             }
-            invalidate()
+            redrawAll()
         }
 
     var modern8WayWalk: Boolean = true
@@ -55,7 +57,7 @@ class TouchControlsOverlay(
             if (field != value) {
                 field = value
                 releaseStick()
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -72,7 +74,7 @@ class TouchControlsOverlay(
                     }
                     updateStick(lastStickTouchX, lastStickTouchY)
                 }
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -136,7 +138,7 @@ class TouchControlsOverlay(
             if (field != value) {
                 field = value
                 if (width > 0 && height > 0) layoutControls(width, height)
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -162,7 +164,7 @@ class TouchControlsOverlay(
     var gameStyle: GameStyle? = null
         set(value) {
             field = value
-            invalidate()
+            redrawAll()
         }
 
     private val spritePaint = Paint().apply { isFilterBitmap = false }
@@ -173,7 +175,7 @@ class TouchControlsOverlay(
         set(value) {
             if (field != value) {
                 field = value
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -182,7 +184,7 @@ class TouchControlsOverlay(
             if (field != value) {
                 field = value
                 if (width > 0 && height > 0) layoutControls(width, height)
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -191,7 +193,7 @@ class TouchControlsOverlay(
             if (field != value) {
                 field = value
                 if (width > 0 && height > 0) layoutControls(width, height)
-                invalidate()
+                redrawAll()
             }
         }
 
@@ -204,7 +206,7 @@ class TouchControlsOverlay(
     fun setHudContentBottoms(left: Float, right: Float) {
         hudContentLeft = left
         hudContentRight = right
-        invalidate()
+        redrawAll()
     }
 
     private fun isPortraitCompact(): Boolean =
@@ -429,8 +431,42 @@ class TouchControlsOverlay(
         }
     }
 
+    // Everything but the stick's knob, drawn once into a bitmap and reused until something in it changes (a press,
+    // the control mode, the layout, a setting): moving the stick only redraws the knob, not every panel and label.
+    private var base: Bitmap? = null
+    private var baseDirty = true
+
+    /** Something other than the knob changed: rebuild the cached layer, then draw. */
+    private fun redrawAll() {
+        baseDirty = true
+        invalidate()
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (width <= 0 || height <= 0) return
+        val cached = base?.takeIf { it.width == width && it.height == height }
+            ?: createBitmap(width, height).also { base = it; baseDirty = true }
+        if (baseDirty) {
+            cached.eraseColor(Color.TRANSPARENT)
+            drawBase(Canvas(cached))
+            baseDirty = false
+        }
+        canvas.drawBitmap(cached, 0f, 0f, null)
+        drawKnob(canvas, (overlayAlpha * 255).toInt())
+    }
+
+    private fun drawKnob(canvas: Canvas, a: Int) {
+        if (controlMode == ControlMode.MENU) return
+        fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+        if (use2DStick()) {
+            canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
+        } else {
+            canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+        }
+    }
+
+    private fun drawBase(canvas: Canvas) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
@@ -450,9 +486,6 @@ class TouchControlsOverlay(
                 for (angle in listOf(0f, 90f, 180f, 270f)) {
                     drawArrow(canvas, stickCx, stickCy, angle, stickRadius * 0.76f, stickRadius * 0.3f, a, fallback = null)
                 }
-
-                fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-                canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
             } else {
                 canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
                 canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
@@ -460,9 +493,6 @@ class TouchControlsOverlay(
                 val arrowInset = stickHalfW - stickHalfH * 0.65f
                 drawArrow(canvas, stickCx, stickCy, 270f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = "<")
                 drawArrow(canvas, stickCx, stickCy, 90f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = ">")
-
-                fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-                canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
             }
         }
 
@@ -569,7 +599,7 @@ class TouchControlsOverlay(
                         buttonPointers[pid] = hitBtn
                         onKey(hitBtn.dik, hitBtn.vk, true, hitBtn.ch)
                     }
-                    invalidate()
+                    redrawAll()
                     return true
                 }
                 val stickMaxX = if (isPortraitCompact()) width * 0.56f else width * 0.45f
@@ -579,7 +609,7 @@ class TouchControlsOverlay(
                     lastStickTouchX = x
                     lastStickTouchY = y
                     updateStick(x, y)
-                    invalidate()
+                    redrawAll()
                     return true
                 }
             }
@@ -591,7 +621,7 @@ class TouchControlsOverlay(
                         lastStickTouchX = event.getX(pIdx)
                         lastStickTouchY = event.getY(pIdx)
                         updateStick(lastStickTouchX, lastStickTouchY)
-                        invalidate()
+                        invalidate() // only the knob moved: the cached rest is reused
                     }
                 }
             }
@@ -599,17 +629,17 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
                     releaseStick()
-                    invalidate()
+                    redrawAll()
                 }
                 val btn = buttonPointers.remove(pid)
                 if (btn != null) {
                     btn.pressed = false
                     onKey(btn.dik, btn.vk, false, btn.ch)
-                    invalidate()
+                    redrawAll()
                 }
                 if (action == MotionEvent.ACTION_CANCEL) {
                     releaseAll()
-                    invalidate()
+                    redrawAll()
                 }
             }
         }
@@ -643,7 +673,7 @@ class TouchControlsOverlay(
             onKey(b.dik, b.vk, false, b.ch)
         }
         buttonPointers.clear()
-        invalidate()
+        redrawAll()
     }
 
     private fun updateStick(x: Float, y: Float) {
