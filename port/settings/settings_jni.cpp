@@ -21,6 +21,8 @@ constexpr const char* kClass = "com/gta2/android/settings/SettingsNative";
 
 jclass gSettingsClass = nullptr;
 jmethodID gOnOpenGameSettings = nullptr;
+// The 3D sound setting last applied to the running game; -1 before the first apply.
+jint gApplied3dSound = -1;
 
 void ApplyGameOptions(JNIEnv*, jobject, jint lighting, jint explodingScores, jint maxFrameRate, jint showPlayerNames,
                       jint textSpeed, jint gamma, jint sfxVol, jint cdVol, jint do3dSound, jint playMovie)
@@ -59,8 +61,14 @@ void ApplyGameOptions(JNIEnv*, jobject, jint lighting, jint explodingScores, jin
     SetGamma_5D9910(gamma);
     gRoot_sound_66B038.SetSfxVol_40F0B0(static_cast<u8>(sfxVol));
     gRoot_sound_66B038.SetCDVol_40F0F0(static_cast<u8>(cdVol));
-    gRoot_sound_66B038.Set3DSound_40F160(do3dSound != 0);
-    bDo_3d_sound_67D6C2 = do3dSound != 0;
+    // Switching 3D sound reallocates every sound channel, cutting off what plays (a car's engine), and without a 3D
+    // provider it falls back and reallocates again on every apply: only switch it when the setting changes.
+    if (gApplied3dSound != do3dSound)
+    {
+        gApplied3dSound = do3dSound;
+        gRoot_sound_66B038.Set3DSound_40F160(do3dSound != 0);
+        bDo_3d_sound_67D6C2 = do3dSound != 0;
+    }
     bShow_player_names_67D54C = showPlayerNames != 0;
     if (gHud_2B00_706620)
     {
