@@ -62,7 +62,28 @@ JavaVM* gJvm = nullptr;
 jclass gEngineClass = nullptr;
 jmethodID gOnControlModeChanged = nullptr;
 jmethodID gOnOpenManager = nullptr;
+jmethodID gOnHudContentChanged = nullptr;
 int gLastPushedControlMode = -1;
+float gSentContentLeft = -2.0f;
+float gSentContentRight = -2.0f;
+
+void NotifyHudContentIfChanged(JNIEnv* env)
+{
+    if (!gEngineClass || !gOnHudContentChanged)
+    {
+        return;
+    }
+    float left = -1.0f;
+    float right = -1.0f;
+    gta2_gl_hud_content_bottoms(&left, &right);
+    if (std::fabs(left - gSentContentLeft) < 1.0f && std::fabs(right - gSentContentRight) < 1.0f)
+    {
+        return;
+    }
+    gSentContentLeft = left;
+    gSentContentRight = right;
+    env->CallStaticVoidMethod(gEngineClass, gOnHudContentChanged, static_cast<jfloat>(left), static_cast<jfloat>(right));
+}
 
 void NotifyControlModeIfChanged(JNIEnv* env)
 {
@@ -211,6 +232,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
         env->DeleteLocalRef(localCls);
         gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
         gOnOpenManager = env->GetStaticMethodID(gEngineClass, "onOpenGameSettings", "()V");
+        gOnHudContentChanged = env->GetStaticMethodID(gEngineClass, "onHudContentChanged", "(FF)V");
     }
     if (gEngineStarted)
     {
@@ -276,6 +298,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeDrawFrame(JNIEnv
     const uint32_t before = gta2_port_present_count();
     const int r = Gta2Port_RunLoopSlice();
     NotifyControlModeIfChanged(env);
+    NotifyHudContentIfChanged(env);
     if (gta2_port_present_count() == before)
     {
         gta2_gl_re_present();

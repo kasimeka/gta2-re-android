@@ -475,6 +475,9 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.controlModeListener = { mode ->
             runOnUiThread { touchOverlay?.controlMode = mode }
         }
+        NativeEngine.hudContentListener = { left, right ->
+            runOnUiThread { touchOverlay?.setHudContentBottoms(left, right) }
+        }
         NativeEngine.openGameSettingsListener = {
             runOnUiThread { openSettingsDialog(openManagerTab = true) }
         }

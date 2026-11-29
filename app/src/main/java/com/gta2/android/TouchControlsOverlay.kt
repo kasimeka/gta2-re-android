@@ -182,6 +182,16 @@ class TouchControlsOverlay(
 
     private var pushedPanels: DualScreenPanels? = null
 
+    // Lowest HUD pixel left/right of the quadrant split, measured by the renderer; -1 = unknown.
+    private var hudContentLeft = -1f
+    private var hudContentRight = -1f
+
+    fun setHudContentBottoms(left: Float, right: Float) {
+        hudContentLeft = left
+        hudContentRight = right
+        invalidate()
+    }
+
     private fun isPortraitCompact(): Boolean =
         if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
 
@@ -352,15 +362,22 @@ class TouchControlsOverlay(
         val unit = (min(w, h) / 10f) * controlsScale
         val pad = unit * PANEL_PAD_UNITS
         val stick = Box.circle(stickCx, stickCy, stickRadius)
+        val hud = HudContent(hudContentLeft, hudContentRight)
         if (isPortraitCompact()) {
-            val strip = gameButtons.filter { it.id in COMPACT_STRIP_IDS }.map(::buttonBox).reduce(Box::union)
+            val stripButtons = gameButtons.filter { it.id in COMPACT_STRIP_IDS }
+            val strip = stripButtons.map(::buttonBox).reduce(Box::union)
             val thumbs = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.map(::buttonBox).fold(stick, Box::union)
-            return DualScreenLayout.compact(w, h, pad, strip, thumbs)
+            val panels = DualScreenLayout.compact(w, h, pad, strip.bottom - strip.top, thumbs, hud)
+            // The strip sheet may grow; keep its buttons centred in it.
+            val stripPanel = panels.controls.first { it.style == PanelStyle.STRIP }.box
+            val stripCy = (stripPanel.top + stripPanel.bottom) / 2f
+            for (b in stripButtons) b.cy = stripCy
+            return panels
         }
         // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
         val stickArea = stick.union(Box(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom))
         val buttons = gameButtons.map(::buttonBox).reduce(Box::union)
-        return DualScreenLayout.classic(w, h, pad, stickArea, buttons)
+        return DualScreenLayout.classic(w, h, pad, stickArea, buttons, hud)
     }
 
     private fun pushPanels(panels: DualScreenPanels) {
@@ -586,7 +603,7 @@ class TouchControlsOverlay(
     }
 }
 
-private const val PANEL_PAD_UNITS = 0.3f
+private const val PANEL_PAD_UNITS = 0.55f
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
 private val COMPACT_STRIP_IDS = setOf("esc", "cfg", "horn", "wprev", "wnext")
@@ -608,21 +625,27 @@ data class ControlPanel(val box: Box, val style: PanelStyle)
 /** Background panels for portrait dual-screen; the HUD boxes are also sent to the native renderer. */
 data class DualScreenPanels(val hudLeft: Box, val hudRight: Box, val controls: List<ControlPanel>)
 
-/** Panels tile the band under the world view with no gaps; neighbouring bevels touch. */
+/** Lowest drawn HUD pixel left and right of the quadrant split, in view pixels; negative = unknown. */
+data class HudContent(val leftBottom: Float, val rightBottom: Float)
+
+/**
+ * Panels tile the band under the world view with no gaps; neighbouring bevels touch. Each column is
+ * shared in proportion to what its sheets hold, so spare space spreads evenly instead of pooling in one sheet.
+ */
 object DualScreenLayout {
     const val VIEWPORT_FRAC = 0.50f
     private const val HUD_SPLIT = 0.42f
     private const val MIN_SPLIT = 0.30f
     private const val MAX_SPLIT = 0.60f
     private const val MIN_HUD_FRAC = 0.08f
+    private const val UNKNOWN_HUD_FRAC = 0.12f
 
     /** Two columns: HUD quadrant over the stick panel on the left, over the buttons panel on the right. */
-    fun classic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box): DualScreenPanels {
+    fun classic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box, hud: HudContent): DualScreenPanels {
         val top = h * VIEWPORT_FRAC
-        val minBottom = top + h * MIN_HUD_FRAC
         val split = ((stick.right + buttons.left) / 2f).coerceIn(w * MIN_SPLIT, w * MAX_SPLIT)
-        val leftBottom = max(stick.top - pad, minBottom)
-        val rightBottom = max(buttons.top - pad, minBottom)
+        val leftBottom = hudBottomOverControls(top, h, pad, hud.leftBottom, stick)
+        val rightBottom = hudBottomOverControls(top, h, pad, hud.rightBottom, buttons)
         return DualScreenPanels(
             hudLeft = Box(0f, top, split, leftBottom),
             hudRight = Box(split, top, w, rightBottom),
@@ -634,10 +657,12 @@ object DualScreenLayout {
     }
 
     /** HUD quadrants, then the utility strip, then the thumb panel, stacked down to the screen bottom. */
-    fun compact(w: Float, h: Float, pad: Float, strip: Box, thumbs: Box): DualScreenPanels {
+    fun compact(w: Float, h: Float, pad: Float, stripContent: Float, thumbs: Box, hud: HudContent): DualScreenPanels {
         val top = h * VIEWPORT_FRAC
-        val thumbsTop = thumbs.top - pad
-        val hudBottom = max(strip.top - pad, top + h * MIN_HUD_FRAC)
+        val hudContent = hudHeight(max(hud.leftBottom, hud.rightBottom), top, h) + pad
+        val (hudH, stripH) = shareColumn(h - top, listOf(hudContent, stripContent + 2f * pad, h - (thumbs.top - pad)), h)
+        val hudBottom = top + hudH
+        val thumbsTop = hudBottom + stripH
         val split = w * HUD_SPLIT
         return DualScreenPanels(
             hudLeft = Box(0f, top, split, hudBottom),
@@ -647,5 +672,24 @@ object DualScreenLayout {
                 ControlPanel(Box(0f, thumbsTop, w, h), PanelStyle.BUTTONS)
             )
         )
+    }
+
+    private fun hudBottomOverControls(top: Float, h: Float, pad: Float, hudContentBottom: Float, controls: Box): Float {
+        val (hudH, _) = shareColumn(h - top, listOf(hudHeight(hudContentBottom, top, h) + pad, h - (controls.top - pad)), h)
+        return top + hudH
+    }
+
+    private fun hudHeight(contentBottom: Float, top: Float, h: Float): Float =
+        if (contentBottom < 0f) h * UNKNOWN_HUD_FRAC else max(contentBottom - top, h * MIN_HUD_FRAC)
+
+    /**
+     * Heights for sheets stacked top to bottom in a column of height [span]. Spare space is shared in
+     * proportion to each sheet's content; if the content doesn't fit, the first (HUD) sheet gives way.
+     */
+    private fun shareColumn(span: Float, contents: List<Float>, h: Float): List<Float> {
+        val total = contents.sum()
+        if (total <= span) return contents.map { it * span / total }
+        val rest = contents.drop(1).sum()
+        return listOf(max(span - rest, h * MIN_HUD_FRAC)) + contents.drop(1)
     }
 }

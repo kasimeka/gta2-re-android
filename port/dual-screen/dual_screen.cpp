@@ -19,6 +19,9 @@ struct PanelRect
 PanelRect gHudLeft{};
 PanelRect gHudRight{};
 bool gHasPanels = false;
+// Lowest HUD pixel on each side of the quadrant split (view pixels, top-left origin); -1 = nothing drawn.
+float gContentBottomLeft = -1.0f;
+float gContentBottomRight = -1.0f;
 int gHudStartIdx = 0;
 int gHudEndIdx = 0;
 int gSurfaceW = 1280;
@@ -60,6 +63,12 @@ extern "C" void gta2_gl_set_surface_size(int width, int height)
 extern "C" int gta2_gl_dual_screen_active()
 {
     return (gEnabled != 0 && gSurfaceH > gSurfaceW) ? 1 : 0;
+}
+
+extern "C" void gta2_gl_hud_content_bottoms(float* left, float* right)
+{
+    *left = gContentBottomLeft;
+    *right = gContentBottomRight;
 }
 
 extern "C" float gta2_gl_viewport_hud_bottom_gap()
@@ -119,9 +128,50 @@ PanelRect DefaultRight()
     return {gSurfaceW * 0.42f, gSurfaceH * 0.5f, static_cast<float>(gSurfaceW), gSurfaceH * 0.67f};
 }
 
-void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
+// Where the lower HUD is drawn: full reference space scaled to the width, just under the world view.
+Viewport HudViewport(const Viewport& vp, float refW, float refH)
 {
     const float portraitScale = static_cast<float>(gSurfaceW) / refW;
+    const int hudH = std::max(1, static_cast<int>(std::lround(refH * portraitScale)));
+    const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));
+    const int hudY = std::max(0, vp.y - hudH - padTop);
+    const int padX = std::max(0, static_cast<int>(std::lround(gSurfaceW * 0.03f)));
+    return {padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH};
+}
+
+void MeasureHudContent(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, const Viewport& vp, float refW, float refH)
+{
+    if (!verts)
+    {
+        return;
+    }
+    const Viewport hud = HudViewport(vp, refW, refH);
+    const PanelRect left = gHasPanels ? gHudLeft : DefaultLeft();
+    const float splitRef = (left.right - hud.x) * refW / hud.w;
+    const int end = gHudEndIdx > 0 ? std::min(gHudEndIdx, cmdCount) : cmdCount;
+    float maxLeft = -1.0f;
+    float maxRight = -1.0f;
+    for (int i = gHudStartIdx; i < end; ++i)
+    {
+        const FrameCommand& c = cmds[i];
+        if (c.kind != 0)
+        {
+            continue;
+        }
+        for (uint32_t v = c.first; v < c.first + c.count; ++v)
+        {
+            float& side = verts[v].x < splitRef ? maxLeft : maxRight;
+            side = std::max(side, verts[v].y);
+        }
+    }
+    const float hudTop = static_cast<float>(gSurfaceH - hud.y - hud.h);
+    const auto toPixels = [&](float y) { return y < 0.0f ? -1.0f : hudTop + y * hud.h / refH; };
+    gContentBottomLeft = toPixels(maxLeft);
+    gContentBottomRight = toPixels(maxRight);
+}
+
+void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
+{
     const PanelRect left = gHasPanels ? gHudLeft : DefaultLeft();
     const PanelRect right = gHasPanels ? gHudRight : DefaultRight();
     glEnable(GL_SCISSOR_TEST);
@@ -133,11 +183,8 @@ void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
     ScissorPanel({std::min(left.left, right.left), std::min(left.top, right.top),
                   std::max(left.right, right.right), std::max(left.bottom, right.bottom)});
 
-    const int hudH = std::max(1, static_cast<int>(std::lround(refH * portraitScale)));
-    const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));
-    const int hudY = std::max(0, vp.y - hudH - padTop);
-    const int padX = std::max(0, static_cast<int>(std::lround(gSurfaceW * 0.03f)));
-    glViewport(padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH);
+    const Viewport hud = HudViewport(vp, refW, refH);
+    glViewport(hud.x, hud.y, hud.w, hud.h);
     glUniform4f(viewLoc, 2.0f / refW, -2.0f / refH, -1.0f, 1.0f);
 }
 

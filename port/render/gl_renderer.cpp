@@ -383,6 +383,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     {
         const DualScreen::Viewport dvp = DualScreen::WorldViewport();
         vpX = dvp.x, vpY = dvp.y, vpW = dvp.w, vpH = dvp.h;
+        DualScreen::MeasureHudContent(cmds, cmdCount, verts, {vpX, vpY, vpW, vpH}, refW, kRefH);
     }
     glViewport(vpX, vpY, vpW, vpH);
     glUseProgram(gProgram);

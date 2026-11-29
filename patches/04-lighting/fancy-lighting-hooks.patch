@@ -12,12 +12,13 @@ index 6fdc943..ec6af94 100644
  
  DEFINE_GLOBAL(Light**, gLightGrid_6F5400, 0x6F5400) ;
  
-@@ -139,4 +142,7 @@ void __stdcall LightGrid::SubmitLightsInArea_4D6E50(s32 min_x, s32 min_y, s32 ma
+@@ -139,4 +142,8 @@ void __stdcall LightGrid::SubmitLightsInArea_4D6E50(s32 min_x, s32 min_y, s32 ma
              }
          }
      }
 +#if GTA2_FANCY_LIGHTING
-+    PortLighting::SubmitDynamicLights(min_x, min_y, max_x, max_y);
++    // min/max are light-grid cells (4 tiles each) by now; the port lights cull in tiles.
++    PortLighting::SubmitDynamicLights(min_x * 4, min_y * 4, max_x * 4 + 3, max_y * 4 + 3);
 +#endif
  }
 \ No newline at end of file

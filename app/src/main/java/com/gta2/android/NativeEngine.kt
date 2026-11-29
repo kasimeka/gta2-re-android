@@ -26,6 +26,15 @@ object NativeEngine {
         openGameSettingsListener?.invoke()
     }
 
+    /** Lowest HUD pixel left and right of the quadrant split, in view pixels; -1 when nothing is drawn there. */
+    @Volatile
+    var hudContentListener: ((left: Float, right: Float) -> Unit)? = null
+
+    @JvmStatic
+    fun onHudContentChanged(left: Float, right: Float) {
+        hudContentListener?.invoke(left, right)
+    }
+
     external fun nativeSetModernStick(dx: Float, dy: Float, active: Boolean)
     external fun nativeReleaseAllKeys()
     external fun nativeSetPaused(paused: Boolean)
