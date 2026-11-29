@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstring>
 #include <numeric>
 #include <utility>
 
@@ -167,9 +168,14 @@ extern "C" void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float l
     gAmbG = ambG;
     gAmbB = ambB;
     gLightScale = lightScale;
-    gLightCount = std::clamp(count, 0, static_cast<int>(kMaxGlLights));
+    const int n = std::clamp(count, 0, static_cast<int>(kMaxGlLights));
+    // The same lights as last frame (lamps that stay put, nothing moving): the same grid, nothing to rebuild.
+    if (n == gLightCount && std::memcmp(lights, gLights.data(), sizeof(GLLight) * static_cast<size_t>(n)) == 0)
+    {
+        return;
+    }
+    gLightCount = n;
     std::copy_n(lights, gLightCount, gLights.begin());
-    // Unchanged (lamps that stay put, nothing moving): nothing to upload.
     const LightCells cells = BuildLightCells(gLights.data(), gLightCount);
     if (cells.slots != gCells.slots)
     {
