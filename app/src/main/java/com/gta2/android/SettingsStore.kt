@@ -94,6 +94,8 @@ object SettingsStore {
         intCodec("touchOpacity", { it.touchOpacity }, { s, v -> s.touchOpacity = v }),
         intCodec("touchScale", { it.touchScale }, { s, v -> s.touchScale = v }),
         intCodec("hudScale", { it.hudScale }, { s, v -> s.hudScale = v }),
+        intCodec("portraitZoom", { it.portraitZoom }, { s, v -> s.portraitZoom = v }),
+        intCodec("landscapeZoom", { it.landscapeZoom }, { s, v -> s.landscapeZoom = v }),
         boolCodec("fancyLighting", { it.fancyLighting }, { s, v -> s.fancyLighting = v }),
         boolCodec("dayNightCycle", { it.dayNightCycle }, { s, v -> s.dayNightCycle = v }),
         boolCodec("duskLighting", { it.duskLighting }, { s, v -> s.duskLighting = v }),

@@ -30,7 +30,7 @@ s32 gViewWidth = 640;
 extern "C" s32 gGta2PortActivationMargin = 1;
 // Defined with the Modern camera (Source/port_modern_camera.cpp).
 extern "C" s32 gGta2PortCameraMode = 1;
-extern "C" f32 gGta2PortCameraHeightBias = 0.0f;
+extern "C" f32 gGta2PortCameraHeightBias = 1.0f;
 
 extern "C" {
 
@@ -73,7 +73,7 @@ void gta2_port_set_activation_margin(int on)
 void gta2_port_set_camera(int mode, float heightBias)
 {
     gGta2PortCameraMode = mode ? 1 : 0;
-    gGta2PortCameraHeightBias = heightBias < -6.0f ? -6.0f : heightBias > 4.0f ? 4.0f : heightBias;
+    gGta2PortCameraHeightBias = heightBias < 0.5f ? 0.5f : heightBias > 4.0f ? 4.0f : heightBias;
 }
 
 SVidVersion* CC Vid_GetVersion()

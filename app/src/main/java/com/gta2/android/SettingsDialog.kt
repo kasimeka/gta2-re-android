@@ -45,6 +45,8 @@ data class GameSettings(
     var touchOpacity: Int = 30,
     var touchScale: Int = 75,
     var hudScale: Int = 90,
+    var portraitZoom: Int = 200,
+    var landscapeZoom: Int = 150,
     // Game Settings
     var fancyLighting: Boolean = true,
     var dayNightCycle: Boolean = true,
@@ -137,6 +139,8 @@ object SettingsDialog {
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
         addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider(androidTab, "In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
+        addSlider(androidTab, "Portrait Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
+        addSlider(androidTab, "Landscape Zoom (%)", 300, settings.landscapeZoom) { settings.landscapeZoom = it.coerceAtLeast(100) }
 
         // Controls tab
         addSwitch(controlsTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }

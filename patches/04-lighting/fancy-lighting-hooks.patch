@@ -22,7 +22,7 @@ index 6fdc943..ec6af94 100644
  }
 \ No newline at end of file
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 207927b..64516cf 100644
+index 207927b..a993225 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -11,6 +11,9 @@
@@ -35,7 +35,7 @@ index 207927b..64516cf 100644
  
  DEFINE_GLOBAL(MapRenderer*, gpMapRenderer_6F66E4, 0x6F66E4);
  DEFINE_GLOBAL_INIT(Fix16_Point, kZeroOnePoint_6F6484, Fix16_Point(Fix16(0), Fix16(1)), 0x6F6484);
-@@ -3517,11 +3520,22 @@ MATCH_FUNC(0x4f6a20)
+@@ -3517,11 +3520,23 @@ MATCH_FUNC(0x4f6a20)
  void MapRenderer::Draw_4F6A20()
  {
      // set ambient level
@@ -59,3 +59,15 @@ index 207927b..64516cf 100644
  
      // render all things
      for (s32 zLayer = 0; zLayer < 7; zLayer++)
+@@ -3605,7 +3620,11 @@ void MapRenderer::Draw_4F6A20()
+             gScreenScaleTop_6F628C = inv_depth_top * gViewCamera_676978->field_60_screen_scale.x;
+ 
+             // if zLayer = 0, reset lights
++#if GTA2_FANCY_LIGHTING
++            if (zLayer == 0 && (gLighting_626A09 || PortLighting::IsFancyLightingEnabled()))
++#else
+             if (zLayer == 0 && gLighting_626A09)
++#endif
+             {
+                 pgbh_ResetLights();
+                 pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));

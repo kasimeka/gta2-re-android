@@ -374,6 +374,10 @@ void CC gbh_SetWindow(float left, float top, float right, float bottom)
 }
 void CC gbh_SetAmbient(float a)
 {
+    if (a >= 0.999f)
+    {
+        return; // Hud.cpp resets ambient to 1.0 before present; HUD quads are unlit (vWorld.w == 0)
+    }
     gAmbientR = gAmbientG = gAmbientB = a * 255.0f;
     gLightScale = 1.0f;
 }
