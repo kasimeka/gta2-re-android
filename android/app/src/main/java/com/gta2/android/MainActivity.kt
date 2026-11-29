@@ -607,7 +607,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
-        NativeEngine.nativeShutdown()
+        if (isFinishing) {
+            NativeEngine.nativeShutdown()
+        }
         super.onDestroy()
     }
 }

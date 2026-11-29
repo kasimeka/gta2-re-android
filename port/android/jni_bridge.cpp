@@ -211,6 +211,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
     if (gEngineStarted)
     {
         gLastPushedControlMode = -1;
+        gta2_audio_set_paused(0);
         return 0;
     }
 
