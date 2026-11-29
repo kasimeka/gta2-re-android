@@ -115,6 +115,7 @@ GLLight gGlLights[32];
 int gGlLightCount = 0;
 int gDualScreen = 0;
 int gHudCmdStartIdx = 0;
+int gHudCmdEndIdx = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
 bool gGlReady = false;
@@ -334,9 +335,10 @@ void gta2_gl_set_dual_screen(int on)
     gDualScreen = on ? 1 : 0;
 }
 
-void gta2_gl_set_hud_cmd_start(int hudStart)
+void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
 {
     gHudCmdStartIdx = hudStart > 0 ? hudStart : 0;
+    gHudCmdEndIdx = hudEnd > gHudCmdStartIdx ? hudEnd : 0;
 }
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
@@ -452,6 +454,13 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             const int hudY = std::max(0, vpY - hudH);
             glViewport(0, hudY, gSurfaceW, hudH);
             glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+        }
+        else if (dualActive && gHudCmdEndIdx > 0 && i == gHudCmdEndIdx)
+        {
+            glViewport(vpX, vpY, vpW, vpH);
+            const float viewH = static_cast<float>(vpH) / portraitScale;
+            const float yOff = (viewH - kRefH) * 0.5f;
+            glUniform4f(gLocView, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)
