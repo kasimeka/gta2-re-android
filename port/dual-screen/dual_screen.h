@@ -10,6 +10,8 @@ extern "C" {
 void gta2_gl_set_dual_screen(int on);
 void gta2_gl_set_dual_screen_layout(float leftFrac, float rightFrac); // HUD panel heights as fractions of screen height
 void gta2_gl_set_viewport_hud_scale(float scale);
+// Space below the centered viewport HUD in reference units; 0 outside portrait dual-screen.
+float gta2_gl_viewport_hud_bottom_gap();
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
 void gta2_gl_set_surface_size(int width, int height);
 // Read by the game's HUD (Hud.cpp, dual-screen patch): 1 when dual-screen portrait is active.

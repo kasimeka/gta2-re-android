@@ -14,6 +14,8 @@ int gHudStartIdx = 0;
 int gHudEndIdx = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
+// Space below the centered viewport HUD, in reference units, from the last viewport-HUD pass.
+float gBottomGapRef = 0.0f;
 } // namespace
 
 extern "C" void gta2_gl_set_dual_screen(int on)
@@ -47,6 +49,11 @@ extern "C" void gta2_gl_set_surface_size(int width, int height)
 extern "C" int gta2_gl_dual_screen_active()
 {
     return (gEnabled != 0 && gSurfaceH > gSurfaceW) ? 1 : 0;
+}
+
+extern "C" float gta2_gl_viewport_hud_bottom_gap()
+{
+    return gta2_gl_dual_screen_active() ? gBottomGapRef : 0.0f;
 }
 
 namespace DualScreen
@@ -103,8 +110,8 @@ void BeginViewportHudPass(int viewLoc, const Viewport& vp, float refW, float ref
     glViewport(vp.x, vp.y, vp.w, vp.h);
     const float viewH = static_cast<float>(vp.h) / portraitScale;
     const float s = gViewportHudScale;
-    constexpr float kBottomMarginRef = 4.0f;
-    const float yOff = viewH - refH * s - kBottomMarginRef * s;
+    const float yOff = (viewH - refH * s) * 0.5f;
+    gBottomGapRef = yOff / s;
     glUniform4f(viewLoc, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
 }
 

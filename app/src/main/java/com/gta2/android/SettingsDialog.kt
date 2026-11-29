@@ -48,7 +48,7 @@ data class GameSettings(
     var portraitTouchScale: Int = 75,
     var landscapeTouchScale: Int = 75,
     var portraitHudScale: Int = 180,
-    var portraitViewportHudScale: Int = 85,
+    var portraitViewportHudScale: Int = 90,
     var landscapeHudScale: Int = 90,
     var portraitZoom: Int = 200,
     var landscapeZoom: Int = 100,

@@ -1,8 +1,16 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..5118a04 100644
+index f95bc50..4be0175 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2182,7 +2184,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2,6 +2,7 @@
+ #include "Hud.hpp"
+ extern "C" void gta2_frame_mark_hud_end();
+ extern "C" int gta2_gl_dual_screen_active();
++extern "C" float gta2_gl_viewport_hud_bottom_gap();
+ extern "C" float gGta2PortHudScale;
+ #include "hud_message_priority.hpp"
+ #include "hud_brief_priority.hpp"
+@@ -2185,7 +2186,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                  field_502_face_idx = 8; // neutral face
              }
  
@@ -12,7 +20,7 @@ index 6049e6a..5118a04 100644
              num_chars = wcslen(field_0_str);
              if (bShow_brief_number_67D504)
              {
-@@ -2203,7 +2206,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2206,7 +2208,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      pStartStr_2 = tmpBuff_67BD9C;
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pStartStr_2);
@@ -22,7 +30,7 @@ index 6049e6a..5118a04 100644
              }
          }
          else
-@@ -2220,7 +2224,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2223,7 +2226,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
              {
                  field_502_face_idx = 8; // neutral face
              }
@@ -32,7 +40,7 @@ index 6049e6a..5118a04 100644
              num_chars = wcslen(field_0_str);
  
              if (bShow_brief_number_67D504)
-@@ -2238,7 +2243,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2241,7 +2245,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      field_502_face_idx = 8; // neutral face
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pString);
@@ -42,3 +50,28 @@ index 6049e6a..5118a04 100644
              }
          }
      }
+@@ -2292,10 +2297,14 @@ void Hud_Brief::DrawBrief_5D3B80()
+ {
+     if (field_6F8_curr_briefs)
+     {
++        // Dual-screen: drop the subtitle into the space below the centered viewport HUD, keeping a small margin.
++        constexpr f32 kBottomMargin = 4.0f;
++        const f32 gap = gta2_gl_viewport_hud_bottom_gap() - kBottomMargin;
++        const s32 drop = gap > 0.0f ? static_cast<s32>(gap) : 0;
+         DrawFigureScaled_5D7670(sprite_types_enum::user_6,
+                                 field_50C_face_variant + 3 * field_502_face_idx + 16,
+                                 (32), // x
+-                                (443), // y
++                                (443 + drop), // y
+                                 kAngZero_706610, // rot
+                                 palette_types_enum::sprites_2,
+                                 0,
+@@ -2303,7 +2312,7 @@ void Hud_Brief::DrawBrief_5D3B80()
+                                 0);
+ 
+         // u32: converts with the Fix16(u32) constructor, whose out-of-line copy is 0x4926F0
+-        u32 first_line_ypos = 480 - GetLineSpacingFromFontType_5D7700_inlined(gBriefFont_7065C4) * field_508_num_lines;
++        u32 first_line_ypos = 480 + drop - GetLineSpacingFromFontType_5D7700_inlined(gBriefFont_7065C4) * field_508_num_lines;
+         DrawText_5D7720(field_0_str, // str
+                         (64), // x
+                         first_line_ypos, // y
