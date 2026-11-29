@@ -470,7 +470,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             glScissor(splitX, hudPanelY, gSurfaceW - splitX, hudPanelH);
             glClearColor(110.0f / 255.0f, 34.0f / 255.0f, 48.0f / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
-            glDisable(GL_SCISSOR_TEST);
+            glScissor(0, hudPanelY, gSurfaceW, hudPanelH);
 
             const int hudH = std::max(1, static_cast<int>(std::lround(kRefH * portraitScale)));
             const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));

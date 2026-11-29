@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..4056617 100644
+index 6049e6a..5118a04 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -1,5 +1,7 @@
@@ -50,11 +50,18 @@ index 6049e6a..4056617 100644
              }
          }
      }
-@@ -3375,6 +3381,7 @@ void Hud::DrawGui_5D6860()
+@@ -3370,11 +3376,12 @@ void Hud::DrawGui_5D6860()
+     {
+         SetFullAmbient_5D6A70();
+         field_1118_player_stats.DrawPlayerStats_5D5C80();
+-        field_110C_under_roof_arrow_marker.Draw_5CF910();
+-        field_13C0_player_names.DrawPlayerNames_5CFE40();
          field_1028_wanted_level.DrawWantedLevel_5D0110();
          field_107C_gang_respect_bars.DrawGangRespectBars_5CFA70();
          field_1108_health.DrawHealth_5D0260();
 +        gta2_frame_mark_hud_end();
++        field_110C_under_roof_arrow_marker.Draw_5CF910();
++        field_13C0_player_names.DrawPlayerNames_5CFE40();
          field_4C_zone_name.DrawZoneName_5D5900();
          field_0_car_name.DrawCarName_5D4A10();
          field_1080_pickup_text.Draw_5D5420();
