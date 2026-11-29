@@ -138,8 +138,8 @@ object SettingsDialog {
         addSlider(androidTab, "Gamma", 20, draft.gamma) { draft = draft.copy(gamma = it) }
 
         val (displayPortrait, displayLandscape) = addOrientationTabs(androidTab)
-        addSlider(displayPortrait, "Zoom (%)", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
-        addSlider(displayLandscape, "Zoom (%)", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
+        addSlider(displayPortrait, "Camera Zoom (%)", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
+        addSlider(displayLandscape, "Camera Zoom (%)", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
 
         // Controls tab: touch controls and the HUD
         addSwitch(controlsTab, "Show Touch Controls", draft.showTouchControls) { draft = draft.copy(showTouchControls = it) }

@@ -25,6 +25,7 @@ import com.gta2.android.gamedataimport.GameDataImportScreen
 import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
+import com.gta2.android.rendering.DisplayRefresh
 import com.gta2.android.rendering.RenderingNative
 import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
@@ -68,6 +69,7 @@ class MainActivity : AppCompatActivity() {
         SettingsStore.load(this).onSuccess { (loaded, _) -> settings = loaded }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
+        DisplayRefresh.requestFastest(this)
 
         rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -111,6 +113,7 @@ class MainActivity : AppCompatActivity() {
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
                     GameNative.surfaceChanged(width, height)
                     updateViewWidth(width, height)
+                    glView?.holder?.surface?.let { DisplayRefresh.requestFastest(this@MainActivity, it) }
                 }
 
                 override fun onDrawFrame(gl: GL10?) {
