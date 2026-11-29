@@ -23,6 +23,7 @@ void gta2_gl_free_texture(int id);
 void gta2_gl_free_all_textures();
 void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, const GLLight* lights, int count);
 void gta2_gl_set_dual_screen(int on);
+void gta2_gl_set_viewport_hud_scale(float scale);
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth);
 void gta2_gl_re_present();

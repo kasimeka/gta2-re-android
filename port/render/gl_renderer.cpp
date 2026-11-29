@@ -114,6 +114,7 @@ float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
 GLLight gGlLights[32];
 int gGlLightCount = 0;
 int gDualScreen = 0;
+float gViewportHudScale = 1.0f;
 int gHudCmdStartIdx = 0;
 int gHudCmdEndIdx = 0;
 int gSurfaceW = 1280;
@@ -335,6 +336,11 @@ void gta2_gl_set_dual_screen(int on)
     gDualScreen = on ? 1 : 0;
 }
 
+void gta2_gl_set_viewport_hud_scale(float scale)
+{
+    gViewportHudScale = scale < 0.5f ? 0.5f : (scale > 1.5f ? 1.5f : scale);
+}
+
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
 {
     gHudCmdStartIdx = hudStart > 0 ? hudStart : 0;
@@ -452,15 +458,16 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         {
             const int hudH = std::max(1, static_cast<int>(std::lround(kRefH * portraitScale)));
             const int hudY = std::max(0, vpY - hudH);
-            glViewport(0, hudY, gSurfaceW, hudH);
+            const int padX = std::max(0, static_cast<int>(std::lround(gSurfaceW * 0.03f)));
+            glViewport(padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH);
             glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
         }
         else if (dualActive && gHudCmdEndIdx > 0 && i == gHudCmdEndIdx)
         {
             glViewport(vpX, vpY, vpW, vpH);
             const float viewH = static_cast<float>(vpH) / portraitScale;
-            const float yOff = (viewH - kRefH) * 0.5f;
-            glUniform4f(gLocView, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
+            const float s = gViewportHudScale;
+            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)

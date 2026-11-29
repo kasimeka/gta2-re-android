@@ -96,6 +96,7 @@ object SettingsStore {
         intCodec("portraitTouchScale", { it.portraitTouchScale }, { s, v -> s.portraitTouchScale = v }),
         intCodec("landscapeTouchScale", { it.landscapeTouchScale }, { s, v -> s.landscapeTouchScale = v }),
         intCodec("portraitHudScale", { it.portraitHudScale }, { s, v -> s.portraitHudScale = v }),
+        intCodec("portraitViewportHudScale", { it.portraitViewportHudScale }, { s, v -> s.portraitViewportHudScale = v }),
         intCodec("landscapeHudScale", { it.landscapeHudScale }, { s, v -> s.landscapeHudScale = v }),
         intCodec("portraitZoom", { it.portraitZoom }, { s, v -> s.portraitZoom = v }),
         intCodec("landscapeZoom", { it.landscapeZoom }, { s, v -> s.landscapeZoom = v }),

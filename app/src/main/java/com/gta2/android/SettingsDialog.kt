@@ -47,6 +47,7 @@ data class GameSettings(
     var portraitTouchScale: Int = 75,
     var landscapeTouchScale: Int = 75,
     var portraitHudScale: Int = 90,
+    var portraitViewportHudScale: Int = 100,
     var landscapeHudScale: Int = 90,
     var portraitZoom: Int = 200,
     var landscapeZoom: Int = 150,
@@ -179,6 +180,7 @@ object SettingsDialog {
         }
         addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
         addSlider(portraitSubTab, "In-Game HUD Scale (%)", 150, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }
+        addSlider(portraitSubTab, "Viewport HUD Scale (%)", 150, settings.portraitViewportHudScale) { settings.portraitViewportHudScale = it.coerceAtLeast(50) }
         addSlider(portraitSubTab, "Touch Controls Scale (%)", 130, settings.portraitTouchScale) { settings.portraitTouchScale = it.coerceAtLeast(40) }
 
         addSwitch(landscapeSubTab, "Compact Control Scheme (Off = Classic)", settings.landscapeScheme == ControlScheme.COMPACT) {
