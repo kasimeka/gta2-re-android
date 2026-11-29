@@ -49,6 +49,7 @@ CameraPos sCameraBefore{};
 Camera* spAppliedCamera = nullptr;
 alignas(Camera) unsigned char sCameraBytes[sizeof(Camera)];
 unsigned sStepsSinceDraw = 1;
+unsigned sTotalSteps = 0;
 
 Sprite* Sprites()
 {
@@ -197,6 +198,12 @@ unsigned gta2_interp_steps_before_draw()
 void gta2_interp_count_step()
 {
     ++sStepsSinceDraw;
+    ++sTotalSteps;
+}
+
+unsigned gta2_interp_total_steps()
+{
+    return sTotalSteps;
 }
 
 void gta2_interp_count_draw()

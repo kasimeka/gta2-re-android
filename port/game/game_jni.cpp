@@ -3,6 +3,7 @@
 #include <unistd.h>
 #include <windows.h>
 
+#include <optional>
 #include <string>
 
 #include "Game.hpp"
@@ -13,6 +14,7 @@
 #include "game/game.h"
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
+#include "rendering/interpolation.h"
 #include "sound/audio.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
@@ -42,6 +44,8 @@ enum class GameScreen : jint
 // The frontend updates on one call and draws on the next; by its fourth call after an update it always draws
 // (updates_since_render == 3), so this many slices bring every due frontend frame to the screen in one refresh.
 constexpr int kMaxFrontendSlices = 4;
+// A refresh slower than this during play is logged (GTA2_HITCH): two frames at 120 Hz, one and a half at 60.
+constexpr double kHitchMs = 25.0;
 bool gEngineStarted = false;
 bool gPaused = false;
 bool gExited = false;
@@ -140,20 +144,44 @@ void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
     gta2_gl_resize(w, h);
 }
 
-// One refresh of the game: the loop runs until it shows a frame (the frontend may need a few slices for one),
-// or the last frame is shown again. Returns the GameScreen shown.
 GameScreen ShownScreen()
 {
     return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
 }
 
+// When the last played refresh started and ended; none after a pause, the menus or a start.
+struct RefreshTimes
+{
+    double startMs;
+    double endMs;
+};
+std::optional<RefreshTimes> gLastRefresh;
+
+// A played refresh that came late: how long since the previous one started, how much of that was this refresh's
+// own work (logic and draw), and how much passed outside it (swap, queued GL-thread work, the thread descheduled).
+void LogIfHitch(const RefreshTimes& last, const RefreshTimes& now, unsigned steps)
+{
+    const double gapMs = now.startMs - last.startMs;
+    if (gapMs <= kHitchMs)
+    {
+        return;
+    }
+    __android_log_print(ANDROID_LOG_INFO, "GTA2_HITCH", "gap=%.1fms work=%.1fms outside=%.1fms steps=%u", gapMs,
+                        now.endMs - now.startMs, now.startMs - last.endMs, steps);
+}
+
+// One refresh of the game: the loop runs until it shows a frame (the frontend may need a few slices for one),
+// or the last frame is shown again. Returns the GameScreen shown.
 jint DrawFrame(JNIEnv* env, jobject)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
+        gLastRefresh.reset();
         gta2_gl_re_present();
         return static_cast<jint>(ShownScreen());
     }
+    const double startMs = gta2_port_now_ms();
+    const unsigned stepsBefore = gta2_interp_total_steps();
     PortControls::BeforeFrame();
     if (gGame_0x40_67E008)
     {
@@ -178,7 +206,14 @@ jint DrawFrame(JNIEnv* env, jobject)
         LOGI("Gta2Port_RunLoopSlice exited with %d", r);
         gExited = true;
     }
-    return static_cast<jint>(ShownScreen());
+    const GameScreen shown = ShownScreen();
+    const RefreshTimes now{startMs, gta2_port_now_ms()};
+    if (shown == GameScreen::Play && gLastRefresh)
+    {
+        LogIfHitch(*gLastRefresh, now, gta2_interp_total_steps() - stepsBefore);
+    }
+    gLastRefresh = shown == GameScreen::Play ? std::optional{now} : std::nullopt;
+    return static_cast<jint>(shown);
 }
 
 void SetPausedNative(JNIEnv*, jobject, jboolean paused)

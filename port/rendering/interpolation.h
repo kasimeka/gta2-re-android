@@ -19,6 +19,8 @@ void gta2_interp_restore();
 unsigned gta2_interp_steps_before_draw();
 void gta2_interp_count_step();
 void gta2_interp_count_draw();
+// Logic steps run since start (wraps); the difference across a refresh is the steps it ran (hitch log).
+unsigned gta2_interp_total_steps();
 
 #ifdef __cplusplus
 }
