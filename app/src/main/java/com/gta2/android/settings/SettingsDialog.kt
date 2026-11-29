@@ -227,7 +227,7 @@ object SettingsDialog {
         val (controlsPortrait, controlsLandscape) = addOrientationTabs(controlsTab)
         val compactSummary = "The less-used buttons go in a strip above the stick and the main buttons"
         val hudScaleSummary = "Size of the money, lives, health and wanted level"
-        val touchOpacitySummary = "How see-through the touch controls are"
+        val touchOpacitySummary = "How solid the touch controls look; lower shows more of the game through them"
         val touchScaleSummary = "Size of the touch controls"
         addSwitch(controlsPortrait, "Compact controls", compactSummary, draft.portraitScheme == ControlScheme.COMPACT) {
             draft = draft.copy(portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
@@ -270,7 +270,7 @@ object SettingsDialog {
         addSlider(managerTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", 127, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
         addSlider(managerTab, "Music volume", "The car radio", "", 127, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
         addSwitch(managerTab, "3D sound", "Sound effects placed around you", draft.do3dSound) { draft = draft.copy(do3dSound = it) }
-        addSwitch(managerTab, "Exploding scores", "Points burst out of whatever you score them on", draft.explodingScores) {
+        addSwitch(managerTab, "Exploding scores", "Points burst out of the entity you score them on", draft.explodingScores) {
             draft = draft.copy(explodingScores = it)
         }
         addSwitch(managerTab, "Frame rate limiter", "Keeps the game at its original speed when frame interpolation is off", draft.maxFrameRate) {
@@ -282,7 +282,7 @@ object SettingsDialog {
         addSwitch(managerTab, "Intro movie", "Play the intro movie when the game starts", draft.playIntroMovie) {
             draft = draft.copy(playIntroMovie = it)
         }
-        addSlider(managerTab, "Text speed", "How long messages stay on screen; higher keeps them up longer", "", 5, draft.textSpeed) {
+        addSlider(managerTab, "Message duration", "How long messages stay on screen", "", 5, draft.textSpeed) {
             draft = draft.copy(textSpeed = it.coerceAtLeast(1))
         }
 
