@@ -109,6 +109,10 @@ class MainActivity : AppCompatActivity() {
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.hide(WindowInsetsCompat.Type.systemBars())
+        // Wherever a bar still shows, a black one with light icons.
+        controller.isAppearanceLightStatusBars = false
+        @Suppress("DEPRECATION")
+        window.statusBarColor = Color.BLACK
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
@@ -164,6 +168,8 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 touchOverlay?.controlMode = if (mode == ControlMode.TEXT_ENTRY) ControlMode.MENU else mode
                 textInput.setActive(mode == ControlMode.TEXT_ENTRY)
+                // The keyboard brings the status bar back; keep it hidden so the top stays the game's black.
+                enableImmersiveFullscreen()
             }
         }
         DualScreenNative.hudContentListener = { left, right ->
