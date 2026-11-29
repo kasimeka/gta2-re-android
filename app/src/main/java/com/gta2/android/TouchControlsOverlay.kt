@@ -266,15 +266,6 @@ class TouchControlsOverlay(
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
         if (isPortraitCompact()) {
-            // Portrait Thumb Layout: slim utility strip centered in the emerald strip
-            val stripY = h * ((DualScreenLayout.VIEWPORT_FRAC + DualScreenLayout.COMPACT_TOP + DualScreenLayout.COMPACT_STRIP_BOTTOM) / 2f)
-            val rStrip = rSmall * 0.78f
-            setGameBtn("esc", w * 0.14f, stripY, rStrip)
-            setGameBtn("cfg", w * 0.32f, stripY, rStrip)
-            setGameBtn("horn", w * 0.50f, stripY, rStrip)
-            setGameBtn("wprev", w * 0.68f, stripY, rStrip)
-            setGameBtn("wnext", w * 0.86f, stripY, rStrip)
-
             // 2D thumb stick centered in bottom panel (0.77..1.00)
             stickRadius = unit * 1.95f
             stickCx = w * 0.30f
@@ -288,6 +279,16 @@ class TouchControlsOverlay(
             setGameBtn("fire", w * 0.77f, h * 0.92f, rBig * 1.05f)
             setGameBtn("car", w * 0.63f, h * 0.84f, rMed * 0.96f)
             setGameBtn("jump", w * 0.85f, h * 0.835f, rMed * 0.96f)
+
+            // Utility strip sits directly on top of the thumb controls' panel
+            val thumbsTop = minOf(stickCy - stickRadius, gameButtons.filter { it.id in COMPACT_THUMB_IDS }.minOf { it.cy - it.r })
+            val rStrip = rSmall * 0.78f
+            val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - rStrip
+            setGameBtn("esc", w * 0.14f, stripY, rStrip)
+            setGameBtn("cfg", w * 0.32f, stripY, rStrip)
+            setGameBtn("horn", w * 0.50f, stripY, rStrip)
+            setGameBtn("wprev", w * 0.68f, stripY, rStrip)
+            setGameBtn("wnext", w * 0.86f, stripY, rStrip)
         } else if (isPortrait) {
             // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
@@ -349,18 +350,17 @@ class TouchControlsOverlay(
     // Panels wrap the controls they hold, so they follow the touch-controls scale.
     private fun dualScreenPanels(w: Float, h: Float): DualScreenPanels {
         val unit = (min(w, h) / 10f) * controlsScale
-        val margin = PANEL_MARGIN_DP * resources.displayMetrics.density
-        val pad = unit * 0.3f
+        val pad = unit * PANEL_PAD_UNITS
         val stick = Box.circle(stickCx, stickCy, stickRadius)
         if (isPortraitCompact()) {
             val strip = gameButtons.filter { it.id in COMPACT_STRIP_IDS }.map(::buttonBox).reduce(Box::union)
             val thumbs = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.map(::buttonBox).fold(stick, Box::union)
-            return DualScreenLayout.compact(w, h, margin, pad, strip, thumbs)
+            return DualScreenLayout.compact(w, h, pad, strip, thumbs)
         }
         // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
         val stickArea = stick.union(Box(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom))
         val buttons = gameButtons.map(::buttonBox).reduce(Box::union)
-        return DualScreenLayout.classic(w, h, margin, pad, stickArea, buttons)
+        return DualScreenLayout.classic(w, h, pad, stickArea, buttons)
     }
 
     private fun pushPanels(panels: DualScreenPanels) {
@@ -586,7 +586,7 @@ class TouchControlsOverlay(
     }
 }
 
-private const val PANEL_MARGIN_DP = 6f
+private const val PANEL_PAD_UNITS = 0.3f
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
 private val COMPACT_STRIP_IDS = setOf("esc", "cfg", "horn", "wprev", "wnext")
@@ -608,45 +608,44 @@ data class ControlPanel(val box: Box, val style: PanelStyle)
 /** Background panels for portrait dual-screen; the HUD boxes are also sent to the native renderer. */
 data class DualScreenPanels(val hudLeft: Box, val hudRight: Box, val controls: List<ControlPanel>)
 
+/** Panels tile the band under the world view with no gaps; neighbouring bevels touch. */
 object DualScreenLayout {
     const val VIEWPORT_FRAC = 0.50f
-    const val COMPACT_TOP = 0.22f
-    const val COMPACT_STRIP_BOTTOM = 0.775f
     private const val HUD_SPLIT = 0.42f
+    private const val MIN_SPLIT = 0.30f
+    private const val MAX_SPLIT = 0.60f
     private const val MIN_HUD_FRAC = 0.08f
 
-    /** Stick panel bottom-left, buttons panel bottom-right; the HUD quadrants fill the space above them. */
-    fun classic(w: Float, h: Float, margin: Float, pad: Float, stick: Box, buttons: Box): DualScreenPanels {
-        val stickRaw = Box(margin, stick.top - pad, stick.right + pad, h - margin)
-        val buttonsRaw = Box(buttons.left - pad, buttons.top - pad, w - margin, h - margin)
-        // At large control scales the two areas meet; split the difference so the panels never overlap.
-        val overlap = stickRaw.right + margin > buttonsRaw.left
-        val split = (stick.right + buttons.left) / 2f
-        val stickPanel = if (overlap) stickRaw.copy(right = split - margin / 2f) else stickRaw
-        val buttonsPanel = if (overlap) buttonsRaw.copy(left = split + margin / 2f) else buttonsRaw
+    /** Two columns: HUD quadrant over the stick panel on the left, over the buttons panel on the right. */
+    fun classic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box): DualScreenPanels {
+        val top = h * VIEWPORT_FRAC
+        val minBottom = top + h * MIN_HUD_FRAC
+        val split = ((stick.right + buttons.left) / 2f).coerceIn(w * MIN_SPLIT, w * MAX_SPLIT)
+        val leftBottom = max(stick.top - pad, minBottom)
+        val rightBottom = max(buttons.top - pad, minBottom)
         return DualScreenPanels(
-            hudLeft = hudBox(w, h, margin, 0f, HUD_SPLIT, stickPanel.top - margin),
-            hudRight = hudBox(w, h, margin, HUD_SPLIT, 1f, buttonsPanel.top - margin),
-            controls = listOf(ControlPanel(stickPanel, PanelStyle.STICK), ControlPanel(buttonsPanel, PanelStyle.BUTTONS))
+            hudLeft = Box(0f, top, split, leftBottom),
+            hudRight = Box(split, top, w, rightBottom),
+            controls = listOf(
+                ControlPanel(Box(0f, leftBottom, split, h), PanelStyle.STICK),
+                ControlPanel(Box(split, rightBottom, w, h), PanelStyle.BUTTONS)
+            )
         )
     }
 
-    /** Utility strip above a full-width thumb panel; both HUD quadrants end above the strip. */
-    fun compact(w: Float, h: Float, margin: Float, pad: Float, strip: Box, thumbs: Box): DualScreenPanels {
-        val thumbsPanel = Box(margin, thumbs.top - pad, w - margin, h - margin)
-        val stripPanel = Box(margin, strip.top - pad, w - margin, min(strip.bottom + pad, thumbsPanel.top - margin))
-        val hudBottom = stripPanel.top - margin
+    /** HUD quadrants, then the utility strip, then the thumb panel, stacked down to the screen bottom. */
+    fun compact(w: Float, h: Float, pad: Float, strip: Box, thumbs: Box): DualScreenPanels {
+        val top = h * VIEWPORT_FRAC
+        val thumbsTop = thumbs.top - pad
+        val hudBottom = max(strip.top - pad, top + h * MIN_HUD_FRAC)
+        val split = w * HUD_SPLIT
         return DualScreenPanels(
-            hudLeft = hudBox(w, h, margin, 0f, HUD_SPLIT, hudBottom),
-            hudRight = hudBox(w, h, margin, HUD_SPLIT, 1f, hudBottom),
-            controls = listOf(ControlPanel(stripPanel, PanelStyle.STRIP), ControlPanel(thumbsPanel, PanelStyle.BUTTONS))
+            hudLeft = Box(0f, top, split, hudBottom),
+            hudRight = Box(split, top, w, hudBottom),
+            controls = listOf(
+                ControlPanel(Box(0f, hudBottom, w, thumbsTop), PanelStyle.STRIP),
+                ControlPanel(Box(0f, thumbsTop, w, h), PanelStyle.BUTTONS)
+            )
         )
-    }
-
-    private fun hudBox(w: Float, h: Float, margin: Float, fromFrac: Float, toFrac: Float, bottom: Float): Box {
-        val top = h * VIEWPORT_FRAC + margin
-        val left = if (fromFrac == 0f) margin else w * fromFrac + margin / 2f
-        val right = if (toFrac == 1f) w - margin else w * toFrac - margin / 2f
-        return Box(left, top, right, max(bottom, top + h * MIN_HUD_FRAC))
     }
 }
