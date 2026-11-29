@@ -41,7 +41,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var rootLayout: FrameLayout
     private var glView: GLSurfaceView? = null
     private var touchOverlay: TouchControlsOverlay? = null
-    private val settings = GameSettings()
+    private var settings = GameSettings()
     private var gameRunning = false
     private var settingsDialogOpen = false
     private var setupInfoText: TextView? = null
@@ -72,7 +72,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        settings.load(this)
+        SettingsStore.load(this).onSuccess { (loaded, _) -> settings = loaded }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
 
@@ -310,7 +310,7 @@ class MainActivity : AppCompatActivity() {
                             runOnUiThread {
                                 setupInfoText?.text = resources.getQuantityString(R.plurals.setup_importing, n, n)
                             }
-                        }
+                        }.getOrDefault(-1)
                     } else {
                         NativeEngine.nativeUnpackInstaller(
                             installerExeToUnpack.absolutePath,
@@ -475,7 +475,7 @@ class MainActivity : AppCompatActivity() {
         NativeEngine.controlModeListener = { mode ->
             runOnUiThread { touchOverlay?.controlMode = mode }
         }
-        NativeEngine.openManagerListener = {
+        NativeEngine.openGameSettingsListener = {
             runOnUiThread { openSettingsDialog(openManagerTab = true) }
         }
         rootLayout.addView(surfaceView)
@@ -517,7 +517,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun applySettings() {
-        settings.save(this)
+        SettingsStore.save(this, settings)
         val viewW = glView?.width ?: 0
         val viewH = glView?.height ?: 0
         glView?.queueEvent {

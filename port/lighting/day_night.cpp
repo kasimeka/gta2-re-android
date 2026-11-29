@@ -21,12 +21,38 @@ f32 SmoothStep(f32 from, f32 to, f32 x)
     return t * t * (3.0f - 2.0f * t);
 }
 
-f32 Daylight()
+struct AmbientState
+{
+    f32 r;
+    f32 g;
+    f32 b;
+    f32 lights;
+};
+
+f32 DaylightAtTick(u32 tick)
 {
     const u32 dayTicks = kDayMinutes * kTicksPerMinute;
-    const u32 tick = (static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) + kStartHour * dayTicks / 24) % dayTicks;
-    const f32 hour = 24.0f * static_cast<f32>(tick) / static_cast<f32>(dayTicks);
+    const u32 wrapped = (tick + kStartHour * dayTicks / 24) % dayTicks;
+    const f32 hour = 24.0f * static_cast<f32>(wrapped) / static_cast<f32>(dayTicks);
     return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
+}
+
+AmbientState ComputeAmbientState(f32 baseAmbient, u32 tick, bool cycleEnabled)
+{
+    if (!cycleEnabled)
+    {
+        return {baseAmbient, baseAmbient, baseAmbient, 1.0f};
+    }
+    const f32 day = DaylightAtTick(tick);
+    const f32 night = 1.0f - day;
+    const f32 warm = 4.0f * day * night;
+    const f32 level = baseAmbient * night + day;
+    return {
+        level * (1.0f + 0.10f * warm - 0.05f * night),
+        level * (1.0f - 0.01f * warm - 0.02f * night),
+        level * (1.0f - 0.12f * warm + 0.06f * night),
+        night
+    };
 }
 } // namespace
 
@@ -52,19 +78,8 @@ bool IsDayNightCycleEnabled()
 
 void SetAmbient(float ambient)
 {
-    if (!sDayNightCycle || !gpRng_67AB34)
-    {
-        gta2_port_set_ambient_rgb(ambient, ambient, ambient, 1.0f);
-        return;
-    }
-    const f32 day = Daylight();
-    const f32 night = 1.0f - day;
-    const f32 warm = 4.0f * day * night;
-    const f32 level = ambient * night + day;
-    gta2_port_set_ambient_rgb(
-        level * (1.0f + 0.10f * warm - 0.05f * night),
-        level * (1.0f - 0.01f * warm - 0.02f * night),
-        level * (1.0f - 0.12f * warm + 0.06f * night),
-        night);
+    const u32 tick = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
+    const AmbientState s = ComputeAmbientState(ambient, tick, sDayNightCycle && gpRng_67AB34 != nullptr);
+    gta2_port_set_ambient_rgb(s.r, s.g, s.b, s.lights);
 }
 } // namespace PortLighting

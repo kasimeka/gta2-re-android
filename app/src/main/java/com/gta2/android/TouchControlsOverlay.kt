@@ -68,7 +68,7 @@ class TouchControlsOverlay(
                     if (value == ControlMode.IN_CAR) {
                         onModernStick(0f, 0f, false)
                     }
-                    updateStick(knobX, knobY)
+                    updateStick(lastStickTouchX, lastStickTouchY)
                 }
                 invalidate()
             }
@@ -122,6 +122,8 @@ class TouchControlsOverlay(
     private var knobX = 0f
     private var knobY = 0f
     private var stickPointerId = -1
+    private var lastStickTouchX = 0f
+    private var lastStickTouchY = 0f
     private val trackRect = RectF()
 
     var portraitCompactLayout: Boolean = false
@@ -188,17 +190,14 @@ class TouchControlsOverlay(
         return gameButtons
     }
 
-    private fun displayLabel(b: ActionButton): String {
-        if (controlMode == ControlMode.IN_CAR) {
-            return when (b.id) {
-                "go" -> "GAS"
-                "jump" -> "HBRK"
-                "car" -> "EXIT"
-                else -> b.label
-            }
-        }
-        return b.label
-    }
+    private val inCarLabels = mapOf(
+        "go" to "GAS",
+        "jump" to "HBRK",
+        "car" to "EXIT"
+    )
+
+    private fun displayLabel(b: ActionButton): String =
+        if (controlMode == ControlMode.IN_CAR) inCarLabels[b.id] ?: b.label else b.label
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -214,8 +213,10 @@ class TouchControlsOverlay(
         stickHalfH = unit * 1.05f
         stickCx = unit * 3.15f
         stickCy = h - unit * 2.85f
-        knobX = stickCx
-        knobY = stickCy
+        if (stickPointerId == -1) {
+            knobX = stickCx
+            knobY = stickCy
+        }
         trackRect.set(
             stickCx - stickHalfW,
             stickCy - stickHalfH,
@@ -267,8 +268,10 @@ class TouchControlsOverlay(
             stickRadius = unit * 1.95f
             stickCx = w * 0.30f
             stickCy = h * 0.87f
-            knobX = stickCx
-            knobY = stickCy
+            if (stickPointerId == -1) {
+                knobX = stickCx
+                knobY = stickCy
+            }
 
             // Tight arc of 3 big action buttons closer to bottom-right
             setGameBtn("fire", w * 0.77f, h * 0.90f, rBig * 1.05f)
@@ -380,6 +383,8 @@ class TouchControlsOverlay(
                 val stickMinY = if (isPortraitCompact()) height * 0.72f else height * 0.25f
                 if (controlMode != ControlMode.MENU && stickPointerId == -1 && x < stickMaxX && y > stickMinY) {
                     stickPointerId = pid
+                    lastStickTouchX = x
+                    lastStickTouchY = y
                     updateStick(x, y)
                     invalidate()
                     return true
@@ -390,7 +395,9 @@ class TouchControlsOverlay(
                 if (stickPointerId != -1 && controlMode != ControlMode.MENU) {
                     val pIdx = event.findPointerIndex(stickPointerId)
                     if (pIdx >= 0) {
-                        updateStick(event.getX(pIdx), event.getY(pIdx))
+                        lastStickTouchX = event.getX(pIdx)
+                        lastStickTouchY = event.getY(pIdx)
+                        updateStick(lastStickTouchX, lastStickTouchY)
                         invalidate()
                     }
                 }

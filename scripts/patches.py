@@ -45,28 +45,17 @@ def main():
             print(p.relative_to(args.patches_dir))
         return
 
-    if args.action == "check":
-        for p in patches:
-            rel = p.relative_to(args.patches_dir)
-            print(f"[check] {rel}")
-            git_apply(args.src_dir, p, ["--check"])
-        print(f"All {len(patches)} patches apply cleanly.")
-        return
-
-    if args.action == "apply":
-        for p in patches:
-            rel = p.relative_to(args.patches_dir)
-            print(f"[apply] {rel}")
-            git_apply(args.src_dir, p, [])
-        print(f"Applied {len(patches)} patches.")
-        return
-
-    if args.action == "unapply":
-        for p in reversed(patches):
-            rel = p.relative_to(args.patches_dir)
-            print(f"[unapply] {rel}")
-            git_apply(args.src_dir, p, ["-R"])
-        print(f"Unapplied {len(patches)} patches.")
+    commands = {
+        "check": (patches, ["--check"], f"All {len(patches)} patches apply cleanly."),
+        "apply": (patches, [], f"Applied {len(patches)} patches."),
+        "unapply": (list(reversed(patches)), ["-R"], f"Unapplied {len(patches)} patches."),
+    }
+    ordered, extra_args, summary = commands[args.action]
+    for p in ordered:
+        rel = p.relative_to(args.patches_dir)
+        print(f"[{args.action}] {rel}")
+        git_apply(args.src_dir, p, extra_args)
+    print(summary)
 
 
 if __name__ == "__main__":

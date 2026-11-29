@@ -12,6 +12,13 @@ import java.nio.ByteOrder
 /**
  * Lightweight NSIS-3 Solid LZMA unpacker for gtamp.com's gta2-installer.exe.
  */
+enum class UnpackError {
+    HEADER_NOT_FOUND,
+    STREAM_TRUNCATED,
+    UNSUPPORTED_COMPRESSION,
+    INVALID_HEADER_SIZE
+}
+
 object NsisUnpacker {
 
     private val NSIS_SIG = byteArrayOf(
@@ -58,42 +65,42 @@ object NsisUnpacker {
         return sb.toString()
     }
 
-    fun unpack(exeFile: File, outDir: File, onProgress: ((Int) -> Unit)? = null): Int {
+    fun unpack(exeFile: File, outDir: File, onProgress: ((Int) -> Unit)? = null): Result<Int> {
         val firstHdrOff = findHeaderOffset(exeFile)
-        if (firstHdrOff < 0L) return -1
+        if (firstHdrOff < 0L) return Result.failure(IllegalStateException(UnpackError.HEADER_NOT_FOUND.name))
 
         FileInputStream(exeFile).use { fis ->
             val streamOff = firstHdrOff + 28L
             var skipped = 0L
             while (skipped < streamOff) {
                 val n = fis.skip(streamOff - skipped)
-                if (n <= 0L) return -2
+                if (n <= 0L) return Result.failure(IllegalStateException(UnpackError.STREAM_TRUNCATED.name))
                 skipped += n
             }
 
             val bis = BufferedInputStream(fis, 64 * 1024)
             bis.mark(16)
             val props = ByteArray(6)
-            if (bis.read(props) < 6) return -3
+            if (bis.read(props) < 6) return Result.failure(IllegalStateException(UnpackError.STREAM_TRUNCATED.name))
             bis.reset()
 
             val lzmaSkip = when {
                 props[0] == 0x5D.toByte() -> 0
                 props[1] == 0x5D.toByte() -> 1
-                else -> return -4
+                else -> return Result.failure(IllegalStateException(UnpackError.UNSUPPORTED_COMPRESSION.name))
             }
             if (lzmaSkip == 1) bis.read()
 
             val propByte = bis.read()
             val dictBytes = ByteArray(4)
-            if (bis.read(dictBytes) != 4) return -5
+            if (bis.read(dictBytes) != 4) return Result.failure(IllegalStateException(UnpackError.STREAM_TRUNCATED.name))
             val dictSize = ByteBuffer.wrap(dictBytes).order(ByteOrder.LITTLE_ENDIAN).int
 
             val lzma = LZMAInputStream(bis, -1L, propByte.toByte(), dictSize)
             val dis = DataInputStream(BufferedInputStream(lzma, 64 * 1024))
 
             val hdrLen = Integer.reverseBytes(dis.readInt())
-            if (hdrLen <= 0 || hdrLen > 16 * 1024 * 1024) return -6
+            if (hdrLen <= 0 || hdrLen > 16 * 1024 * 1024) return Result.failure(IllegalStateException(UnpackError.INVALID_HEADER_SIZE.name))
             val hdr = ByteArray(hdrLen)
             dis.readFully(hdr)
 
@@ -136,7 +143,7 @@ object NsisUnpacker {
                 }
             }
 
-            if (items.isEmpty()) return -7
+            if (items.isEmpty()) return Result.failure(IllegalStateException(UnpackError.INVALID_HEADER_SIZE.name))
             items.sortBy { it.dataOffset }
 
             // Solid stream cursor starts at 0 right after the NSIS header
@@ -149,7 +156,7 @@ object NsisUnpacker {
                 while (cursor < item.dataOffset) {
                     val toSkip = (item.dataOffset - cursor).coerceAtMost(copyBuf.size.toLong()).toInt()
                     val r = dis.read(copyBuf, 0, toSkip)
-                    if (r < 0) return extracted
+                    if (r < 0) return Result.success(extracted)
                     cursor += r
                 }
                 val fileSize = Integer.reverseBytes(dis.readInt()).toLong() and 0xFFFFFFFFL
@@ -174,7 +181,7 @@ object NsisUnpacker {
                 }
             }
 
-            return extracted
+            return Result.success(extracted)
         }
     }
 }

@@ -14,16 +14,16 @@ object NativeEngine {
     var controlModeListener: ((ControlMode) -> Unit)? = null
 
     @Volatile
-    var openManagerListener: (() -> Unit)? = null
+    var openGameSettingsListener: (() -> Unit)? = null
 
     @JvmStatic
     fun onControlModeChanged(mode: Int) {
-        controlModeListener?.invoke(ControlMode.fromId(mode))
+        controlModeListener?.invoke(ControlMode.fromId(mode) ?: ControlMode.MENU)
     }
 
     @JvmStatic
-    fun onOpenManager() {
-        openManagerListener?.invoke()
+    fun onOpenGameSettings() {
+        openGameSettingsListener?.invoke()
     }
 
     external fun nativeSetModernStick(dx: Float, dy: Float, active: Boolean)

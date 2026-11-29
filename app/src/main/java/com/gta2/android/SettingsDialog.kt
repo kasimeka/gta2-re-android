@@ -17,7 +17,7 @@ enum class ControlScheme(val id: Int) {
     COMPACT(1);
 
     companion object {
-        fun fromId(id: Int): ControlScheme = entries.firstOrNull { it.id == id } ?: CLASSIC
+        fun fromId(id: Int): ControlScheme? = entries.firstOrNull { it.id == id }
     }
 }
 
@@ -27,7 +27,7 @@ enum class ControlMode(val id: Int) {
     IN_CAR(2);
 
     companion object {
-        fun fromId(id: Int): ControlMode = entries.firstOrNull { it.id == id } ?: MENU
+        fun fromId(id: Int): ControlMode? = entries.firstOrNull { it.id == id }
     }
 }
 
@@ -58,87 +58,7 @@ data class GameSettings(
     var gamma: Int = 10,
     var sfxVolume: Int = 127,
     var musicVolume: Int = 100
-) {
-    @Suppress("DEPRECATION")
-    private fun settingsFile(context: Context): File {
-        val dir = context.externalMediaDirs.firstOrNull()
-            ?: context.getExternalFilesDir(null)
-            ?: context.filesDir
-        dir.mkdirs()
-        return File(dir, "settings.properties")
-    }
-
-    fun load(context: Context) {
-        runCatching {
-            val f = settingsFile(context)
-            if (!f.exists()) return
-            val p = Properties()
-            f.inputStream().use { p.load(it) }
-            fun b(k: String, d: Boolean) = p.getProperty(k)?.toBooleanStrictOrNull() ?: d
-            fun i(k: String, d: Int) = p.getProperty(k)?.toIntOrNull() ?: d
-            fun fl(k: String, d: Float) = p.getProperty(k)?.toFloatOrNull() ?: d
-
-            widescreen = b("widescreen", widescreen)
-            modernCamera = b("modernCamera", modernCamera)
-            interpolation = b("interpolation", interpolation)
-            hudEdges = b("hudEdges", hudEdges)
-            showTouchControls = b("showTouchControls", showTouchControls)
-            modern8WayWalk = b("modern8WayWalk", modern8WayWalk)
-            portraitScheme = ControlScheme.fromId(i("portraitScheme", ControlScheme.CLASSIC.id))
-            landscapeScheme = ControlScheme.fromId(i("landscapeScheme", ControlScheme.CLASSIC.id))
-            cameraBias = fl("cameraBias", cameraBias)
-            masterVolume = i("masterVolume", masterVolume)
-            touchOpacity = i("touchOpacity", touchOpacity)
-            touchScale = i("touchScale", touchScale)
-            hudScale = i("hudScale", hudScale)
-            duskLighting = b("duskLighting", duskLighting)
-            explodingScores = b("explodingScores", explodingScores)
-            maxFrameRate = b("maxFrameRate", maxFrameRate)
-            showPlayerNames = b("showPlayerNames", showPlayerNames)
-            fancyLighting = b("fancyLighting", fancyLighting)
-            dayNightCycle = b("dayNightCycle", dayNightCycle)
-            do3dSound = b("do3dSound", do3dSound)
-            playIntroMovie = b("playIntroMovie", playIntroMovie)
-            textSpeed = i("textSpeed", textSpeed)
-            gamma = i("gamma", gamma)
-            sfxVolume = i("sfxVolume", sfxVolume)
-            musicVolume = i("musicVolume", musicVolume)
-        }
-    }
-
-    fun save(context: Context) {
-        runCatching {
-            val p = Properties().apply {
-                setProperty("widescreen", widescreen.toString())
-                setProperty("modernCamera", modernCamera.toString())
-                setProperty("interpolation", interpolation.toString())
-                setProperty("hudEdges", hudEdges.toString())
-                setProperty("showTouchControls", showTouchControls.toString())
-                setProperty("modern8WayWalk", modern8WayWalk.toString())
-                setProperty("portraitScheme", portraitScheme.id.toString())
-                setProperty("landscapeScheme", landscapeScheme.id.toString())
-                setProperty("cameraBias", cameraBias.toString())
-                setProperty("masterVolume", masterVolume.toString())
-                setProperty("touchOpacity", touchOpacity.toString())
-                setProperty("touchScale", touchScale.toString())
-                setProperty("hudScale", hudScale.toString())
-                setProperty("fancyLighting", fancyLighting.toString())
-                setProperty("dayNightCycle", dayNightCycle.toString())
-                setProperty("duskLighting", duskLighting.toString())
-                setProperty("explodingScores", explodingScores.toString())
-                setProperty("maxFrameRate", maxFrameRate.toString())
-                setProperty("showPlayerNames", showPlayerNames.toString())
-                setProperty("do3dSound", do3dSound.toString())
-                setProperty("playIntroMovie", playIntroMovie.toString())
-                setProperty("textSpeed", textSpeed.toString())
-                setProperty("gamma", gamma.toString())
-                setProperty("sfxVolume", sfxVolume.toString())
-                setProperty("musicVolume", musicVolume.toString())
-            }
-            settingsFile(context).outputStream().use { p.store(it, "GTA2 Android Settings") }
-        }
-    }
-}
+)
 
 object SettingsDialog {
     fun show(

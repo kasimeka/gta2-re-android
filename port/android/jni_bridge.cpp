@@ -209,7 +209,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
         gEngineClass = static_cast<jclass>(env->NewGlobalRef(localCls));
         env->DeleteLocalRef(localCls);
         gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
-        gOnOpenManager = env->GetStaticMethodID(gEngineClass, "onOpenManager", "()V");
+        gOnOpenManager = env->GetStaticMethodID(gEngineClass, "onOpenGameSettings", "()V");
     }
     if (gEngineStarted)
     {

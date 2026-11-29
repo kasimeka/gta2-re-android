@@ -74,6 +74,18 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlin {
+        compilerOptions {
+            freeCompilerArgs.addAll(
+                "-Xno-call-assertions",
+                "-Xno-param-assertions",
+                "-Xno-receiver-assertions",
+                "-Xlambdas=indy",
+                "-Xstring-concat=indy-with-constants"
+            )
+        }
+    }
+
     lint {
         warningsAsErrors = true
         abortOnError = true
