@@ -174,8 +174,6 @@ class MainActivity : AppCompatActivity() {
 
         val overlay = TouchControlsOverlay(
             context = this,
-            onKey = { dik, vk, down, ch -> ControlsNative.setKey(dik, vk, down, ch) },
-            onModernStick = { dx, dy, active -> ControlsNative.setStick(dx, dy, active) },
             onOpenSettings = { openSettingsDialog(openManagerTab = false) }
         )
 

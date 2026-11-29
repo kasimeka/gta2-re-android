@@ -34,13 +34,10 @@ void gta2_gl_re_present();
 // The game's gamma (registry "gamma" / 10): 1 leaves colours as they are, higher brightens the mid-tones.
 void gta2_gl_set_gamma(float gamma);
 
-// The touch controls, drawn by this renderer over every frame instead of by Android's views (which would make the
-// system redraw the whole window whenever the stick moved). The layer: premultiplied RGBA covering the surface,
-// copied to the GPU here (GL thread), only when it changed. The knob: a disc of radius r centred on (cx, cy) in
-// surface pixels, colour 0xAARRGGBB; moving it uploads nothing.
-void gta2_gl_set_controls_layer(const void* rgba, int width, int height);
-void gta2_gl_set_controls_knob(float cx, float cy, float r, uint32_t argb, int visible);
-
 #ifdef __cplusplus
 }
+
+// Compiles and links a GLSL ES program, logging errors; for the renderer's parts in other files
+// (rendering/controls_layer.cpp).
+unsigned int Gta2GlLinkProgram(const char* vert, const char* frag);
 #endif

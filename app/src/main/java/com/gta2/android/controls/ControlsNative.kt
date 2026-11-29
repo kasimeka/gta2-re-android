@@ -12,11 +12,36 @@ internal object ControlsNative {
     external fun releaseAllKeys()
     external fun setStick(dx: Float, dy: Float, active: Boolean)
 
-    /** The controls' look (premultiplied RGBA in a direct buffer), drawn by the renderer over the game. GL thread. */
+    /** The controls' look with every button released (premultiplied RGBA over the surface). GL thread. */
     external fun setControlsLayer(pixels: java.nio.ByteBuffer, width: Int, height: Int)
 
-    /** The stick's knob: a disc of radius [r] at ([cx], [cy]) in surface pixels, ARGB colour. GL thread. */
-    external fun setControlsKnob(cx: Float, cy: Float, r: Float, argb: Int, visible: Boolean)
+    /**
+     * The look with every button pressed, over the rectangle ([left], [top], [width], [height]) holding the buttons,
+     * and each button's box ([boxes]: left, top, right, bottom per button, [count] buttons); button i shows pressed
+     * while bit i of [pressedMask] is set. GL thread, right after [setControlsLayer].
+     */
+    external fun setControlsPressedLayer(
+        pixels: java.nio.ByteBuffer,
+        left: Int,
+        top: Int,
+        width: Int,
+        height: Int,
+        boxes: FloatArray,
+        count: Int,
+        pressedMask: Int
+    )
+
+    /** No buttons are shown. GL thread. */
+    external fun clearControlsPressedLayer()
+
+    /** Which buttons are held: bit i for box i of the pressed layer. Any thread. */
+    external fun setControlsPressed(mask: Int)
+
+    /** The stick's knob: a disc of radius [r] at ([cx], [cy]) in surface pixels, ARGB colour. Any thread. */
+    external fun setControlsKnob(cx: Float, cy: Float, r: Float, argb: Int)
+
+    /** No knob (menus, controls hidden). Any thread. */
+    external fun hideControlsKnob()
 
     @Volatile
     var controlModeListener: ((ControlMode) -> Unit)? = null

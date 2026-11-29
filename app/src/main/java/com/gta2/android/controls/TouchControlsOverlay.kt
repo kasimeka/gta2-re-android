@@ -33,8 +33,6 @@ import kotlin.math.min
 @SuppressLint("ViewConstructor")
 class TouchControlsOverlay(
     context: Context,
-    private val onKey: (dik: Int, vk: Int, down: Boolean, ch: Int) -> Unit,
-    private val onModernStick: (dx: Float, dy: Float, active: Boolean) -> Unit,
     private val onOpenSettings: () -> Unit
 ) : View(context) {
 
@@ -72,7 +70,7 @@ class TouchControlsOverlay(
                     releaseAll()
                 } else if (stickPointerId != -1) {
                     if (value == ControlMode.IN_CAR) {
-                        onModernStick(0f, 0f, false)
+                        ControlsNative.setStick(0f, 0f, false)
                     }
                     updateStick(lastStickTouchX, lastStickTouchY)
                 }
@@ -121,6 +119,10 @@ class TouchControlsOverlay(
         ActionButton("esc", "ESC", InputMapper.DIK_ESCAPE, 0x1B, 27),
         ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
     )
+
+    // The button sets a mode shows, built once (a touch must not allocate).
+    private val compactButtons = gameButtons.filter { it.id != "go" && it.id != "rev" }
+    private val walkButtons = gameButtons.filter { it.id != "go" }
 
     // Left stick geometry
     private var stickCx = 0f
@@ -220,13 +222,9 @@ class TouchControlsOverlay(
 
     private fun activeButtons(): List<ActionButton> {
         if (controlMode == ControlMode.MENU) return menuButtons
-        if (isPortraitCompact()) {
-            return gameButtons.filter { it.id != "go" && it.id != "rev" }
-        }
-        if (controlMode == ControlMode.ON_FOOT && modern8WayWalk) {
-            // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
-            return gameButtons.filter { it.id != "go" }
-        }
+        if (isPortraitCompact()) return compactButtons
+        // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
+        if (controlMode == ControlMode.ON_FOOT && modern8WayWalk) return walkButtons
         return gameButtons
     }
 
@@ -434,13 +432,19 @@ class TouchControlsOverlay(
         }
     }
 
-    // The game's renderer draws the controls over each frame (gl_renderer.h): this view only takes touches and never
-    // draws, so Android has nothing to redraw while playing. Everything but the knob is drawn here into a bitmap and
-    // sent as one texture when it changes; the knob goes as a position.
-    private var base: Bitmap? = null
-    private val layerBuffers = arrayOfNulls<ByteBuffer>(2) // alternated: one may still be waiting for the GL thread
-    private var layerIndex = 0
+    // The game's renderer draws the controls over each frame (port/rendering/controls_layer.h): this view only takes
+    // touches and never draws, so Android has nothing to redraw while playing. The look goes as two textures when it
+    // changes: everything but the knob with the buttons released, and the buttons' part pressed. A press then sends
+    // which buttons are held and a stick move sends the knob's position, never pixels.
+    private var released: Bitmap? = null
+    private var pressed: Bitmap? = null
+    private val releasedBuffers = LayerBuffers()
+    private val pressedBuffers = LayerBuffers()
     private var publishPending = false
+
+    // The buttons the renderer's pressed layer holds, in its box order, and the mask last sent for them.
+    private var publishedButtons: List<ActionButton> = emptyList()
+    private var sentPressedMask = 0
 
     /** Runs a call on the GL thread (MainActivity: the game view's event queue). */
     var onGlThread: ((Runnable) -> Unit)? = null
@@ -449,7 +453,7 @@ class TouchControlsOverlay(
         setWillNotDraw(true)
     }
 
-    /** Something other than the knob changed: redraw the controls' layer and send it, once per UI pass. */
+    /** Something other than the knob or a press changed: redraw the controls' look and send it, once per UI pass. */
     private fun redrawAll() {
         if (publishPending) return
         publishPending = true
@@ -461,32 +465,81 @@ class TouchControlsOverlay(
 
     private fun publishLayer() {
         if (width <= 0 || height <= 0) return
-        val layer = base?.takeIf { it.width == width && it.height == height } ?: createBitmap(width, height).also { base = it }
-        layer.eraseColor(Color.TRANSPARENT)
-        if (isVisible) {
-            drawBase(Canvas(layer))
-        }
-        val bytes = layer.byteCount
-        layerIndex = 1 - layerIndex
-        val buffer = layerBuffers[layerIndex]?.takeIf { it.capacity() == bytes }
-            ?: ByteBuffer.allocateDirect(bytes).also { layerBuffers[layerIndex] = it }
-        buffer.rewind()
-        layer.copyPixelsToBuffer(buffer)
-        buffer.rewind()
         val w = width
         val h = height
-        onGlThread?.invoke { ControlsNative.setControlsLayer(buffer, w, h) }
+        val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
+        base.eraseColor(Color.TRANSPARENT)
+        if (isVisible) {
+            drawBase(Canvas(base), pressedLook = false)
+        }
+        val baseBuffer = releasedBuffers.fill(base)
+
+        // Drawn after the released look: the dual-screen layout places the strip buttons while drawing.
+        val buttons = if (isVisible) activeButtons() else emptyList()
+        val region = PressedRegion.of(buttons.map(::buttonBox), BUTTON_OUTLINE_PX, w, h)
+        publishedButtons = if (region != null) buttons else emptyList()
+        val mask = pressedMask()
+        sentPressedMask = mask
+        if (region == null) {
+            onGlThread?.invoke {
+                ControlsNative.setControlsLayer(baseBuffer, w, h)
+                ControlsNative.clearControlsPressedLayer()
+            }
+        } else {
+            val look = pressedBitmap(region.width, region.height)
+            look.eraseColor(Color.TRANSPARENT)
+            val canvas = Canvas(look)
+            canvas.translate(-region.left.toFloat(), -region.top.toFloat())
+            drawBase(canvas, pressedLook = true)
+            val lookBuffer = pressedBuffers.fill(look)
+            val boxes = region.boxArray()
+            onGlThread?.invoke {
+                ControlsNative.setControlsLayer(baseBuffer, w, h)
+                ControlsNative.setControlsPressedLayer(
+                    lookBuffer, region.left, region.top, region.width, region.height, boxes, region.boxes.size, mask
+                )
+            }
+        }
         syncKnob()
     }
 
+    /** A bitmap of [w] x [h], reusing the last one's memory when it is big enough. */
+    private fun pressedBitmap(w: Int, h: Int): Bitmap {
+        val kept = pressed
+        if (kept != null && kept.allocationByteCount >= w * h * 4) {
+            if (kept.width != w || kept.height != h) kept.reconfigure(w, h, Bitmap.Config.ARGB_8888)
+            return kept
+        }
+        return createBitmap(w, h).also { pressed = it }
+    }
+
+    /** Bit i set while the i-th published button is held. */
+    private fun pressedMask(): Int {
+        var mask = 0
+        for (i in publishedButtons.indices) {
+            if (publishedButtons[i].pressed) mask = mask or (1 shl i)
+        }
+        return mask
+    }
+
+    /** A button was pressed or released: tell the renderer which are held (no redraw). */
+    private fun syncPressed() {
+        val mask = pressedMask()
+        if (mask == sentPressedMask) return
+        sentPressedMask = mask
+        ControlsNative.setControlsPressed(mask)
+    }
+
     private fun syncKnob() {
-        val shown = isVisible && controlMode != ControlMode.MENU
+        if (!isVisible || controlMode == ControlMode.MENU) {
+            ControlsNative.hideControlsKnob()
+            return
+        }
         val a = (overlayAlpha * 255).toInt()
         val color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        val cx = knobX
         val cy = if (use2DStick()) knobY else stickCy
         val r = if (use2DStick()) stickRadius * 0.40f else stickHalfH * 0.72f
-        onGlThread?.invoke { ControlsNative.setControlsKnob(cx, cy, r, color, shown) }
+        if (r > 0f) ControlsNative.setControlsKnob(knobX, cy, r, color) else ControlsNative.hideControlsKnob()
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
@@ -494,7 +547,8 @@ class TouchControlsOverlay(
         redrawAll()
     }
 
-    private fun drawBase(canvas: Canvas) {
+    /** Everything but the knob; buttons all pressed when [pressedLook], else all released. */
+    private fun drawBase(canvas: Canvas, pressedLook: Boolean) {
         val w = width.toFloat()
         val h = height.toFloat()
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
@@ -525,22 +579,22 @@ class TouchControlsOverlay(
         }
 
         for (b in activeButtons()) {
-            drawButton(canvas, b, a)
+            drawButton(canvas, b, a, pressedLook)
         }
     }
 
-    private fun drawButton(canvas: Canvas, b: ActionButton, a: Int) {
+    private fun drawButton(canvas: Canvas, b: ActionButton, a: Int, pressed: Boolean) {
         val rect = b.halfW > 0f
         val halfW = if (rect) b.halfW else b.r
         val halfH = if (rect) b.halfH else b.r
         val corner = halfH * 0.35f
         val face = gameStyle?.pressedFace
         spriteDst.set(b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH)
-        if (b.pressed && face != null) {
+        if (pressed && face != null) {
             spritePaint.alpha = a
             canvas.drawBitmap(face, null, spriteDst, spritePaint)
         } else {
-            fillPaint.color = if (b.pressed) Color.argb(a, 255, 180, 30) else Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
+            fillPaint.color = if (pressed) Color.argb(a, 255, 180, 30) else Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
             if (rect) canvas.drawRoundRect(spriteDst, corner, corner, fillPaint) else canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
         }
         if (rect) drawBevelRect(canvas, b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH, a) else drawBevelRing(canvas, b.cx, b.cy, b.r, a)
@@ -625,9 +679,9 @@ class TouchControlsOverlay(
                     } else {
                         hitBtn.pressed = true
                         buttonPointers[pid] = hitBtn
-                        onKey(hitBtn.dik, hitBtn.vk, true, hitBtn.ch)
+                        ControlsNative.setKey(hitBtn.dik, hitBtn.vk, true, hitBtn.ch)
+                        syncPressed()
                     }
-                    redrawAll()
                     return true
                 }
                 val stickMaxX = if (isPortraitCompact()) width * 0.56f else width * 0.45f
@@ -637,7 +691,7 @@ class TouchControlsOverlay(
                     lastStickTouchX = x
                     lastStickTouchY = y
                     updateStick(x, y)
-                    redrawAll()
+                    syncKnob()
                     return true
                 }
             }
@@ -657,17 +711,15 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
                     releaseStick()
-                    redrawAll()
                 }
                 val btn = buttonPointers.remove(pid)
                 if (btn != null) {
                     btn.pressed = false
-                    onKey(btn.dik, btn.vk, false, btn.ch)
-                    redrawAll()
+                    ControlsNative.setKey(btn.dik, btn.vk, false, btn.ch)
+                    syncPressed()
                 }
                 if (action == MotionEvent.ACTION_CANCEL) {
                     releaseAll()
-                    redrawAll()
                 }
             }
         }
@@ -680,17 +732,18 @@ class TouchControlsOverlay(
         knobY = stickCy
         setSteer(false, false)
         setThrottle(false, false)
-        onModernStick(0f, 0f, false)
+        ControlsNative.setStick(0f, 0f, false)
+        syncKnob()
     }
 
     private fun setThrottle(up: Boolean, down: Boolean) {
         if (up != dirUp) {
             dirUp = up
-            onKey(InputMapper.DIK_UP, 0x26, up, 0)
+            ControlsNative.setKey(InputMapper.DIK_UP, 0x26, up, 0)
         }
         if (down != dirDown) {
             dirDown = down
-            onKey(InputMapper.DIK_DOWN, 0x28, down, 0)
+            ControlsNative.setKey(InputMapper.DIK_DOWN, 0x28, down, 0)
         }
     }
 
@@ -698,10 +751,10 @@ class TouchControlsOverlay(
         releaseStick()
         for ((_, b) in buttonPointers) {
             b.pressed = false
-            onKey(b.dik, b.vk, false, b.ch)
+            ControlsNative.setKey(b.dik, b.vk, false, b.ch)
         }
         buttonPointers.clear()
-        redrawAll()
+        syncPressed()
     }
 
     private fun updateStick(x: Float, y: Float) {
@@ -720,14 +773,14 @@ class TouchControlsOverlay(
                     setThrottle(ny < -0.22f, ny > 0.28f)
                 } else {
                     setThrottle(false, false)
-                    onModernStick(nx, ny, true)
+                    ControlsNative.setStick(nx, ny, true)
                 }
             } else {
                 knobX = stickCx
                 knobY = stickCy
                 setSteer(false, false)
                 setThrottle(false, false)
-                onModernStick(0f, 0f, false)
+                ControlsNative.setStick(0f, 0f, false)
             }
         } else {
             val maxOffset = stickHalfW - stickHalfH * 0.72f
@@ -743,16 +796,37 @@ class TouchControlsOverlay(
     private fun setSteer(left: Boolean, right: Boolean) {
         if (left != dirLeft) {
             dirLeft = left
-            onKey(InputMapper.DIK_LEFT, 0x25, left, 0)
+            ControlsNative.setKey(InputMapper.DIK_LEFT, 0x25, left, 0)
         }
         if (right != dirRight) {
             dirRight = right
-            onKey(InputMapper.DIK_RIGHT, 0x27, right, 0)
+            ControlsNative.setKey(InputMapper.DIK_RIGHT, 0x27, right, 0)
         }
     }
 }
 
 private const val PANEL_PAD_UNITS = 0.55f
+
+// How far a button's outline reaches past its box (bevel strokes are 3 px wide, centred on the edge).
+private const val BUTTON_OUTLINE_PX = 2f
+
+/** Direct buffers handed to the GL thread in turn: one may still wait there while the other is refilled. */
+private class LayerBuffers {
+    private val buffers = arrayOfNulls<ByteBuffer>(2)
+    private var index = 0
+
+    /** A buffer holding [bitmap]'s pixels, reusing the older of the two when it is big enough. */
+    fun fill(bitmap: Bitmap): ByteBuffer {
+        val bytes = bitmap.byteCount
+        index = 1 - index
+        val buffer = buffers[index]?.takeIf { it.capacity() >= bytes }
+            ?: ByteBuffer.allocateDirect(bytes).also { buffers[index] = it }
+        buffer.clear()
+        bitmap.copyPixelsToBuffer(buffer)
+        buffer.rewind()
+        return buffer
+    }
+}
 private val MENU_ARROW_ANGLES = mapOf("^" to 0f, ">" to 90f, "v" to 180f, "<" to 270f)
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
