@@ -29,12 +29,26 @@ internal object Spatialization {
         .setSampleRate(44100)
         .build()
 
-    fun canSpatialize(context: Context): Boolean {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) return false
-        val spatializer = context.getSystemService(AudioManager::class.java)?.spatializer ?: return false
-        return spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE &&
-            spatializer.isAvailable && spatializer.isEnabled && spatializer.canBeSpatialized(gameAudio, surround)
+    /** What the decision rests on, read from the system by [stateOf]. */
+    data class State(val immersive: Boolean, val available: Boolean, val enabled: Boolean, val takesSurroundGameAudio: Boolean)
+
+    /** The decision itself: every condition must hold. */
+    fun spatializes(state: State): Boolean =
+        state.immersive && state.available && state.enabled && state.takesSurroundGameAudio
+
+    /** Reads the Spatializer's state now; null before Android 12L or without one. */
+    fun stateOf(context: Context): State? {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) return null
+        val spatializer = context.getSystemService(AudioManager::class.java)?.spatializer ?: return null
+        return State(
+            immersive = spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE,
+            available = spatializer.isAvailable,
+            enabled = spatializer.isEnabled,
+            takesSurroundGameAudio = spatializer.canBeSpatialized(gameAudio, surround)
+        )
     }
+
+    fun canSpatialize(context: Context): Boolean = stateOf(context)?.let(::spatializes) ?: false
 
     /** Calls [onChange] whenever the answer may have changed: output devices or the Spatializer's own state. */
     fun track(context: Context, onChange: () -> Unit) {
