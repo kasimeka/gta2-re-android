@@ -465,10 +465,10 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             const int splitX = static_cast<int>(std::lround(gSurfaceW * 0.42f));
             glEnable(GL_SCISSOR_TEST);
             glScissor(0, hudPanelY, splitX, hudPanelH);
-            glClearColor(205.0f / 255.0f, 24.0f / 255.0f, 36.0f / 255.0f, 1.0f);
+            glClearColor(150.0f / 255.0f, 22.0f / 255.0f, 32.0f / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             glScissor(splitX, hudPanelY, gSurfaceW - splitX, hudPanelH);
-            glClearColor(24.0f / 255.0f, 70.0f / 255.0f, 215.0f / 255.0f, 1.0f);
+            glClearColor(24.0f / 255.0f, 56.0f / 255.0f, 160.0f / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             glScissor(0, hudPanelY, gSurfaceW, hudPanelH);
 
