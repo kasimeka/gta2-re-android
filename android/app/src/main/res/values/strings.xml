@@ -15,6 +15,14 @@
         <item quantity="other">Import finished (%1$d files), but data/ still not found.</item>
     </plurals>
     <string name="setup_import_failed">Import failed: %1$s</string>
+    <string name="setup_url_hint">Installer URL (ZIP or EXE)</string>
+    <string name="setup_download_unpack">Download &amp; Unpack</string>
+    <string name="setup_downloading">Downloading… %1$d MB / %2$d MB</string>
+    <string name="setup_downloading_unknown">Downloading… %1$d MB</string>
+    <string name="setup_extracting_zip">Extracting archive…</string>
+    <string name="setup_unpacking_installer">Unpacking GTA2 installer…</string>
+    <string name="setup_download_failed">Download failed: %1$s</string>
+    <string name="setup_invalid_url">Please enter a valid http(s) URL.</string>
     <string name="tab_android">Android</string>
     <string name="tab_manager">GTA2 Manager</string>
     <string name="slider_value">%1$s: %2$d</string>

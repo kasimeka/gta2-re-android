@@ -372,6 +372,19 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeApplyManagerSett
     }
 }
 
+extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir);
+
+JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeUnpackInstaller(
+    JNIEnv* env, jclass, jstring exePathJ, jstring outDirJ)
+{
+    const char* exePath = env->GetStringUTFChars(exePathJ, nullptr);
+    const char* outDir = env->GetStringUTFChars(outDirJ, nullptr);
+    int res = gta2_unpack_installer_exe(exePath, outDir);
+    env->ReleaseStringUTFChars(exePathJ, exePath);
+    env->ReleaseStringUTFChars(outDirJ, outDir);
+    return res;
+}
+
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeShutdown(JNIEnv*, jclass)
 {
     gta2_audio_shutdown();

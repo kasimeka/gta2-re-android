@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.22.1)
-project(gta2native LANGUAGES CXX)
+project(gta2native LANGUAGES C CXX)
 
 set(GTA2_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../..")
 set(GTA2_CORE "${GTA2_ROOT}")
@@ -28,7 +28,27 @@ set(PORT_SOURCES
     "${GTA2_PORT}/audio/miles_android.cpp"
     "${GTA2_PORT}/audio/audio_android.cpp"
     "${GTA2_PORT}/android/jni_bridge.cpp"
+    "${GTA2_PORT}/android/unshield_unpack.cpp"
 )
+
+set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
+file(GLOB UNSHIELD_SOURCES
+    "${UNSHIELD_DIR}/lib/*.c"
+    "${UNSHIELD_DIR}/lib/md5/md5c.c"
+)
+add_library(unshield STATIC ${UNSHIELD_SOURCES})
+target_include_directories(unshield PUBLIC
+    "${UNSHIELD_DIR}"
+    "${UNSHIELD_DIR}/lib"
+    "${UNSHIELD_DIR}/lib/md5"
+)
+target_compile_options(unshield PRIVATE
+    -O2
+    -w
+    -DHAVE_CONFIG_H
+    -include "${UNSHIELD_DIR}/lib/unshield_config.h"
+)
+target_link_libraries(unshield z)
 
 add_library(gta2native SHARED ${CORE_SOURCES} ${PORT_SOURCES})
 
@@ -72,6 +92,8 @@ target_link_options(gta2native PRIVATE
 )
 
 target_link_libraries(gta2native
+    unshield
+    z
     GLESv3
     EGL
     aaudio

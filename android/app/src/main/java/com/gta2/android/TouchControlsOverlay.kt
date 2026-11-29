@@ -204,15 +204,24 @@ class TouchControlsOverlay(
         setGameBtn("go", rx, by, rBig)
         setGameBtn("rev", rx - unit * 2.15f, by + unit * 0.2f, rMed)
         setGameBtn("fire", rx - unit * 1.55f, by - unit * 1.75f, rMed)
-        setGameBtn("jump", rx + unit * 0.15f, by - unit * 2.15f, rMed * 0.92f)
+        val jumpX = rx + unit * 0.15f
+        val jumpY = by - unit * 2.15f
+        setGameBtn("jump", jumpX, jumpY, rMed * 0.92f)
         setGameBtn("car", rx - unit * 3.45f, by - unit * 1.35f, rMed * 0.92f)
         setGameBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
         setGameBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
         setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
-        // Place ESC and OPT side-by-side at bottom-center, clear of city names and corner HUDs
+        val isPortrait = h > w
         val bottomY = h - unit * 1.15f
-        setGameBtn("esc", w * 0.5f - unit * 0.8f, bottomY, rSmall * 0.88f)
-        setGameBtn("cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
+        if (isPortrait) {
+            // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
+            setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
+            setGameBtn("esc", jumpX, jumpY - unit * 3.55f, rSmall * 0.88f)
+        } else {
+            // Place ESC and OPT side-by-side at bottom-center, clear of city names and corner HUDs
+            setGameBtn("esc", w * 0.5f - unit * 0.8f, bottomY, rSmall * 0.88f)
+            setGameBtn("cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
+        }
 
         // Menu D-pad + OK/BACK
         val dCx = unit * 3.1f
@@ -224,7 +233,11 @@ class TouchControlsOverlay(
         setMenuBtn("m_right", dCx + dStep, dCy, rMed * 0.92f)
         setMenuBtn("m_ok", rx, by - unit * 0.4f, rBig)
         setMenuBtn("m_back", rx - unit * 2.1f, by + unit * 0.1f, rMed)
-        setMenuBtn("m_cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
+        if (isPortrait) {
+            setMenuBtn("m_cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
+        } else {
+            setMenuBtn("m_cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
+        }
 
         textPaint.textSize = unit * 0.40f
     }

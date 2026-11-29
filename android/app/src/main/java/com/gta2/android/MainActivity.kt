@@ -6,7 +6,7 @@ import android.net.Uri
 import android.opengl.GLSurfaceView
 import android.os.Bundle
 import android.provider.DocumentsContract
-import androidx.activity.result.contract.ActivityResultContracts
+import android.text.InputType
 import android.view.Gravity
 import android.view.InputDevice
 import android.view.KeyEvent
@@ -14,18 +14,29 @@ import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.EditText
 import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import java.io.BufferedInputStream
 import java.io.File
+import java.io.FileOutputStream
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipInputStream
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : AppCompatActivity() {
+
+    companion object {
+        private const val DEFAULT_INSTALLER_URL = "https://gta.net.ua/files/iso/GTA2INSTALLER.ZIP"
+    }
 
     private lateinit var rootLayout: FrameLayout
     private var glView: GLSurfaceView? = null
@@ -34,6 +45,8 @@ class MainActivity : AppCompatActivity() {
     private var gameRunning = false
     private var setupInfoText: TextView? = null
     private var selectFolderBtn: Button? = null
+    private var downloadBtn: Button? = null
+    private var urlInput: EditText? = null
 
     private val pickFolderLauncher = registerForActivityResult(
         ActivityResultContracts.OpenDocumentTree()
@@ -129,11 +142,196 @@ class MainActivity : AppCompatActivity() {
                 findGameDataDir()?.let { launchGame(it) }
             }
         }
+        val downloadRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 16, 0, 0)
+        }
+        val urlEdit = EditText(this).apply {
+            setText(DEFAULT_INSTALLER_URL)
+            hint = getString(R.string.setup_url_hint)
+            setTextColor(Color.WHITE)
+            setHintTextColor(Color.GRAY)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        }
+        urlInput = urlEdit
+        val dlBtn = Button(this).apply {
+            text = getString(R.string.setup_download_unpack)
+            setOnClickListener {
+                val url = urlEdit.text?.toString()?.trim().orEmpty()
+                if (!url.startsWith("http://") && !url.startsWith("https://")) {
+                    setupInfoText?.text = getString(R.string.setup_invalid_url)
+                } else {
+                    downloadAndUnpackFromUrl(url)
+                }
+            }
+        }
+        downloadBtn = dlBtn
+        downloadRow.addView(
+            urlEdit,
+            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        )
+        downloadRow.addView(dlBtn)
+
         box.addView(title)
         box.addView(info)
         box.addView(pickBtn)
         box.addView(retryBtn)
+        box.addView(downloadRow)
         rootLayout.addView(box)
+    }
+
+    private fun downloadAndUnpackFromUrl(urlStr: String) {
+        selectFolderBtn?.isEnabled = false
+        downloadBtn?.isEnabled = false
+        urlInput?.isEnabled = false
+        setupInfoText?.text = getString(R.string.setup_downloading_unknown, 0)
+        Thread {
+            val dlFile = File(cacheDir, "gta2_installer.tmp")
+            val exeFile = File(cacheDir, "GTA2.exe")
+            try {
+                // Download with automatic Range resume on transient drops
+                var downloaded = 0L
+                var totalBytes = -1L
+                if (dlFile.exists()) dlFile.delete()
+
+                var attempt = 0
+                while (attempt < 5) {
+                    attempt++
+                    var conn: HttpURLConnection? = null
+                    try {
+                        conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                            instanceFollowRedirects = true
+                            connectTimeout = 20_000
+                            readTimeout = 30_000
+                            if (downloaded > 0L) {
+                                setRequestProperty("Range", "bytes=$downloaded-")
+                            }
+                        }
+                        val code = conn.responseCode
+                        if (code == HttpURLConnection.HTTP_OK) {
+                            downloaded = 0L
+                            totalBytes = conn.contentLengthLong
+                        } else if (code == HttpURLConnection.HTTP_PARTIAL) {
+                            if (totalBytes <= 0L && conn.contentLengthLong > 0L) {
+                                totalBytes = downloaded + conn.contentLengthLong
+                            }
+                        } else {
+                            throw IllegalStateException("HTTP $code")
+                        }
+
+                        BufferedInputStream(conn.inputStream, 64 * 1024).use { input ->
+                            FileOutputStream(dlFile, downloaded > 0L).use { output ->
+                                val buf = ByteArray(64 * 1024)
+                                var lastUi = 0L
+                                while (true) {
+                                    val n = input.read(buf)
+                                    if (n < 0) break
+                                    output.write(buf, 0, n)
+                                    downloaded += n
+                                    val now = System.currentTimeMillis()
+                                    if (now - lastUi >= 250L) {
+                                        lastUi = now
+                                        val curMb = (downloaded / (1024 * 1024)).toInt()
+                                        val totMb = (totalBytes / (1024 * 1024)).toInt()
+                                        runOnUiThread {
+                                            setupInfoText?.text = if (totMb > 0) {
+                                                getString(R.string.setup_downloading, curMb, totMb)
+                                            } else {
+                                                getString(R.string.setup_downloading_unknown, curMb)
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                        break
+                    } catch (e: Exception) {
+                        if (attempt >= 5) throw e
+                    } finally {
+                        conn?.disconnect()
+                    }
+                }
+
+                val targetGameDir = File(getExternalFilesDir(null), "gta2")
+                targetGameDir.mkdirs()
+
+                val magic = ByteArray(4)
+                dlFile.inputStream().use { it.read(magic) }
+                val isZip = magic[0] == 0x50.toByte() && magic[1] == 0x4B.toByte()
+
+                var installerExeToUnpack: File? = null
+                if (isZip) {
+                    runOnUiThread { setupInfoText?.text = getString(R.string.setup_extracting_zip) }
+                    ZipInputStream(BufferedInputStream(dlFile.inputStream(), 64 * 1024)).use { zis ->
+                        val buf = ByteArray(64 * 1024)
+                        while (true) {
+                            val entry = zis.nextEntry ?: break
+                            val name = entry.name.replace('\\', '/')
+                            if (entry.isDirectory || name.contains("..")) continue
+                            if (name.endsWith("GTA2.exe", ignoreCase = true) && !name.contains('/')) {
+                                FileOutputStream(exeFile).use { out ->
+                                    while (true) {
+                                        val n = zis.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                    }
+                                }
+                                installerExeToUnpack = exeFile
+                                break
+                            }
+                            val dataIdx = name.lowercase().indexOf("data/")
+                            if (dataIdx >= 0) {
+                                val rel = name.substring(dataIdx)
+                                val outFile = File(targetGameDir, rel)
+                                outFile.parentFile?.mkdirs()
+                                FileOutputStream(outFile).use { out ->
+                                    while (true) {
+                                        val n = zis.read(buf)
+                                        if (n < 0) break
+                                        out.write(buf, 0, n)
+                                    }
+                                }
+                            }
+                        }
+                    }
+                    dlFile.delete()
+                } else {
+                    installerExeToUnpack = dlFile
+                }
+
+                if (installerExeToUnpack != null) {
+                    runOnUiThread { setupInfoText?.text = getString(R.string.setup_unpacking_installer) }
+                    val count = NativeEngine.nativeUnpackInstaller(
+                        installerExeToUnpack.absolutePath,
+                        targetGameDir.absolutePath
+                    )
+                    installerExeToUnpack.delete()
+                    if (count <= 0) {
+                        throw IllegalStateException("Unpack returned $count")
+                    }
+                }
+
+                runOnUiThread {
+                    selectFolderBtn?.isEnabled = true
+                    downloadBtn?.isEnabled = true
+                    urlInput?.isEnabled = true
+                    findGameDataDir()?.let { launchGame(it) }
+                        ?: run { setupInfoText?.text = getString(R.string.setup_no_data) }
+                }
+            } catch (e: Exception) {
+                dlFile.delete()
+                exeFile.delete()
+                runOnUiThread {
+                    setupInfoText?.text = getString(R.string.setup_download_failed, e.message ?: "")
+                    selectFolderBtn?.isEnabled = true
+                    downloadBtn?.isEnabled = true
+                    urlInput?.isEnabled = true
+                }
+            }
+        }.start()
     }
 
     private fun importFromTreeUri(treeUri: Uri) {

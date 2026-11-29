@@ -47,5 +47,6 @@ object NativeEngine {
         do3dSound: Int,
         playMovie: Int
     )
+    external fun nativeUnpackInstaller(exePath: String, outDir: String): Int
     external fun nativeShutdown()
 }

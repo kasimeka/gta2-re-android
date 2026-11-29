@@ -1026,8 +1026,9 @@ void Frontend::DrawMenu_4AD140()
         {
             u16 idx = pMenuPage->field_4_options_array[0].field_6E_horizontal_selected_idx;
             selected_option_idx = idx;
-            u16 name_x_offset =
-                Frontend::GetMaxTextWidth_5D8990(gPlyDat_6FEAC0->field_26A0_plyr_stats[idx].field_90_strPlayerName, field_11C_normal_font) + 10;
+            u16 name_x_offset = (gPlyDat_6FEAC0 != nullptr)
+                ? Frontend::GetMaxTextWidth_5D8990(gPlyDat_6FEAC0->field_26A0_plyr_stats[idx].field_90_strPlayerName, field_11C_normal_font) + 10
+                : 10;
 
             if (name_x_offset == 10)
             {
