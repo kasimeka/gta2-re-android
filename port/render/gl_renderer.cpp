@@ -113,6 +113,8 @@ GLint gLocLightDyWBeamCeil = -1;
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
 GLLight gGlLights[32];
 int gGlLightCount = 0;
+int gDualScreen = 0;
+int gHudCmdStartIdx = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
 bool gGlReady = false;
@@ -327,6 +329,16 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     }
 }
 
+void gta2_gl_set_dual_screen(int on)
+{
+    gDualScreen = on ? 1 : 0;
+}
+
+void gta2_gl_set_hud_cmd_start(int hudStart)
+{
+    gHudCmdStartIdx = hudStart > 0 ? hudStart : 0;
+}
+
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
     if (cmds && cmdCount > 0)
@@ -372,9 +384,27 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
+    const bool dualActive = (gDualScreen != 0) && (gSurfaceH > gSurfaceW) && (gHudCmdStartIdx > 0) && (gHudCmdStartIdx < cmdCount);
+    const float portraitScale = static_cast<float>(gSurfaceW) / refW;
+    if (dualActive)
+    {
+        vpW = gSurfaceW;
+        vpH = std::max(1, static_cast<int>(std::lround(gSurfaceH * 0.60f)));
+        vpX = 0;
+        vpY = gSurfaceH - vpH;
+    }
     glViewport(vpX, vpY, vpW, vpH);
     glUseProgram(gProgram);
-    glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+    if (dualActive)
+    {
+        const float viewH = static_cast<float>(vpH) / portraitScale;
+        const float yOff = (viewH - kRefH) * 0.5f;
+        glUniform4f(gLocView, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
+    }
+    else
+    {
+        glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+    }
     glUniform3f(gLocAmbient, gAmbR, gAmbG, gAmbB);
     glUniform1f(gLocLightScale, gLightScaleVal);
     glUniform1i(gLocLightCount, gGlLightCount);
@@ -416,6 +446,13 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
     for (int i = 0; i < cmdCount; ++i)
     {
+        if (dualActive && i == gHudCmdStartIdx)
+        {
+            const int hudH = std::max(1, static_cast<int>(std::lround(kRefH * portraitScale)));
+            const int hudY = std::max(0, vpY - hudH);
+            glViewport(0, hudY, gSurfaceW, hudH);
+            glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+        }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)
         {

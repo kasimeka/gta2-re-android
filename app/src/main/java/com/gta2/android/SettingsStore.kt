@@ -89,6 +89,7 @@ object SettingsStore {
         boolCodec("modern8WayWalk", { it.modern8WayWalk }, { s, v -> s.modern8WayWalk = v }),
         schemeCodec("portraitScheme", { it.portraitScheme }, { s, v -> s.portraitScheme = v }),
         schemeCodec("landscapeScheme", { it.landscapeScheme }, { s, v -> s.landscapeScheme = v }),
+        boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.portraitDualScreen = v }),
         floatCodec("cameraBias", { it.cameraBias }, { s, v -> s.cameraBias = v }),
         intCodec("masterVolume", { it.masterVolume }, { s, v -> s.masterVolume = v }),
         intCodec("touchOpacity", { it.touchOpacity }, { s, v -> s.touchOpacity = v }),

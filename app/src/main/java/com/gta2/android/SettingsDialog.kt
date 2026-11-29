@@ -40,6 +40,7 @@ data class GameSettings(
     var modern8WayWalk: Boolean = true,
     var portraitScheme: ControlScheme = ControlScheme.CLASSIC,
     var landscapeScheme: ControlScheme = ControlScheme.CLASSIC,
+    var portraitDualScreen: Boolean = false,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
@@ -172,6 +173,9 @@ object SettingsDialog {
         }
         addSwitch(portraitSubTab, "Compact Control Scheme (Off = Classic)", settings.portraitScheme == ControlScheme.COMPACT) {
             settings.portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
+        }
+        addSwitch(portraitSubTab, "Dual-Screen HUD (Top 60% Viewport)", settings.portraitDualScreen) {
+            settings.portraitDualScreen = it
         }
         addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
         addSlider(portraitSubTab, "In-Game HUD Scale (%)", 150, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }

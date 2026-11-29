@@ -345,6 +345,11 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudEdges(JNIE
     gta2_port_set_hud_edges(on ? 1 : 0);
 }
 
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetDualScreen(JNIEnv*, jclass, jboolean on)
+{
+    gta2_gl_set_dual_screen(on ? 1 : 0);
+}
+
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudScale(JNIEnv*, jclass, jfloat scale)
 {
     gGta2PortHudScale = scale < 0.5f ? 0.5f : scale > 1.5f ? 1.5f : scale;

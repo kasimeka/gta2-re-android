@@ -529,6 +529,7 @@ class MainActivity : AppCompatActivity() {
             NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
             NativeEngine.nativeSetInterpolation(settings.interpolation)
             NativeEngine.nativeSetHudEdges(true)
+            NativeEngine.nativeSetDualScreen(settings.portraitDualScreen)
             val isLandscape = viewW > viewH
             NativeEngine.nativeSetHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
             NativeEngine.nativeSetMasterVolume(settings.masterVolume)
