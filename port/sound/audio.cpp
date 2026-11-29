@@ -221,7 +221,9 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
 {
     auto* out = static_cast<int16_t*>(audioData);
     const int nch = gOutChannels;
-    std::vector<float> mix(static_cast<size_t>(numFrames) * nch, 0.0f);
+    // Reused across callbacks: no allocation on the audio thread.
+    static thread_local std::vector<float> mix;
+    mix.assign(static_cast<size_t>(numFrames) * nch, 0.0f);
     const float master = gMasterVol.load(std::memory_order_relaxed);
 
     {

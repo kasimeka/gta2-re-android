@@ -8,11 +8,15 @@
 #include "rendering/frame.h"
 #include "dualscreen/dual_screen.h"
 
+#include <EGL/egl.h>
 #include <GLES3/gl3.h>
 #include <android/log.h>
 #include <time.h>
 #include <algorithm>
+#include <array>
 #include <cmath>
+#include <cstring>
+#include <numeric>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -62,6 +66,11 @@ uniform int uLightCount;
 uniform vec4 uLightPosRad[MAX_LIGHTS];
 uniform vec4 uLightColDx[MAX_LIGHTS];
 uniform vec4 uLightDyWBeamCeil[MAX_LIGHTS];
+// Which lights reach each cell of a world grid over this frame's lights: GRID_SLOTS light numbers + 1 per cell
+// (0 ends a list), cells laid out along x. uLightGrid.xy: the grid's origin in blocks, z: cells per block,
+// w: cells across.
+uniform highp usampler2D uLightCells;
+uniform vec4 uLightGrid;
 out vec4 outColour;
 
 float smooth01(float t) {
@@ -75,8 +84,13 @@ void main() {
     vec3 rgb = t.rgb * vColour.rgb;
     if (vWorld.w > 0.5) {
         vec3 lightSum = vec3(0.0);
-        for (int i = 0; i < MAX_LIGHTS; ++i) {
-            if (i >= uLightCount) break;
+        ivec2 cell = ivec2(floor((vWorld.xy - uLightGrid.xy) * uLightGrid.z));
+        bool inGrid = uLightCount > 0 && cell.x >= 0 && cell.y >= 0 && cell.x < int(uLightGrid.w) && cell.y < GRID_CELLS;
+        for (int slot = 0; slot < GRID_SLOTS; ++slot) {
+            if (!inGrid) break;
+            uint n = texelFetch(uLightCells, ivec2(cell.x * GRID_SLOTS + slot, cell.y), 0).r;
+            if (n == 0u) break;
+            int i = int(n) - 1;
             vec4 pr = uLightPosRad[i];
             vec3 d = vWorld.xyz - pr.xyz;
             float d2 = dot(d, d);
@@ -106,7 +120,7 @@ void main() {
         rgb = t.rgb * clamp(vColour.rgb * lightSum + amb, 0.0, 1.0);
     }
     float a = (uBlend == 1) ? (t.a * vColour.a) : 1.0;
-    outColour = vec4(pow(rgb, vec3(1.0 / uGamma)), a);
+    outColour = vec4(uGamma == 1.0 ? rgb : pow(rgb, vec3(1.0 / uGamma)), a);
 }
 )";
 
@@ -184,6 +198,147 @@ void UploadNow(int id, int w, int h, const void* rgba)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
+// Light culling: a world grid over the frame's lights, each cell listing the lights that reach it, so a pixel only
+// weighs its own cell's few lights instead of every light in the frame.
+constexpr int kGridCells = 64; // cells along each axis at most
+constexpr int kGridSlots = 16; // lights listed per cell
+struct LightCells
+{
+    float originX = 0.0f;
+    float originY = 0.0f;
+    float cellsPerBlock = 1.0f;
+    int cellsX = 0;
+    std::vector<uint8_t> slots = std::vector<uint8_t>(size_t{kGridCells} * kGridCells * kGridSlots);
+};
+
+LightCells BuildLightCells(const GLLight* lights, int count)
+{
+    LightCells g;
+    if (count <= 0)
+    {
+        return g;
+    }
+    const auto extent = [&](auto pick) {
+        return std::accumulate(lights, lights + count, std::pair{1e9f, -1e9f}, [&](auto acc, const GLLight& l) {
+            return std::pair{std::min(acc.first, pick(l) - l.radius), std::max(acc.second, pick(l) + l.radius)};
+        });
+    };
+    const auto [minX, maxX] = extent([](const GLLight& l) { return l.x; });
+    const auto [minY, maxY] = extent([](const GLLight& l) { return l.y; });
+    const float cellSize = std::max(1.0f, std::max(maxX - minX, maxY - minY) / kGridCells);
+    g.originX = minX;
+    g.originY = minY;
+    g.cellsPerBlock = 1.0f / cellSize;
+    g.cellsX = std::min(kGridCells, static_cast<int>(std::ceil((maxX - minX) / cellSize)) + 1);
+    const int cellsY = std::min(kGridCells, static_cast<int>(std::ceil((maxY - minY) / cellSize)) + 1);
+    const auto cellOf = [&](float v, float origin, int cells) {
+        return std::clamp(static_cast<int>(std::floor((v - origin) / cellSize)), 0, cells - 1);
+    };
+    for (int i = 0; i < count; ++i)
+    {
+        const GLLight& l = lights[i];
+        for (int cy = cellOf(l.y - l.radius, minY, cellsY); cy <= cellOf(l.y + l.radius, minY, cellsY); ++cy)
+        {
+            for (int cx = cellOf(l.x - l.radius, minX, g.cellsX); cx <= cellOf(l.x + l.radius, minX, g.cellsX); ++cx)
+            {
+                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * kGridCells + cx) * kGridSlots];
+                uint8_t* free = std::find(cell, cell + kGridSlots, uint8_t{0});
+                if (free != cell + kGridSlots)
+                {
+                    *free = static_cast<uint8_t>(i + 1);
+                }
+            }
+        }
+    }
+    return g;
+}
+
+LightCells gLightCells;
+bool gLightCellsDirty = true;
+GLuint gLightCellsTex = 0;
+GLint gLocLightGrid = -1;
+
+// Texture unit 2 holds the light cells.
+void SyncLightCells()
+{
+    if (!gLightCellsTex)
+    {
+        glGenTextures(1, &gLightCellsTex);
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, gLightCellsTex);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kGridCells * kGridSlots, kGridCells, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+        gLightCellsDirty = true;
+    }
+    if (gLightCellsDirty)
+    {
+        glActiveTexture(GL_TEXTURE2);
+        glBindTexture(GL_TEXTURE_2D, gLightCellsTex);
+        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kGridCells * kGridSlots, kGridCells, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
+                        gLightCells.slots.data());
+        gLightCellsDirty = false;
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glUniform4f(gLocLightGrid, gLightCells.originX, gLightCells.originY, gLightCells.cellsPerBlock, static_cast<float>(gLightCells.cellsX));
+}
+
+// GPU time per frame (EXT_disjoint_timer_query) for the GTA2_PERF log: a ring of queries, each read back a few
+// frames later so measuring never stalls the pipeline.
+constexpr GLenum kTimeElapsed = 0x88BF; // GL_TIME_ELAPSED_EXT
+constexpr GLenum kGpuDisjoint = 0x8FBB; // GL_GPU_DISJOINT_EXT
+using GetQueryObjectU64 = void (*)(GLuint, GLenum, GLuint64*);
+GetQueryObjectU64 gGetQueryU64 = nullptr;
+std::array<GLuint, 4> gGpuQueries{};
+unsigned gGpuQueryFrame = 0;
+double gGpuMs = 0.0;
+
+void InitGpuTimer()
+{
+    const auto* ext = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
+    gGetQueryU64 = ext && strstr(ext, "GL_EXT_disjoint_timer_query")
+                       ? reinterpret_cast<GetQueryObjectU64>(eglGetProcAddress("glGetQueryObjectui64vEXT"))
+                       : nullptr;
+    gGpuQueryFrame = 0;
+    if (gGetQueryU64)
+    {
+        glGenQueries(static_cast<GLsizei>(gGpuQueries.size()), gGpuQueries.data());
+    }
+}
+
+void BeginGpuTimer()
+{
+    if (!gGetQueryU64)
+    {
+        return;
+    }
+    const GLuint q = gGpuQueries[gGpuQueryFrame % gGpuQueries.size()];
+    if (gGpuQueryFrame >= gGpuQueries.size())
+    {
+        GLuint available = 0;
+        glGetQueryObjectuiv(q, GL_QUERY_RESULT_AVAILABLE, &available);
+        GLint disjoint = 0;
+        glGetIntegerv(kGpuDisjoint, &disjoint);
+        if (available && !disjoint)
+        {
+            GLuint64 ns = 0;
+            gGetQueryU64(q, GL_QUERY_RESULT, &ns);
+            gGpuMs = static_cast<double>(ns) / 1e6;
+        }
+    }
+    glBeginQuery(kTimeElapsed, q);
+}
+
+void EndGpuTimer()
+{
+    if (gGetQueryU64)
+    {
+        glEndQuery(kTimeElapsed);
+        ++gGpuQueryFrame;
+    }
+}
+
 void FlushPendingTextures()
 {
     for (const auto& p : gPendingUploads)
@@ -209,6 +364,8 @@ void gta2_gl_init()
     // The light arrays are sized from kMaxGlLights, defined right after the #version line the source starts with.
     constexpr std::string_view kVersionLine = "#version 300 es\n";
     const std::string frag = std::string(kVersionLine) + "#define MAX_LIGHTS " + std::to_string(kMaxGlLights) + "\n" +
+                             "#define GRID_SLOTS " + std::to_string(kGridSlots) + "\n" + "#define GRID_CELLS " +
+                             std::to_string(kGridCells) + "\n" +
                              std::string(std::string_view(kFragSrc).substr(kVersionLine.size()));
     GLuint fs = CompileShader(GL_FRAGMENT_SHADER, frag.c_str());
     gProgram = glCreateProgram();
@@ -230,6 +387,9 @@ void gta2_gl_init()
 
     glUseProgram(gProgram);
     glUniform1i(glGetUniformLocation(gProgram, "uTexture"), 0);
+    glUniform1i(glGetUniformLocation(gProgram, "uLightCells"), 2);
+    gLocLightGrid = glGetUniformLocation(gProgram, "uLightGrid");
+    gLightCellsTex = 0; // a new context has none
 
     glGenVertexArrays(1, &gVao);
     glGenBuffers(1, &gVbo);
@@ -263,7 +423,8 @@ void gta2_gl_init()
         UploadNow(kv.first, kv.second.w, kv.second.h, kv.second.rgba.data());
     }
     FlushPendingTextures();
-    LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurfaceW, gSurfaceH);
+    InitGpuTimer();
+    LOGI("OpenGL ES 3.0 renderer initialized (%dx%d), GPU timer %s", gSurfaceW, gSurfaceH, gGetQueryU64 ? "on" : "off");
 }
 
 void gta2_gl_resize(int width, int height)
@@ -345,6 +506,8 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     {
         gGlLights[i] = lights[i];
     }
+    gLightCells = BuildLightCells(gGlLights, gGlLightCount);
+    gLightCellsDirty = true;
 }
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
@@ -390,6 +553,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     const float scaleX = static_cast<float>(vpW) / refW;
     const float scaleY = static_cast<float>(vpH) / kRefH;
 
+    BeginGpuTimer();
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, gSurfaceW, gSurfaceH);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
@@ -418,6 +582,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glUniform1f(gLocLightScale, gLightScaleVal);
     glUniform1f(gLocGamma, gGamma);
     glUniform1i(gLocLightCount, gGlLightCount);
+    SyncLightCells();
     if (gGlLightCount > 0)
     {
         float posRad[kMaxGlLights * 4];
@@ -534,6 +699,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
         glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
     }
+    EndGpuTimer();
     timespec ts1{};
     clock_gettime(CLOCK_MONOTONIC, &ts1);
     const double glMs = (ts1.tv_sec - ts0.tv_sec) * 1000.0 + (ts1.tv_nsec - ts0.tv_nsec) / 1e6;
@@ -541,8 +707,8 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     if (glMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
     {
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
-            "gl=%.2fms cmds=%d verts=%d lights=%d texUp=%d",
-            glMs, cmdCount, vertCount, gGlLightCount, pendingTexCount);
+            "cpu=%.2fms gpu=%.2fms cmds=%d verts=%d lights=%d texUp=%d",
+            glMs, gGpuMs, cmdCount, vertCount, gGlLightCount, pendingTexCount);
     }
 }
 
