@@ -996,6 +996,10 @@ EXTERN_GLOBAL(s32, gGTA2VersionMinor_708284);
 MATCH_FUNC(0x4AD140)
 void Frontend::DrawMenu_4AD140()
 {
+    if (!gPlyDat_6FEAC0)
+    {
+        PlyDat::Create_56C2C0();
+    }
     const s32 line_height = gText_0x14_704DFC->field_10_lang_code != 'j' ? 14 : 16;
 
     MenuPage* pMenuPage = &field_136_menu_pages_array[field_132_current_page_idx];
