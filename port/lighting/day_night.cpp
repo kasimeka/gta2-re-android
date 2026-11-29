@@ -72,9 +72,9 @@ void SetDayNightCycleEnabled(bool enabled)
     sDayNightCycle = enabled;
 }
 
-bool IsDayNightCycleEnabled()
+FrameLighting LightingForFrame(bool duskLighting)
 {
-    return sDayNightCycle;
+    return {duskLighting || sDayNightCycle || sFancyLighting, duskLighting || sFancyLighting};
 }
 
 float NightAmount()

@@ -1,5 +1,5 @@
 diff --git a/Source/Light.cpp b/Source/Light.cpp
-index 6fdc943..ec6af94 100644
+index 6fdc943..35a365d 100644
 --- a/Source/Light.cpp
 +++ b/Source/Light.cpp
 @@ -3,6 +3,9 @@
@@ -23,10 +23,10 @@ index 6fdc943..ec6af94 100644
  }
 \ No newline at end of file
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 207927b..a993225 100644
+index 85b9efd..0b13280 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
-@@ -11,6 +11,9 @@
+@@ -13,6 +13,9 @@ extern "C" f32 gGta2PortViewRows;
  #include "TextureCache.hpp"
  #include "winmain.hpp"
  #include "block_face.hpp"
@@ -36,14 +36,16 @@ index 207927b..a993225 100644
  
  DEFINE_GLOBAL(MapRenderer*, gpMapRenderer_6F66E4, 0x6F66E4);
  DEFINE_GLOBAL_INIT(Fix16_Point, kZeroOnePoint_6F6484, Fix16_Point(Fix16(0), Fix16(1)), 0x6F6484);
-@@ -3517,11 +3520,23 @@ MATCH_FUNC(0x4f6a20)
+@@ -3519,11 +3522,25 @@ MATCH_FUNC(0x4f6a20)
  void MapRenderer::Draw_4F6A20()
  {
      // set ambient level
 +#if GTA2_FANCY_LIGHTING
-+    if (gLighting_626A09 || PortLighting::IsDayNightCycleEnabled() || PortLighting::IsFancyLightingEnabled())
++    // Decided every frame, so switching any lighting option off in game goes back to full brightness at once.
++    const PortLighting::FrameLighting frameLighting = PortLighting::LightingForFrame(gLighting_626A09 != 0);
++    gLightingDrawFlag_7068F4 = frameLighting.lit ? 0x8000 : 0;
++    if (frameLighting.lit)
 +    {
-+        gLightingDrawFlag_7068F4 = 0x8000;
 +        PortLighting::SetAmbient(field_0_ambient.ToFloat());
 +        if (gLighting_626A09)
 +        {
@@ -60,15 +62,29 @@ index 207927b..a993225 100644
  
      // render all things
      for (s32 zLayer = 0; zLayer < 7; zLayer++)
-@@ -3605,7 +3620,11 @@ void MapRenderer::Draw_4F6A20()
+@@ -3609,12 +3626,25 @@ void MapRenderer::Draw_4F6A20()
              gScreenScaleTop_6F628C = inv_depth_top * gViewCamera_676978->field_60_screen_scale.x;
  
              // if zLayer = 0, reset lights
 +#if GTA2_FANCY_LIGHTING
-+            if (zLayer == 0 && (gLighting_626A09 || PortLighting::IsFancyLightingEnabled()))
++            // Lights from the last lit frame must not linger once lighting is switched off.
++            if (zLayer == 0)
++            {
++                pgbh_ResetLights();
++            }
++            if (zLayer == 0 && frameLighting.collectLights)
++            {
++                pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
++                LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);
++            }
 +#else
              if (zLayer == 0 && gLighting_626A09)
-+#endif
              {
                  pgbh_ResetLights();
                  pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
+                 LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);
+             }
++#endif
+ 
+             // Reset the size of draw layer size
+             ResetCount_45B040();
