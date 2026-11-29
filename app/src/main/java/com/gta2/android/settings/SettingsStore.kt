@@ -49,21 +49,6 @@ object SettingsStore {
         }
     )
 
-    private fun floatCodec(
-        key: String,
-        get: (GameSettings) -> Float,
-        set: (GameSettings, Float) -> GameSettings
-    ) = PropertyCodec(
-        key = key,
-        get = get,
-        set = set,
-        encode = { it.toString() },
-        decode = { raw ->
-            raw.toFloatOrNull()?.let { Result.success(it) }
-                ?: Result.failure(IllegalArgumentException("$key: invalid float '$raw'"))
-        }
-    )
-
     private fun schemeCodec(
         key: String,
         get: (GameSettings) -> ControlScheme,
@@ -83,7 +68,6 @@ object SettingsStore {
 
     private val codecs: List<PropertyCodec<*>> = listOf(
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
-        boolCodec("modernCamera", { it.modernCamera }, { s, v -> s.copy(modernCamera = v) }),
         boolCodec("birdsEyeCamera", { it.birdsEyeCamera }, { s, v -> s.copy(birdsEyeCamera = v) }),
         boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
         boolCodec("hudEdges", { it.hudEdges }, { s, v -> s.copy(hudEdges = v) }),
@@ -92,7 +76,6 @@ object SettingsStore {
         schemeCodec("portraitScheme", { it.portraitScheme }, { s, v -> s.copy(portraitScheme = v) }),
         schemeCodec("landscapeScheme", { it.landscapeScheme }, { s, v -> s.copy(landscapeScheme = v) }),
         boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.copy(portraitDualScreen = v) }),
-        floatCodec("cameraBias", { it.cameraBias }, { s, v -> s.copy(cameraBias = v) }),
         intCodec("masterVolume", { it.masterVolume }, { s, v -> s.copy(masterVolume = v) }),
         intCodec("portraitTouchOpacity", { it.portraitTouchOpacity }, { s, v -> s.copy(portraitTouchOpacity = v) }),
         intCodec("landscapeTouchOpacity", { it.landscapeTouchOpacity }, { s, v -> s.copy(landscapeTouchOpacity = v) }),

@@ -62,27 +62,55 @@ object SettingsDialog {
             visibility = if (openManagerTab) View.VISIBLE else View.GONE
         }
 
-        fun addSwitch(parent: LinearLayout, title: String, initial: Boolean, onChange: (Boolean) -> Unit) {
-            val sw = SwitchCompat(context).apply {
-                text = title
-                isChecked = initial
-                setPadding(0, pad / 2, 0, pad / 2)
-                setOnCheckedChangeListener { _, checked -> onChange(checked) }
-            }
-            parent.addView(sw)
+        // A setting's description, in the secondary text style under its title.
+        fun summaryView(summary: String) = TextView(context).apply {
+            text = summary
+            textSize = 12f
+            alpha = 0.7f
         }
 
-        fun addSlider(parent: LinearLayout, title: String, max: Int, initial: Int, onChange: (Int) -> Unit) {
+        /** A title over a description, with the switch beside them; tapping anywhere on the row toggles it. */
+        fun addSwitch(parent: LinearLayout, title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit) {
+            val sw = SwitchCompat(context).apply {
+                isChecked = initial
+                setOnCheckedChangeListener { _, checked -> onChange(checked) }
+            }
+            val texts = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(TextView(context).apply { text = title })
+                addView(summaryView(summary))
+            }
+            val row = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = android.view.Gravity.CENTER_VERTICAL
+                setPadding(0, pad / 2, 0, pad / 2)
+                addView(texts, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(sw)
+                setOnClickListener { sw.toggle() }
+            }
+            parent.addView(row)
+        }
+
+        /** A title with its current value ([unit] after it), a description, then the slider. */
+        fun addSlider(
+            parent: LinearLayout,
+            title: String,
+            summary: String,
+            unit: String,
+            max: Int,
+            initial: Int,
+            onChange: (Int) -> Unit
+        ) {
             val label = TextView(context).apply {
-                text = context.getString(R.string.slider_value, title, initial)
-                setPadding(0, pad / 2, 0, 4)
+                text = context.getString(R.string.slider_value, title, initial, unit)
+                setPadding(0, pad / 2, 0, 0)
             }
             val bar = SeekBar(context).apply {
                 this.max = max
                 progress = initial
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                        label.text = context.getString(R.string.slider_value, title, p)
+                        label.text = context.getString(R.string.slider_value, title, p, unit)
                         onChange(p)
                     }
                     override fun onStartTrackingTouch(sb: SeekBar?) {}
@@ -90,6 +118,7 @@ object SettingsDialog {
                 })
             }
             parent.addView(label)
+            parent.addView(summaryView(summary))
             parent.addView(bar)
         }
 
@@ -127,61 +156,103 @@ object SettingsDialog {
         }
 
         // Display tab: graphics, and the zoom for each orientation
-        addSwitch(androidTab, "Widescreen Fill", draft.widescreen) { draft = draft.copy(widescreen = it) }
-        addSwitch(androidTab, "Smooth Zoom", draft.modernCamera) { draft = draft.copy(modernCamera = it) }
+        addSwitch(androidTab, "Widescreen", "In landscape, fill the screen's width instead of the original 4:3 frame", draft.widescreen) {
+            draft = draft.copy(widescreen = it)
+        }
         if (BuildConfig.BIRDS_EYE_CAMERA) {
-            addSwitch(androidTab, "Bird's-Eye Camera (No Zoom While Driving)", draft.birdsEyeCamera) {
+            addSwitch(androidTab, "Bird's-eye camera", "Stay zoomed out instead of zooming in and out with driving speed", draft.birdsEyeCamera) {
                 draft = draft.copy(birdsEyeCamera = it)
             }
         }
-        addSwitch(androidTab, "60/120 FPS Frame Interpolation", draft.interpolation) { draft = draft.copy(interpolation = it) }
-        if (BuildConfig.FANCY_LIGHTING) {
-            addSwitch(androidTab, "Dynamic Lighting", draft.fancyLighting) { draft = draft.copy(fancyLighting = it) }
-            addSwitch(androidTab, "Day / Night Cycle", draft.dayNightCycle) { draft = draft.copy(dayNightCycle = it) }
+        addSwitch(androidTab, "Frame interpolation", "Draw a frame on every screen refresh, moving everything smoothly between game steps", draft.interpolation) {
+            draft = draft.copy(interpolation = it)
         }
-        addSwitch(androidTab, "Dusk Lighting (Off = Noon)", draft.duskLighting) { draft = draft.copy(duskLighting = it) }
-        addSlider(androidTab, "Gamma", 20, draft.gamma) { draft = draft.copy(gamma = it) }
+        if (BuildConfig.FANCY_LIGHTING) {
+            addSwitch(androidTab, "Dynamic lighting", "Headlights, brake lights, gunfire, fires and explosions light up their surroundings", draft.fancyLighting) {
+                draft = draft.copy(fancyLighting = it)
+            }
+            addSwitch(androidTab, "Day and night cycle", "The light changes through a 12-minute day", draft.dayNightCycle) {
+                draft = draft.copy(dayNightCycle = it)
+            }
+        }
+        addSwitch(androidTab, "Dusk lighting", "The game's own dusk with its lamps lit. Off, it's always noon", draft.duskLighting) {
+            draft = draft.copy(duskLighting = it)
+        }
+        addSlider(androidTab, "Gamma", "Brightness of the mid-tones; 10 is the original", "", 20, draft.gamma) { draft = draft.copy(gamma = it) }
 
         val (displayPortrait, displayLandscape) = addOrientationTabs(androidTab)
-        addSlider(displayPortrait, "Camera Zoom (%)", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
-        addSlider(displayLandscape, "Camera Zoom (%)", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
+        val zoomSummary = "How far out the camera sees; 100% is the original"
+        addSlider(displayPortrait, "Camera zoom", zoomSummary, "%", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
+        addSlider(displayLandscape, "Camera zoom", zoomSummary, "%", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
 
         // Controls tab: touch controls and the HUD
-        addSwitch(controlsTab, "Show Touch Controls", draft.showTouchControls) { draft = draft.copy(showTouchControls = it) }
-        addSwitch(controlsTab, "8-Way Walk Stick", draft.modern8WayWalk) { draft = draft.copy(modern8WayWalk = it) }
+        addSwitch(controlsTab, "Touch controls", "Show the on-screen buttons and stick", draft.showTouchControls) {
+            draft = draft.copy(showTouchControls = it)
+        }
+        addSwitch(controlsTab, "8-way walking", "On foot, the stick walks you the way you push it instead of turning you", draft.modern8WayWalk) {
+            draft = draft.copy(modern8WayWalk = it)
+        }
         val (controlsPortrait, controlsLandscape) = addOrientationTabs(controlsTab)
-        addSwitch(controlsPortrait, "Compact Control Scheme (Off = Classic)", draft.portraitScheme == ControlScheme.COMPACT) {
+        val compactSummary = "The less-used buttons go in a strip above the stick and the main buttons"
+        val hudScaleSummary = "Size of the money, lives, health and wanted level"
+        val touchOpacitySummary = "How see-through the touch controls are"
+        val touchScaleSummary = "Size of the touch controls"
+        addSwitch(controlsPortrait, "Compact controls", compactSummary, draft.portraitScheme == ControlScheme.COMPACT) {
             draft = draft.copy(portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
         }
         if (BuildConfig.DUAL_SCREEN) {
-            addSwitch(controlsPortrait, "Dual-Screen HUD", draft.portraitDualScreen) {
+            addSwitch(controlsPortrait, "Dual-screen HUD", "The game on top, with the HUD and controls in panels below it", draft.portraitDualScreen) {
                 draft = draft.copy(portraitDualScreen = it)
             }
         }
-        addSlider(controlsPortrait, "In-Game HUD Scale (%)", 300, draft.portraitHudScale) { draft = draft.copy(portraitHudScale = it.coerceAtLeast(50)) }
-        if (BuildConfig.DUAL_SCREEN) {
-            addSlider(controlsPortrait, "Viewport HUD Scale (%)", 150, draft.portraitViewportHudScale) { draft = draft.copy(portraitViewportHudScale = it.coerceAtLeast(50)) }
+        addSlider(controlsPortrait, "HUD scale", hudScaleSummary, "%", 300, draft.portraitHudScale) {
+            draft = draft.copy(portraitHudScale = it.coerceAtLeast(50))
         }
-        addSlider(controlsPortrait, "Touch Controls Opacity (%)", 100, draft.portraitTouchOpacity) { draft = draft.copy(portraitTouchOpacity = it) }
-        addSlider(controlsPortrait, "Touch Controls Scale (%)", 130, draft.portraitTouchScale) { draft = draft.copy(portraitTouchScale = it.coerceAtLeast(40)) }
+        if (BuildConfig.DUAL_SCREEN) {
+            addSlider(controlsPortrait, "Game view HUD scale", "Size of zone names, arrows and messages over the game", "%", 150, draft.portraitViewportHudScale) {
+                draft = draft.copy(portraitViewportHudScale = it.coerceAtLeast(50))
+            }
+        }
+        addSlider(controlsPortrait, "Touch controls opacity", touchOpacitySummary, "%", 100, draft.portraitTouchOpacity) {
+            draft = draft.copy(portraitTouchOpacity = it)
+        }
+        addSlider(controlsPortrait, "Touch controls size", touchScaleSummary, "%", 130, draft.portraitTouchScale) {
+            draft = draft.copy(portraitTouchScale = it.coerceAtLeast(40))
+        }
 
-        addSwitch(controlsLandscape, "Compact Control Scheme (Off = Classic)", draft.landscapeScheme == ControlScheme.COMPACT) {
+        addSwitch(controlsLandscape, "Compact controls", compactSummary, draft.landscapeScheme == ControlScheme.COMPACT) {
             draft = draft.copy(landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
         }
-        addSlider(controlsLandscape, "In-Game HUD Scale (%)", 300, draft.landscapeHudScale) { draft = draft.copy(landscapeHudScale = it.coerceAtLeast(50)) }
-        addSlider(controlsLandscape, "Touch Controls Opacity (%)", 100, draft.landscapeTouchOpacity) { draft = draft.copy(landscapeTouchOpacity = it) }
-        addSlider(controlsLandscape, "Touch Controls Scale (%)", 130, draft.landscapeTouchScale) { draft = draft.copy(landscapeTouchScale = it.coerceAtLeast(40)) }
+        addSlider(controlsLandscape, "HUD scale", hudScaleSummary, "%", 300, draft.landscapeHudScale) {
+            draft = draft.copy(landscapeHudScale = it.coerceAtLeast(50))
+        }
+        addSlider(controlsLandscape, "Touch controls opacity", touchOpacitySummary, "%", 100, draft.landscapeTouchOpacity) {
+            draft = draft.copy(landscapeTouchOpacity = it)
+        }
+        addSlider(controlsLandscape, "Touch controls size", touchScaleSummary, "%", 130, draft.landscapeTouchScale) {
+            draft = draft.copy(landscapeTouchScale = it.coerceAtLeast(40))
+        }
 
         // Game tab (audio & gameplay)
-        addSlider(managerTab, "Master Volume", 127, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
-        addSlider(managerTab, "SFX Volume", 127, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
-        addSlider(managerTab, "Music / CD Volume", 127, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
-        addSwitch(managerTab, "3D Sound", draft.do3dSound) { draft = draft.copy(do3dSound = it) }
-        addSwitch(managerTab, "Exploding Scores", draft.explodingScores) { draft = draft.copy(explodingScores = it) }
-        addSwitch(managerTab, "Frame Rate Limiter", draft.maxFrameRate) { draft = draft.copy(maxFrameRate = it) }
-        addSwitch(managerTab, "Show Player Names", draft.showPlayerNames) { draft = draft.copy(showPlayerNames = it) }
-        addSwitch(managerTab, "Play Intro Movie", draft.playIntroMovie) { draft = draft.copy(playIntroMovie = it) }
-        addSlider(managerTab, "Text Speed", 5, draft.textSpeed) { draft = draft.copy(textSpeed = it.coerceAtLeast(1)) }
+        addSlider(managerTab, "Master volume", "Everything the game plays", "", 127, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
+        addSlider(managerTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", 127, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
+        addSlider(managerTab, "Music volume", "The car radio", "", 127, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
+        addSwitch(managerTab, "3D sound", "Sound effects placed around you", draft.do3dSound) { draft = draft.copy(do3dSound = it) }
+        addSwitch(managerTab, "Exploding scores", "Points burst out of whatever you score them on", draft.explodingScores) {
+            draft = draft.copy(explodingScores = it)
+        }
+        addSwitch(managerTab, "Frame rate limiter", "Keeps the game at its original speed when frame interpolation is off", draft.maxFrameRate) {
+            draft = draft.copy(maxFrameRate = it)
+        }
+        addSwitch(managerTab, "Player names", "Show names over other players in multiplayer games", draft.showPlayerNames) {
+            draft = draft.copy(showPlayerNames = it)
+        }
+        addSwitch(managerTab, "Intro movie", "Play the intro movie when the game starts", draft.playIntroMovie) {
+            draft = draft.copy(playIntroMovie = it)
+        }
+        addSlider(managerTab, "Text speed", "How long messages stay on screen; higher keeps them up longer", "", 5, draft.textSpeed) {
+            draft = draft.copy(textSpeed = it.coerceAtLeast(1))
+        }
 
         btnAndroid.setOnClickListener {
             androidTab.visibility = View.VISIBLE

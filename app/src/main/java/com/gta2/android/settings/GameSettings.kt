@@ -5,7 +5,6 @@ import com.gta2.android.controls.ControlScheme
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
 data class GameSettings(
     val widescreen: Boolean = true,
-    val modernCamera: Boolean = true,
     val birdsEyeCamera: Boolean = false,
     val interpolation: Boolean = true,
     val hudEdges: Boolean = true,
@@ -14,7 +13,6 @@ data class GameSettings(
     val portraitScheme: ControlScheme = ControlScheme.CLASSIC,
     val landscapeScheme: ControlScheme = ControlScheme.CLASSIC,
     val portraitDualScreen: Boolean = true,
-    val cameraBias: Float = 0.0f,
     val masterVolume: Int = 100,
     val portraitTouchOpacity: Int = 65,
     val landscapeTouchOpacity: Int = 30,

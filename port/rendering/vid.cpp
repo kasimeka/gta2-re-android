@@ -27,8 +27,8 @@ constexpr s32 kModeId = 1;
 s32 gViewWidth = 640;
 } // namespace
 
-// Defined with the Modern camera (Source/port_modern_camera.cpp).
-extern "C" s32 gGta2PortCameraMode = 1;
+// Read by the game's camera (02-opengl frame-interpolation-and-camera patch): how much further out than the original
+// the camera sees, as a multiple of its zoom (the Camera zoom setting).
 extern "C" f32 gGta2PortCameraHeightBias = 1.0f;
 
 extern "C" {
@@ -63,11 +63,10 @@ int gta2_port_get_view_width()
     return gViewWidth;
 }
 
-// 0 = Classic (the original camera), 1 = Modern (D17). heightBias: blocks added to Modern's height.
-void gta2_port_set_camera(int mode, float heightBias)
+// 1 = the original view; 2 sees twice as far. Clamped to 0.5..4.
+void gta2_port_set_camera_zoom(float zoom)
 {
-    gGta2PortCameraMode = mode ? 1 : 0;
-    gGta2PortCameraHeightBias = heightBias < 0.5f ? 0.5f : heightBias > 4.0f ? 4.0f : heightBias;
+    gGta2PortCameraHeightBias = zoom < 0.5f ? 0.5f : zoom > 4.0f ? 4.0f : zoom;
 }
 
 // Read by the game's camera (08-birds-eye-camera patch): hold the zoomed-out height instead of rising with speed.

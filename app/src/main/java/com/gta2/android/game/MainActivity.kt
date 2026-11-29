@@ -182,7 +182,7 @@ class MainActivity : AppCompatActivity() {
         }
         val isLandscape = surfaceW > surfaceH
         val zoomScale = (if (isLandscape) settings.landscapeZoom else settings.portraitZoom) / 100f
-        RenderingNative.setCamera(if (settings.modernCamera) 1 else 0, zoomScale)
+        RenderingNative.setCameraZoom(zoomScale)
         HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
         touchOverlay?.controlsScale = (if (isLandscape) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
         RenderingNative.setViewWidth(refW)
@@ -194,7 +194,6 @@ class MainActivity : AppCompatActivity() {
         val viewW = glView?.width ?: 0
         val viewH = glView?.height ?: 0
         glView?.queueEvent {
-            RenderingNative.setCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
             RenderingNative.setInterpolation(settings.interpolation)
             RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && settings.birdsEyeCamera)
             HudNative.setHudEdges(true)

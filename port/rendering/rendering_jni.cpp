@@ -2,7 +2,7 @@
 #include "common/jni_registry.h"
 
 extern "C" int gta2_port_set_view_width(int width);
-extern "C" void gta2_port_set_camera(int mode, float heightBias);
+extern "C" void gta2_port_set_camera_zoom(float zoom);
 extern "C" void gta2_port_set_interpolation(int on);
 extern "C" void gta2_port_set_birds_eye_camera(int on);
 
@@ -13,9 +13,9 @@ jint SetViewWidth(JNIEnv*, jobject, jint width)
     return gta2_port_set_view_width(width);
 }
 
-void SetCamera(JNIEnv*, jobject, jint mode, jfloat heightBias)
+void SetCameraZoom(JNIEnv*, jobject, jfloat zoom)
 {
-    gta2_port_set_camera(mode, heightBias);
+    gta2_port_set_camera_zoom(zoom);
 }
 
 void SetInterpolation(JNIEnv*, jobject, jboolean on)
@@ -35,7 +35,7 @@ bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
         {"setViewWidth", "(I)I", reinterpret_cast<void*>(SetViewWidth)},
-        {"setCamera", "(IF)V", reinterpret_cast<void*>(SetCamera)},
+        {"setCameraZoom", "(F)V", reinterpret_cast<void*>(SetCameraZoom)},
         {"setInterpolation", "(Z)V", reinterpret_cast<void*>(SetInterpolation)},
         {"setBirdsEyeCamera", "(Z)V", reinterpret_cast<void*>(SetBirdsEyeCamera)},
     };
