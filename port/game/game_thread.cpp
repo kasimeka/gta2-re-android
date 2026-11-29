@@ -88,14 +88,20 @@ jmethodID gRunTasks = nullptr;
 jmethodID gOnEngineStarted = nullptr;
 jmethodID gOnScreenShown = nullptr;
 
-// When Swappy means to show the frame being drawn (its startFrame callback), CLOCK_MONOTONIC milliseconds.
-std::atomic<int64_t> gPresentMs{0};
+// When Swappy means to show the frame being drawn (its startFrame callback), CLOCK_MONOTONIC nanoseconds.
+std::atomic<int64_t> gPresentNs{0};
 std::atomic<bool> gHavePresent{false};
 
-void OnStartFrame(void*, int, int64_t desiredPresentationTimeMillis)
+// Swappy names the argument desiredPresentationTimeMillis, but 2.1 passes nanoseconds.
+void OnStartFrame(void*, int, int64_t desiredPresentationTimeNs)
 {
-    gPresentMs.store(desiredPresentationTimeMillis, std::memory_order_relaxed);
+    gPresentNs.store(desiredPresentationTimeNs, std::memory_order_relaxed);
     gHavePresent.store(true, std::memory_order_release);
+}
+
+double PresentMs()
+{
+    return static_cast<double>(gPresentNs.load(std::memory_order_relaxed)) / 1e6;
 }
 
 const SwappyTracer kTracer{nullptr, nullptr, nullptr, nullptr, OnStartFrame, nullptr, nullptr};
@@ -269,9 +275,7 @@ void Swap(const Egl& egl, const Target& t)
 
 void LogPace(double refreshStartMs)
 {
-    const double ahead = gHavePresent.load(std::memory_order_acquire)
-                             ? static_cast<double>(gPresentMs.load(std::memory_order_relaxed)) - refreshStartMs
-                             : 0.0;
+    const double ahead = gHavePresent.load(std::memory_order_acquire) ? PresentMs() - refreshStartMs : 0.0;
     LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms swappy=%d", ahead,
          static_cast<double>(SwappyGL_getSwapIntervalNS()) / 1e6,
          static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / 1e6, SwappyGL_isEnabled() ? 1 : 0);
@@ -290,6 +294,7 @@ void Run()
     std::optional<Target> target;
     std::optional<PortGame::GameScreen> shown;
     FrameCap cap = GameThread::Uncapped{};
+    std::optional<uint64_t> appliedIntervalNs;
     bool engineTried = false;
     unsigned refreshes = 0;
     while (true)
@@ -303,7 +308,6 @@ void Run()
             gInbox.tasks = false;
             gInbox.capChange.reset();
         }
-        bool capDirty = in.capChange.has_value();
         if (in.capChange)
         {
             cap = *in.capChange;
@@ -320,7 +324,6 @@ void Run()
                             Detach(*egl, *target);
                         }
                         target = Attach(*egl, e.window);
-                        capDirty = true; // the display may differ
                     }
                     else if constexpr (std::is_same_v<E, ResizeEvent>)
                     {
@@ -359,9 +362,12 @@ void Run()
             engineTried = true;
             CallStatic(env, gOnEngineStarted, PortGame::StartEngine(gGameDir));
         }
-        if (capDirty)
+        // Checked every refresh: the display's rates are known only some time after start, and may change.
+        const uint64_t intervalNs = SwapIntervalNs(cap, ShortestRefreshNs());
+        if (appliedIntervalNs != intervalNs)
         {
-            SwappyGL_setSwapIntervalNS(SwapIntervalNs(cap, ShortestRefreshNs()));
+            appliedIntervalNs = intervalNs;
+            SwappyGL_setSwapIntervalNS(intervalNs);
         }
         const double startMs = gta2_port_now_ms();
         if (++refreshes % kPaceLogEvery == 0)
@@ -485,6 +491,6 @@ extern "C" uint32_t gta2_port_frame_time_ms()
     {
         return static_cast<uint32_t>(now);
     }
-    const auto present = static_cast<double>(gPresentMs.load(std::memory_order_relaxed));
+    const double present = PresentMs();
     return static_cast<uint32_t>(present >= now && present - now <= kMaxAheadMs ? present : now);
 }

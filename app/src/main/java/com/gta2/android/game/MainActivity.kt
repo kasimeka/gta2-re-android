@@ -32,7 +32,6 @@ import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
-import com.gta2.android.rendering.DisplayRefresh
 import com.gta2.android.rendering.FrameCap
 import com.gta2.android.rendering.RenderingNative
 import com.gta2.android.settings.GameSettings
@@ -247,28 +246,24 @@ class MainActivity : AppCompatActivity() {
         RenderingNative.setViewWidth(refW)
     }
 
-    /** Works out what the battery allows (the power slice) and applies the display side of it. */
+    /** Works out what the battery allows (the power slice) and applies its frame cap. */
     private fun applyPowerBudget(): PowerBudget {
         val frugal = PowerSaving.isFrugal(settings.powerSaving, PowerSaving.batterySaverOn(this))
         val budget = PowerSaving.budget(frugal)
         powerBudget = budget
-        // Window attributes only change on the UI thread.
-        runOnUiThread { DisplayRefresh.request(this, budget.slowDisplay) }
         applyFrameCap()
         return budget
     }
 
     /**
-     * The frame cap, the tighter of the power budget and what the screen shown needs: to the game's thread (Swappy's
-     * swap interval) and to the compositor (the surface's frame rate). Any thread.
+     * The frame cap, the tighter of the power budget and what the screen shown needs, as Swappy's swap interval;
+     * Swappy picks the display mode and the surface's frame rate from it. Any thread.
      */
     internal fun applyFrameCap() {
-        val cap = powerBudget.frameCap.tighter(screenCap)
-        when (cap) {
+        when (val cap = powerBudget.frameCap.tighter(screenCap)) {
             FrameCap.Uncapped -> GameNative.setFrameCapUncapped()
             is FrameCap.Fps -> GameNative.setFrameCapFps(cap.fps)
         }
-        gameSurface?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, cap) }
     }
 
     internal fun applySettings() {

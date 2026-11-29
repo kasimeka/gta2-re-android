@@ -26,15 +26,13 @@ enum class PowerSavingMode(val id: Int) {
 data class PowerBudget(
     /** How often frames may be drawn. */
     val frameCap: FrameCap,
-    /** Ask the display for its slowest smooth rate (60 Hz) instead of its fastest. */
-    val slowDisplay: Boolean,
     val interpolation: Boolean,
     val dynamicLighting: Boolean,
 )
 
 object PowerSaving {
-    private val full = PowerBudget(FrameCap.Uncapped, slowDisplay = false, interpolation = true, dynamicLighting = true)
-    private val frugal = PowerBudget(FrameCap.Fps(30), slowDisplay = true, interpolation = false, dynamicLighting = false)
+    private val full = PowerBudget(FrameCap.Uncapped, interpolation = true, dynamicLighting = true)
+    private val frugal = PowerBudget(FrameCap.Fps(30), interpolation = false, dynamicLighting = false)
 
     fun isFrugal(mode: PowerSavingMode, batterySaverOn: Boolean): Boolean = when (mode) {
         PowerSavingMode.OFF -> false
