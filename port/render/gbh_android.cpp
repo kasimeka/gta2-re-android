@@ -366,8 +366,10 @@ s32 CC gbh_SetColourDepth()
 {
     return 1;
 }
-s32 CC gbh_SetCamera(float, float, float, float)
+static float gCamMinX = 0, gCamMinY = 0, gCamMaxX = 0, gCamMaxY = 0;
+s32 CC gbh_SetCamera(float minX, float minY, float maxX, float maxY)
 {
+    gCamMinX = minX, gCamMinY = minY, gCamMaxX = maxX, gCamMaxY = maxY;
     return 0;
 }
 void CC gbh_SetWindow(float left, float top, float right, float bottom)
@@ -453,6 +455,8 @@ void SyncGlLighting()
     };
     Cand cand[512];
     int total = 0;
+    const bool haveView = gCamMaxX > gCamMinX && gCamMaxY > gCamMinY;
+    const float cx = 0.5f * (gCamMinX + gCamMaxX), cy = 0.5f * (gCamMinY + gCamMaxY);
     for (u32 i = 0; i < gLightCount && i < 512; ++i)
     {
         const Light& l = gLights[i];
@@ -460,8 +464,13 @@ void SyncGlLighting()
         {
             continue;
         }
-        const float lum = (l.r + l.g + l.b) * l.brightness;
-        cand[total++] = {lum * l.radiusSq + (l.beam > 0.0f ? 1000.0f : 0.0f), i};
+        if (haveView && (l.x + l.radius < gCamMinX || l.x - l.radius > gCamMaxX || l.y + l.radius < gCamMinY || l.y - l.radius > gCamMaxY))
+        {
+            continue; // fully outside the viewport
+        }
+        // Nearest to view centre first: stable ordering, so lights do not pop in/out frame to frame.
+        const float dx = l.x - cx, dy = l.y - cy;
+        cand[total++] = {-(dx * dx + dy * dy), i};
     }
     const int n = total < kMaxGlLights ? total : kMaxGlLights;
     if (total > n)
