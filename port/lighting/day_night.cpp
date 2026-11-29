@@ -77,6 +77,16 @@ bool IsDayNightCycleEnabled()
     return sDayNightCycle;
 }
 
+float NightAmount()
+{
+    if (!sDayNightCycle || !gpRng_67AB34)
+    {
+        return 0.0f;
+    }
+    const u32 tick = static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0());
+    return 1.0f - DaylightAtTick(tick);
+}
+
 void SetAmbient(float ambient)
 {
     const u32 tick = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;

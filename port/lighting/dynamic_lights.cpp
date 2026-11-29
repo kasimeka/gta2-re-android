@@ -68,6 +68,8 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
         return;
     }
 
+    const f32 night = NightAmount();
+
     const f32 fMinX = static_cast<f32>(min_x) - 2.0f;
     const f32 fMinY = static_cast<f32>(min_y) - 2.0f;
     const f32 fMaxX = static_cast<f32>(max_x) + 2.0f;
@@ -92,9 +94,10 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             const f32 fy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
             const f32 z = pSprite->field_1C_zpos.ToFloat();
             BitSet32& bits = pCar->field_8_damaged_areas;
-            if (bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23))
+            const bool headlightBroken = bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23);
+            if (night > 0.0f && !headlightBroken)
             {
-                AddLight(cx + fx * 0.25f, cy + fy * 0.25f, z, 1.2f, 110, kHalogen, fx, fy, 0.06f);
+                AddLight(cx + fx * 0.25f, cy + fy * 0.25f, z, 1.2f + 1.8f * night, static_cast<s32>(110.0f * night), kHalogen, fx, fy, 0.06f);
             }
             if (bits.mask_bit(CarDeltaBitsEnum::BackRightBrakeLight_5) || bits.mask_bit(CarDeltaBitsEnum::BackLeftBrakeLight_22))
             {
