@@ -20,6 +20,8 @@ data class GameSettings(
     var showTouchControls: Boolean = true,
     var modern8WayWalk: Boolean = true,
     var portraitCompactControls: Boolean = false,
+    var portraitScheme: Int = 1, // 0 = Classic, 1 = Compact
+    var landscapeScheme: Int = 0, // 0 = Classic, 1 = Compact
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
@@ -65,6 +67,8 @@ data class GameSettings(
             showTouchControls = b("showTouchControls", showTouchControls)
             modern8WayWalk = b("modern8WayWalk", modern8WayWalk)
             portraitCompactControls = b("portraitCompactControls", portraitCompactControls)
+            portraitScheme = i("portraitScheme", if (portraitCompactControls) 1 else 0).coerceIn(0, 1)
+            landscapeScheme = i("landscapeScheme", 0).coerceIn(0, 1)
             cameraBias = fl("cameraBias", cameraBias)
             masterVolume = i("masterVolume", masterVolume)
             touchOpacity = i("touchOpacity", touchOpacity)
@@ -94,7 +98,9 @@ data class GameSettings(
                 setProperty("hudEdges", hudEdges.toString())
                 setProperty("showTouchControls", showTouchControls.toString())
                 setProperty("modern8WayWalk", modern8WayWalk.toString())
-                setProperty("portraitCompactControls", portraitCompactControls.toString())
+                setProperty("portraitCompactControls", (portraitScheme == 1).toString())
+                setProperty("portraitScheme", portraitScheme.toString())
+                setProperty("landscapeScheme", landscapeScheme.toString())
                 setProperty("cameraBias", cameraBias.toString())
                 setProperty("masterVolume", masterVolume.toString())
                 setProperty("touchOpacity", touchOpacity.toString())
@@ -137,15 +143,21 @@ object SettingsDialog {
             setPadding(0, 0, 0, pad / 2)
         }
         val btnAndroid = Button(context).apply { text = context.getString(R.string.tab_android) }
+        val btnControls = Button(context).apply { text = "Controls" }
         val btnManager = Button(context).apply { text = context.getString(R.string.tab_manager) }
         val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         tabBar.addView(btnAndroid, lp)
+        tabBar.addView(btnControls, lp)
         tabBar.addView(btnManager, lp)
         root.addView(tabBar)
 
         val androidTab = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (openManagerTab) View.GONE else View.VISIBLE
+        }
+        val controlsTab = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
         }
         val managerTab = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
@@ -187,13 +199,20 @@ object SettingsDialog {
         addSwitch(androidTab, "Widescreen Fill", settings.widescreen) { settings.widescreen = it }
         addSwitch(androidTab, "Modern Camera (Smooth Zoom)", settings.modernCamera) { settings.modernCamera = it }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
-        addSwitch(androidTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
-        addSwitch(androidTab, "Simplified Portrait Controls", settings.portraitCompactControls) { settings.portraitCompactControls = it }
-        addSwitch(androidTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
-        addSlider(androidTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
-        addSlider(androidTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
         addSlider(androidTab, "In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
+
+        // Controls tab
+        addSwitch(controlsTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
+        addSwitch(controlsTab, "Portrait: Compact Scheme (Off = Classic)", settings.portraitScheme == 1) {
+            settings.portraitScheme = if (it) 1 else 0
+        }
+        addSwitch(controlsTab, "Landscape: Compact Scheme (Off = Classic)", settings.landscapeScheme == 1) {
+            settings.landscapeScheme = if (it) 1 else 0
+        }
+        addSwitch(controlsTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
+        addSlider(controlsTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
+        addSlider(controlsTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
 
         // Game Settings tab
         addSwitch(managerTab, "Fancy Lighting", settings.fancyLighting) { settings.fancyLighting = it }
@@ -211,16 +230,24 @@ object SettingsDialog {
 
         btnAndroid.setOnClickListener {
             androidTab.visibility = View.VISIBLE
+            controlsTab.visibility = View.GONE
+            managerTab.visibility = View.GONE
+        }
+        btnControls.setOnClickListener {
+            androidTab.visibility = View.GONE
+            controlsTab.visibility = View.VISIBLE
             managerTab.visibility = View.GONE
         }
         btnManager.setOnClickListener {
             androidTab.visibility = View.GONE
+            controlsTab.visibility = View.GONE
             managerTab.visibility = View.VISIBLE
         }
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             addView(androidTab)
+            addView(controlsTab)
             addView(managerTab)
         }
         root.addView(ScrollView(context).apply { addView(content) })

@@ -65,8 +65,16 @@ class TouchControlsOverlay(
     var controlMode: Int = MODE_MENU
         set(value) {
             if (field != value) {
+                val prev = field
                 field = value
-                releaseAll()
+                if (prev == MODE_MENU || value == MODE_MENU) {
+                    releaseAll()
+                } else if (stickPointerId != -1) {
+                    if (value == MODE_IN_CAR) {
+                        onModernStick(0f, 0f, false)
+                    }
+                    updateStick(knobX, knobY)
+                }
                 invalidate()
             }
         }
@@ -148,7 +156,26 @@ class TouchControlsOverlay(
         isFakeBoldText = true
     }
 
-    private fun isPortraitCompact(): Boolean = height > width && portraitCompactLayout
+    var portraitScheme: Int = 1
+        set(value) {
+            if (field != value) {
+                field = value
+                if (width > 0 && height > 0) layoutControls(width, height)
+                invalidate()
+            }
+        }
+
+    var landscapeScheme: Int = 0
+        set(value) {
+            if (field != value) {
+                field = value
+                if (width > 0 && height > 0) layoutControls(width, height)
+                invalidate()
+            }
+        }
+
+    private fun isPortraitCompact(): Boolean =
+        if (height > width) portraitScheme == 1 else landscapeScheme == 1
 
     private fun use2DStick(): Boolean =
         (controlMode == MODE_ON_FOOT && modern8WayWalk) ||

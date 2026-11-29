@@ -12,7 +12,7 @@ bool sDayNightCycle = true;
 
 constexpr u32 kTicksPerMinute = 60000 / 33;
 constexpr u32 kDayMinutes = 12;
-constexpr u32 kStartHour = 8;
+constexpr u32 kStartHour = 0;
 
 f32 SmoothStep(f32 from, f32 to, f32 x)
 {
