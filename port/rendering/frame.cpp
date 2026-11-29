@@ -47,11 +47,11 @@ struct FixedList
     int size() const { return static_cast<int>(count); }
 };
 
+// All zero when empty, so the pair sits in .bss rather than in the library file.
 struct FrameLists
 {
     FixedList<FrameVertex, kMaxFrameVertices> verts;
     FixedList<FrameCommand, kMaxFrameCommands> cmds;
-    int32_t width = 640;
     size_t hudCmdStart = 0;
     size_t hudCmdEnd = 0;
 };
@@ -60,6 +60,8 @@ struct FrameLists
 // gta2_frame_re_present); a present flips which is which, so no frame is copied. Static: nothing is allocated
 // while drawing.
 std::array<FrameLists, 2> gLists;
+// Each frame's layout width in reference pixels, beside its lists.
+std::array<int32_t, 2> gWidths{640, 640};
 size_t gRecording = 0;
 uint32_t gPresents = 0;
 
@@ -84,10 +86,11 @@ FixedList<FrameVertex, kMaxHudVertices> gHudVerts;
 FixedList<FrameCommand, kMaxHudCommands> gHudCmds;
 size_t gHudVertStart = 0;
 
-void Present(FrameLists& f)
+void Present(size_t which)
 {
+    const FrameLists& f = gLists[which];
     gta2_gl_set_hud_cmd_range(static_cast<int>(f.hudCmdStart), static_cast<int>(f.hudCmdEnd));
-    gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), f.width);
+    gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which]);
 }
 } // namespace
 
@@ -139,12 +142,12 @@ void gta2_frame_mark_hud_end()
 void gta2_frame_present()
 {
     gta2_gbh_sync_lighting();
-    Present(Recording());
+    Present(gRecording);
     gRecording ^= 1;
     FrameLists& next = Recording();
     next.verts.count = 0;
     next.cmds.count = 0;
-    next.width = 640;
+    gWidths[gRecording] = 640;
     next.hudCmdStart = 0;
     next.hudCmdEnd = 0;
     gHudOffsetX = 0.0f;
@@ -153,10 +156,9 @@ void gta2_frame_present()
 
 void gta2_frame_re_present()
 {
-    FrameLists& shown = Shown();
-    if (shown.cmds.count > 0)
+    if (Shown().cmds.count > 0)
     {
-        Present(shown);
+        Present(gRecording ^ 1);
     }
 }
 
@@ -224,7 +226,7 @@ void gta2_port_set_interpolation(int on)
 
 void Gta2Port_SetFrameLayout(int32_t width, int32_t hudOffsetX)
 {
-    Recording().width = width > 0 ? width : 640;
+    gWidths[gRecording] = width > 0 ? width : 640;
     gHudOffsetX = static_cast<float>(hudOffsetX);
 }
 
