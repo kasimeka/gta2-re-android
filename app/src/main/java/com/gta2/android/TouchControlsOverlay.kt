@@ -369,8 +369,10 @@ class TouchControlsOverlay(
                 val rightBot = midY + h * DualScreenLayout.CLASSIC_RIGHT
                 drawGta2Panel(canvas, 0f, midY, splitX, leftBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
                 drawGta2Panel(canvas, splitX, midY, w, rightBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
-                drawGta2Panel(canvas, 0f, leftBot, splitX, h, steelFill, steelHi, steelLo)
-                drawGta2Panel(canvas, splitX, rightBot, w, h, steelFill, steelHi, steelLo)
+                // Joystick quadrant: extends past the HUD split to the right, in its own teal
+                val stickRight = w * DualScreenLayout.CLASSIC_STICK_RIGHT
+                drawGta2Panel(canvas, stickRight, rightBot, w, h, steelFill, steelHi, steelLo)
+                drawGta2Panel(canvas, 0f, leftBot, stickRight, h, Color.argb(255, 22, 74, 90), Color.argb(255, 95, 190, 210), Color.argb(255, 6, 26, 34))
             }
         }
         val a = (overlayAlpha * 255).toInt()
@@ -573,4 +575,5 @@ object DualScreenLayout {
     const val COMPACT_STRIP_BOTTOM = 0.775f
     const val CLASSIC_LEFT = 0.30f
     const val CLASSIC_RIGHT = 0.17f
+    const val CLASSIC_STICK_RIGHT = 0.58f
 }
