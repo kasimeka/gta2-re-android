@@ -1,0 +1,67 @@
+diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
+index 22e9ace..67a94fb 100644
+--- a/Source/MapRenderer.cpp
++++ b/Source/MapRenderer.cpp
+@@ -3518,6 +3518,20 @@ static inline void AddToDrawListByVal(MapRenderer* pThis, s32 x, s32 y)
+     ++pThis->field_2EFC_curr_draw_layer_size;
+ }
+ 
++#if GTA2_PORT
++// Draw_4F6A20's list without the search for duplicates (the caller never makes any); full: the rest is dropped.
++static inline void AppendToDrawList(MapRenderer* pThis, s32 x, s32 y)
++{
++    constexpr s32 kCapacity = static_cast<s32>(sizeof(pThis->field_1C_draw_list) / sizeof(pThis->field_1C_draw_list[0]));
++    if (pThis->field_2EFC_curr_draw_layer_size < kCapacity)
++    {
++        Nanobotz& pos = pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size++];
++        pos.field_0_x = x;
++        pos.field_4_y = y;
++    }
++}
++#endif
++
+ // https://decomp.me/scratch/VJVUz
+ MATCH_FUNC(0x4f6a20)
+ void MapRenderer::Draw_4F6A20()
+@@ -3658,6 +3672,33 @@ void MapRenderer::Draw_4F6A20()
+             // Begin with the blocks at the center of the camera and go away
+             // In the end render in reverse order: far blocks to the nearest ones
+             // (the coordinates are written in the calls, see AddToDrawListByVal)
++#if GTA2_PORT
++            // Port: the four mirrored quadrants only meet on the centre column and row (when the span is even), so
++            // the list skips those instead of searching itself for every block: the same list, in linear time.
++            for (s32 ypos_rel = y_semi_distance - 1; ypos_rel >= 0; ypos_rel--)
++            {
++                const s32 y_far = max_y - ypos_rel;
++                const s32 y_near = min_y + ypos_rel;
++                for (s32 xpos_rel = x_semi_distance - 1; xpos_rel >= 0; xpos_rel--)
++                {
++                    const s32 x_far = max_x - xpos_rel;
++                    const s32 x_near = min_x + xpos_rel;
++                    AppendToDrawList(this, x_far, y_far);
++                    if (x_near != x_far)
++                    {
++                        AppendToDrawList(this, x_near, y_far);
++                    }
++                    if (y_near != y_far)
++                    {
++                        AppendToDrawList(this, x_far, y_near);
++                        if (x_near != x_far)
++                        {
++                            AppendToDrawList(this, x_near, y_near);
++                        }
++                    }
++                }
++            }
++#else
+             for (s32 ypos_rel = y_semi_distance - 1; ypos_rel >= 0; ypos_rel--)
+             {
+                 for (s32 xpos_rel = x_semi_distance - 1; xpos_rel >= 0; xpos_rel--)
+@@ -3668,6 +3709,7 @@ void MapRenderer::Draw_4F6A20()
+                     AddToDrawListByVal(this, min_x + xpos_rel, min_y + ypos_rel);
+                 }
+             }
++#endif
+ 
+             // Now draw tiles in reverse order
+             s32 j = field_2EFC_curr_draw_layer_size - 1;
