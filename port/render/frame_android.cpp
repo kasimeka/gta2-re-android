@@ -48,6 +48,14 @@ void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top
 
 extern "C" void gta2_gbh_sync_lighting();
 
+void gta2_frame_mark_hud_start()
+{
+    if (gHudCmdStart == 0 && !gCmds.empty())
+    {
+        gHudCmdStart = gCmds.size();
+    }
+}
+
 void gta2_frame_present()
 {
     gta2_gbh_sync_lighting();
@@ -90,6 +98,7 @@ void Gta2Port_HudEnd()
 
 void Gta2Port_HudReplay()
 {
+    gta2_frame_mark_hud_start();
     const uint32_t base = static_cast<uint32_t>(gVerts.size());
     gVerts.insert(gVerts.end(), gHudVerts.begin(), gHudVerts.end());
     for (FrameCommand c : gHudCmds)

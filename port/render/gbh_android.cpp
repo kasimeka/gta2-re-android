@@ -373,11 +373,14 @@ void CC gbh_SetWindow(float left, float top, float right, float bottom)
 {
     gWinLeft = left, gWinTop = top, gWinRight = right, gWinBottom = bottom;
 }
+extern "C" void gta2_frame_mark_hud_start();
+
 void CC gbh_SetAmbient(float a)
 {
     if (a >= 0.999f)
     {
         gDrawingHud = true;
+        gta2_frame_mark_hud_start();
         return; // Hud.cpp resets ambient to 1.0 before drawing HUD; exclude HUD from dynamic lighting
     }
     gDrawingHud = false;
