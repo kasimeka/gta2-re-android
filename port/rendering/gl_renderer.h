@@ -4,6 +4,13 @@
 struct FrameCommand;
 struct FrameVertex;
 
+// Lights the shader takes per frame. The three vec4 uniform arrays use 3 * this of the fragment shader's
+// uniform vectors (GLES3 guarantees 224), so it stays well below 70.
+enum
+{
+    kMaxGlLights = 48
+};
+
 struct GLLight
 {
     float x, y, z, radius;

@@ -13,6 +13,8 @@
 #include <time.h>
 #include <algorithm>
 #include <cmath>
+#include <string>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -57,9 +59,9 @@ uniform vec3 uAmbient;
 uniform float uLightScale;
 uniform float uGamma;
 uniform int uLightCount;
-uniform vec4 uLightPosRad[16];
-uniform vec4 uLightColDx[16];
-uniform vec4 uLightDyWBeamCeil[16];
+uniform vec4 uLightPosRad[MAX_LIGHTS];
+uniform vec4 uLightColDx[MAX_LIGHTS];
+uniform vec4 uLightDyWBeamCeil[MAX_LIGHTS];
 uniform highp sampler3D uSolid;
 uniform int uOcclusion;
 out vec4 outColour;
@@ -104,7 +106,7 @@ void main() {
     vec3 rgb = t.rgb * vColour.rgb;
     if (vWorld.w > 0.5) {
         vec3 lightSum = vec3(0.0);
-        for (int i = 0; i < 16; ++i) {
+        for (int i = 0; i < MAX_LIGHTS; ++i) {
             if (i >= uLightCount) break;
             vec4 pr = uLightPosRad[i];
             vec3 d = vWorld.xyz - pr.xyz;
@@ -113,6 +115,8 @@ void main() {
             if (d2 > r * r) continue;
             float dist = sqrt(d2);
             float att = (r - dist) / max(r, 1e-4);
+            // The outer fifth eases into the dark instead of ending on a visible edge.
+            att *= smooth01(att / 0.2);
             vec4 cdx = uLightColDx[i];
             vec4 dwbc = uLightDyWBeamCeil[i];
             float k = att;
@@ -160,7 +164,7 @@ std::vector<uint8_t> gOcclusionCells;
 bool gOcclusionDirty = false;
 GLuint gOcclusionTex = 0;
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
-GLLight gGlLights[16];
+GLLight gGlLights[kMaxGlLights];
 int gGlLightCount = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
@@ -263,7 +267,11 @@ void gta2_gl_init()
     gTextures.clear();
 
     GLuint vs = CompileShader(GL_VERTEX_SHADER, kVertSrc);
-    GLuint fs = CompileShader(GL_FRAGMENT_SHADER, kFragSrc);
+    // The light arrays are sized from kMaxGlLights, defined right after the #version line the source starts with.
+    constexpr std::string_view kVersionLine = "#version 300 es\n";
+    const std::string frag = std::string(kVersionLine) + "#define MAX_LIGHTS " + std::to_string(kMaxGlLights) + "\n" +
+                             std::string(std::string_view(kFragSrc).substr(kVersionLine.size()));
+    GLuint fs = CompileShader(GL_FRAGMENT_SHADER, frag.c_str());
     gProgram = glCreateProgram();
     glAttachShader(gProgram, vs);
     glAttachShader(gProgram, fs);
@@ -398,7 +406,7 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     gAmbG = ambG;
     gAmbB = ambB;
     gLightScaleVal = lightScale;
-    gGlLightCount = count > 16 ? 16 : (count < 0 ? 0 : count);
+    gGlLightCount = count > kMaxGlLights ? kMaxGlLights : (count < 0 ? 0 : count);
     for (int i = 0; i < gGlLightCount; ++i)
     {
         gGlLights[i] = lights[i];
@@ -479,9 +487,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     SyncOcclusion();
     if (gGlLightCount > 0)
     {
-        float posRad[16 * 4];
-        float colDx[16 * 4];
-        float dyWbc[16 * 4];
+        float posRad[kMaxGlLights * 4];
+        float colDx[kMaxGlLights * 4];
+        float dyWbc[kMaxGlLights * 4];
         for (int i = 0; i < gGlLightCount; ++i)
         {
             const GLLight& l = gGlLights[i];

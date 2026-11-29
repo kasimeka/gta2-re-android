@@ -438,8 +438,7 @@ extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
 
 void SyncGlLighting()
 {
-    // Per-pixel cost scales with light count, so bound it (p99 frame time): keep the most influential lights.
-    constexpr int kMaxGlLights = 16;
+    // Per-pixel cost scales with light count, so bound it (kMaxGlLights): keep the ones nearest the view's centre.
     struct Cand
     {
         float score;
