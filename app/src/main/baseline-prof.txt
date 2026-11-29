@@ -1,0 +1,4 @@
+# Ahead-of-time compile all of the app's own code (touch handling, settings, the game shell): left to the JIT it
+# runs interpreted on the UI thread for the first minutes of play. AGP maps these names through R8's renaming.
+HSPLcom/gta2/android/**->**(**)**
+Lcom/gta2/android/**;

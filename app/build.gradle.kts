@@ -134,5 +134,7 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.tukaani:xz:1.12")
+    // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 }
