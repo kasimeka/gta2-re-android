@@ -2,3 +2,11 @@
 # runs interpreted on the UI thread for the first minutes of play. AGP maps these names through R8's renaming.
 HSPLcom/gta2/android/**->**(**)**
 Lcom/gta2/android/**;
+# The libraries that code calls on every touch and frame (Kotlin's standard library, AndroidX core and appcompat):
+# a profile of the app's own classes alone still left them interpreted.
+HSPLkotlin/**->**(**)**
+Lkotlin/**;
+HSPLandroidx/core/**->**(**)**
+Landroidx/core/**;
+HSPLandroidx/appcompat/**->**(**)**
+Landroidx/appcompat/**;
