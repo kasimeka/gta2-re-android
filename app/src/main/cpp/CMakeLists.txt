@@ -14,34 +14,36 @@ foreach(rel ${CORE_REL_SOURCES})
     endif()
 endforeach()
 
+# Port sources, one line per vertical slice (see port/). Lighting and dual-screen are optional features.
 set(PORT_SOURCES
-    "${GTA2_PORT}/platform/crt_compat.cpp"
-    "${GTA2_PORT}/platform/win32_shim.cpp"
-    "${GTA2_PORT}/platform/dinput_android.cpp"
-    "${GTA2_PORT}/platform/net_stub.cpp"
-    "${GTA2_PORT}/render/exports.cpp"
-    "${GTA2_PORT}/render/frame_android.cpp"
-    "${GTA2_PORT}/render/gbh_android.cpp"
-    "${GTA2_PORT}/render/vid_android.cpp"
-    "${GTA2_PORT}/render/gl_renderer.cpp"
-    "${GTA2_PORT}/dual-screen/dual_screen.cpp"
-    "${GTA2_PORT}/audio/bink_android.cpp"
-    "${GTA2_PORT}/audio/miles_android.cpp"
-    "${GTA2_PORT}/audio/audio_android.cpp"
-    "${GTA2_PORT}/android/jni_bridge.cpp"
-    "${GTA2_PORT}/android/unshield_unpack.cpp"
+    common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp
+    game/game_jni.cpp
+    rendering/gl_renderer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp
+    hud/hud_jni.cpp
+    lighting/lighting_jni.cpp
+    sound/audio.cpp sound/miles.cpp sound/sound_jni.cpp
+    movies/bink.cpp
+    controls/dinput.cpp controls/controls_jni.cpp
+    gamedataimport/unshield_unpack.cpp gamedataimport/gamedataimport_jni.cpp
+    settings/settings_jni.cpp
 )
 
-option(GTA2_ENABLE_FANCY_LIGHTING "Enable fancy dynamic lighting and day/night cycle" ON)
+option(GTA2_ENABLE_FANCY_LIGHTING "Dynamic lighting and day/night cycle" ON)
 if(GTA2_ENABLE_FANCY_LIGHTING)
-    list(APPEND PORT_SOURCES
-        "${GTA2_PORT}/lighting/day_night.cpp"
-        "${GTA2_PORT}/lighting/dynamic_lights.cpp"
-    )
+    list(APPEND PORT_SOURCES lighting/day_night.cpp lighting/dynamic_lights.cpp)
     set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=1")
 else()
     set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=0")
 endif()
+
+option(GTA2_ENABLE_DUAL_SCREEN "Portrait dual-screen HUD layout" ON)
+if(GTA2_ENABLE_DUAL_SCREEN)
+    list(APPEND PORT_SOURCES dualscreen/dual_screen.cpp dualscreen/dualscreen_jni.cpp)
+else()
+    list(APPEND PORT_SOURCES dualscreen/dual_screen_off.cpp)
+endif()
+
+list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
 set(UNSHIELD_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/unshield")
@@ -121,6 +123,8 @@ target_compile_options(gta2native PRIVATE
     -fomit-frame-pointer
     -ffunction-sections
     -fdata-sections
+    -fvisibility=hidden
+    -fvisibility-inlines-hidden
     -include "${GTA2_PORT}/compat/port_prefix.h"
 )
 
@@ -144,4 +148,4 @@ target_link_libraries(gta2native
 
 set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
-set_source_files_properties("${GTA2_PORT}/render/exports.cpp" PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wno-cast-function-type-mismatch")
+set_source_files_properties("${GTA2_PORT}/rendering/exports.cpp" PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wno-cast-function-type-mismatch")

@@ -1,0 +1,259 @@
+package com.gta2.android.game
+
+import android.content.Intent
+import android.graphics.Color
+import android.opengl.GLSurfaceView
+import android.os.Bundle
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.FrameLayout
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
+import com.gta2.android.BuildConfig
+import com.gta2.android.controls.ControlsNative
+import com.gta2.android.controls.GamepadInput
+import com.gta2.android.controls.TouchControlsOverlay
+import com.gta2.android.dualscreen.DualScreenNative
+import com.gta2.android.gamedataimport.GameDataImportScreen
+import com.gta2.android.gamedataimport.findGameDataDir
+import com.gta2.android.hud.HudNative
+import com.gta2.android.lighting.LightingNative
+import com.gta2.android.rendering.RenderingNative
+import com.gta2.android.settings.GameSettings
+import com.gta2.android.settings.SettingsDialog
+import com.gta2.android.settings.SettingsNative
+import com.gta2.android.settings.SettingsStore
+import com.gta2.android.sound.SoundNative
+import java.io.File
+import javax.microedition.khronos.egl.EGLConfig
+import javax.microedition.khronos.opengles.GL10
+
+class MainActivity : AppCompatActivity() {
+
+    private lateinit var rootLayout: FrameLayout
+    private var glView: GLSurfaceView? = null
+    private var touchOverlay: TouchControlsOverlay? = null
+    private var settings = GameSettings()
+    private var gameRunning = false
+    private var settingsDialogOpen = false
+    private val gamepad = GamepadInput()
+    private val importScreen: GameDataImportScreen by lazy {
+        GameDataImportScreen(this, rootLayout, pickFolder = { pickFolderLauncher.launch(null) }, onGameDataReady = ::launchGame)
+    }
+
+    private val pickFolderLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            try {
+                contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (_: Exception) {
+            }
+            importScreen.importFromTreeUri(treeUri)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        SettingsStore.load(this).onSuccess { (loaded, _) -> settings = loaded }
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        enableImmersiveFullscreen()
+
+        rootLayout = FrameLayout(this).apply {
+            setBackgroundColor(Color.BLACK)
+        }
+        setContentView(rootLayout)
+
+        val gameDir = findGameDataDir(this)
+        if (gameDir != null) {
+            launchGame(gameDir)
+        } else {
+            importScreen.show()
+        }
+    }
+
+    private fun enableImmersiveFullscreen() {
+        WindowCompat.setDecorFitsSystemWindows(window, false)
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.hide(WindowInsetsCompat.Type.systemBars())
+        controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+    }
+
+    private fun launchGame(gameDir: File) {
+        File(gameDir, "player").mkdirs()
+        rootLayout.removeAllViews()
+        val surfaceView = GLSurfaceView(this).apply {
+            setEGLContextClientVersion(3)
+            preserveEGLContextOnPause = true
+            setRenderer(object : GLSurfaceView.Renderer {
+                override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+                    GameNative.surfaceCreated()
+                    if (!gameRunning) {
+                        val rc = GameNative.start(gameDir.absolutePath)
+                        gameRunning = (rc == 0)
+                        if (gameRunning) {
+                            applySettings()
+                        }
+                    }
+                }
+
+                override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
+                    GameNative.surfaceChanged(width, height)
+                    updateViewWidth(width, height)
+                }
+
+                override fun onDrawFrame(gl: GL10?) {
+                    if (gameRunning) {
+                        GameNative.drawFrame()
+                    }
+                }
+            })
+            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+        }
+
+        val overlay = TouchControlsOverlay(
+            context = this,
+            onKey = { dik, vk, down, ch -> ControlsNative.setKey(dik, vk, down, ch) },
+            onModernStick = { dx, dy, active -> ControlsNative.setStick(dx, dy, active) },
+            onOpenSettings = { openSettingsDialog(openManagerTab = false) }
+        )
+
+        glView = surfaceView
+        touchOverlay = overlay
+        ControlsNative.controlModeListener = { mode ->
+            runOnUiThread { touchOverlay?.controlMode = mode }
+        }
+        DualScreenNative.hudContentListener = { left, right ->
+            runOnUiThread { touchOverlay?.setHudContentBottoms(left, right) }
+        }
+        SettingsNative.openGameSettingsListener = {
+            runOnUiThread { openSettingsDialog(openManagerTab = true) }
+        }
+        rootLayout.addView(surfaceView)
+        rootLayout.addView(overlay)
+    }
+
+    private fun openSettingsDialog(openManagerTab: Boolean = false) {
+        if (settingsDialogOpen) return
+        settingsDialogOpen = true
+        touchOverlay?.releaseAll()
+        glView?.queueEvent {
+            ControlsNative.releaseAllKeys()
+            GameNative.setPaused(true)
+        }
+        SettingsDialog.show(
+            this,
+            settings,
+            openManagerTab = openManagerTab,
+            onDismiss = {
+                settingsDialogOpen = false
+                glView?.queueEvent {
+                    ControlsNative.releaseAllKeys()
+                    GameNative.setPaused(false)
+                }
+            }
+        ) { updated ->
+            settings = updated
+            applySettings()
+        }
+    }
+
+    internal fun updateViewWidth(surfaceW: Int, surfaceH: Int) {
+        if (!gameRunning) return
+        val refW = if (settings.widescreen && surfaceH > 0) {
+            ((480.0 * surfaceW / surfaceH).toInt()).coerceIn(640, 1280) and 1.inv()
+        } else {
+            640
+        }
+        val isLandscape = surfaceW > surfaceH
+        val zoomScale = (if (isLandscape) settings.landscapeZoom else settings.portraitZoom) / 100f
+        RenderingNative.setCamera(if (settings.modernCamera) 1 else 0, zoomScale)
+        HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
+        touchOverlay?.controlsScale = (if (isLandscape) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
+        RenderingNative.setViewWidth(refW)
+    }
+
+    internal fun applySettings() {
+        SettingsStore.save(this, settings)
+        val dualScreen = BuildConfig.DUAL_SCREEN && settings.portraitDualScreen
+        val viewW = glView?.width ?: 0
+        val viewH = glView?.height ?: 0
+        glView?.queueEvent {
+            RenderingNative.setCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
+            RenderingNative.setInterpolation(settings.interpolation)
+            HudNative.setHudEdges(true)
+            DualScreenNative.setEnabled(dualScreen)
+            DualScreenNative.setViewportHudScale(settings.portraitViewportHudScale / 100f)
+            val isLandscape = viewW > viewH
+            HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
+            SoundNative.setMasterVolume(settings.masterVolume)
+            LightingNative.setFancyLighting(settings.fancyLighting)
+            LightingNative.setDayNightCycle(settings.dayNightCycle)
+            SettingsNative.applyGameOptions(
+                lighting = if (settings.duskLighting) 1 else 0,
+                explodingScores = if (settings.explodingScores) 1 else 0,
+                maxFrameRate = if (settings.maxFrameRate) 1 else 0,
+                showPlayerNames = if (settings.showPlayerNames) 1 else 0,
+                textSpeed = settings.textSpeed,
+                gamma = settings.gamma,
+                sfxVol = settings.sfxVolume,
+                cdVol = settings.musicVolume,
+                do3dSound = if (settings.do3dSound) 1 else 0,
+                playMovie = if (settings.playIntroMovie) 1 else 0
+            )
+            if (viewW > 0 && viewH > 0) {
+                updateViewWidth(viewW, viewH)
+            }
+        }
+        touchOverlay?.apply {
+            visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
+            overlayAlpha = (if (viewW > viewH) settings.landscapeTouchOpacity else settings.portraitTouchOpacity) / 100f
+            controlsScale = (if (viewW > viewH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
+            modern8WayWalk = settings.modern8WayWalk
+            portraitScheme = settings.portraitScheme
+            landscapeScheme = settings.landscapeScheme
+            dualScreenEnabled = dualScreen
+        }
+    }
+
+    override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
+        gamepad.onKeyDown(keyCode, event) || super.onKeyDown(keyCode, event)
+
+    override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean =
+        gamepad.onKeyUp(keyCode) || super.onKeyUp(keyCode, event)
+
+    override fun onGenericMotionEvent(event: MotionEvent): Boolean =
+        gamepad.onMotion(event) || super.onGenericMotionEvent(event)
+
+    override fun onPause() {
+        super.onPause()
+        ControlsNative.releaseAllKeys()
+        GameNative.setPaused(true)
+        glView?.onPause()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        enableImmersiveFullscreen()
+        if (!gameRunning) {
+            findGameDataDir(this)?.let { launchGame(it) }
+        }
+        glView?.onResume()
+        GameNative.setPaused(false)
+    }
+
+    override fun onDestroy() {
+        if (isFinishing) {
+            GameNative.shutdown()
+        }
+        super.onDestroy()
+    }
+}

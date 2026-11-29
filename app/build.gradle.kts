@@ -4,6 +4,12 @@ plugins {
     id("com.android.application")
 }
 
+// Optional features; e.g. `gradle assembleRelease -Pgta2.dualScreen=false` compiles dual-screen out.
+fun feature(name: String) = (findProperty("gta2.$name") as String?)?.toBooleanStrict() ?: true
+val fancyLighting = feature("fancyLighting")
+val dualScreen = feature("dualScreen")
+fun onOff(on: Boolean) = if (on) "ON" else "OFF"
+
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -26,11 +32,22 @@ android {
             abiFilters += listOf("arm64-v8a")
         }
 
+        buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
+        buildConfigField("boolean", "DUAL_SCREEN", dualScreen.toString())
+
         externalNativeBuild {
             cmake {
-                arguments += listOf("-DANDROID_STL=c++_shared")
+                arguments += listOf(
+                    "-DANDROID_STL=c++_shared",
+                    "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
+                    "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}"
+                )
             }
         }
+    }
+
+    buildFeatures {
+        buildConfig = true
     }
 
     signingConfigs {

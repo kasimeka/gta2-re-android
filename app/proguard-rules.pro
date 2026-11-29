@@ -1,8 +1,8 @@
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
 
-# JNI bridge
--keep class com.gta2.android.NativeEngine { *; }
+# JNI: natives are bound by name in JNI_OnLoad, and callbacks are only called from native.
+-keep class com.gta2.android.**.*Native { *; }
 
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static void checkNotNull(java.lang.Object);
