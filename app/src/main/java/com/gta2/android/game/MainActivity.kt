@@ -2,11 +2,12 @@ package com.gta2.android.game
 
 import android.content.Intent
 import android.graphics.Color
-import android.opengl.GLSurfaceView
 import android.os.Build
 import android.os.Bundle
 import android.view.KeyEvent
 import android.view.MotionEvent
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
@@ -32,7 +33,7 @@ import com.gta2.android.lighting.LightingNative
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
 import com.gta2.android.rendering.DisplayRefresh
-import com.gta2.android.rendering.FramePacer
+import com.gta2.android.rendering.FrameCap
 import com.gta2.android.rendering.RenderingNative
 import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
@@ -43,23 +44,27 @@ import com.gta2.android.sound.SoundNative
 import com.gta2.android.sound3d.Sound3dNative
 import com.gta2.android.sound3d.Spatialization
 import java.io.File
-import javax.microedition.khronos.egl.EGLConfig
-import javax.microedition.khronos.opengles.GL10
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootLayout: FrameLayout
-    private var glView: GLSurfaceView? = null
+    private var gameSurface: SurfaceView? = null
     private var touchOverlay: TouchControlsOverlay? = null
     private var settings = GameSettings()
+
+    // Set on the UI thread once the engine runs; read on the game's thread.
+    @Volatile
     private var gameRunning = false
     private var settingsDialogOpen = false
     private val gamepad = GamepadInput()
 
-    // What the battery allows now (power slice); read on the GL thread.
+    // What the battery allows now (power slice), and what the screen shown needs (GameScreen); the frame cap is the
+    // tighter of the two. Read on the game's thread.
     @Volatile
     internal var powerBudget = PowerSaving.budget(frugalMode = false)
-    internal val framePacer = FramePacer()
+
+    @Volatile
+    internal var screenCap: FrameCap = FrameCap.Uncapped
     private val importScreen: GameDataImportScreen by lazy {
         GameDataImportScreen(this, rootLayout, pickFolder = { pickFolderLauncher.launch(null) }, onGameDataReady = ::launchGame)
     }
@@ -91,7 +96,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
         }
         setContentView(rootLayout)
-        TopInset.track(rootLayout) { update -> glView?.queueEvent(update) }
+        TopInset.track(rootLayout, GameThread::post)
         if (BuildConfig.SOUND_3D) {
             Spatialization.track(this) { if (gameRunning) applySpatialization() }
         }
@@ -141,35 +146,28 @@ class MainActivity : AppCompatActivity() {
     private fun launchGame(gameDir: File) {
         File(gameDir, "player").mkdirs()
         rootLayout.removeAllViews()
-        val surfaceView = GLSurfaceView(this).apply {
-            setEGLContextClientVersion(3)
-            preserveEGLContextOnPause = true
-            setRenderer(object : GLSurfaceView.Renderer {
-                override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
-                    GameNative.surfaceCreated()
-                    if (!gameRunning) {
-                        val rc = GameNative.start(gameDir.absolutePath)
-                        gameRunning = (rc == 0)
-                        if (gameRunning) {
-                            applySettings()
-                        }
-                    }
-                }
+        val surfaceView = SurfaceView(this)
+        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(holder: SurfaceHolder) = GameNative.surfaceCreated(holder.surface)
 
-                override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
-                    GameNative.surfaceChanged(width, height)
-                    updateViewWidth(width, height)
-                    requestSurfaceRate()
-                }
+            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                GameNative.surfaceChanged(width, height)
+                touchOverlay?.controlsScale = touchScale(width, height)
+                GameThread.post { updateViewWidth(width, height) }
+                applyFrameCap()
+            }
 
-                override fun onDrawFrame(gl: GL10?) {
-                    framePacer.waitForNextFrame()
-                    if (gameRunning && framePacer.updateContent(GameScreen.fromId(GameNative.drawFrame()).cap)) {
-                        requestSurfaceRate()
-                    }
-                }
-            })
-            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
+            override fun surfaceDestroyed(holder: SurfaceHolder) = GameNative.surfaceDestroyed()
+        })
+        GameNative.engineStartedListener = { code ->
+            runOnUiThread {
+                gameRunning = code == 0
+                if (gameRunning) applySettings()
+            }
+        }
+        GameNative.screenListener = { screen ->
+            screenCap = screen.cap
+            applyFrameCap()
         }
 
         val overlay = TouchControlsOverlay(
@@ -177,7 +175,7 @@ class MainActivity : AppCompatActivity() {
             onOpenSettings = { openSettingsDialog(openManagerTab = false) }
         )
 
-        glView = surfaceView
+        gameSurface = surfaceView
         touchOverlay = overlay
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { touchOverlay?.gameStyle = style } }
         // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
@@ -201,15 +199,16 @@ class MainActivity : AppCompatActivity() {
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
         // The game's renderer draws the controls; the overlay hands it their look on the GL thread.
-        overlay.onGlThread = { call -> surfaceView.queueEvent(call) }
+        overlay.onGameThread = GameThread::post
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
+        GameNative.start(gameDir.absolutePath, this)
     }
 
     private fun openSettingsDialog(openManagerTab: Boolean = false) {
         if (settingsDialogOpen) return
         settingsDialogOpen = true
         touchOverlay?.releaseAll()
-        glView?.queueEvent {
+        GameThread.post {
             ControlsNative.releaseAllKeys()
             GameNative.setPaused(true)
         }
@@ -219,7 +218,7 @@ class MainActivity : AppCompatActivity() {
             openManagerTab = openManagerTab,
             onDismiss = {
                 settingsDialogOpen = false
-                glView?.queueEvent {
+                GameThread.post {
                     ControlsNative.releaseAllKeys()
                     GameNative.setPaused(false)
                 }
@@ -230,6 +229,10 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    internal fun touchScale(surfaceW: Int, surfaceH: Int): Float =
+        (if (surfaceW > surfaceH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
+
+    /** The game's view for the surface's size. On the game's thread. */
     internal fun updateViewWidth(surfaceW: Int, surfaceH: Int) {
         if (!gameRunning) return
         val refW = if (settings.widescreen && surfaceH > 0) {
@@ -241,7 +244,6 @@ class MainActivity : AppCompatActivity() {
         val zoomScale = (if (isLandscape) settings.landscapeZoom else settings.portraitZoom) / 100f
         RenderingNative.setCameraZoom(zoomScale)
         HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
-        touchOverlay?.controlsScale = (if (isLandscape) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
         RenderingNative.setViewWidth(refW)
     }
 
@@ -250,25 +252,32 @@ class MainActivity : AppCompatActivity() {
         val frugal = PowerSaving.isFrugal(settings.powerSaving, PowerSaving.batterySaverOn(this))
         val budget = PowerSaving.budget(frugal)
         powerBudget = budget
-        framePacer.budget = budget.frameCap
-        // Window attributes only change on the UI thread; applySettings also runs on the GL thread at start.
+        // Window attributes only change on the UI thread.
         runOnUiThread { DisplayRefresh.request(this, budget.slowDisplay) }
-        requestSurfaceRate()
+        applyFrameCap()
         return budget
     }
 
-    /** Tells the compositor how often the game's surface draws: the pacer's cap, or the display mode's rate. */
-    internal fun requestSurfaceRate() {
-        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, framePacer.cap) }
+    /**
+     * The frame cap, the tighter of the power budget and what the screen shown needs: to the game's thread (Swappy's
+     * swap interval) and to the compositor (the surface's frame rate). Any thread.
+     */
+    internal fun applyFrameCap() {
+        val cap = powerBudget.frameCap.tighter(screenCap)
+        when (cap) {
+            FrameCap.Uncapped -> GameNative.setFrameCapUncapped()
+            is FrameCap.Fps -> GameNative.setFrameCapFps(cap.fps)
+        }
+        gameSurface?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, cap) }
     }
 
     internal fun applySettings() {
         SettingsStore.save(this, settings)
         val budget = applyPowerBudget()
         val dualScreen = BuildConfig.DUAL_SCREEN && settings.portraitDualScreen
-        val viewW = glView?.width ?: 0
-        val viewH = glView?.height ?: 0
-        glView?.queueEvent {
+        val viewW = gameSurface?.width ?: 0
+        val viewH = gameSurface?.height ?: 0
+        GameThread.post {
             RenderingNative.setInterpolation(settings.interpolation && budget.interpolation)
             RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && settings.birdsEyeCamera)
             HudNative.setHudEdges(true)
@@ -312,7 +321,7 @@ class MainActivity : AppCompatActivity() {
     private fun applySpatialization() {
         if (!BuildConfig.SOUND_3D) return
         val spatialized = settings.do3dSound && Spatialization.canSpatialize(this)
-        glView?.queueEvent { Sound3dNative.setSpatialized(spatialized) }
+        GameThread.post { Sound3dNative.setSpatialized(spatialized) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
@@ -326,19 +335,19 @@ class MainActivity : AppCompatActivity() {
 
     override fun onPause() {
         super.onPause()
-        ControlsNative.releaseAllKeys()
-        GameNative.setPaused(true)
-        glView?.onPause()
+        GameThread.post {
+            ControlsNative.releaseAllKeys()
+            GameNative.setPaused(true)
+        }
     }
 
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()
-        if (!gameRunning) {
+        if (gameSurface == null) {
             findGameDataDir(this)?.let { launchGame(it) }
         }
-        glView?.onResume()
-        GameNative.setPaused(false)
+        GameThread.post { GameNative.setPaused(false) }
     }
 
     override fun onDestroy() {

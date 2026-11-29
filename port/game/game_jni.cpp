@@ -1,5 +1,6 @@
 // Engine lifecycle: start, GL surface, one engine slice per frame, pause and shutdown.
 #include <android/log.h>
+#include <android/native_window_jni.h>
 #include <unistd.h>
 #include <windows.h>
 
@@ -12,6 +13,7 @@
 #include "common/port_api.h"
 #include "controls/controls.h"
 #include "game/game.h"
+#include "game/game_thread.h"
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
 #include "rendering/interpolation.h"
@@ -35,12 +37,7 @@ namespace
 {
 constexpr int kRunning = 0x7FFFFFFF;
 constexpr int kLoopContinues = -1;
-// What drawFrame just showed; matches GameScreen ids in Kotlin, which picks each one's frame cap.
-enum class GameScreen : jint
-{
-    Play = 0,
-    Menus = 1, // the frontend: steps every 33 ms (Frontend::Run_4AEDB0) and draws nothing in between
-};
+using PortGame::GameScreen;
 // The frontend updates on one call and draws on the next; by its fourth call after an update it always draws
 // (updates_since_render == 3), so this many slices bring every due frontend frame to the screen in one refresh.
 constexpr int kMaxFrontendSlices = 4;
@@ -98,52 +95,6 @@ void SeedDefaultRegistry()
     gta2_port_reg_set_dword(hkcuControl, "10", 0x2A); // Special 2 (LShift)
 }
 
-jint Start(JNIEnv* env, jobject, jstring jGameDir)
-{
-    if (gEngineStarted)
-    {
-        PortControls::ResendControlMode();
-        gta2_audio_set_paused(0);
-        return 0;
-    }
-
-    const std::string gameDir = Jni::ToString(env, jGameDir);
-    if (chdir(gameDir.c_str()) != 0)
-    {
-        LOGE("chdir failed for %s", gameDir.c_str());
-        return -1;
-    }
-
-    gta2_audio_init();
-    SeedDefaultRegistry();
-    Gta2Port_StaticInit();
-
-    static char cmd[64] = "";
-    const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
-    if (r != kRunning)
-    {
-        LOGE("WinMain_5E53F0 exited early with %d", r);
-        gExited = true;
-        return r;
-    }
-
-    gEngineStarted = true;
-    gExited = false;
-    LOGI("GTA2 native engine started in %s", gameDir.c_str());
-    return 0;
-}
-
-void SurfaceCreated(JNIEnv*, jobject)
-{
-    PortControls::ResendControlMode();
-    gta2_gl_init();
-}
-
-void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
-{
-    gta2_gl_resize(w, h);
-}
-
 GameScreen ShownScreen()
 {
     return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
@@ -170,15 +121,114 @@ void LogIfHitch(const RefreshTimes& last, const RefreshTimes& now, unsigned step
                         now.endMs - now.startMs, now.startMs - last.endMs, steps);
 }
 
-// One refresh of the game: the loop runs until it shows a frame (the frontend may need a few slices for one),
-// or the last frame is shown again. Returns the GameScreen shown.
-jint DrawFrame(JNIEnv* env, jobject)
+// ---- natives: hand over to the game's thread (game_thread.h) ----
+
+void Start(JNIEnv* env, jobject, jstring jGameDir, jobject activity)
+{
+    GameThread::Start(env, activity, Jni::ToString(env, jGameDir));
+}
+
+void SurfaceCreated(JNIEnv* env, jobject, jobject surface)
+{
+    GameThread::SetWindow(ANativeWindow_fromSurface(env, surface));
+}
+
+void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
+{
+    GameThread::Resize(w, h);
+}
+
+void SurfaceDestroyed(JNIEnv*, jobject)
+{
+    GameThread::ClearWindow();
+}
+
+void WakeForTasks(JNIEnv*, jobject)
+{
+    GameThread::WakeForTasks();
+}
+
+void SetFrameCapUncapped(JNIEnv*, jobject)
+{
+    GameThread::SetFrameCap(GameThread::Uncapped{});
+}
+
+void SetFrameCapFps(JNIEnv*, jobject, jint fps)
+{
+    GameThread::SetFrameCap(GameThread::Fps{fps});
+}
+
+// Posted to the game's thread (GameThread.post).
+void SetPausedNative(JNIEnv*, jobject, jboolean paused)
+{
+    PortGame::SetPaused(paused != 0);
+}
+
+void ShutdownNative(JNIEnv*, jobject)
+{
+    GameThread::Stop();
+}
+} // namespace
+
+namespace PortGame
+{
+void OnGlContext()
+{
+    PortControls::ResendControlMode();
+    gta2_gl_init();
+}
+
+void OnResize(int width, int height)
+{
+    gta2_gl_resize(width, height);
+}
+
+int StartEngine(const std::string& gameDir)
+{
+    if (gEngineStarted)
+    {
+        PortControls::ResendControlMode();
+        gta2_audio_set_paused(0);
+        return 0;
+    }
+    if (chdir(gameDir.c_str()) != 0)
+    {
+        LOGE("chdir failed for %s", gameDir.c_str());
+        return -1;
+    }
+
+    gta2_audio_init();
+    SeedDefaultRegistry();
+    Gta2Port_StaticInit();
+
+    static char cmd[64] = "";
+    const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
+    if (r != kRunning)
+    {
+        LOGE("WinMain_5E53F0 exited early with %d", r);
+        gExited = true;
+        return r;
+    }
+
+    gEngineStarted = true;
+    gExited = false;
+    LOGI("GTA2 native engine started in %s", gameDir.c_str());
+    return 0;
+}
+
+void Shutdown()
+{
+    gta2_audio_shutdown();
+    gta2_gl_shutdown();
+}
+
+GameScreen Refresh(JNIEnv* env)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
         gLastRefresh.reset();
         gta2_gl_re_present();
-        return static_cast<jint>(ShownScreen());
+        return ShownScreen();
     }
     const double startMs = gta2_port_now_ms();
     const unsigned stepsBefore = gta2_interp_total_steps();
@@ -213,23 +263,9 @@ jint DrawFrame(JNIEnv* env, jobject)
         LogIfHitch(*gLastRefresh, now, gta2_interp_total_steps() - stepsBefore);
     }
     gLastRefresh = shown == GameScreen::Play ? std::optional{now} : std::nullopt;
-    return static_cast<jint>(shown);
+    return shown;
 }
 
-void SetPausedNative(JNIEnv*, jobject, jboolean paused)
-{
-    PortGame::SetPaused(paused != 0);
-}
-
-void Shutdown(JNIEnv*, jobject)
-{
-    gta2_audio_shutdown();
-    gta2_gl_shutdown();
-}
-} // namespace
-
-namespace PortGame
-{
 bool IsStarted()
 {
     return gEngineStarted;
@@ -242,6 +278,7 @@ void SetPaused(bool paused)
         ResetFrameTimer_4DA830();
     }
     gPaused = paused;
+    gLastRefresh.reset(); // the time away is not a late refresh
     if (gEngineStarted)
     {
         gta2_audio_set_paused(paused ? 1 : 0);
@@ -251,12 +288,15 @@ void SetPaused(bool paused)
 bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
-        {"start", "(Ljava/lang/String;)I", reinterpret_cast<void*>(Start)},
-        {"surfaceCreated", "()V", reinterpret_cast<void*>(SurfaceCreated)},
+        {"start", "(Ljava/lang/String;Landroid/app/Activity;)V", reinterpret_cast<void*>(Start)},
+        {"surfaceCreated", "(Landroid/view/Surface;)V", reinterpret_cast<void*>(SurfaceCreated)},
         {"surfaceChanged", "(II)V", reinterpret_cast<void*>(SurfaceChanged)},
-        {"drawFrame", "()I", reinterpret_cast<void*>(DrawFrame)},
+        {"surfaceDestroyed", "()V", reinterpret_cast<void*>(SurfaceDestroyed)},
+        {"wakeForTasks", "()V", reinterpret_cast<void*>(WakeForTasks)},
+        {"setFrameCapUncapped", "()V", reinterpret_cast<void*>(SetFrameCapUncapped)},
+        {"setFrameCapFps", "(I)V", reinterpret_cast<void*>(SetFrameCapFps)},
         {"setPaused", "(Z)V", reinterpret_cast<void*>(SetPausedNative)},
-        {"shutdown", "()V", reinterpret_cast<void*>(Shutdown)},
+        {"shutdown", "()V", reinterpret_cast<void*>(ShutdownNative)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods);
 }

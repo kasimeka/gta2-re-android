@@ -1,0 +1,490 @@
+// The game's thread (see game_thread.h).
+#include "game/game_thread.h"
+#include "common/jni_registry.h"
+#include "common/port_api.h"
+#include "game/game.h"
+
+#include <EGL/egl.h>
+#include <android/log.h>
+#include <swappy/swappyGL.h>
+#include <swappy/swappyGL_extra.h>
+
+#include <algorithm>
+#include <array>
+#include <atomic>
+#include <condition_variable>
+#include <cstdint>
+#include <cstring>
+#include <mutex>
+#include <optional>
+#include <thread>
+
+#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GAME", __VA_ARGS__)
+#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GAME", __VA_ARGS__)
+
+namespace
+{
+using GameThread::FrameCap;
+
+constexpr const char* kGameNative = "com/gta2/android/game/GameNative";
+// Window events waiting for the thread at most; a surface change sends two or three.
+constexpr size_t kMaxEvents = 16;
+// A presentation time further ahead than this is not believed (a stall, a mismatch): the frame is drawn for now.
+constexpr double kMaxAheadMs = 100.0;
+// A GTA2_PACE line every this many refreshes.
+constexpr unsigned kPaceLogEvery = 600;
+// Refresh rates the display offers, at most.
+constexpr int kMaxRefreshRates = 16;
+
+void Check(bool ok, const char* what)
+{
+    if (!ok)
+    {
+        __android_log_assert(what, "GTA2_GAME", "game thread: %s", what);
+    }
+}
+
+// ---- what the UI thread hands over ----
+
+struct SetWindowEvent
+{
+    ANativeWindow* window; // a reference the thread now owns
+};
+struct ResizeEvent
+{
+    int width;
+    int height;
+};
+struct ClearWindowEvent
+{
+    unsigned ticket; // ClearWindow waits until the thread has handled this one
+};
+using Event = std::variant<SetWindowEvent, ResizeEvent, ClearWindowEvent>;
+
+// Under gMu.
+struct Inbox
+{
+    std::array<Event, kMaxEvents> events{};
+    size_t eventCount = 0;
+    bool tasks = false;
+    bool stop = false;
+    std::optional<FrameCap> capChange; // a new cap not yet applied
+    unsigned nextTicket = 0;
+    unsigned clearedTicket = 0;
+};
+
+std::mutex gMu;
+std::condition_variable gWake;
+std::condition_variable gCleared;
+Inbox gInbox;
+std::string gGameDir; // set before the thread starts, then read only by it
+
+// UI thread only.
+std::thread gThread;
+bool gStarted = false;
+
+jclass gGameNative = nullptr;
+jmethodID gRunTasks = nullptr;
+jmethodID gOnEngineStarted = nullptr;
+jmethodID gOnScreenShown = nullptr;
+
+// When Swappy means to show the frame being drawn (its startFrame callback), CLOCK_MONOTONIC milliseconds.
+std::atomic<int64_t> gPresentMs{0};
+std::atomic<bool> gHavePresent{false};
+
+void OnStartFrame(void*, int, int64_t desiredPresentationTimeMillis)
+{
+    gPresentMs.store(desiredPresentationTimeMillis, std::memory_order_relaxed);
+    gHavePresent.store(true, std::memory_order_release);
+}
+
+const SwappyTracer kTracer{nullptr, nullptr, nullptr, nullptr, OnStartFrame, nullptr, nullptr};
+
+void Post(const Event& e)
+{
+    {
+        const std::lock_guard<std::mutex> lock(gMu);
+        Check(gInbox.eventCount < kMaxEvents, "window events overflowed kMaxEvents");
+        gInbox.events[gInbox.eventCount++] = e;
+    }
+    gWake.notify_one();
+}
+
+// ---- core ----
+
+// The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
+uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
+{
+    return std::visit(
+        [&](const auto& c) -> uint64_t {
+            using C = std::decay_t<decltype(c)>;
+            if constexpr (std::is_same_v<C, GameThread::Uncapped>)
+            {
+                return shortestRefreshNs;
+            }
+            else
+            {
+                return 1'000'000'000ull / static_cast<uint64_t>(c.fps);
+            }
+        },
+        cap);
+}
+
+// ---- shell: EGL ----
+
+struct Egl
+{
+    EGLDisplay display = EGL_NO_DISPLAY;
+    EGLConfig config = nullptr;
+    EGLContext context = EGL_NO_CONTEXT;
+    EGLSurface idle = EGL_NO_SURFACE; // current while there is no window: none with surfaceless contexts
+    EGLint visual = 0;                // the config's window format
+};
+
+std::optional<Egl> InitEgl()
+{
+    Egl egl;
+    egl.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
+    if (egl.display == EGL_NO_DISPLAY || !eglInitialize(egl.display, nullptr, nullptr))
+    {
+        LOGE("eglInitialize failed: 0x%x", eglGetError());
+        return std::nullopt;
+    }
+    // Opaque RGB888 without depth or stencil: the renderer uses neither.
+    constexpr std::array<EGLint, 13> kAttribs = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
+                                                 EGL_SURFACE_TYPE,    EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
+                                                 EGL_RED_SIZE,        8,
+                                                 EGL_GREEN_SIZE,      8,
+                                                 EGL_BLUE_SIZE,       8,
+                                                 EGL_DEPTH_SIZE,      0,
+                                                 EGL_NONE};
+    EGLint count = 0;
+    if (!eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) || count < 1)
+    {
+        LOGE("eglChooseConfig found nothing: 0x%x", eglGetError());
+        return std::nullopt;
+    }
+    eglGetConfigAttrib(egl.display, egl.config, EGL_NATIVE_VISUAL_ID, &egl.visual);
+    constexpr std::array<EGLint, 3> kContext = {EGL_CONTEXT_CLIENT_VERSION, 3, EGL_NONE};
+    egl.context = eglCreateContext(egl.display, egl.config, EGL_NO_CONTEXT, kContext.data());
+    if (egl.context == EGL_NO_CONTEXT)
+    {
+        LOGE("eglCreateContext failed: 0x%x", eglGetError());
+        return std::nullopt;
+    }
+    const char* ext = eglQueryString(egl.display, EGL_EXTENSIONS);
+    if (!ext || !std::strstr(ext, "EGL_KHR_surfaceless_context"))
+    {
+        constexpr std::array<EGLint, 5> kPbuffer = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
+        egl.idle = eglCreatePbufferSurface(egl.display, egl.config, kPbuffer.data());
+    }
+    return egl;
+}
+
+bool MakeIdle(const Egl& egl)
+{
+    return eglMakeCurrent(egl.display, egl.idle, egl.idle, egl.context) == EGL_TRUE;
+}
+
+void EndEgl(Egl& egl)
+{
+    eglMakeCurrent(egl.display, EGL_NO_SURFACE, EGL_NO_SURFACE, EGL_NO_CONTEXT);
+    if (egl.idle != EGL_NO_SURFACE)
+    {
+        eglDestroySurface(egl.display, egl.idle);
+    }
+    eglDestroyContext(egl.display, egl.context);
+    eglTerminate(egl.display);
+}
+
+// The window being drawn into.
+struct Target
+{
+    ANativeWindow* window;
+    EGLSurface surface;
+};
+
+std::optional<Target> Attach(const Egl& egl, ANativeWindow* window)
+{
+    ANativeWindow_setBuffersGeometry(window, 0, 0, egl.visual);
+    const EGLSurface surface = eglCreateWindowSurface(egl.display, egl.config, window, nullptr);
+    if (surface == EGL_NO_SURFACE || !eglMakeCurrent(egl.display, surface, surface, egl.context))
+    {
+        LOGE("window surface failed: 0x%x", eglGetError());
+        if (surface != EGL_NO_SURFACE)
+        {
+            eglDestroySurface(egl.display, surface);
+        }
+        ANativeWindow_release(window);
+        return std::nullopt;
+    }
+    SwappyGL_setWindow(window);
+    return Target{window, surface};
+}
+
+void Detach(const Egl& egl, const Target& t)
+{
+    MakeIdle(egl);
+    eglDestroySurface(egl.display, t.surface);
+    ANativeWindow_release(t.window);
+}
+
+// ---- shell: Kotlin ----
+
+void CallStatic(JNIEnv* env, jmethodID method, jint arg)
+{
+    env->CallStaticVoidMethod(gGameNative, method, arg);
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+}
+
+void RunTasks(JNIEnv* env)
+{
+    env->CallStaticVoidMethod(gGameNative, gRunTasks);
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionDescribe();
+        env->ExceptionClear();
+    }
+}
+
+uint64_t ShortestRefreshNs()
+{
+    std::array<uint64_t, kMaxRefreshRates> periods{};
+    const int n = std::clamp(SwappyGL_getSupportedRefreshPeriodsNS(periods.data(), kMaxRefreshRates), 0, kMaxRefreshRates);
+    const auto* shortest = std::min_element(periods.begin(), periods.begin() + n);
+    return n > 0 ? *shortest : SwappyGL_getRefreshPeriodNanos();
+}
+
+void Swap(const Egl& egl, const Target& t)
+{
+    if (!SwappyGL_isEnabled() || !SwappyGL_swap(egl.display, t.surface))
+    {
+        eglSwapBuffers(egl.display, t.surface);
+    }
+}
+
+void LogPace(double refreshStartMs)
+{
+    const double ahead = gHavePresent.load(std::memory_order_acquire)
+                             ? static_cast<double>(gPresentMs.load(std::memory_order_relaxed)) - refreshStartMs
+                             : 0.0;
+    LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms swappy=%d", ahead,
+         static_cast<double>(SwappyGL_getSwapIntervalNS()) / 1e6,
+         static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / 1e6, SwappyGL_isEnabled() ? 1 : 0);
+}
+
+void Run()
+{
+    JNIEnv* env = nullptr;
+    JavaVMAttachArgs args{JNI_VERSION_1_6, "GTA2Game", nullptr};
+    Check(Jni::Vm()->AttachCurrentThread(&env, &args) == JNI_OK, "attaching to the JVM failed");
+
+    std::optional<Egl> egl = InitEgl();
+    Check(egl.has_value() && MakeIdle(*egl), "no GL context");
+    PortGame::OnGlContext();
+
+    std::optional<Target> target;
+    std::optional<PortGame::GameScreen> shown;
+    FrameCap cap = GameThread::Uncapped{};
+    bool engineTried = false;
+    unsigned refreshes = 0;
+    while (true)
+    {
+        Inbox in;
+        {
+            std::unique_lock<std::mutex> lock(gMu);
+            gWake.wait(lock, [&] { return gInbox.stop || gInbox.eventCount > 0 || gInbox.tasks || target.has_value(); });
+            in = gInbox;
+            gInbox.eventCount = 0;
+            gInbox.tasks = false;
+            gInbox.capChange.reset();
+        }
+        bool capDirty = in.capChange.has_value();
+        if (in.capChange)
+        {
+            cap = *in.capChange;
+        }
+        for (size_t i = 0; i < in.eventCount; ++i)
+        {
+            std::visit(
+                [&](const auto& e) {
+                    using E = std::decay_t<decltype(e)>;
+                    if constexpr (std::is_same_v<E, SetWindowEvent>)
+                    {
+                        if (target)
+                        {
+                            Detach(*egl, *target);
+                        }
+                        target = Attach(*egl, e.window);
+                        capDirty = true; // the display may differ
+                    }
+                    else if constexpr (std::is_same_v<E, ResizeEvent>)
+                    {
+                        PortGame::OnResize(e.width, e.height);
+                    }
+                    else
+                    {
+                        if (target)
+                        {
+                            Detach(*egl, *target);
+                            target.reset();
+                        }
+                        {
+                            const std::lock_guard<std::mutex> lock(gMu);
+                            gInbox.clearedTicket = e.ticket;
+                        }
+                        gCleared.notify_all();
+                    }
+                },
+                in.events[i]);
+        }
+        if (in.stop)
+        {
+            break;
+        }
+        if (in.tasks)
+        {
+            RunTasks(env);
+        }
+        if (!target)
+        {
+            continue;
+        }
+        if (!engineTried)
+        {
+            engineTried = true;
+            CallStatic(env, gOnEngineStarted, PortGame::StartEngine(gGameDir));
+        }
+        if (capDirty)
+        {
+            SwappyGL_setSwapIntervalNS(SwapIntervalNs(cap, ShortestRefreshNs()));
+        }
+        const double startMs = gta2_port_now_ms();
+        if (++refreshes % kPaceLogEvery == 0)
+        {
+            LogPace(startMs);
+        }
+        const PortGame::GameScreen screen = PortGame::Refresh(env);
+        if (shown != screen)
+        {
+            shown = screen;
+            CallStatic(env, gOnScreenShown, static_cast<jint>(screen));
+        }
+        Swap(*egl, *target);
+    }
+
+    if (target)
+    {
+        Detach(*egl, *target);
+    }
+    PortGame::Shutdown();
+    EndEgl(*egl);
+    Jni::Vm()->DetachCurrentThread();
+}
+} // namespace
+
+namespace GameThread
+{
+void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
+{
+    if (gStarted)
+    {
+        return;
+    }
+    gStarted = true;
+    gGameNative = Jni::GlobalClass(env, kGameNative);
+    Check(gGameNative != nullptr, "GameNative class missing");
+    gRunTasks = env->GetStaticMethodID(gGameNative, "runTasks", "()V");
+    gOnEngineStarted = env->GetStaticMethodID(gGameNative, "onEngineStarted", "(I)V");
+    gOnScreenShown = env->GetStaticMethodID(gGameNative, "onScreenShown", "(I)V");
+    Check(gRunTasks && gOnEngineStarted && gOnScreenShown, "GameNative callbacks missing");
+    if (SwappyGL_init(env, activity))
+    {
+        SwappyGL_injectTracer(&kTracer);
+    }
+    else
+    {
+        LOGE("Swappy unavailable: frames go straight to the compositor");
+    }
+    gGameDir = gameDir;
+    gThread = std::thread(Run);
+}
+
+void SetWindow(ANativeWindow* window)
+{
+    Check(window != nullptr, "no window");
+    Post(SetWindowEvent{window});
+}
+
+void Resize(int width, int height)
+{
+    Post(ResizeEvent{width, height});
+}
+
+void ClearWindow()
+{
+    unsigned ticket = 0;
+    {
+        const std::lock_guard<std::mutex> lock(gMu);
+        ticket = ++gInbox.nextTicket;
+    }
+    Post(ClearWindowEvent{ticket});
+    std::unique_lock<std::mutex> lock(gMu);
+    gCleared.wait(lock, [&] { return gInbox.clearedTicket >= ticket; });
+}
+
+void WakeForTasks()
+{
+    {
+        const std::lock_guard<std::mutex> lock(gMu);
+        gInbox.tasks = true;
+    }
+    gWake.notify_one();
+}
+
+void SetFrameCap(FrameCap cap)
+{
+    if (const auto* f = std::get_if<Fps>(&cap))
+    {
+        Check(f->fps > 0, "frame cap not positive");
+    }
+    {
+        const std::lock_guard<std::mutex> lock(gMu);
+        gInbox.capChange = cap;
+    }
+    gWake.notify_one();
+}
+
+void Stop()
+{
+    if (!gStarted)
+    {
+        return;
+    }
+    {
+        const std::lock_guard<std::mutex> lock(gMu);
+        gInbox.stop = true;
+    }
+    gWake.notify_one();
+    gThread.join();
+    SwappyGL_destroy();
+    gStarted = false;
+}
+} // namespace GameThread
+
+// Read by the game (07-interpolation patch, RunInterpolatedFrame): the time the frame being drawn will be shown,
+// in timeGetTime's milliseconds (both CLOCK_MONOTONIC), so moving things are drawn where they will be then.
+extern "C" uint32_t gta2_port_frame_time_ms()
+{
+    const double now = gta2_port_now_ms();
+    if (!gHavePresent.load(std::memory_order_acquire))
+    {
+        return static_cast<uint32_t>(now);
+    }
+    const auto present = static_cast<double>(gPresentMs.load(std::memory_order_relaxed));
+    return static_cast<uint32_t>(present >= now && present - now <= kMaxAheadMs ? present : now);
+}

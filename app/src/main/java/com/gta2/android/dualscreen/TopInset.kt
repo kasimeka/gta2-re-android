@@ -15,12 +15,12 @@ internal object TopInset {
     private fun of(insets: WindowInsetsCompat): Float =
         insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top.toFloat()
 
-    /** Follows [root]'s insets; [onGlThread] runs the native update where the renderer reads it. */
-    fun track(root: View, onGlThread: (Runnable) -> Unit) {
+    /** Follows [root]'s insets; [onGameThread] runs the native update on the game's thread. */
+    fun track(root: View, onGameThread: (Runnable) -> Unit) {
         ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
             px = of(insets)
             val latest = px
-            onGlThread { DualScreenNative.setTopInset(latest) }
+            onGameThread { DualScreenNative.setTopInset(latest) }
             insets
         }
     }

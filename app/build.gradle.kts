@@ -56,6 +56,8 @@ android {
 
     buildFeatures {
         buildConfig = true
+        // Native libraries from AARs (games-frame-pacing's Swappy) for CMake's find_package.
+        prefab = true
     }
 
     signingConfigs {
@@ -136,5 +138,7 @@ dependencies {
     implementation("org.tukaani:xz:1.12")
     // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    // Swappy: frames paced to the display, each with its presentation time (port/game/game_thread.cpp).
+    implementation("androidx.games:games-frame-pacing:2.1.3")
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 }

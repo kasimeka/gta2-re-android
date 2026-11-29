@@ -117,6 +117,8 @@ class TouchControlsOverlay(
         ActionButton("wprev", "W-", InputMapper.DIK_Z, 0x5A, 'z'.code),
         ActionButton("wnext", "W+", InputMapper.DIK_X, 0x58, 'x'.code),
         ActionButton("esc", "ESC", InputMapper.DIK_ESCAPE, 0x1B, 27),
+        // F6: the game's pause toggle (Player::Hud_Controls).
+        ActionButton("pause", "PAUSE", InputMapper.DIK_F6, 0x75),
         ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
     )
 
@@ -313,11 +315,9 @@ class TouchControlsOverlay(
             val rStrip = rSmall * 0.78f
             val stripHalfH = rStrip
             val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - stripHalfH
-            setGameBtn("esc", w * 0.14f, stripY, rStrip)
-            setGameBtn("cfg", w * 0.32f, stripY, rStrip)
-            setGameBtn("horn", w * 0.50f, stripY, rStrip)
-            setGameBtn("wprev", w * 0.68f, stripY, rStrip)
-            setGameBtn("wnext", w * 0.86f, stripY, rStrip)
+            COMPACT_STRIP_ORDER.forEachIndexed { i, id ->
+                setGameBtn(id, w * (i + 0.5f) / COMPACT_STRIP_ORDER.size, stripY, rStrip)
+            }
             // Rectangles fit their labels better than circles in this narrow row; sized from the control
             // unit like everything else, so they follow the touch-controls scale.
             for (b in gameButtons) {
@@ -327,13 +327,15 @@ class TouchControlsOverlay(
                 }
             }
         } else if (isPortrait) {
-            // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
+            // In portrait, stack OPT, ESC and PAUSE on the right above JUMP
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
             setGameBtn("esc", jumpX, jumpY - unit * 3.55f, rSmall * 0.88f)
+            setGameBtn("pause", jumpX, jumpY - unit * 5.15f, rSmall * 0.88f)
         } else {
-            // Place ESC and OPT side-by-side at bottom-center, clear of city names and corner HUDs
-            setGameBtn("esc", w * 0.5f - unit * 0.8f, bottomY, rSmall * 0.88f)
-            setGameBtn("cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
+            // ESC, PAUSE and OPT side by side at bottom centre, clear of city names and corner HUDs
+            setGameBtn("esc", w * 0.5f - unit * 1.6f, bottomY, rSmall * 0.88f)
+            setGameBtn("pause", w * 0.5f, bottomY, rSmall * 0.88f)
+            setGameBtn("cfg", w * 0.5f + unit * 1.6f, bottomY, rSmall * 0.88f)
         }
 
         // Menu D-pad + OK/BACK
@@ -446,8 +448,8 @@ class TouchControlsOverlay(
     private var publishedButtons: List<ActionButton> = emptyList()
     private var sentPressedMask = 0
 
-    /** Runs a call on the GL thread (MainActivity: the game view's event queue). */
-    var onGlThread: ((Runnable) -> Unit)? = null
+    /** Runs a call on the game's thread (GameThread.post). */
+    var onGameThread: ((Runnable) -> Unit)? = null
 
     init {
         setWillNotDraw(true)
@@ -481,7 +483,7 @@ class TouchControlsOverlay(
         val mask = pressedMask()
         sentPressedMask = mask
         if (region == null) {
-            onGlThread?.invoke {
+            onGameThread?.invoke {
                 ControlsNative.setControlsLayer(baseBuffer, w, h)
                 ControlsNative.clearControlsPressedLayer()
             }
@@ -493,7 +495,7 @@ class TouchControlsOverlay(
             drawBase(canvas, pressedLook = true)
             val lookBuffer = pressedBuffers.fill(look)
             val boxes = region.boxArray()
-            onGlThread?.invoke {
+            onGameThread?.invoke {
                 ControlsNative.setControlsLayer(baseBuffer, w, h)
                 ControlsNative.setControlsPressedLayer(
                     lookBuffer, region.left, region.top, region.width, region.height, boxes, region.boxes.size, mask
@@ -830,5 +832,7 @@ private class LayerBuffers {
 private val MENU_ARROW_ANGLES = mapOf("^" to 0f, ">" to 90f, "v" to 180f, "<" to 270f)
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
-private val COMPACT_STRIP_IDS = setOf("esc", "cfg", "horn", "wprev", "wnext")
+// Left to right along the compact layout's utility strip.
+private val COMPACT_STRIP_ORDER = listOf("esc", "pause", "cfg", "horn", "wprev", "wnext")
+private val COMPACT_STRIP_IDS = COMPACT_STRIP_ORDER.toSet()
 private val COMPACT_THUMB_IDS = setOf("fire", "car", "jump")

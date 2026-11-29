@@ -17,7 +17,7 @@ endforeach()
 # Port sources, one line per vertical slice (see port/). Lighting and dual-screen are optional features.
 set(PORT_SOURCES
     common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp
-    game/game_jni.cpp
+    game/game_jni.cpp game/game_thread.cpp
     rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
     hud/hud_jni.cpp
     lighting/lighting_jni.cpp
@@ -161,7 +161,10 @@ target_link_options(gta2native PRIVATE
     -Wl,-O3
 )
 
+find_package(games-frame-pacing REQUIRED CONFIG)
+
 target_link_libraries(gta2native
+    games-frame-pacing::swappy_static
     unshield
     z
     GLESv3
