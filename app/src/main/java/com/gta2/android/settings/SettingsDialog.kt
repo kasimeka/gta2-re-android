@@ -93,7 +93,40 @@ object SettingsDialog {
             parent.addView(bar)
         }
 
-        // Display tab (graphics + Portrait/Landscape subtabs)
+        /** Portrait and Landscape sub-tabs under [parent]; returns their bodies. */
+        fun addOrientationTabs(parent: LinearLayout): Pair<LinearLayout, LinearLayout> {
+            val orientBar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, pad / 2, 0, pad / 4)
+            }
+            val btnPortrait = Button(context).apply { setText(R.string.tab_portrait) }
+            val btnLandscape = Button(context).apply { setText(R.string.tab_landscape) }
+            orientBar.addView(btnPortrait, lp)
+            orientBar.addView(btnLandscape, lp)
+            val portrait = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            val landscape = LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                visibility = View.GONE
+            }
+            val orientButtons = listOf(btnPortrait, btnLandscape)
+            styleTabs(orientButtons, 0)
+            btnPortrait.setOnClickListener {
+                portrait.visibility = View.VISIBLE
+                landscape.visibility = View.GONE
+                styleTabs(orientButtons, 0)
+            }
+            btnLandscape.setOnClickListener {
+                portrait.visibility = View.GONE
+                landscape.visibility = View.VISIBLE
+                styleTabs(orientButtons, 1)
+            }
+            parent.addView(orientBar)
+            parent.addView(portrait)
+            parent.addView(landscape)
+            return portrait to landscape
+        }
+
+        // Display tab: graphics, and the zoom for each orientation
         addSwitch(androidTab, "Widescreen Fill", draft.widescreen) { draft = draft.copy(widescreen = it) }
         addSwitch(androidTab, "Smooth Zoom", draft.modernCamera) { draft = draft.copy(modernCamera = it) }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", draft.interpolation) { draft = draft.copy(interpolation = it) }
@@ -104,66 +137,35 @@ object SettingsDialog {
         addSwitch(androidTab, "Dusk Lighting (Off = Noon)", draft.duskLighting) { draft = draft.copy(duskLighting = it) }
         addSlider(androidTab, "Gamma", 20, draft.gamma) { draft = draft.copy(gamma = it) }
 
-        val orientBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, pad / 2, 0, pad / 4)
-        }
-        val btnPortrait = Button(context).apply { setText(R.string.tab_portrait) }
-        val btnLandscape = Button(context).apply { setText(R.string.tab_landscape) }
-        orientBar.addView(btnPortrait, lp)
-        orientBar.addView(btnLandscape, lp)
-        androidTab.addView(orientBar)
+        val (displayPortrait, displayLandscape) = addOrientationTabs(androidTab)
+        addSlider(displayPortrait, "Zoom (%)", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
+        addSlider(displayLandscape, "Zoom (%)", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
 
-        val portraitSubTab = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.VISIBLE
-        }
-        val landscapeSubTab = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        addSwitch(portraitSubTab, "Compact Control Scheme (Off = Classic)", draft.portraitScheme == ControlScheme.COMPACT) {
+        // Controls tab: touch controls and the HUD
+        addSwitch(controlsTab, "Show Touch Controls", draft.showTouchControls) { draft = draft.copy(showTouchControls = it) }
+        addSwitch(controlsTab, "8-Way Walk Stick", draft.modern8WayWalk) { draft = draft.copy(modern8WayWalk = it) }
+        val (controlsPortrait, controlsLandscape) = addOrientationTabs(controlsTab)
+        addSwitch(controlsPortrait, "Compact Control Scheme (Off = Classic)", draft.portraitScheme == ControlScheme.COMPACT) {
             draft = draft.copy(portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
         }
         if (BuildConfig.DUAL_SCREEN) {
-            addSwitch(portraitSubTab, "Dual-Screen HUD", draft.portraitDualScreen) {
+            addSwitch(controlsPortrait, "Dual-Screen HUD", draft.portraitDualScreen) {
                 draft = draft.copy(portraitDualScreen = it)
             }
         }
-        addSlider(portraitSubTab, "Zoom (%)", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
-        addSlider(portraitSubTab, "In-Game HUD Scale (%)", 300, draft.portraitHudScale) { draft = draft.copy(portraitHudScale = it.coerceAtLeast(50)) }
+        addSlider(controlsPortrait, "In-Game HUD Scale (%)", 300, draft.portraitHudScale) { draft = draft.copy(portraitHudScale = it.coerceAtLeast(50)) }
         if (BuildConfig.DUAL_SCREEN) {
-            addSlider(portraitSubTab, "Viewport HUD Scale (%)", 150, draft.portraitViewportHudScale) { draft = draft.copy(portraitViewportHudScale = it.coerceAtLeast(50)) }
+            addSlider(controlsPortrait, "Viewport HUD Scale (%)", 150, draft.portraitViewportHudScale) { draft = draft.copy(portraitViewportHudScale = it.coerceAtLeast(50)) }
         }
-        addSlider(portraitSubTab, "Touch Controls Opacity (%)", 100, draft.portraitTouchOpacity) { draft = draft.copy(portraitTouchOpacity = it) }
-        addSlider(portraitSubTab, "Touch Controls Scale (%)", 130, draft.portraitTouchScale) { draft = draft.copy(portraitTouchScale = it.coerceAtLeast(40)) }
+        addSlider(controlsPortrait, "Touch Controls Opacity (%)", 100, draft.portraitTouchOpacity) { draft = draft.copy(portraitTouchOpacity = it) }
+        addSlider(controlsPortrait, "Touch Controls Scale (%)", 130, draft.portraitTouchScale) { draft = draft.copy(portraitTouchScale = it.coerceAtLeast(40)) }
 
-        addSwitch(landscapeSubTab, "Compact Control Scheme (Off = Classic)", draft.landscapeScheme == ControlScheme.COMPACT) {
+        addSwitch(controlsLandscape, "Compact Control Scheme (Off = Classic)", draft.landscapeScheme == ControlScheme.COMPACT) {
             draft = draft.copy(landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
         }
-        addSlider(landscapeSubTab, "Zoom (%)", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
-        addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 300, draft.landscapeHudScale) { draft = draft.copy(landscapeHudScale = it.coerceAtLeast(50)) }
-        addSlider(landscapeSubTab, "Touch Controls Opacity (%)", 100, draft.landscapeTouchOpacity) { draft = draft.copy(landscapeTouchOpacity = it) }
-        addSlider(landscapeSubTab, "Touch Controls Scale (%)", 130, draft.landscapeTouchScale) { draft = draft.copy(landscapeTouchScale = it.coerceAtLeast(40)) }
-
-        val orientButtons = listOf(btnPortrait, btnLandscape)
-        styleTabs(orientButtons, 0)
-        btnPortrait.setOnClickListener {
-            portraitSubTab.visibility = View.VISIBLE
-            landscapeSubTab.visibility = View.GONE
-            styleTabs(orientButtons, 0)
-        }
-        btnLandscape.setOnClickListener {
-            portraitSubTab.visibility = View.GONE
-            landscapeSubTab.visibility = View.VISIBLE
-            styleTabs(orientButtons, 1)
-        }
-        androidTab.addView(portraitSubTab)
-        androidTab.addView(landscapeSubTab)
-
-        // Controls tab
-        addSwitch(controlsTab, "Show Touch Controls", draft.showTouchControls) { draft = draft.copy(showTouchControls = it) }
-        addSwitch(controlsTab, "8-Way Walk Stick", draft.modern8WayWalk) { draft = draft.copy(modern8WayWalk = it) }
+        addSlider(controlsLandscape, "In-Game HUD Scale (%)", 300, draft.landscapeHudScale) { draft = draft.copy(landscapeHudScale = it.coerceAtLeast(50)) }
+        addSlider(controlsLandscape, "Touch Controls Opacity (%)", 100, draft.landscapeTouchOpacity) { draft = draft.copy(landscapeTouchOpacity = it) }
+        addSlider(controlsLandscape, "Touch Controls Scale (%)", 130, draft.landscapeTouchScale) { draft = draft.copy(landscapeTouchScale = it.coerceAtLeast(40)) }
 
         // Game tab (audio & gameplay)
         addSlider(managerTab, "Master Volume", 127, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
