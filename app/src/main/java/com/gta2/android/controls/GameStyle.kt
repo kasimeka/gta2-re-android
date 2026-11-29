@@ -96,8 +96,9 @@ class StyFile private constructor(
 }
 
 /**
- * Text drawn with the game's bitmap fonts, scaled with nearest-neighbour so the pixels stay crisp. Each
- * character comes from the first of [fonts] that has it, scaled to the same cap height.
+ * Text drawn with the game's bitmap fonts: nearest-neighbour when enlarged so the pixels stay crisp,
+ * filtered when shrunk so strokes don't drop out. Each character comes from the first of [fonts] that
+ * has it, scaled to the same cap height.
  */
 class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
     private class Glyph(val bitmap: Bitmap, val scale: Float)
@@ -134,6 +135,7 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
         val scale = scaleFor(height) ?: return
         var x = cx - width(text, height) / 2f
         paint.alpha = alpha
+        paint.isFilterBitmap = scale < 1f
         for (ch in text) {
             val g = if (ch == ' ') null else glyph(ch)
             if (g != null) {
@@ -156,8 +158,8 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    /** Gold, dark-outlined lettering of the mission text and pager; symbols it lacks (such as '+') come from the white HUD font. */
-    val labelFont = GameFont(sty, listOf(HUD_FONT, HUD_FONT_SYMBOLS))
+    /** The bold white, red-outlined capitals of the HUD and front end; the most legible of the game's fonts at button size. */
+    val labelFont = GameFont(sty, listOf(LABEL_FONT, PAGER_FONT))
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -167,8 +169,8 @@ class GameStyle private constructor(sty: StyFile) {
 
     companion object {
         private const val USER = 4
-        private const val HUD_FONT = 1
-        private const val HUD_FONT_SYMBOLS = 6
+        private const val LABEL_FONT = 6
+        private const val PAGER_FONT = 1
         private const val RED_PILL = 134
         private const val YELLOW_ARROW = 5
 

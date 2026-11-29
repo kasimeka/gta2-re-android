@@ -474,10 +474,10 @@ class TouchControlsOverlay(
         }
         val font = gameStyle?.labelFont
         if (font != null) {
-            // Fit the label inside the circle: about 1.7 radii wide at most, 0.7 radii tall, and keep it
+            // Fit the label inside the circle: about 1.6 radii wide at most, 0.55 radii tall, and keep it
             // more opaque than the button so it stays readable at low opacity settings.
-            val maxHeight = b.r * 0.7f
-            val height = min(maxHeight, maxHeight * b.r * 1.7f / font.width(label, maxHeight).coerceAtLeast(1f))
+            val maxHeight = b.r * 0.55f
+            val height = min(maxHeight, maxHeight * b.r * 1.6f / font.width(label, maxHeight).coerceAtLeast(1f))
             font.drawCentred(canvas, label, b.cx, b.cy, height, (a * 1.4f).toInt().coerceAtMost(255))
         } else {
             textPaint.alpha = a
