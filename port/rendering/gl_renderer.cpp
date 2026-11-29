@@ -200,7 +200,8 @@ void UploadNow(int id, int w, int h, const void* rgba)
 
 // Light culling: a world grid over the frame's lights, each cell listing the lights that reach it, so a pixel only
 // weighs its own cell's few lights instead of every light in the frame.
-constexpr int kGridCells = 64; // cells along each axis at most
+// 16 cells a side over the lights' extent (some 60 blocks): a few blocks a cell, a 4 KB upload.
+constexpr int kGridCells = 16; // cells along each axis at most
 constexpr int kGridSlots = 16; // lights listed per cell
 struct LightCells
 {
@@ -506,8 +507,13 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     {
         gGlLights[i] = lights[i];
     }
-    gLightCells = BuildLightCells(gGlLights, gGlLightCount);
-    gLightCellsDirty = true;
+    // Unchanged (lamps that stay put, nothing moving): nothing to upload.
+    LightCells cells = BuildLightCells(gGlLights, gGlLightCount);
+    if (cells.slots != gLightCells.slots)
+    {
+        gLightCellsDirty = true;
+    }
+    gLightCells = std::move(cells);
 }
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
