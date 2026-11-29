@@ -116,6 +116,19 @@ class MainActivity : AppCompatActivity() {
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
 
+    /**
+     * With the status bar hidden while the keyboard is up, HyperOS draws its own light "fake" status bar over the top
+     * of the game. Showing the real one (transparent over the game's black, light icons) while typing avoids it.
+     */
+    private fun showStatusBarForTyping(typing: Boolean) {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (typing) {
+            controller.show(WindowInsetsCompat.Type.statusBars())
+        } else {
+            enableImmersiveFullscreen()
+        }
+    }
+
     private fun launchGame(gameDir: File) {
         File(gameDir, "player").mkdirs()
         rootLayout.removeAllViews()
@@ -168,8 +181,7 @@ class MainActivity : AppCompatActivity() {
             runOnUiThread {
                 touchOverlay?.controlMode = if (mode == ControlMode.TEXT_ENTRY) ControlMode.MENU else mode
                 textInput.setActive(mode == ControlMode.TEXT_ENTRY)
-                // The keyboard brings the status bar back; keep it hidden so the top stays the game's black.
-                enableImmersiveFullscreen()
+                showStatusBarForTyping(mode == ControlMode.TEXT_ENTRY)
             }
         }
         DualScreenNative.hudContentListener = { left, right ->
