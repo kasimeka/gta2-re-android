@@ -41,6 +41,7 @@ struct Saved
 };
 
 std::vector<Pose> sBefore; // each sprite slot's place before the last step
+std::vector<size_t> sLive;  // the slots holding a sprite then: only those can be drawn between two steps
 std::vector<Saved> sSaved; // what a draw moved, put back after it
 bool sValid = false;
 Camera* spCamera = nullptr;
@@ -128,6 +129,14 @@ void gta2_interp_snapshot()
     }
     sBefore.resize(kNumSprites);
     std::transform(sprites, sprites + kNumSprites, sBefore.begin(), PoseOf);
+    sLive.clear();
+    for (size_t i = 0; i < kNumSprites; ++i)
+    {
+        if (sBefore[i].id)
+        {
+            sLive.push_back(i);
+        }
+    }
     sCameraBefore = spCamera->field_98_cur_pos;
 }
 
@@ -145,7 +154,7 @@ void gta2_interp_apply(float alpha)
     {
         return;
     }
-    for (size_t i = 0; i < kNumSprites; ++i)
+    for (const size_t i : sLive)
     {
         const Pose now = PoseOf(sprites[i]);
         Pose drawn{};

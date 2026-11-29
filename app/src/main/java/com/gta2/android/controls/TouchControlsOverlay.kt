@@ -11,6 +11,7 @@ import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
+import androidx.core.view.isVisible
 import com.gta2.android.dualscreen.Box
 import com.gta2.android.dualscreen.DualScreenLayout
 import com.gta2.android.dualscreen.DualScreenNative
@@ -453,17 +454,33 @@ class TouchControlsOverlay(
             baseDirty = false
         }
         canvas.drawBitmap(cached, 0f, 0f, null)
-        drawKnob(canvas, (overlayAlpha * 255).toInt())
+        syncKnob()
     }
 
-    private fun drawKnob(canvas: Canvas, a: Int) {
-        if (controlMode == ControlMode.MENU) return
-        fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        if (use2DStick()) {
-            canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
-        } else {
-            canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
+    /** The knob view, drawn over this one (StickKnob); kept where the stick is. */
+    internal var knob: StickKnob? = null
+        set(value) {
+            field = value
+            syncKnob()
         }
+
+    private fun syncKnob() {
+        val k = knob ?: return
+        val shown = isVisible && controlMode != ControlMode.MENU
+        k.isVisible = shown
+        if (!shown) return
+        val a = (overlayAlpha * 255).toInt()
+        val color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
+        if (use2DStick()) {
+            k.place(knobX, knobY, stickRadius * 0.40f, color)
+        } else {
+            k.place(knobX, stickCy, stickHalfH * 0.72f, color)
+        }
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        syncKnob()
     }
 
     private fun drawBase(canvas: Canvas) {
@@ -621,7 +638,7 @@ class TouchControlsOverlay(
                         lastStickTouchX = event.getX(pIdx)
                         lastStickTouchY = event.getY(pIdx)
                         updateStick(lastStickTouchX, lastStickTouchY)
-                        invalidate() // only the knob moved: the cached rest is reused
+                        syncKnob() // only the knob moved: the overlay itself is not redrawn
                     }
                 }
             }

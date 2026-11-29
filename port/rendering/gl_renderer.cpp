@@ -125,8 +125,13 @@ void main() {
 )";
 
 GLuint gProgram = 0;
-GLuint gVao = 0;
-GLuint gVbo = 0;
+// Vertex buffers in a ring, each with its own vertex array: a frame never writes into a buffer the GPU may still
+// be reading for an earlier one, and a buffer only grows, so the driver neither waits nor reallocates per frame.
+constexpr int kVertexRing = 3;
+std::array<GLuint, kVertexRing> gVaos{};
+std::array<GLuint, kVertexRing> gVbos{};
+std::array<size_t, kVertexRing> gVboBytes{};
+int gVertexSlot = 0;
 GLuint gWhiteTex = 0;
 GLint gLocView = -1;
 GLint gLocBlend = -1;
@@ -392,21 +397,24 @@ void gta2_gl_init()
     gLocLightGrid = glGetUniformLocation(gProgram, "uLightGrid");
     gLightCellsTex = 0; // a new context has none
 
-    glGenVertexArrays(1, &gVao);
-    glGenBuffers(1, &gVbo);
-    glBindVertexArray(gVao);
-    glBindBuffer(GL_ARRAY_BUFFER, gVbo);
-
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(0));
-    glEnableVertexAttribArray(1);
-    glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(8));
-    glEnableVertexAttribArray(2);
-    glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(12));
-    glEnableVertexAttribArray(3);
-    glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(FrameVertex), reinterpret_cast<void*>(20));
-    glEnableVertexAttribArray(4);
-    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(24));
+    glGenVertexArrays(kVertexRing, gVaos.data());
+    glGenBuffers(kVertexRing, gVbos.data());
+    gVboBytes.fill(0);
+    for (int slot = 0; slot < kVertexRing; ++slot)
+    {
+        glBindVertexArray(gVaos[slot]);
+        glBindBuffer(GL_ARRAY_BUFFER, gVbos[slot]);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(0));
+        glEnableVertexAttribArray(1);
+        glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(8));
+        glEnableVertexAttribArray(2);
+        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(12));
+        glEnableVertexAttribArray(3);
+        glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(FrameVertex), reinterpret_cast<void*>(20));
+        glEnableVertexAttribArray(4);
+        glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(24));
+    }
 
     // 1x1 white fallback texture for untextured primitives
     glGenTextures(1, &gWhiteTex);
@@ -440,8 +448,9 @@ void gta2_gl_shutdown()
     gGlReady = false;
     gTextures.clear();
     gProgram = 0;
-    gVao = 0;
-    gVbo = 0;
+    gVaos.fill(0);
+    gVbos.fill(0);
+    gVboBytes.fill(0);
     gWhiteTex = 0;
 }
 
@@ -615,11 +624,19 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         glUniform4fv(gLocLightDyWBeamCeil, gGlLightCount, dyWbc);
     }
 
-    glBindVertexArray(gVao);
-    glBindBuffer(GL_ARRAY_BUFFER, gVbo);
+    gVertexSlot = (gVertexSlot + 1) % kVertexRing;
+    glBindVertexArray(gVaos[gVertexSlot]);
+    glBindBuffer(GL_ARRAY_BUFFER, gVbos[gVertexSlot]);
     if (vertCount > 0 && verts)
     {
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertCount) * sizeof(FrameVertex), verts, GL_STREAM_DRAW);
+        const size_t bytes = static_cast<size_t>(vertCount) * sizeof(FrameVertex);
+        if (bytes > gVboBytes[gVertexSlot])
+        {
+            // Grown with headroom, so it settles at the busiest frame's size and stays there.
+            gVboBytes[gVertexSlot] = bytes + bytes / 2;
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(gVboBytes[gVertexSlot]), nullptr, GL_STREAM_DRAW);
+        }
+        glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(bytes), verts);
     }
 
     uint32_t lastBlend = 0xFFFFFFFFu;

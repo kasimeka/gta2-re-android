@@ -21,6 +21,7 @@ import com.gta2.android.controls.ControlMode
 import com.gta2.android.controls.ControlsNative
 import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
+import com.gta2.android.controls.StickKnob
 import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
@@ -203,6 +204,9 @@ class MainActivity : AppCompatActivity() {
         }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
+        val knob = StickKnob(this)
+        rootLayout.addView(knob)
+        overlay.knob = knob
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
     }
 
