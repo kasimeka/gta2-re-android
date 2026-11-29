@@ -232,14 +232,14 @@ class TouchControlsOverlay(
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
         if (isPortrait && portraitCompactLayout) {
-            // Portrait Thumb Layout: slim utility strip above lower controls
+            // Portrait Thumb Layout: slim utility strip (ESC/OPT left, HORN/W-/W+ right near thumb)
             val stripY = h * 0.69f
             val rStrip = rSmall * 0.78f
-            setGameBtn("wprev", w * 0.14f, stripY, rStrip)
-            setGameBtn("wnext", w * 0.32f, stripY, rStrip)
+            setGameBtn("esc", w * 0.14f, stripY, rStrip)
+            setGameBtn("cfg", w * 0.32f, stripY, rStrip)
             setGameBtn("horn", w * 0.50f, stripY, rStrip)
-            setGameBtn("esc", w * 0.68f, stripY, rStrip)
-            setGameBtn("cfg", w * 0.86f, stripY, rStrip)
+            setGameBtn("wprev", w * 0.68f, stripY, rStrip)
+            setGameBtn("wnext", w * 0.86f, stripY, rStrip)
 
             // 2D thumb stick closer to bottom-left
             stickRadius = unit * 1.95f
