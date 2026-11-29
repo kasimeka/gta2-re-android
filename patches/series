@@ -1,0 +1,16 @@
+# 01-x64: 64-bit / ARM64 portability
+01-x64/abi-and-sizeof-asserts.patch
+01-x64/fixed-point-math.patch
+01-x64/file-io-and-assets.patch
+01-x64/script-engine-64bit.patch
+01-x64/physics-and-entities-64bit.patch
+
+# 02-opengl: OpenGL renderer, widescreen, HUD anchoring, frame interpolation
+02-opengl/gbh-graphics-and-textures.patch
+02-opengl/widescreen-and-hud-anchoring.patch
+02-opengl/frame-interpolation-and-camera.patch
+
+# 03-android: Android runloop, frontend, input shim
+03-android/android-runloop-and-manager.patch
+03-android/frontend-plydat-and-menu.patch
+03-android/android-input-shim.patch

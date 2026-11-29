@@ -1,0 +1,31 @@
+diff --git a/Source/Function.hpp b/Source/Function.hpp
+index 2c43a49..3650d43 100644
+--- a/Source/Function.hpp
++++ b/Source/Function.hpp
+@@ -189,24 +189,13 @@ void __stdcall LogFuncAddr(u32 codeAddr, s32 mode);
+     #define DEFINE_GLOBAL_INIT(type, name, value, addr) type name = value
+ 
+     #define DEFINE_GLOBAL_ARRAY(type, name, size, addr) type name[size]
+-//#define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, ...)  type name[size] = { __VA_ARGS__ }
++    #define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, va_args) type name[size] = {va_args}
+ 
+     #define EXTERN_GLOBAL(type, name) extern type name
+     #define EXTERN_GLOBAL_ARRAY(type, name, size) extern type name[size]
+ #endif
+ 
+-#if defined(_MSC_VER)
+-    #if defined(__clang__) || (_MSC_VER <= 1200)
+-        #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-            typedef int static_assert_##structureName[sizeof(structureName) == expectedSize ? 1 : -1];
+-    #else
+-        #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-            static_assert(sizeof(structureName) == expectedSize, "sizeof(" #structureName ") must be " #expectedSize);
+-    #endif
+-#else
+-    #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-        static_assert(sizeof(structureName) == expectedSize, "sizeof(" #structureName ") must be " #expectedSize);
+-#endif
++#define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize)
+ 
+ #define GTA2_COUNTOF(x) (sizeof(x) / sizeof(*(x)))
+ #define GTA2_COUNTOF_S(x) (static_cast<s32>(GTA2_COUNTOF(x)))

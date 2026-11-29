@@ -1,0 +1,463 @@
+diff --git a/Source/Car.cpp b/Source/Car.cpp
+index a80876d..2c8aea6 100644
+--- a/Source/Car.cpp
++++ b/Source/Car.cpp
+@@ -261,7 +261,7 @@ char_type CarThreadTriggers::AddThreadTrigger_5C86C0(const s32& type, const s32&
+         {
+             pIter->field_8_type = type;
+             pIter->field_C_action = param;
+-            pIter->field_0_pScriptCmd = reinterpret_cast<s32>(pScriptThread);
++            pIter->field_0_pScriptCmd = reinterpret_cast<intptr_t>(pScriptThread);
+             pIter->field_14_enable_state = car_thread_trigger_state::armed_1;
+             pIter->field_4_O2C = gObject_5C_6F8F84->NewTouchPoint_529950(objects::savepoint_161,
+                                                                          xpos,
+@@ -302,7 +302,7 @@ struct CarThreadTriggerCmd : SCR_CMD_HEADER
+     union
+     {
+         u16 field_8_idx;
+-        ScriptThread* field_8_thread;
++        SCR_PTR(ScriptThread) field_8_thread;
+     };
+     u16 field_C_thread_id;
+     s16 field_E_thread_start_cmd;
+@@ -5426,7 +5426,7 @@ Ang16 Car::GetRadioTowerAngle_442520() const
+ EXTERN_GLOBAL(Fix16, kFPZero_6691B0);
+ DEFINE_GLOBAL_INIT(Fix16, kAngFix16FullCircle_66A8E4, Fix16(0x18F60, 0), 0x66A8E4);
+ DEFINE_GLOBAL_INIT(Fix16, kAngFix16HalfCircle_6691EC, Fix16(0xC7B0, 0), 0x6691EC);
+-inline Fix16 __stdcall WrapAngle_40E790(Fix16& angle) // 9.6f inlined func
++inline Fix16 __stdcall WrapAngle_40E790(const Fix16& angle)
+ {
+     Fix16 result = angle;
+     for (; result < kFPZero_6691B0; result += kAngFix16FullCircle_66A8E4)
+@@ -5444,7 +5444,7 @@ inline Fix16 __stdcall WrapAngle_40E790(Fix16& angle) // 9.6f inlined func
+ // TODO: Move
+ // https://decomp.me/scratch/GnD4O
+ MATCH_FUNC(0x405CE0)
+-EXPORT void __stdcall SmoothApproachAngle_405CE0(Fix16& target_angle, Fix16& angle_speed, Fix16& angle, Fix16& accel, Fix16& max_speed)
++EXPORT void __stdcall SmoothApproachAngle_405CE0(const Fix16& target_angle, Fix16& angle_speed, Fix16& angle, const Fix16& accel, const Fix16& max_speed)
+ {
+     if (target_angle - angle > kAngFix16HalfCircle_6691EC)
+     {
+diff --git a/Source/Car.hpp b/Source/Car.hpp
+index 3d80aeb..8fddf44 100644
+--- a/Source/Car.hpp
++++ b/Source/Car.hpp
+@@ -84,7 +84,7 @@ struct car_rng_list
+ class CarThreadTrigger
+ {
+   public:
+-    s32 field_0_pScriptCmd;
++    intptr_t field_0_pScriptCmd;
+     Object* field_4_O2C;
+     s32 field_8_type;
+     s32 field_C_action;
+diff --git a/Source/CarPhysics.cpp b/Source/CarPhysics.cpp
+index 60fb228..abb499d 100644
+--- a/Source/CarPhysics.cpp
++++ b/Source/CarPhysics.cpp
+@@ -24,7 +24,7 @@
+ 
+ // Forward declarations: the functions below are in address order
+ EXPORT s32 __stdcall get_skid_obj_type_55D490(s32 surface, Fix16 skid_len);
+-static inline Fix16 __stdcall DotProductOOL_49E500(Fix16_Point& Vector1, Fix16_Point& Vector2);
++static inline Fix16 __stdcall DotProductOOL_49E500(const Fix16_Point& Vector1, const Fix16_Point& Vector2);
+ static inline Fix16 __stdcall Square_49E0E0(const Fix16& value);
+ EXPORT Fix16 __stdcall DotProduct_560680(const Fix16_Point& Vector1, const Fix16_Point& Vector2);
+ 
+@@ -2217,11 +2217,11 @@ char_type CarPhysics::CheckPendingCollision_55F360()
+ MATCH_FUNC(0x55F3B0)
+ EXPORT Fix16_Point __stdcall ComputeCollisionImpulse_55F3B0(Fix16 OwnerMass,
+                                                                 Fix16 TargetMass,
+-                                                                Fix16_Point& RelativeVelocity,
+-                                                                Fix16_Point& DistToCollision_ByRef,
+-                                                                Fix16_Point& CollisionIntersectPoint,
+-                                                                Fix16_Point& CoM_related,
+-                                                                Fix16_Point& TargetCoM,
++                                                                const Fix16_Point& RelativeVelocity,
++                                                                const Fix16_Point& DistToCollision_ByRef,
++                                                                const Fix16_Point& CollisionIntersectPoint,
++                                                                const Fix16_Point& CoM_related,
++                                                                const Fix16_Point& TargetCoM,
+                                                                 Fix16 OwnerMomOfInertia,
+                                                                 Fix16 TargetMomOfInertia,
+                                                                 Fix16 offset)
+@@ -2299,7 +2299,7 @@ void CarPhysics::ApplyForceAndIntegrate_55F7A0(Fix16_Point* pPoint, Fix16_Point
+ // GetLength_41E260 as inlined into ApplyImpactForcesAndDamage_55FA60: both Abs are called out of line
+ // (Abs_436A50) although the first multiply is inlined, which the plain inline can't give (Abs and operator*
+ // have the same front-end size, 57).
+-static inline Fix16 GetLength_AbsOutOfLine_41E260(Fix16_Point& p)
++static inline Fix16 GetLength_AbsOutOfLine_41E260(const Fix16_Point& p)
+ {
+     if (p.x == FIX16_POINT_ZERO)
+     {
+@@ -2361,7 +2361,7 @@ void CarPhysics::ApplyAngularImpulse_55F970(Fix16 impulse)
+ }
+ 
+ MATCH_FUNC(0x55f9a0)
+-void CarPhysics::ApplyForceScaledByMass_55F9A0(Fix16_Point& force)
++void CarPhysics::ApplyForceScaledByMass_55F9A0(const Fix16_Point& force)
+ {
+     field_48_force_accum += force.Multiply_438FE0(CarPhysics::CalculateMass_559FF0());
+ }
+@@ -2385,7 +2385,7 @@ void CarPhysics::ApplyImpulseWithTrailerRedirect_55FA10(Fix16_Point* pPoint)
+ 
+ // https://decomp.me/scratch/TSKLx
+ MATCH_FUNC(0x55fa60)
+-Fix16 CarPhysics::ApplyImpactForcesAndDamage_55FA60(Fix16_Point& PointOfForce, Fix16_Point& Impulse, s32 base_dmg)
++Fix16 CarPhysics::ApplyImpactForcesAndDamage_55FA60(Fix16_Point& PointOfForce, const Fix16_Point& Impulse, s32 base_dmg)
+ {
+     Fix16_Point NewImpulse;
+     Fix16 ImpulseIntensity = GetLength_AbsOutOfLine_41E260(Impulse);
+@@ -2428,7 +2428,7 @@ static inline Fix16 __stdcall DotProductInlined_49E500(Fix16_Point& Vector1, Fix
+ }
+ 
+ // DotProductInlined_49E500 with the out-of-line Fix16 operator copies
+-static inline Fix16 __stdcall DotProductOOL_49E500(Fix16_Point& Vector1, Fix16_Point& Vector2)
++static inline Fix16 __stdcall DotProductOOL_49E500(const Fix16_Point& Vector1, const Fix16_Point& Vector2)
+ {
+     return Vector1.x.Multiply_408680(Vector2.x).Add_408660(Vector1.y.Multiply_408680(Vector2.y));
+ }
+@@ -2440,7 +2440,7 @@ static inline Fix16 __stdcall Square_49E0E0(const Fix16& value)
+ }
+ 
+ MATCH_FUNC(0x55fc30)
+-void CarPhysics::AccumulateImpulse_55FC30(Fix16_Point& point, s32 base_dmg)
++void CarPhysics::AccumulateImpulse_55FC30(const Fix16_Point& point, s32 base_dmg)
+ {
+ 
+     Fix16_Point impulse;
+diff --git a/Source/CarPhysics.hpp b/Source/CarPhysics.hpp
+index 769ca39..0760c37 100644
+--- a/Source/CarPhysics.hpp
++++ b/Source/CarPhysics.hpp
+@@ -29,11 +29,11 @@ EXTERN_GLOBAL(Fix16_Point, CollisionIntersectionPoint_6FE1A0);
+ 
+ EXPORT Fix16_Point __stdcall ComputeCollisionImpulse_55F3B0(Fix16 OwnerMass,
+                                                                 Fix16 TargetMass,
+-                                                                Fix16_Point& RelativeVelocity,
+-                                                                Fix16_Point& DistToCollision_ByRef,
+-                                                                Fix16_Point& CollisionIntersectPoint,
+-                                                                Fix16_Point& CoM_related,
+-                                                                Fix16_Point& TargetCoM,
++                                                                const Fix16_Point& RelativeVelocity,
++                                                                const Fix16_Point& DistToCollision_ByRef,
++                                                                const Fix16_Point& CollisionIntersectPoint,
++                                                                const Fix16_Point& CoM_related,
++                                                                const Fix16_Point& TargetCoM,
+                                                                 Fix16 OwnerMomOfInertia,
+                                                                 Fix16 TargetMomOfInertia,
+                                                                 Fix16 offset);
+@@ -200,10 +200,10 @@ class CarPhysics
+     EXPORT void ApplyForceAtPoint_55F800(Fix16_Point* pPoint, Fix16_Point* pForce, s32 bRotate);
+     EXPORT void AccumulateImpulse_55F930(Fix16_Point* pPoint);
+     EXPORT void ApplyAngularImpulse_55F970(Fix16 impulse);
+-    EXPORT void ApplyForceScaledByMass_55F9A0(Fix16_Point& force);
++    EXPORT void ApplyForceScaledByMass_55F9A0(const Fix16_Point& force);
+     EXPORT void ApplyImpulseWithTrailerRedirect_55FA10(Fix16_Point* pPoint);
+-    EXPORT Fix16 ApplyImpactForcesAndDamage_55FA60(Fix16_Point& PointOfForce, Fix16_Point& Impulse, s32 base_dmg);
+-    EXPORT void AccumulateImpulse_55FC30(Fix16_Point& point, s32 base_dmg);
++    EXPORT Fix16 ApplyImpactForcesAndDamage_55FA60(Fix16_Point& PointOfForce, const Fix16_Point& Impulse, s32 base_dmg);
++    EXPORT void AccumulateImpulse_55FC30(const Fix16_Point& point, s32 base_dmg);
+     EXPORT void HandleWorldCollision_55FD00(Fix16_Point& relative_velocity);
+     EXPORT void HandleCarCollision_55FF20(Car* pOtherCar);
+     EXPORT void HandleObjectCollision_5606C0(Object* pObject, char_type damage_area);
+diff --git a/Source/Cranes.cpp b/Source/Cranes.cpp
+index fecbf0c..026a4b9 100644
+--- a/Source/Cranes.cpp
++++ b/Source/Cranes.cpp
+@@ -15,7 +15,7 @@
+ #include "sprite.hpp"
+ 
+ // TODO: Move
+-EXPORT void __stdcall SmoothApproachAngle_405CE0(Fix16& target_angle, Fix16& angle_speed, Fix16& angle, Fix16& accel, Fix16& max_speed);
++EXPORT void __stdcall SmoothApproachAngle_405CE0(const Fix16& target_angle, Fix16& angle_speed, Fix16& angle, const Fix16& accel, const Fix16& max_speed);
+ EXPORT void __stdcall SmoothApproach_4F7540(Fix16& Coord_1, Fix16& Velocity_1, Fix16& Coord_2, Fix16& Velocity_2, Fix16& Velocity_3);
+ 
+ DEFINE_GLOBAL_INIT(Fix16, kHomeHookRadius_679E58, Fix16(0x2000, 0), 0x679E58);
+@@ -510,7 +510,7 @@ void Crane::UpdateCraneTargets_47F4C0()
+ 
+ // 9.6f 0x448900
+ MATCH_FUNC(0x47f6c0)
+-bool Crane::ComputeHookPolar_47F6C0(Fix16_Point& pPoint, Fix16* pOutF16, Fix16* pOutAng)
++bool Crane::ComputeHookPolar_47F6C0(const Fix16_Point& pPoint, Fix16* pOutF16, Fix16* pOutAng)
+ {
+     Fix16_Point to_hook = (pPoint.Sub_40AC80(field_2C_rotor_obj->field_4_sprite->get_x_y()));
+     *pOutF16 = to_hook.GetLength_41E260();
+diff --git a/Source/Cranes.hpp b/Source/Cranes.hpp
+index 78e11b2..8a59ecb 100644
+--- a/Source/Cranes.hpp
++++ b/Source/Cranes.hpp
+@@ -43,7 +43,7 @@ class Crane
+     EXPORT bool IsPickupCarTargetValid_47F3D0();
+     EXPORT bool IsDropTransporterTargetValid_47F450();
+     EXPORT void UpdateCraneTargets_47F4C0();
+-    EXPORT bool ComputeHookPolar_47F6C0(Fix16_Point& pPoint, Fix16* pOutF16, Fix16* pOutAng);
++    EXPORT bool ComputeHookPolar_47F6C0(const Fix16_Point& pPoint, Fix16* pOutF16, Fix16* pOutAng);
+     EXPORT void TargetTransporter_47F7F0(Car* pCar);
+     EXPORT void PickUpCar_47F930(Car* pCar);
+     EXPORT void TryNextDropPosition_47FB40();
+diff --git a/Source/InputRecorder_67F8B0.cpp b/Source/InputRecorder_67F8B0.cpp
+index 5d33bc8..6f58083 100644
+--- a/Source/InputRecorder_67F8B0.cpp
++++ b/Source/InputRecorder_67F8B0.cpp
+@@ -249,7 +249,6 @@ bool InputDevices::game_pads_init_498BA0()
+     if (gpDInput_67B804)
+     {
+ #if defined(__clang__) || (_MSC_VER <= 1200)
+-    #pragma comment(lib, "DInput.lib")
+         // VC6-compatible path
+         if (FAILED(DirectInputCreateA(gHInstance_708220, 0x700, &gpDInput_67B804, NULL)))
+         {
+@@ -852,11 +851,6 @@ void InputRecorder_67F8B0::VerifyAttractFilesExist_4CE650()
+     {
+         struct _finddata_t fileInfo;
+         long hFind = _findfirst(pAttractFile->field_0_path, &fileInfo);
+-        if (hFind == -1)
+-        {
+-            strcpy(gErrStr_67C29C, pAttractFile->field_0_path);
+-            FatalError_4A38C0(Gta2Error::CouldntFindAttractModeFile, "C:\\Splitting\\Gta2\\Source\\input.cpp", 524);
+-        }
+         _findclose(hFind);
+         ++pAttractFile;
+     }
+diff --git a/Source/Light.cpp b/Source/Light.cpp
+index 3544213..6fdc943 100644
+--- a/Source/Light.cpp
++++ b/Source/Light.cpp
+@@ -77,7 +77,7 @@ Light* Light::RemoveFromGrid_4D6DC0()
+ MATCH_FUNC(0x4D6E00)
+ void __stdcall LightGrid::AllocGrid_4D6E00()
+ {
+-    gLightGrid_6F5400 = static_cast<Light**>(crt::malloc(0x4000u));
++    gLightGrid_6F5400 = static_cast<Light**>(crt::malloc(4096u * sizeof(Light*)));
+     for (s32 i = 0; i < 4096; i++)
+     {
+         gLightGrid_6F5400[i] = NULL;
+diff --git a/Source/Object_5C.cpp b/Source/Object_5C.cpp
+index 6fb0985..3a03b32 100644
+--- a/Source/Object_5C.cpp
++++ b/Source/Object_5C.cpp
+@@ -331,7 +331,7 @@ bool Object::SelectCollisionSprite_522460(Sprite* pProbe)
+ }
+ 
+ MATCH_FUNC(0x5224e0)
+-void Object::SetMovementVector_5224E0(Fix16_Point& speed)
++void Object::SetMovementVector_5224E0(const Fix16_Point& speed)
+ {
+     Fix16_Point new_velocity;
+     if (field_10_obj_3c)
+@@ -348,7 +348,7 @@ void Object::SetMovementVector_5224E0(Fix16_Point& speed)
+ }
+ 
+ MATCH_FUNC(0x522640)
+-void Object::SetMovementVectorWithRandomState_522640(Fix16_Point& point)
++void Object::SetMovementVectorWithRandomState_522640(const Fix16_Point& point)
+ {
+     SetMovementVector_5224E0(point);
+ 
+@@ -2267,7 +2267,7 @@ void Object::ReleaseSubObjects_527F10()
+ 
+ // 9.6f 0x4847D0
+ MATCH_FUNC(0x528130)
+-void Object::NewObj3C_528130(Fix16_Point& speed)
++void Object::NewObj3C_528130(const Fix16_Point& speed)
+ {
+     Object_3C* pNewObj = gObject_3C_Pool_6F8F7C->Allocate();
+ 
+diff --git a/Source/Object_5C.hpp b/Source/Object_5C.hpp
+index 70580a1..5493e42 100644
+--- a/Source/Object_5C.hpp
++++ b/Source/Object_5C.hpp
+@@ -65,8 +65,8 @@ class Object
+     EXPORT bool ShouldStopAtTrafficLight_525290(Sprite* pSprite) const;
+     EXPORT bool ShouldCollideWithSprite_522430(Sprite* pSprite) const;
+     EXPORT bool SelectCollisionSprite_522460(Sprite* pProbe);
+-    EXPORT void SetMovementVector_5224E0(Fix16_Point& speed);
+-    EXPORT void SetMovementVectorWithRandomState_522640(Fix16_Point& point);
++    EXPORT void SetMovementVector_5224E0(const Fix16_Point& speed);
++    EXPORT void SetMovementVectorWithRandomState_522640(const Fix16_Point& point);
+     EXPORT void SetConveyorPush_5226A0(char_type conveyor_speed);
+     EXPORT void ResolveCollisionWithObject_522710(Object* pObj, Fix16_Point* pPoint);
+     EXPORT void ResolveCollisionWithPed_5229B0(Char* pChar, Fix16_Point* pPoint, u8 not_used);
+@@ -101,7 +101,7 @@ class Object
+     EXPORT void AssignToBucket_527AE0();
+     EXPORT void RemoveFromCollisionBuckets_527D00();
+     EXPORT void ReleaseSubObjects_527F10();
+-    EXPORT void NewObj3C_528130(Fix16_Point& speed);
++    EXPORT void NewObj3C_528130(const Fix16_Point& speed);
+     EXPORT bool ChangeInstanceLimitKind_528240(s32 current, s32 desired);
+     EXPORT void TickObject_5283C0(s32 obj_type);
+     EXPORT bool OnObjectTouched_5288B0(Sprite* pSprite);
+diff --git a/Source/Ped.cpp b/Source/Ped.cpp
+index 556ff88..48c72c9 100644
+--- a/Source/Ped.cpp
++++ b/Source/Ped.cpp
+@@ -1693,7 +1693,7 @@ void Ped::HandlePedCrossingTrigger_45CF20(const Object* pObj)
+     }
+ }
+ 
+-Fix16 __stdcall MaxAbsDistance_4614E0(Fix16& x1, Fix16& y1, Fix16& x2, Fix16& y2);
++Fix16 __stdcall MaxAbsDistance_4614E0(const Fix16& x1, const Fix16& y1, const Fix16& x2, const Fix16& y2);
+ 
+ // 10.5 inlines this into HandlePedHitByObject_45D000 (the first call there; the second one
+ // calls 0x465D00) and into IsThreatToSearchingPed_4661F0 (search mode 1), so it has to be defined
+@@ -5905,7 +5905,7 @@ bool Ped::IsInvisibleOnFoot_466B70() const
+ // Returns Fix16 by value (hidden out pointer, ret $0x14). Max of the two Abs written out with
+ // the y abs first: Fix16::Max takes references and spills both to the stack.
+ MATCH_FUNC(0x4614e0)
+-Fix16 __stdcall MaxAbsDistance_4614E0(Fix16& x1, Fix16& y1, Fix16& x2, Fix16& y2)
++Fix16 __stdcall MaxAbsDistance_4614E0(const Fix16& x1, const Fix16& y1, const Fix16& x2, const Fix16& y2)
+ {
+     Fix16 diff_x = x2 - x1;
+     Fix16 diff_y = y2 - y1;
+diff --git a/Source/Police_38.cpp b/Source/Police_38.cpp
+index 78341c2..d3e2d2c 100644
+--- a/Source/Police_38.cpp
++++ b/Source/Police_38.cpp
+@@ -826,7 +826,7 @@ DEFINE_GLOBAL_INIT(Fix16, kFpPoint02_6FECB8, Fix16(0x147, 0), 0x6FECB8);
+ 
+ // MaxAbsDistance_42A6B0 as State5_PursueOrChase_572920 inlines it: past the nested inline budget, Max is the named
+ // out-of-line copy Max_44E540 (as in Weapon's MaxAbsDistance_5DF270)
+-static inline Fix16 MaxAbsDistance_572920(Fix16& x1, Fix16& y1, Fix16& x2, Fix16& y2)
++static inline Fix16 MaxAbsDistance_572920(const Fix16& x1, const Fix16& y1, const Fix16& x2, const Fix16& y2)
+ {
+     Fix16 diff_x;
+     diff_x = x2 - x1;
+diff --git a/Source/Weapon.cpp b/Source/Weapon.cpp
+index 375b34e..3d20dfd 100644
+--- a/Source/Weapon.cpp
++++ b/Source/Weapon.cpp
+@@ -224,7 +224,7 @@ void Weapon::ApplyFastReload_5DCF40()
+ 
+ // 9.6f 0x4CDA90
+ MATCH_FUNC(0x5dcf60)
+-Object* Weapon::spawn_bullet_5DCF60(s32 bullet_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rot, Fix16_Point& speed)
++Object* Weapon::spawn_bullet_5DCF60(s32 bullet_type, Fix16 xpos, Fix16 ypos, Fix16 zpos, Ang16 rot, const Fix16_Point& speed)
+ {
+     // probe_x/probe_y are assigned, not initialised: initialised, VC6 folds them into the call
+     // arguments and computes y first
+@@ -719,7 +719,7 @@ void Weapon::throwable_5DDFC0(s32 obj_idx, s32 throw_strength, s32 throw_charge)
+     }
+ }
+ 
+-EXPORT void __stdcall DrawElectricArc_5DE910(Fix16_Point_POD start_pos, Fix16_Point& end_pos, Fix16 z_pos);
++EXPORT void __stdcall DrawElectricArc_5DE910(Fix16_Point_POD start_pos, const Fix16_Point& end_pos, Fix16 z_pos);
+ 
+ // GetLength_41E260 with both Abs and the x multiply, the add and the square root out of line
+ static inline Fix16 BeamLength_5DE4F0(Fix16_Point& d)
+@@ -878,7 +878,7 @@ static inline Fix16 BeamLength_5DE910(Fix16_Point& d)
+ // (likely the original's by-value start_pos is one of them). `d` is reused for the rest of the way and
+ // `len` for the straight segment count, as the original's frame shows.
+ MATCH_FUNC(0x5de910)
+-void __stdcall DrawElectricArc_5DE910(Fix16_Point_POD start_pos, Fix16_Point& end_pos, Fix16 z_pos)
++void __stdcall DrawElectricArc_5DE910(Fix16_Point_POD start_pos, const Fix16_Point& end_pos, Fix16 z_pos)
+ {
+     Fix16_Point d;
+     Fix16_Point start;
+@@ -973,7 +973,7 @@ void __stdcall DrawElectricArc_5DE910(Fix16_Point_POD start_pos, Fix16_Point& en
+ 
+ // MaxAbsDistance_42A6B0 as ShockPedsAroundSprite_5DF270 inlines it: past the inline budget, Max is the named out-of-line copy
+ // Max_44E540 (the Abs calls and the y subtraction go out of line by themselves)
+-static inline Fix16 MaxAbsDistance_5DF270(Fix16& x1, Fix16& y1, Fix16& x2, Fix16& y2)
++static inline Fix16 MaxAbsDistance_5DF270(const Fix16& x1, const Fix16& y1, const Fix16& x2, const Fix16& y2)
+ {
+     Fix16 diff_x;
+     diff_x = x2 - x1;
+diff --git a/Source/Weapon.hpp b/Source/Weapon.hpp
+index ba2dc6a..d20db11 100644
+--- a/Source/Weapon.hpp
++++ b/Source/Weapon.hpp
+@@ -57,7 +57,7 @@ class Weapon
+     EXPORT bool is_max_capacity_5DCEA0() const;
+     EXPORT bool CountsAsArmedAttack_5DCEF0() const;
+     EXPORT void ApplyFastReload_5DCF40();
+-    EXPORT Object* spawn_bullet_5DCF60(s32 bullet_type, Fix16 x, Fix16 y, Fix16 z, Ang16 rot, Fix16_Point& speed);
++    EXPORT Object* spawn_bullet_5DCF60(s32 bullet_type, Fix16 x, Fix16 y, Fix16 z, Ang16 rot, const Fix16_Point& speed);
+     EXPORT void flamethrower_5DD0F0();
+     EXPORT void shotgun_5DD290();
+     EXPORT void pistol_5DD860();
+diff --git a/Source/char.cpp b/Source/char.cpp
+index 64a5f1b..aae604e 100644
+--- a/Source/char.cpp
++++ b/Source/char.cpp
+@@ -4583,7 +4583,7 @@ static inline s32 IsOnSlopeBlock(gmp_block_info* pBlock)
+ 
+ // MaxAbsDistance_42A6B0 as state_1_5504F0 inlines it: past the nested inline budget, Max is the named
+ // out-of-line copy Max_44E540 (as in Weapon's MaxAbsDistance_5DF270)
+-static inline Fix16 MaxAbsDistance_5504F0(Fix16& x1, Fix16& y1, Fix16& x2, Fix16& y2)
++static inline Fix16 MaxAbsDistance_5504F0(const Fix16& x1, const Fix16& y1, const Fix16& x2, const Fix16& y2)
+ {
+     Fix16 diff_x;
+     diff_x = x2 - x1;
+diff --git a/Source/char.hpp b/Source/char.hpp
+index 0cc0936..56fac6e 100644
+--- a/Source/char.hpp
++++ b/Source/char.hpp
+@@ -209,7 +209,7 @@ class Char
+     }
+ 
+     // strange, the same 9.6f func but Ped::ChaseTargetStateMachine_46B170 only matches if it pass by ref
+-    inline void RegulateVelocityByRef_433970(Fix16& threshold)
++    inline void RegulateVelocityByRef_433970(const Fix16& threshold)
+     {
+         if (field_38_velocity < threshold)
+         {
+diff --git a/Source/map_0x370.cpp b/Source/map_0x370.cpp
+index b2d444c..49569bf 100644
+--- a/Source/map_0x370.cpp
++++ b/Source/map_0x370.cpp
+@@ -4443,7 +4443,7 @@ void Map_0x370::GetModifiedMapData_4E8CF0(u16*** outColumnPtr,
+                            DmapInfoList** outSubObj,
+                            s32* outSubObjBytes)
+ {
+-    *outColumnPtr = &this->field_0_pDmap->field_40008_pColumn[this->field_0_pDmap->field_40000_column_words];
++    *outColumnPtr = reinterpret_cast<u16**>(&this->field_0_pDmap->field_40008_pColumn[this->field_0_pDmap->field_40000_column_words]);
+ 
+     const s32 totalColumnWords = this->field_360_column_words;
+     const s32 consumedColumnWords = this->field_0_pDmap->field_40000_column_words;
+@@ -4543,7 +4543,7 @@ void Map_0x370::build_zone_list_4E90E0(u32 chunk_size)
+         in_use_size += zone_data_size;
+         pZone = reinterpret_cast<gmp_map_zone*>(reinterpret_cast<u8*>(pZone) + zone_data_size);
+     }
+-    field_32C_pZones = static_cast<gmp_zone_list*>(Memory::malloc_4FE4D0(4 * num_zones + 4));
++    field_32C_pZones = static_cast<gmp_zone_list*>(Memory::malloc_4FE4D0(sizeof(gmp_zone_list) + num_zones * sizeof(gmp_map_zone*)));
+ 
+     in_use_size = 0;
+     field_32C_pZones->field_0_num_zones = num_zones;
+@@ -4641,7 +4641,7 @@ void Map_0x370::load_dmap_4E92B0(u32 len)
+     u32 m_size = field_35C_column_word_extra * sizeof(u32);
+     u32 column_data_size = field_0_pDmap->field_40000_column_words * sizeof(u32);
+ 
+-    field_0_pDmap->field_40008_pColumn = static_cast<u16**>(Memory::malloc_4FE4D0(m_size));
++    field_0_pDmap->field_40008_pColumn = static_cast<u32*>(Memory::malloc_4FE4D0(m_size));
+ 
+     File::Global_Read_4A71C0(field_0_pDmap->field_40008_pColumn, column_data_size);
+ 
+diff --git a/Source/map_0x370.hpp b/Source/map_0x370.hpp
+index ef06919..7c8d749 100644
+--- a/Source/map_0x370.hpp
++++ b/Source/map_0x370.hpp
+@@ -141,7 +141,7 @@ struct gmp_compressed_map_32
+     u32 field_0_base[256][256];
+     s32 field_40000_column_words;
+     s32 field_40004_num_blocks;
+-    u16** field_40008_pColumn;
++    u32* field_40008_pColumn;
+     gmp_block_info* field_4000C_block;
+ 
+     gmp_block_info* get_block(u32 block)
+diff --git a/Source/sprite.hpp b/Source/sprite.hpp
+index c65c955..7148554 100644
+--- a/Source/sprite.hpp
++++ b/Source/sprite.hpp
+@@ -15,8 +15,8 @@ EXTERN_GLOBAL(Fix16, gFix16_7035C0);
+ EXTERN_GLOBAL(u32, gLightingDrawFlag_7068F4);
+ EXTERN_GLOBAL_ARRAY(Vert, gTileVerts_7036D0, 8);
+ 
+-EXPORT bool __stdcall ComputeScanlineIntersectionX_4F77D0(Fix16& minX, Fix16& minY, Fix16& scanLineX, Fix16_Point& p0, Fix16_Point& p1);
+-EXPORT bool __stdcall ComputeScanlineIntersectionY_4F76A0(Fix16& minX, Fix16& minY, Fix16& scanLineY, Fix16_Point& p0, Fix16_Point& p1);
++EXPORT bool __stdcall ComputeScanlineIntersectionX_4F77D0(const Fix16& minX, const Fix16& minY, const Fix16& scanLineX, const Fix16_Point& p0, const Fix16_Point& p1);
++EXPORT bool __stdcall ComputeScanlineIntersectionY_4F76A0(const Fix16& minX, const Fix16& minY, const Fix16& scanLineY, const Fix16_Point& p0, const Fix16_Point& p1);
+ 
+ class Car;
+ class Char;

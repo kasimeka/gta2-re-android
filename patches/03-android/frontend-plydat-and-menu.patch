@@ -1,0 +1,73 @@
+diff --git a/Source/Frontend.cpp b/Source/Frontend.cpp
+index 22c45bf..0a6a1be 100644
+--- a/Source/Frontend.cpp
++++ b/Source/Frontend.cpp
+@@ -34,7 +34,6 @@
+ #include <stdio.h>
+ #include <wchar.h>
+ 
+-#pragma comment(lib, "dxguid.lib")
+ 
+ void Start_GTA2Manager_5E4DE0();
+ 
+@@ -773,13 +772,15 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
+     if (menu_page_idx == MENUPAGE_PLAY && option_idx == 0) // option 0 = change player/name
+     {
+         u16 plyr_idx = pOption->field_6E_horizontal_selected_idx;
+-        wchar_t* p_wName = reinterpret_cast<wchar_t*>(&gPlyDat_6FEAC0->field_26A0_plyr_stats[plyr_idx].field_90_strPlayerName);
++        wchar_t* p_wName = gPlyDat_6FEAC0
++            ? reinterpret_cast<wchar_t*>(&gPlyDat_6FEAC0->field_26A0_plyr_stats[plyr_idx].field_90_strPlayerName)
++            : nullptr;
+         if (field_110_state == FrontendState::User_Typing_New_Player_Name_3)
+         {
+             // player typing a name
+             wcscpy(gTmpWideStr_67C7D8, field_C9A0_curr_plyr_name);
+         }
+-        else if (!*p_wName)
++        else if (!p_wName || !*p_wName)
+         {
+             // player 1, 2, 3 etc.
+             swprintf(tmpBuff_67BD9C, L"%d", plyr_idx);
+@@ -788,7 +789,7 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
+         else
+         {
+             // get saved player name
+-            swprintf(gTmpWideStr_67C7D8, L"%s", gPlyDat_6FEAC0->field_26A0_plyr_stats[plyr_idx].field_90_strPlayerName);
++            swprintf(gTmpWideStr_67C7D8, L"%s", p_wName);
+         }
+     }
+     else if (menu_page_idx == MENUPAGE_VIEW_HIGH_SCORE && option_idx == 0)
+@@ -992,6 +993,10 @@ EXTERN_GLOBAL(s32, gGTA2VersionMinor_708284);
+ MATCH_FUNC(0x4AD140)
+ void Frontend::DrawMenu_4AD140()
+ {
++    if (!gPlyDat_6FEAC0)
++    {
++        PlyDat::Create_56C2C0();
++    }
+     const s32 line_height = gText_0x14_704DFC->field_10_lang_code != 'j' ? 14 : 16;
+ 
+     MenuPage* pMenuPage = &field_136_menu_pages_array[field_132_current_page_idx];
+@@ -1024,8 +1029,9 @@ void Frontend::DrawMenu_4AD140()
+         {
+             u16 idx = pMenuPage->field_4_options_array[0].field_6E_horizontal_selected_idx;
+             selected_option_idx = idx;
+-            u16 name_x_offset =
+-                Frontend::GetMaxTextWidth_5D8990(gPlyDat_6FEAC0->field_26A0_plyr_stats[idx].field_90_strPlayerName, field_11C_normal_font) + 10;
++            u16 name_x_offset = (gPlyDat_6FEAC0 != nullptr)
++                ? Frontend::GetMaxTextWidth_5D8990(gPlyDat_6FEAC0->field_26A0_plyr_stats[idx].field_90_strPlayerName, field_11C_normal_font) + 10
++                : 10;
+ 
+             if (name_x_offset == 10)
+             {
+@@ -2472,6 +2478,10 @@ PlySlot* Frontend::GetCurrPlayerStats_4B43E0()
+ MATCH_FUNC(0x4B42E0)
+ void Frontend::UpdateMenuForCurrPlayer_4B42E0()
+ {
++    if (!gPlyDat_6FEAC0)
++    {
++        return;
++    }
+     PlySlot* pPlayerStats = Frontend::GetCurrPlayerStats_4B43E0();
+     u8 PlySlotIdx_4C59B0 = gGameSession_67E8E0.GetPlySlotIdx_4C59B0();
+     MenuPage* pMenuPage = &field_136_menu_pages_array[field_132_current_page_idx];

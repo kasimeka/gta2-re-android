@@ -1,0 +1,199 @@
+diff --git a/Source/Draw.cpp b/Source/Draw.cpp
+index 7aa1b77..74a99a9 100644
+--- a/Source/Draw.cpp
++++ b/Source/Draw.cpp
+@@ -29,12 +29,38 @@ EXTERN_GLOBAL(s32, window_height_706B50);
+ DEFINE_GLOBAL(DWORD, gWindowRight_70675C, 0x70675C);
+ DEFINE_GLOBAL(DWORD, gWindowBottom_70679C, 0x70679C);
+ 
++static inline Fix16 AnchorHudX(Fix16 x)
++{
++    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
++    const Fix16 sw(static_cast<s32>(gViewCamera_676978->field_68_screen_px_width));
++    if (x > Fix16(500))
++    {
++        return sw - (Fix16(640) - x) * s;
++    }
++    if (x >= Fix16(140))
++    {
++        return (sw / 2) + (x - Fix16(320)) * s;
++    }
++    return x * s;
++}
++
++static inline Fix16 AnchorHudY(Fix16 y)
++{
++    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
++    const Fix16 sh(static_cast<s32>(gViewCamera_676978->field_6C_screen_px_height));
++    if (y > Fix16(320))
++    {
++        return sh - (Fix16(480) - y) * s;
++    }
++    return y * s;
++}
++
+ MATCH_FUNC(0x495470)
+ void __stdcall DrawTextureScaled_495470(STexture* pTexture, Fix16 x_pos, Fix16 y_pos, u8 width, u8 height, Ang16 rotation, s32 alpha_value, u8 alpha_flag)
+ {
+     DrawTexture_5D8470(pTexture,
+-               x_pos * gViewCamera_676978->field_A8_ui_scale,
+-               y_pos * gViewCamera_676978->field_A8_ui_scale,
++               AnchorHudX(x_pos),
++               AnchorHudY(y_pos),
+                width,
+                height,
+                rotation,
+@@ -54,8 +80,8 @@ void __stdcall DrawFigureScaled_5D7670(s32 sprite_type, s16 sprite_idx, Fix16 x_
+ {
+     DrawFigure_5D7EC0(sprite_type,
+                sprite_idx,
+-               x_pos * gViewCamera_676978->field_A8_ui_scale,
+-               y_pos * gViewCamera_676978->field_A8_ui_scale,
++               AnchorHudX(x_pos),
++               AnchorHudY(y_pos),
+                rotation,
+                gViewCamera_676978->field_A8_ui_scale,
+                palette_type,
+@@ -75,8 +101,8 @@ MATCH_FUNC(0x5D7720)
+ void __stdcall DrawText_5D7720(const wchar_t* pStr, Fix16 xoff, Fix16 yoff, u16 fontType, const s32& palette_type, u16 palette, s32 alpha, u8 alpha_flag)
+ {
+     DrawText_5D8A10(pStr,
+-                    xoff * gViewCamera_676978->field_A8_ui_scale,
+-                    yoff * gViewCamera_676978->field_A8_ui_scale,
++                    AnchorHudX(xoff),
++                    AnchorHudY(yoff),
+                     fontType,
+                     gViewCamera_676978->field_A8_ui_scale,
+                     palette_type,
+@@ -89,8 +115,8 @@ MATCH_FUNC(0x5D77A0)
+ void __stdcall DrawTextScaled_5D77A0(const wchar_t* pText, Fix16 xpos, Fix16 ypos, u16 font_type)
+ {
+     DrawText_5D8A10(pText,
+-                    xpos * gViewCamera_676978->field_A8_ui_scale,
+-                    ypos * gViewCamera_676978->field_A8_ui_scale,
++                    AnchorHudX(xpos),
++                    AnchorHudY(ypos),
+                     font_type,
+                     gViewCamera_676978->field_A8_ui_scale,
+                     palette_types_enum::sprites_2,
+diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
+index 6dee3f6..207927b 100644
+--- a/Source/MapRenderer.cpp
++++ b/Source/MapRenderer.cpp
+@@ -115,7 +115,7 @@ static inline f32 Fix16ToF32_P3(const Fix16& v)
+ 
+ struct VertProjector
+ {
+-    inline void ProjectVertTop_46BD40(Fix16& x, Fix16& y, Vert* pVert)
++    inline void ProjectVertTop_46BD40(const Fix16& x, const Fix16& y, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(x, y, gZCoordTop_6F62B0, pVert);
+         pVert->x = x.ToFloat() * gScreenScaleTop_6F628C.ToFloat() + static_cast<u32>(gViewCamera_676978->field_70_screen_px_center_x);
+@@ -123,7 +123,7 @@ struct VertProjector
+         pVert->z = gInvDepthTop_6F656C.ToFloat();
+     }
+ 
+-    inline void ProjectVertBottom_46BDF0(Fix16& xpos, Fix16& ypos, Vert* pVert)
++    inline void ProjectVertBottom_46BDF0(const Fix16& xpos, const Fix16& ypos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, gZCoord_6F63E0, pVert);
+     
+@@ -132,7 +132,7 @@ struct VertProjector
+         pVert->z = gInvDepthBottom_6F6318.ToFloat();
+     }
+ 
+-    inline void ProjectVert_46BC70(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert)
++    inline void ProjectVert_46BC70(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, zpos, pVert);
+         pVert->z = 1.0f / (gViewCamera_676978->field_98_cur_pos.field_8_z.ToFloat() + (8.0f - zpos.ToFloat()));
+@@ -156,7 +156,7 @@ static VertProjector gVertProjector;
+ // exactly 0 left (DrawLeftSide_4EA390's last operator+), so a bigger helper sends calls out of line.
+ struct VertProjector2
+ {
+-    inline void ProjectVertTop_46BD40(Fix16& x, Fix16& y, Vert* pVert)
++    inline void ProjectVertTop_46BD40(const Fix16& x, const Fix16& y, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(x, y, gZCoordTop_6F62B0, pVert);
+         pVert->x = (((x.ToFloat())) * gScreenScaleTop_6F628C.ToFloat()) + static_cast<u32>(gViewCamera_676978->field_70_screen_px_center_x);
+@@ -164,7 +164,7 @@ struct VertProjector2
+         pVert->z = gInvDepthTop_6F656C.ToFloat();
+     }
+ 
+-    inline void ProjectVertBottom_46BDF0(Fix16& xpos, Fix16& ypos, Vert* pVert)
++    inline void ProjectVertBottom_46BDF0(const Fix16& xpos, const Fix16& ypos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, gZCoord_6F63E0, pVert);
+ 
+@@ -173,7 +173,7 @@ struct VertProjector2
+         pVert->z = gInvDepthBottom_6F6318.ToFloat();
+     }
+ 
+-    inline void ProjectVert_46BC70(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert)
++    inline void ProjectVert_46BC70(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, zpos, pVert);
+         pVert->z = 1.0f / (gViewCamera_676978->field_98_cur_pos.field_8_z.ToFloat() + (8.0f - zpos.ToFloat()));
+@@ -187,7 +187,7 @@ static VertProjector2 gVertProjector2;
+ // DrawGradientSlopeSouthwards_4F1660 and Eastwards_4F33B0 load field_60 before x/y (see above).
+ struct VertProjector3
+ {
+-    inline void ProjectVert_46BC70(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert)
++    inline void ProjectVert_46BC70(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, zpos, pVert);
+         pVert->z = 1.0f / (gViewCamera_676978->field_98_cur_pos.field_8_z.ToFloat() + (8.0f - zpos.ToFloat()));
+@@ -212,7 +212,7 @@ static inline f32 Fix16ToF32_Stored(const Fix16& v)
+ // field_60 fmuls behind that idiv, as in the original.
+ struct VertProjector4
+ {
+-    inline void ProjectVert_46BC70(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert)
++    inline void ProjectVert_46BC70(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert)
+     {
+         set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, zpos, pVert);
+         pVert->z = 1.0f / (gViewCamera_676978->field_98_cur_pos.field_8_z.ToFloat() + (8.0f - zpos.ToFloat()));
+@@ -732,7 +732,7 @@ void __stdcall set_vert_xyz_relative_to_cam_4EAD90(Fix16 xCoord, Fix16 yCoord, F
+ 
+ // This function matches, but the offsets of gScreenScaleTop_6F628C and gInvDepthTop_6F656C are wrong
+ MATCH_FUNC(0x4eae00)
+-void MapRenderer::ProjectVertTop_4EAE00(Fix16& xpos, Fix16& ypos, Vert* pVert)
++void MapRenderer::ProjectVertTop_4EAE00(const Fix16& xpos, const Fix16& ypos, Vert* pVert)
+ {
+     set_vert_xyz_relative_to_cam_4EAD90(xpos, ypos, gZCoordTop_6F62B0, pVert);
+     
+@@ -742,7 +742,7 @@ void MapRenderer::ProjectVertTop_4EAE00(Fix16& xpos, Fix16& ypos, Vert* pVert)
+ }
+ 
+ MATCH_FUNC(0x4eaea0)
+-void MapRenderer::ProjectVertBottom_4EAEA0(Fix16& xCoord, Fix16& yCoord, Vert* pVert)
++void MapRenderer::ProjectVertBottom_4EAEA0(const Fix16& xCoord, const Fix16& yCoord, Vert* pVert)
+ {
+     set_vert_xyz_relative_to_cam_4EAD90(xCoord, yCoord, gZCoord_6F63E0, pVert);
+ 
+@@ -904,7 +904,7 @@ void MapRenderer::DrawRightSide_4EAF40(u16& right_word)
+ 
+ // https://decomp.me/scratch/GkGnQ
+ MATCH_FUNC(0x4EB940)
+-void MapRenderer::ProjectVert_4EB940(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert)
++void MapRenderer::ProjectVert_4EB940(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert)
+ {
+     set_vert_xyz_relative_to_cam_inlined(xpos, ypos, zpos, pVert);
+ 
+diff --git a/Source/MapRenderer.hpp b/Source/MapRenderer.hpp
+index 571143e..f18ba2c 100644
+--- a/Source/MapRenderer.hpp
++++ b/Source/MapRenderer.hpp
+@@ -53,10 +53,10 @@ class MapRenderer
+     EXPORT void ambient_light_tick_4E9EA0();
+     EXPORT void draw_4EA190(u16& rotation_and_flip);
+     EXPORT void DrawLeftSide_4EA390(u16& left_word);
+-    EXPORT void ProjectVertTop_4EAE00(Fix16& xpos, Fix16& ypos, Vert* pVert);
+-    EXPORT void ProjectVertBottom_4EAEA0(Fix16& xCoord, Fix16& yCoord, Vert* pVert);
++    EXPORT void ProjectVertTop_4EAE00(const Fix16& xpos, const Fix16& ypos, Vert* pVert);
++    EXPORT void ProjectVertBottom_4EAEA0(const Fix16& xCoord, const Fix16& yCoord, Vert* pVert);
+     EXPORT void DrawRightSide_4EAF40(u16& right_word);
+-    EXPORT void ProjectVert_4EB940(Fix16& xpos, Fix16& ypos, Fix16& zpos, Vert* pVert);
++    EXPORT void ProjectVert_4EB940(const Fix16& xpos, const Fix16& ypos, const Fix16& zpos, Vert* pVert);
+     EXPORT void DrawTopSide_4EBA60(u16& top_word);
+     EXPORT void DrawDiagonalUpLeftFace_4EC450(u16& left_word);
+     EXPORT void DrawDiagonalUpRightFace_4EC7A0(u16& right_word);

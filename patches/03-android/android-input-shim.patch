@@ -1,0 +1,12 @@
+diff --git a/Source/input.cpp b/Source/input.cpp
+index f430cf3..686b49c 100644
+--- a/Source/input.cpp
++++ b/Source/input.cpp
+@@ -17,7 +17,6 @@ MATCH_FUNC(0x4986D0)
+ void __stdcall Input::DirectInputCreate_4986D0(HINSTANCE hInstance)
+ {
+     #if defined(__clang__) || (_MSC_VER <= 1200)
+-    #pragma comment(lib, "DInput.lib")
+     // VC6-compatible path
+     if (DirectInputCreateA(hInstance, 0x0700, &gpDInput_67B804, NULL) < 0)
+     {

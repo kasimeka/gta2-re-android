@@ -1,0 +1,356 @@
+diff --git a/Source/TextTable.cpp b/Source/TextTable.cpp
+index 5b392a3..2a7f615 100644
+--- a/Source/TextTable.cpp
++++ b/Source/TextTable.cpp
+@@ -85,15 +85,23 @@ void TextTable::RemapExtendedChars_5B5930(wchar_t* pStr)
+ MATCH_FUNC(0x5B5960)
+ void TextTable::TKEY_Load_5B5960(u32 chunk_size)
+ {
+-    // TODO: probably an inline
+-    field_0_tKey.field_4_tKey_count = chunk_size / sizeof(TextKeyEntry);
+-    field_0_tKey.field_0_tKey = new TextKeyEntry[field_0_tKey.field_4_tKey_count];
++    struct DiskTextKeyEntry { u32 offset; char key[8]; };
++    const u32 count = chunk_size / sizeof(DiskTextKeyEntry);
++    field_0_tKey.field_4_tKey_count = count;
++    field_0_tKey.field_0_tKey = new TextKeyEntry[count];
+     if (!field_0_tKey.field_0_tKey)
+     {
+         FatalError_4A38C0(Gta2Error::OutOfMemoryNewOperator, "C:\\Splitting\\Gta2\\Source\\text.cpp", 218);
+     }
+-
+-    File::Global_Read_4A71C0(field_0_tKey.field_0_tKey, chunk_size);
++    DiskTextKeyEntry* raw = new DiskTextKeyEntry[count];
++    File::Global_Read_4A71C0(raw, chunk_size);
++    for (u32 i = 0; i < count; ++i)
++    {
++        field_0_tKey.field_0_tKey[i].field_0_pwstr = reinterpret_cast<wchar_t*>(static_cast<uintptr_t>(raw[i].offset));
++        memcpy(&field_0_tKey.field_0_tKey[i].field_4_key, raw[i].key, 8);
++        field_0_tKey.field_0_tKey[i].field_8_key_tail = 0;
++    }
++    delete[] raw;
+ }
+ 
+ MATCH_FUNC(0x5B59B0)
+diff --git a/Source/error.cpp b/Source/error.cpp
+index 5fa46c8..bb472d6 100644
+--- a/Source/error.cpp
++++ b/Source/error.cpp
+@@ -8,6 +8,7 @@
+ #include <stdio.h>
+ #include <time.h>
+ #include <windows.h>
++#include <android/log.h>
+ 
+ DEFINE_GLOBAL(char_type, bDestroyed_6F5B70, 0x6F5B70);
+ DEFINE_GLOBAL(HWND, gHwnd_707F04, 0x707F04);
+@@ -2279,6 +2280,7 @@ EXPORT void FatalError_4A07C0(s32 code, const char_type* pFileName, s32 lineNo,
+ MATCH_FUNC(0x4A38C0)
+ EXPORT void FatalError_4A38C0(s32 Code, const char_type* pSourceFile, s32 lineNo, ...)
+ {
++    __android_log_print(ANDROID_LOG_ERROR, "GTA2", "FatalError code=%d file=%s line=%d", Code, pSourceFile ? pSourceFile : "(null)", lineNo);
+     if (Code == Gta2Error::FreeloaderEpisodeUnknown)
+     {
+         const char_type destroyed = bDestroyed_6F5B70;
+diff --git a/Source/file.cpp b/Source/file.cpp
+index 3e44d7d..6ef8e06 100644
+--- a/Source/file.cpp
++++ b/Source/file.cpp
+@@ -82,7 +82,7 @@ void __stdcall File::CheckReadOnlyFile_4A6BE0(const char_type* FileName, s32 exp
+ }
+ 
+ MATCH_FUNC(0x4A6C80)
+-void* __stdcall File::ReadFileToBuffer_4A6C80(const char_type* FileName, size_t* pAllocatedBufferSize)
++void* __stdcall File::ReadFileToBuffer_4A6C80(const char_type* FileName, u32* pAllocatedBufferSize)
+ {
+     Error_SetName_4A0770(FileName);
+     FILE* hFileRead1 = crt::fopen(FileName, "rb");
+@@ -131,7 +131,7 @@ size_t __stdcall File::Read_4A6D90(void* Buffer, size_t ElementSize, size_t Elem
+ 
+ // Reads the whole file into the caller's buffer, which holds at most *pMaxSize bytes
+ MATCH_FUNC(0x4A6DB0)
+-size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, size_t* pMaxSize)
++size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, u32* pMaxSize)
+ {
+     Error_SetName_4A0770(FileName);
+     FILE* hFile = crt::fopen(FileName, "rb");
+@@ -161,7 +161,7 @@ size_t __stdcall File::ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, v
+ }
+ 
+ MATCH_FUNC(0x4A6E80)
+-void __stdcall File::WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, size_t* pBufferSize)
++void __stdcall File::WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, u32* pBufferSize)
+ {
+     Error_SetName_4A0770(FileName);
+     if (!*pBufferSize)
+@@ -194,7 +194,7 @@ size_t __stdcall File::Write_4A6F30(void* Buffer, size_t ElementSize, size_t Ele
+ }
+ 
+ MATCH_FUNC(0x4A6F50)
+-void __stdcall File::AppendBufferToFile_4A6F50(const char_type* FileName, void* pBuffer, size_t* pBufferSize)
++void __stdcall File::AppendBufferToFile_4A6F50(const char_type* FileName, void* pBuffer, u32* pBufferSize)
+ {
+     Error_SetName_4A0770(FileName);
+     if (!*pBufferSize)
+diff --git a/Source/file.hpp b/Source/file.hpp
+index a28964f..8ed01d0 100644
+--- a/Source/file.hpp
++++ b/Source/file.hpp
+@@ -12,16 +12,40 @@ class File
+     EXPORT static bool __stdcall IsCdRomDrive_4A6BB0(char_type driveLetter);
+ 
+     EXPORT static void __stdcall CheckReadOnlyFile_4A6BE0(const char_type* FileName, s32 expectedSize);
+-    EXPORT static void* __stdcall ReadFileToBuffer_4A6C80(const char_type* FileName, size_t* pAllocatedBufferSize);
+-    EXPORT static size_t __stdcall ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, size_t* pMaxSize);
++    EXPORT static void* __stdcall ReadFileToBuffer_4A6C80(const char_type* FileName, u32* pAllocatedBufferSize);
++    static inline void* __stdcall ReadFileToBuffer_4A6C80(const char_type* FileName, size_t* pAllocatedBufferSize)
++    {
++        u32 sz = 0;
++        void* p = ReadFileToBuffer_4A6C80(FileName, &sz);
++        if (pAllocatedBufferSize) *pAllocatedBufferSize = sz;
++        return p;
++    }
++    EXPORT static size_t __stdcall ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, u32* pMaxSize);
++    static inline size_t __stdcall ReadFileToFixedBuffer_4A6DB0(const char_type* FileName, void* pBuffer, size_t* pMaxSize)
++    {
++        u32 sz = pMaxSize ? static_cast<u32>(*pMaxSize) : 0;
++        size_t r = ReadFileToFixedBuffer_4A6DB0(FileName, pBuffer, &sz);
++        if (pMaxSize) *pMaxSize = sz;
++        return r;
++    }
+ 
+     EXPORT static size_t __stdcall Read_4A6D90(void* Buffer, size_t ElementSize, size_t ElementCount, FILE* Stream);
+ 
+-    EXPORT static void __stdcall WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, size_t* pBufferSize);
++    EXPORT static void __stdcall WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, u32* pBufferSize);
++    static inline void __stdcall WriteBufferToFile_4A6E80(const char_type* FileName, void* Buffer, size_t* pBufferSize)
++    {
++        u32 sz = pBufferSize ? static_cast<u32>(*pBufferSize) : 0;
++        WriteBufferToFile_4A6E80(FileName, Buffer, &sz);
++    }
+ 
+     EXPORT static size_t __stdcall Write_4A6F30(void* Buffer, size_t ElementSize, size_t ElementCount, FILE* Stream);
+ 
+-    EXPORT static void __stdcall AppendBufferToFile_4A6F50(const char_type* FileName, void* Buffer, size_t* pBufferSize);
++    EXPORT static void __stdcall AppendBufferToFile_4A6F50(const char_type* FileName, void* Buffer, u32* pBufferSize);
++    static inline void __stdcall AppendBufferToFile_4A6F50(const char_type* FileName, void* Buffer, size_t* pBufferSize)
++    {
++        u32 sz = pBufferSize ? static_cast<u32>(*pBufferSize) : 0;
++        AppendBufferToFile_4A6F50(FileName, Buffer, &sz);
++    }
+ 
+     EXPORT static void __stdcall CreateFile_4A7000(const char_type* FileName);
+ 
+@@ -32,14 +56,33 @@ class File
+     EXPORT static void __stdcall Global_Close_UnChecked_4A7110();
+ 
+     EXPORT static void __stdcall Global_Seek_4A7140(u32* pOffset);
++    static inline void __stdcall Global_Seek_4A7140(size_t* pOffset)
++    {
++        u32 o = pOffset ? static_cast<u32>(*pOffset) : 0;
++        Global_Seek_4A7140(&o);
++    }
+ 
+     EXPORT static void __stdcall File_Error_4A7190(s32 Code, s32 arg1, s32 arg2);
+ 
+     EXPORT static void __stdcall Global_Read_4A71C0(void* pBuffer, const u32& bufferSize);
+ 
+     EXPORT static bool __stdcall Global_Read_4A7210(void* Buffer, u32* pSize);
++    static inline bool __stdcall Global_Read_4A7210(void* Buffer, size_t* pSize)
++    {
++        u32 s = pSize ? static_cast<u32>(*pSize) : 0;
++        bool r = Global_Read_4A7210(Buffer, &s);
++        if (pSize) *pSize = s;
++        return r;
++    }
+ 
+     EXPORT static size_t __stdcall Global_ReadRemainder_4A7250(void* Buffer, u32* pMaxFileSize);
++    static inline size_t __stdcall Global_ReadRemainder_4A7250(void* Buffer, size_t* pMaxFileSize)
++    {
++        u32 s = pMaxFileSize ? static_cast<u32>(*pMaxFileSize) : 0;
++        size_t r = Global_ReadRemainder_4A7250(Buffer, &s);
++        if (pMaxFileSize) *pMaxFileSize = s;
++        return r;
++    }
+ 
+     EXPORT static char_type __stdcall SkipWhitespace_4A7340(FILE* Stream);
+ };
+diff --git a/Source/gtx_0x106C.cpp b/Source/gtx_0x106C.cpp
+index cdfcca6..8f2d4cb 100644
+--- a/Source/gtx_0x106C.cpp
++++ b/Source/gtx_0x106C.cpp
+@@ -428,7 +428,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
+         for (u32 i = 0; i < pSrc->field_2_delta_count; i++)
+         {
+             pDst->field_4_deltas[i].field_4_len = pSrc->field_4_delta[i];
+-            pDst->field_4_deltas[i].field_0_pData = reinterpret_cast<delta_store_entry*>(total);
++            pDst->field_4_deltas[i].field_0_offset = total;
+             total += pDst->field_4_deltas[i].field_4_len;
+         }
+ 
+@@ -443,6 +443,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
+ MATCH_FUNC(0x5AABF0)
+ void gtx_0x106C::SetDeltaDataPtrs_5AABF0()
+ {
++    return;
+     s32 size;
+     delta_entry* pEntry = static_cast<delta_entry*>(field_50_delta_buffer);
+ 
+@@ -487,7 +488,7 @@ void gtx_0x106C::build_delta_container_5AAC70()
+         pIter = reinterpret_cast<sprite_deltas*>(reinterpret_cast<u8*>(pIter) + size);
+     }
+ 
+-    field_54_del = static_cast<delta_container*>(Memory::malloc_4FE4D0(4 * maxSprite + 8));
++    field_54_del = static_cast<delta_container*>(Memory::malloc_4FE4D0(sizeof(delta_container) + (maxSprite + 1) * sizeof(sprite_deltas*)));
+     field_54_del->field_0_count = maxSprite + 1;
+ 
+     for (u32 i = 0; i < field_54_del->field_0_count; i++)
+@@ -618,8 +619,20 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
+ MATCH_FUNC(0x5AAF80)
+ void gtx_0x106C::load_sprite_index_5AAF80(u32 sprx_chunk_size)
+ {
+-    field_20_sprite_index = static_cast<sprite_index*>(Memory::malloc_4FE4D0(sprx_chunk_size + 8));
+-    File::Global_Read_4A71C0(field_20_sprite_index, sprx_chunk_size);
++    const u32 count = sprx_chunk_size >> 3;
++    struct DiskSpriteIndex { u32 offset; u8 width; u8 height; u16 pad; };
++    DiskSpriteIndex* raw = static_cast<DiskSpriteIndex*>(Memory::malloc_4FE4D0(sprx_chunk_size));
++    File::Global_Read_4A71C0(raw, sprx_chunk_size);
++    field_20_sprite_index = static_cast<sprite_index*>(Memory::malloc_4FE4D0((count + 1) * sizeof(sprite_index)));
++    memset(field_20_sprite_index, 0, (count + 1) * sizeof(sprite_index));
++    for (u32 i = 0; i < count; ++i)
++    {
++        field_20_sprite_index[i].field_0_pData = reinterpret_cast<u8*>(static_cast<uintptr_t>(raw[i].offset));
++        field_20_sprite_index[i].field_4_width = raw[i].width;
++        field_20_sprite_index[i].field_5_height = raw[i].height;
++        field_20_sprite_index[i].field_6_pad = raw[i].pad;
++    }
++    crt::free(raw);
+     if ((sprx_chunk_size & ~7u) > 524280)
+     {
+         FatalError_4A38C0(Gta2Error::TooManySprites, "C:\\Splitting\\Gta2\\Source\\style.cpp", 1198, sprx_chunk_size >> 3);
+@@ -1110,28 +1123,18 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
+ {
+     // Inline asm in the original (lodsw, rep movsb). Each entry is a u16 offset from the end
+     // of the previous run, a u8 length and that many bytes.
+-    sprite_delta* pThis = this;
+-    __asm
+-    {
+-        push edi
+-        push esi
+-        mov eax, 0
+-        mov ecx, 0
+-        mov edi, pArray
+-        mov ebx, pThis
+-        mov esi, [ebx]
+-        movzx ebx, word ptr [ebx+4]
+-        add ebx, esi
+-    next_entry:
+-        lodsw
+-        mov cl, [esi]
+-        add edi, eax
+-        inc esi
+-        rep movsb
+-        cmp esi, ebx
+-        jne next_entry
+-        pop esi
+-        pop edi
++    const u8* src = reinterpret_cast<const u8*>(gGtx_0x106C_703DD4->field_48_delta_store) + field_0_offset;
++    const u8* end = src + field_4_len;
++    u8* dst = pArray;
++    while (src < end)
++    {
++        u16 off = static_cast<u16>(src[0] | (src[1] << 8));
++        u8 len = src[2];
++        src += 3;
++        dst += off;
++        memcpy(dst, src, len);
++        dst += len;
++        src += len;
+     }
+ }
+ 
+@@ -1141,41 +1144,25 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
+ {
+     // Inline asm in the original (lodsw / loop)
+     // Each entry: u16 offset, u8 len, then len bytes written backwards from the end of the row
+-    __asm
+-    {
+-        push edi
+-        push esi
+-        mov eax, 0
+-        mov ecx, 0
+-        mov edi, pArray
+-        mov ebx, this
+-        mov esi, [ebx]
+-        movzx ebx, word ptr [ebx + 4]
+-        add ebx, esi
+-        dec edi
+-        add edi, width
+-    next_entry:
+-        lodsw
+-        mov cl, [esi]
+-        add edi, eax
+-        and eax, 0xFF
+-        shl eax, 1
+-        sub edi, eax
+-        cmp eax, 0x100
+-        jl skip_wrap
+-        add edi, 0x200
+-    skip_wrap:
+-        inc esi
+-    copy_bytes:
+-        mov al, [esi]
+-        mov [edi], al
+-        inc esi
+-        dec edi
+-        loop copy_bytes
+-        cmp esi, ebx
+-        jne next_entry
+-        pop esi
+-        pop edi
++    const u8* src = reinterpret_cast<const u8*>(gGtx_0x106C_703DD4->field_48_delta_store) + field_0_offset;
++    const u8* end = src + field_4_len;
++    u8* dst = pArray + width - 1;
++    while (src < end)
++    {
++        u32 eax = static_cast<u32>(src[0] | (src[1] << 8));
++        u8 len = src[2];
++        src += 3;
++        dst += eax;
++        u32 low2 = (eax & 0xFFu) << 1;
++        dst -= low2;
++        if (low2 >= 0x100u)
++        {
++            dst += 0x200;
++        }
++        for (u32 i = 0; i < len; ++i)
++        {
++            *dst-- = *src++;
++        }
+     }
+ }
+ 
+diff --git a/Source/gtx_0x106C.hpp b/Source/gtx_0x106C.hpp
+index 5b0b019..6a88336 100644
+--- a/Source/gtx_0x106C.hpp
++++ b/Source/gtx_0x106C.hpp
+@@ -168,7 +168,7 @@ struct sprite_delta
+     EXPORT void Delta_5ABA00(u8* pArray);
+     EXPORT void Delta_5ABA40(u8* pArray, u32 width);
+ 
+-    delta_store_entry* field_0_pData;
++    u32 field_0_offset;
+     u16 field_4_len;
+     u16 field_6_pad;
+ };
+diff --git a/Source/memory.cpp b/Source/memory.cpp
+index 8bb0cfb..95ee38f 100644
+--- a/Source/memory.cpp
++++ b/Source/memory.cpp
+@@ -31,5 +31,5 @@ void* __stdcall Memory::Aligned_malloc_4FE510(s32 requestedSize, void** pUnAlign
+         FatalError_4A38C0(Gta2Error::OutOfMemory, "C:\\Splitting\\Gta2\\Source\\Memory.cpp", 76, requestedSize + 0x10000);
+     }
+ 
+-    return reinterpret_cast<void*>((reinterpret_cast<u32>(*pUnAlignedPtr) + 0xFFFF) & 0xFFFF0000);
++    return reinterpret_cast<void*>((reinterpret_cast<uintptr_t>(*pUnAlignedPtr) + 0xFFFFu) & ~static_cast<uintptr_t>(0xFFFFu));
+ }
+\ No newline at end of file

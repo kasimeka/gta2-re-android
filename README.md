@@ -1,47 +1,30 @@
-## Contributing
-Anyone who wishes to contribute is encouraged to join the project's [Discord](https://discord.gg/4mTfhQKNQM), where most of the communication happens.
+# GTA2 RE Android (Chromium-style Patchset Build)
 
-Also, you can find more info about the project (and how to effectively contribute) on [GTA2 RE Hub](https://valps.github.io/gta2-re-hub/).
+Native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re) using a Chromium/ungoogled-chromium/Helium-style patchset workflow. Upstream `gta2_re` is **not** vendored in git; it is fetched into `build/src` and patched cleanly via `patches/series`.
 
-When a function won't match, check [docs/matching_quirks.md](docs/matching_quirks.md) for the MSVC 6 codegen patterns and verifier gotchas found so far.
+## Patchsets
 
-## Building
+1. `patches/01-x64/`: 64-bit / ARM64 / Clang portability fixes.
+2. `patches/02-opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, smooth camera.
+3. `patches/03-android/`: Android runloop slice, Manager UI hook, Frontend `PlyDat` fix, input.
 
-### Prerequisites 
-- Python >= 3.7
-- `GTA2_ROOT` Environment variable pointing to your GTA2 installation
-- Wine (For Linux/Mac)
-
-Clone the repository with the `--recursive` flag:
-
-```
-git clone --recursive https://github.com/CriminalRETeam/gta2_re.git
-```
-
-Run `gta2_data_setup.py`, which is located at `/Scripts/`.
-
-### Windows 
-
-```
-pip install -r requirements.txt
-python vc6_setup.py
-python build.py
-```
-
-### Linux
+## Build
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
-python3 vc6_setup.py
-python3 build.py
+# 1. Fetch pinned upstream gta2_re into build/src
+python3 scripts/fetch_upstream.py
+
+# 2. Apply the 3 patchsets
+python3 scripts/patches.py apply build/src patches
+
+# 3. Build release APK
+cd android
+./gradlew lintRelease assembleRelease -Pandroid.builder.sdkDownload=false
 ```
 
-Optionally, you can automatically run the built exe by passing one of the following arguments to `build.py`:
+## Upgrading Upstream
 
-- `--run_standalone`
-- `--run_patched`
-
-> [!IMPORTANT]
-> To use `--run_patched`, you need the original GTA2 exe (called `10.5.exe`) to be within the `build_vc6` folder. However, the running script will try to setup it automatically (using the executable downloaded automatically after building for example) so you won't need to do it by yourself: just use `--run_patched` and it should work. Otherwise you can generate the patched exe yourself by running `ExePatcher.exe` within the `build_vc6` folder.
+```bash
+python3 scripts/fetch_upstream.py --upgrade
+python3 scripts/patches.py check build/src patches
+```

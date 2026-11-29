@@ -1,0 +1,316 @@
+diff --git a/Source/Fix16_Point.cpp b/Source/Fix16_Point.cpp
+index 0476dda..a0197ce 100644
+--- a/Source/Fix16_Point.cpp
++++ b/Source/Fix16_Point.cpp
+@@ -29,13 +29,13 @@ Ang16 Fix16_Point::atan2_40ACD0()
+ 
+ // https://decomp.me/scratch/qQwG3
+ MATCH_FUNC(0x438FE0)
+-Fix16_Point Fix16_Point::Multiply_438FE0(Fix16& in) const
++Fix16_Point Fix16_Point::Multiply_438FE0(const Fix16& in) const
+ {
+     return Fix16_Point(x * in, y * in);
+ }
+ 
+ MATCH_FUNC(0x442AD0)
+-Fix16_Point Fix16_Point::NormalizeSafe_442AD0()
++Fix16_Point Fix16_Point::NormalizeSafe_442AD0() const
+ {
+     Fix16 length = GetLength_inline_442AD0();
+     if (length == gFix16_6777CC)
+@@ -50,7 +50,7 @@ Fix16_Point Fix16_Point::NormalizeSafe_442AD0()
+     }
+ }
+ 
+-Fix16_Point Fix16_Point::operator/(Fix16& in) const
++Fix16_Point Fix16_Point::operator/(const Fix16& in) const
+ {
+     return Fix16_Point(x / in, y / in);
+ }
+@@ -63,7 +63,7 @@ Fix16_Point Fix16_Point::MultBy_442C80(const s32& factor) const
+ 
+ // https://decomp.me/scratch/nFSYS
+ MATCH_FUNC(0x442CB0)
+-Fix16_Point Fix16_Point::Divide_442CB0(Fix16& in) const
++Fix16_Point Fix16_Point::Divide_442CB0(const Fix16& in) const
+ {
+     return Fix16_Point(x / in, y / in);
+ }
+diff --git a/Source/Fix16_Point.hpp b/Source/Fix16_Point.hpp
+index 23b4f57..c20b78c 100644
+--- a/Source/Fix16_Point.hpp
++++ b/Source/Fix16_Point.hpp
+@@ -45,13 +45,13 @@ struct Fix16_Point_POD
+         y = new_y;
+     }
+ 
+-    void SetXY_432860(Fix16& new_x, Fix16& new_y)
++    void SetXY_432860(const Fix16& new_x, const Fix16& new_y)
+     {
+         this->x = new_x;
+         this->y = new_y;
+     }
+ 
+-    inline void SetFromPolar_41E210(Fix16& radius, Ang16& angle)
++    inline void SetFromPolar_41E210(const Fix16& radius, const Ang16& angle)
+     {
+         x = Ang16::sine_40F500(angle) * radius;
+         y = Ang16::cosine_40F520(angle) * radius;
+@@ -69,7 +69,7 @@ struct Fix16_Point_POD
+         y = ((-x_old) * sin) + (y * cos);
+     }
+ 
+-    Fix16_Point_POD& operator+=(Fix16_Point& other);
++    Fix16_Point_POD& operator+=(const Fix16_Point& other);
+ 
+     // Same layout: a POD passed where a Fix16_Point is expected (a free inline site, like the other way)
+     operator Fix16_Point&()
+@@ -84,7 +84,7 @@ struct Fix16_Point_POD
+ class Fix16_Point
+ {
+   public:
+-    void SetXY_432860(Fix16& new_x, Fix16& new_y)
++    void SetXY_432860(const Fix16& new_x, const Fix16& new_y)
+     {
+         this->x = new_x;
+         this->y = new_y;
+@@ -119,7 +119,7 @@ class Fix16_Point
+     }
+ 
+     // But also 0x40ACD0 non inlined in 10.5
+-    Ang16 atan2_40F790()
++    Ang16 atan2_40F790() const
+     {
+         return Fix16::atan2_fixed_405320(y, x);
+     }
+@@ -167,7 +167,7 @@ class Fix16_Point
+         }
+     }
+ 
+-    inline void SetFromPolar_41E210(Fix16& radius, Ang16& angle)
++    inline void SetFromPolar_41E210(const Fix16& radius, const Ang16& angle)
+     {
+         x = Ang16::sine_40F500(angle) * radius;
+         y = Ang16::cosine_40F520(angle) * radius;
+@@ -218,7 +218,7 @@ class Fix16_Point
+     }
+ 
+ 
+-    Fix16_Point& operator+=(Fix16_Point& other)
++    Fix16_Point& operator+=(const Fix16_Point& other)
+     {
+         x += other.x;
+         y += other.y;
+@@ -226,7 +226,7 @@ class Fix16_Point
+     }
+ 
+     // FUNCTION: 96f 0x4828c0
+-    Fix16_Point& operator-=(Fix16_Point& other)
++    Fix16_Point& operator-=(const Fix16_Point& other)
+     {
+         x -= other.x;
+         y -= other.y;
+@@ -243,8 +243,8 @@ class Fix16_Point
+     // Out-of-line copy of RotateByAngle_40F6B0, emitted in CarPhysics.cpp
+     EXPORT void RotateVelocity_562C20(const Ang16& angle);
+ 
+-    EXPORT Fix16_Point Multiply_438FE0(Fix16& in) const;
+-    EXPORT Fix16_Point Divide_442CB0(Fix16& in) const;
++    EXPORT Fix16_Point Multiply_438FE0(const Fix16& in) const;
++    EXPORT Fix16_Point Divide_442CB0(const Fix16& in) const;
+ 
+     // Divide_442CB0 as a nothrow inline (see DivideInl_55F9E0; CarPhysics::HandleObjectCollision_5606C0,
+     // Car::ApplyExplosionImpulse_443710)
+@@ -458,7 +458,7 @@ class Fix16_Point
+         }
+     }
+ 
+-    Fix16_Point operator*(Fix16& in) const
++    Fix16_Point operator*(const Fix16& in) const
+     {
+         return Fix16_Point(x * in, y * in);
+     }
+@@ -471,10 +471,10 @@ class Fix16_Point
+     EXPORT Fix16_Point MultBy_442C80(const s32& factor) const;
+ 
+     // 10.0 0x442CB0
+-    EXPORT Fix16_Point operator/(Fix16& in) const;
++    EXPORT Fix16_Point operator/(const Fix16& in) const;
+ 
+     // GetLength_41E260 as inlined into NormalizeSafe_442AD0 (out of line helpers where the inline budget ran out)
+-    inline Fix16 GetLength_inline_442AD0()
++    inline Fix16 GetLength_inline_442AD0() const
+     {
+         if (x == gFix16_6777CC)
+         {
+@@ -533,7 +533,7 @@ class Fix16_Point
+         }
+     }
+ 
+-    EXPORT Fix16_Point NormalizeSafe_442AD0();
++    EXPORT Fix16_Point NormalizeSafe_442AD0() const;
+ 
+     EXPORT Ang16 atan2_40ACD0();
+ 
+@@ -565,7 +565,7 @@ class Fix16_Point
+     Fix16 y;
+ };
+ 
+-inline Fix16_Point_POD& Fix16_Point_POD::operator+=(Fix16_Point& other)
++inline Fix16_Point_POD& Fix16_Point_POD::operator+=(const Fix16_Point& other)
+ {
+     x += other.x;
+     y += other.y;
+diff --git a/Source/ang16.cpp b/Source/ang16.cpp
+index e18ae12..228e6f3 100644
+--- a/Source/ang16.cpp
++++ b/Source/ang16.cpp
+@@ -92,7 +92,7 @@ Ang16::Ang16(Fix16* value, s32 not_used)
+ 
+ // TODO: move
+ MATCH_FUNC(0x451730)
+-void __stdcall Ang16::PolarToCartesian_451730(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2)
++void __stdcall Ang16::PolarToCartesian_451730(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2)
+ {
+     ret1 = radius * Ang16::sine_40F500(angle);
+     ret2 = radius * Ang16::cosine_40F520(angle);
+diff --git a/Source/ang16.hpp b/Source/ang16.hpp
+index 73854f0..0cab4d7 100644
+--- a/Source/ang16.hpp
++++ b/Source/ang16.hpp
+@@ -242,10 +242,10 @@ class Ang16
+     }
+ 
+     // 9.6f 0x41FC20: the table value is the left operand (this) of the multiply
+-    inline static void __stdcall PolarToCartesian_41FC20(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2);
++    inline static void __stdcall PolarToCartesian_41FC20(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2);
+ 
+     // Non-inlined version of above function
+-    EXPORT static void __stdcall PolarToCartesian_451730(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2);
++    EXPORT static void __stdcall PolarToCartesian_451730(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2);
+ 
+     EXPORT static s32 __stdcall GetAngleFace_4F78F0(const Ang16& angle);
+ 
+@@ -317,7 +317,7 @@ class Ang16
+     }
+ 
+     // 9.6f func: 0x401C40
+-    Ang16(Fix16& value, u8 zero)
++    Ang16(const Fix16& value, u8 zero)
+     {
+         rValue = value.ToInt();
+         Normalize();
+@@ -367,7 +367,7 @@ class Ang16
+ 
+ #pragma warning(push)
+ #pragma warning(disable : 4101)
+-inline void __stdcall Ang16::PolarToCartesian_41FC20(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2)
++inline void __stdcall Ang16::PolarToCartesian_41FC20(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2)
+ {
+     // Never read: its optimizer entry is needed by CarAI::UpdateStateMachine_44E560 (docs/match_attempts.md)
+     s32 unused;
+@@ -393,11 +393,11 @@ class Ang8
+     u8 rValue;
+ };
+ 
+-inline void __stdcall RotateAndTranslatePoint_42A720(Fix16& inX,
+-                                                         Fix16& inY,
+-                                                         Ang16& rotation,
+-                                                         Fix16& transX,
+-                                                         Fix16& transY,
++inline void __stdcall RotateAndTranslatePoint_42A720(const Fix16& inX,
++                                                         const Fix16& inY,
++                                                         const Ang16& rotation,
++                                                         const Fix16& transX,
++                                                         const Fix16& transY,
+                                                          Fix16& outX,
+                                                          Fix16& outY)
+ {
+diff --git a/Source/fix16.cpp b/Source/fix16.cpp
+index 2072d33..c5151d2 100644
+--- a/Source/fix16.cpp
++++ b/Source/fix16.cpp
+@@ -118,7 +118,7 @@ Fix16 __stdcall Fix16::Abs_436A50(const Fix16& input)
+ }
+ 
+ MATCH_FUNC(0x436A70)
+-Fix16 __stdcall Fix16::SquareRoot_436A70(const Fix16& input)
++Fix16 __stdcall Fix16::SquareRoot_436A70(const Fix16& input) throw()
+ {
+     return Fix16(sqrt(input.AsDouble()));
+ }
+@@ -126,7 +126,7 @@ Fix16 __stdcall Fix16::SquareRoot_436A70(const Fix16& input)
+ // 10.5 https://decomp.me/scratch/7a41K
+ // 9.6f https://decomp.me/scratch/ZkUbq
+ MATCH_FUNC(0x405320)
+-Ang16 __stdcall Fix16::atan2_fixed_405320(Fix16& y, Fix16& x)
++Ang16 __stdcall Fix16::atan2_fixed_405320(const Fix16& y, const Fix16& x)
+ {
+     Ang16 table_angle;
+     if (x == kFPZero_6691B0)
+diff --git a/Source/fix16.hpp b/Source/fix16.hpp
+index 579d31b..cf43f5f 100644
+--- a/Source/fix16.hpp
++++ b/Source/fix16.hpp
+@@ -21,7 +21,7 @@ class Fix16
+ {
+   public:
+     // 9.6f func
+-    static inline s32 __stdcall Round_To_Int_410BF0(Fix16& input)
++    static inline s32 __stdcall Round_To_Int_410BF0(const Fix16& input)
+     {
+         s32 v = input.mValue;
+         return (v + 0x2000) >> 14;
+@@ -333,14 +333,14 @@ class Fix16
+     // inline budget charges the front-end size, 48 here (41 without the local, 46 with a non-const one).
+     // Car::ApplyExplosionImpulse_443710 needs >= 48 and CarPhysics::EnforceGearSensitiveMaxSpeed_562D00
+     // <= 49; with GetLength_41E260 at 162, Crane::ComputeHookPolar_47F6C0 needs >= 48 too.
+-    inline static Fix16 __stdcall SquareRoot(Fix16& input)
++    inline static Fix16 __stdcall SquareRoot(const Fix16& input)
+     {
+         const f64 value = input.AsDouble();
+         return Fix16(sqrt(value));
+     }
+ 
+     // SquareRoot forced inline, only for Fix16_Point::GetLength_SqrtForced_43A240 (unexplained)
+-    __forceinline static Fix16 __stdcall SquareRoot_forced(Fix16& input)
++    __forceinline static Fix16 __stdcall SquareRoot_forced(const Fix16& input)
+     {
+         return Fix16(sqrt(input.AsDouble()));
+     }
+@@ -348,7 +348,7 @@ class Fix16
+     EXPORT static Fix16 __stdcall Max_44E540(const Fix16& lhs, const Fix16& rhs);
+     // 9.6f 0x41E130, out-of-line copy Max_44E540. Small functions inline it (Ped_List::FindClosestActivePed_471340),
+     // and as a site after the two Abs it sets their nested budget in MaxAbsDistance_42A6B0
+-    inline static Fix16 __stdcall Max_41E130(Fix16& a, Fix16& b)
++    inline static Fix16 __stdcall Max_41E130(const Fix16& a, const Fix16& b)
+     {
+         if (a > b)
+         {
+@@ -379,7 +379,7 @@ class Fix16
+     EXPORT Fix16 Negate_4086A0() const throw();
+ 
+     // Needed this for a GetLength variant used by ScriptThread::GetSpeed_50E190.
+-    inline static Fix16 __stdcall Abs_negate_out_of_line(Fix16& input)
++    inline static Fix16 __stdcall Abs_negate_out_of_line(const Fix16& input)
+     {
+         if (input.mValue > 0)
+         {
+@@ -444,7 +444,7 @@ class Fix16
+     EXPORT static Fix16 __stdcall Max3_ool_55EEE0(Fix16& first, Fix16& second, Fix16& third);
+ 
+     // NOTE: 10.5 function - matched but inlined
+-    static inline Fix16 __stdcall Max3_55EEE0(Fix16& first, Fix16& second, Fix16& third)
++    static inline Fix16 __stdcall Max3_55EEE0(const Fix16& first, const Fix16& second, const Fix16& third)
+     {
+         if (first > second)
+         {
+@@ -496,7 +496,7 @@ class Fix16
+         return Fix16(mValue + 0x4000, 0);
+     }
+ 
+-    EXPORT static class Ang16 __stdcall atan2_fixed_405320(Fix16& y, Fix16& x);
++    EXPORT static class Ang16 __stdcall atan2_fixed_405320(const Fix16& y, const Fix16& x);
+ 
+   public:
+     s32 mValue;
