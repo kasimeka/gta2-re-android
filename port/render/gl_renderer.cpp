@@ -52,9 +52,9 @@ uniform int uBlend;
 uniform vec3 uAmbient;
 uniform float uLightScale;
 uniform int uLightCount;
-uniform vec4 uLightPosRad[32];
-uniform vec4 uLightColDx[32];
-uniform vec4 uLightDyWBeamCeil[32];
+uniform vec4 uLightPosRad[16];
+uniform vec4 uLightColDx[16];
+uniform vec4 uLightDyWBeamCeil[16];
 out vec4 outColour;
 
 float smooth01(float t) {
@@ -68,7 +68,7 @@ void main() {
     vec3 rgb = t.rgb * vColour.rgb;
     if (vWorld.w > 0.5) {
         vec3 lightSum = vec3(0.0);
-        for (int i = 0; i < 32; ++i) {
+        for (int i = 0; i < 16; ++i) {
             if (i >= uLightCount) break;
             vec4 pr = uLightPosRad[i];
             vec3 d = vWorld.xyz - pr.xyz;
@@ -112,7 +112,7 @@ GLint gLocLightPosRad = -1;
 GLint gLocLightColDx = -1;
 GLint gLocLightDyWBeamCeil = -1;
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
-GLLight gGlLights[32];
+GLLight gGlLights[16];
 int gGlLightCount = 0;
 int gDualScreen = 0;
 float gViewportHudScale = 1.0f;
@@ -325,7 +325,7 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     gAmbG = ambG;
     gAmbB = ambB;
     gLightScaleVal = lightScale;
-    gGlLightCount = count > 32 ? 32 : (count < 0 ? 0 : count);
+    gGlLightCount = count > 16 ? 16 : (count < 0 ? 0 : count);
     for (int i = 0; i < gGlLightCount; ++i)
     {
         gGlLights[i] = lights[i];
@@ -422,9 +422,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glUniform1i(gLocLightCount, gGlLightCount);
     if (gGlLightCount > 0)
     {
-        float posRad[32 * 4];
-        float colDx[32 * 4];
-        float dyWbc[32 * 4];
+        float posRad[16 * 4];
+        float colDx[16 * 4];
+        float dyWbc[16 * 4];
         for (int i = 0; i < gGlLightCount; ++i)
         {
             const GLLight& l = gGlLights[i];

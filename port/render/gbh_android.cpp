@@ -1,3 +1,4 @@
+#include <algorithm>
 // The GBH renderer interface (d3ddll.dll) for the browser.
 //
 // The game hands this layer pre-transformed vertices in a 640x480 reference
@@ -443,17 +444,36 @@ extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
 
 void SyncGlLighting()
 {
-    GLLight out[32];
-    int n = 0;
-    for (u32 i = 0; i < gLightCount && n < 32; ++i)
+    // Per-pixel cost scales with light count, so bound it (p99 frame time): keep the most influential lights.
+    constexpr int kMaxGlLights = 16;
+    struct Cand
+    {
+        float score;
+        u32 idx;
+    };
+    Cand cand[512];
+    int total = 0;
+    for (u32 i = 0; i < gLightCount && i < 512; ++i)
     {
         const Light& l = gLights[i];
         if ((l.flags & 0x30000) != 0x10000)
         {
             continue;
         }
-        out[n++] = {l.x, l.y, l.z, l.radius, l.r * l.brightness, l.g * l.brightness, l.b * l.brightness,
-                    l.dx, l.dy, l.width, l.beam, l.ceiling};
+        const float lum = (l.r + l.g + l.b) * l.brightness;
+        cand[total++] = {lum * l.radiusSq + (l.beam > 0.0f ? 1000.0f : 0.0f), i};
+    }
+    const int n = total < kMaxGlLights ? total : kMaxGlLights;
+    if (total > n)
+    {
+        std::partial_sort(cand, cand + n, cand + total, [](const Cand& a, const Cand& b) { return a.score > b.score; });
+    }
+    GLLight out[kMaxGlLights];
+    for (int k = 0; k < n; ++k)
+    {
+        const Light& l = gLights[cand[k].idx];
+        out[k] = {l.x, l.y, l.z, l.radius, l.r * l.brightness, l.g * l.brightness, l.b * l.brightness,
+                  l.dx, l.dy, l.width, l.beam, l.ceiling};
     }
     gta2_gl_set_lighting(gAmbientR / 255.0f, gAmbientG / 255.0f, gAmbientB / 255.0f, gLightScale, out, n);
 }
