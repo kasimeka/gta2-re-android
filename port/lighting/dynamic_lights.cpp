@@ -73,8 +73,10 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
 {
     if (!IsFancyLightingEnabled())
     {
+        ClearOcclusion();
         return;
     }
+    UpdateOcclusion();
 
     const f32 night = NightAmount();
     const u32 step = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
