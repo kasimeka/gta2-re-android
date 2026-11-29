@@ -39,14 +39,15 @@ f32 DaylightAtTick(u32 tick)
 
 AmbientState ComputeAmbientState(f32 baseAmbient, u32 tick, bool cycleEnabled)
 {
+    const f32 nightAmb = baseAmbient > 0.05f ? baseAmbient : 0.25f;
     if (!cycleEnabled)
     {
-        return {baseAmbient, baseAmbient, baseAmbient, 1.0f};
+        return {nightAmb, nightAmb, nightAmb, 1.0f};
     }
     const f32 day = DaylightAtTick(tick);
     const f32 night = 1.0f - day;
     const f32 warm = 4.0f * day * night;
-    const f32 level = baseAmbient * night + day;
+    const f32 level = nightAmb * night + day;
     return {
         level * (1.0f + 0.10f * warm - 0.05f * night),
         level * (1.0f - 0.01f * warm - 0.02f * night),

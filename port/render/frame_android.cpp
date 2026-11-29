@@ -46,8 +46,11 @@ void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top
     gCmds.push_back(c);
 }
 
+extern "C" void gta2_gbh_sync_lighting();
+
 void gta2_frame_present()
 {
+    gta2_gbh_sync_lighting();
     gta2_gl_present(gCmds.data(), static_cast<int>(gCmds.size()), gVerts.data(), static_cast<int>(gVerts.size()), gFrameWidth);
     gCmds.clear();
     gVerts.clear();

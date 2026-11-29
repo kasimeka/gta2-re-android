@@ -447,6 +447,11 @@ void SyncGlLighting()
     gta2_gl_set_lighting(gAmbientR / 255.0f, gAmbientG / 255.0f, gAmbientB / 255.0f, gLightScale, out, n);
 }
 
+extern "C" void gta2_gbh_sync_lighting()
+{
+    SyncGlLighting();
+}
+
 void CC gbh_BeginScene()
 {
 }
