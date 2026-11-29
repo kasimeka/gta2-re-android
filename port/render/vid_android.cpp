@@ -73,7 +73,7 @@ void gta2_port_set_activation_margin(int on)
 void gta2_port_set_camera(int mode, float heightBias)
 {
     gGta2PortCameraMode = mode ? 1 : 0;
-    gGta2PortCameraHeightBias = heightBias < -2.0f ? -2.0f : heightBias > 4.0f ? 4.0f : heightBias;
+    gGta2PortCameraHeightBias = heightBias < -6.0f ? -6.0f : heightBias > 4.0f ? 4.0f : heightBias;
 }
 
 SVidVersion* CC Vid_GetVersion()
