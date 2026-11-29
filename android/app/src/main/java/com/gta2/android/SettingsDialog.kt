@@ -19,7 +19,7 @@ data class GameSettings(
     var hudEdges: Boolean = true,
     var showTouchControls: Boolean = true,
     var modern8WayWalk: Boolean = true,
-    var portraitCompactControls: Boolean = true,
+    var portraitCompactControls: Boolean = false,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
@@ -183,8 +183,8 @@ object SettingsDialog {
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
         addSwitch(androidTab, "Anchor HUD to Screen Edges", settings.hudEdges) { settings.hudEdges = it }
         addSwitch(androidTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
-        addSwitch(androidTab, "Portrait Thumb Layout", settings.portraitCompactControls) { settings.portraitCompactControls = it }
-        addSwitch(androidTab, "Modern 8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
+        addSwitch(androidTab, "Simplified Portrait Controls", settings.portraitCompactControls) { settings.portraitCompactControls = it }
+        addSwitch(androidTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider(androidTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
         addSlider(androidTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }

@@ -121,7 +121,7 @@ class TouchControlsOverlay(
     private var stickPointerId = -1
     private val trackRect = RectF()
 
-    var portraitCompactLayout: Boolean = true
+    var portraitCompactLayout: Boolean = false
         set(value) {
             if (field != value) {
                 field = value
