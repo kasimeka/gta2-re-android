@@ -448,7 +448,7 @@ class TouchControlsOverlay(
                 canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
                 drawBevelRing(canvas, stickCx, stickCy, stickRadius, a)
                 for (angle in listOf(0f, 90f, 180f, 270f)) {
-                    drawArrow(canvas, stickCx, stickCy, angle, stickRadius * 0.78f, stickRadius * 0.24f, a, fallback = null)
+                    drawArrow(canvas, stickCx, stickCy, angle, stickRadius * 0.76f, stickRadius * 0.3f, a, fallback = null)
                 }
 
                 fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)

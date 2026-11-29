@@ -2,6 +2,8 @@
 #include "Car.hpp"
 #include "Explosion.hpp"
 #include "Object_5C.hpp"
+#include "Particle_4C.hpp"
+#include "ParticleManager.hpp"
 #include "ang16.hpp"
 #include "explosion_type.hpp"
 #include "gbh_graphics.hpp"
@@ -17,8 +19,12 @@ namespace
 {
 constexpr u32 kHalogen = 0xFFFFDCA0u;
 constexpr u32 kRed = 0xFFFF5038u;
-// Beams start at the bumpers, about half a car length (in tiles) from its centre, not inside the car.
+constexpr u32 kFire = 0xFFFF9030u;
+constexpr u32 kElectric = 0xFF80B0FFu;
+// Lamps sit at the car's corners: at the bumpers, about half a car length (in tiles) from its centre, and
+// a little in from its sides.
 constexpr f32 kBumper = 0.45f;
+constexpr f32 kLampSide = 0.15f;
 
 void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx = 0.0f, f32 dy = 0.0f, f32 width = 0.0f)
 {
@@ -71,6 +77,7 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
     }
 
     const f32 night = NightAmount();
+    const u32 step = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
 
     const f32 fMinX = static_cast<f32>(min_x) - 2.0f;
     const f32 fMinY = static_cast<f32>(min_y) - 2.0f;
@@ -95,21 +102,70 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             const f32 fx = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat();
             const f32 fy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
             const f32 z = pSprite->field_1C_zpos.ToFloat();
+            // The car's right, for the lamps at its corners (y grows down the screen).
+            const f32 rx = -fy;
+            const f32 ry = fx;
             BitSet32& bits = pCar->field_8_damaged_areas;
-            // These are sprite overlay ("delta") bits: set means the lit headlight is drawn; damage clears it.
-            const bool headlightLit = bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23);
-            if (night > 0.0f && headlightLit)
+            // Each lamp is its own beam. These are sprite overlay ("delta") bits: set means that lamp is drawn
+            // lit, and damage clears it, so a broken lamp leaves its side dark.
+            const auto lamp = [&](s32 bit, f32 along, f32 side, f32 radius, s32 intensity, u32 colour) {
+                if (bits.mask_bit(bit))
+                {
+                    const f32 dir = along > 0.0f ? 1.0f : -1.0f;
+                    AddLight(cx + fx * along + rx * side, cy + fy * along + ry * side, z, radius, intensity, colour, fx * dir, fy * dir, 0.06f);
+                }
+            };
+            if (night > 0.0f)
             {
-                AddLight(cx + fx * kBumper, cy + fy * kBumper, z, 1.2f + 1.8f * night, static_cast<s32>(110.0f * night), kHalogen, fx, fy, 0.06f);
+                const f32 radius = 1.2f + 1.8f * night;
+                const s32 intensity = static_cast<s32>(80.0f * night);
+                lamp(CarDeltaBitsEnum::FrontRightHeadlight_6, kBumper, kLampSide, radius, intensity, kHalogen);
+                lamp(CarDeltaBitsEnum::FrontLeftHeadlight_23, kBumper, -kLampSide, radius, intensity, kHalogen);
             }
-            if (bits.mask_bit(CarDeltaBitsEnum::BackRightBrakeLight_5) || bits.mask_bit(CarDeltaBitsEnum::BackLeftBrakeLight_22))
+            lamp(CarDeltaBitsEnum::BackRightBrakeLight_5, -kBumper, kLampSide, 0.45f, 80, kRed);
+            lamp(CarDeltaBitsEnum::BackLeftBrakeLight_22, -kBumper, -kLampSide, 0.45f, 80, kRed);
+        }
+    }
+
+    // Muzzle flashes (ParticleManager::GunMuzzelFlash_53E970: states 40 and 41, sub-state counting their few
+    // steps) throw a short wide beam the way the gun points; flamethrower segments (EmitFlameStreamSegment_53F4C0:
+    // state 31) and electro arcs (EmitElectricArcParticle: state 37) glow where they are. After reG2's lights.cpp.
+    if (gParticle_4C_Pool_6FD5E4)
+    {
+        for (Particle_4C* p = gParticle_4C_Pool_6FD5E4->GetFirstUsed_4B8FD0(); p; p = p->mpNext)
+        {
+            const Sprite* pSprite = p->field_30_pOwnSprite;
+            if (!pSprite)
             {
-                AddLight(cx - fx * kBumper, cy - fy * kBumper, z, 0.45f, 105, kRed, -fx, -fy, 0.06f);
+                continue;
+            }
+            const f32 x = pSprite->field_14_xy.x.ToFloat();
+            const f32 y = pSprite->field_14_xy.y.ToFloat();
+            if (x < fMinX || x > fMaxX || y < fMinY || y > fMaxY)
+            {
+                continue;
+            }
+            const f32 z = pSprite->field_1C_zpos.ToFloat();
+            const u32 seed = static_cast<u32>(p->field_0_id) * 8u;
+            if (p->field_38_state == 40 || p->field_38_state == 41)
+            {
+                const f32 dx = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat();
+                const f32 dy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
+                const s32 intensity = 220 - 45 * p->field_46_sub_state;
+                AddLight(x, y, z, 2.6f, intensity, kFire, dx, dy, 0.25f);
+                AddLight(x, y, z, 0.9f, intensity / 2, kFire);
+            }
+            else if (p->field_38_state == 31)
+            {
+                AddLight(x, y, z, 1.2f, static_cast<s32>(40 * Flame(seed, step)), kFire);
+            }
+            else if (p->field_38_state == 37 && p->field_2E_initial_counter)
+            {
+                AddLight(x, y, z, 1.2f, static_cast<s32>(30 * Flame(seed, step) * p->field_2C_counter / p->field_2E_initial_counter), kElectric);
             }
         }
     }
 
-    const u32 step = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
     if (gExplosionPool_7A8_6FD5F0)
     {
         for (s32 i = 0; i < 40; ++i)

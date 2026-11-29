@@ -96,123 +96,127 @@ class StyFile private constructor(
 }
 
 /**
- * Text drawn with the game's bitmap fonts: nearest-neighbour when enlarged so the pixels stay crisp,
- * filtered when shrunk so strokes don't drop out. Each character comes from the first of [fonts] that
- * has it, scaled to the same cap height, and is recoloured with [ramp] so mixed fonts look alike.
+ * Text drawn with one of the game's bitmap fonts in its own colours: nearest-neighbour when enlarged
+ * so the pixels stay crisp, filtered when shrunk so strokes don't drop out.
  */
-class GameFont(private val sty: StyFile, private val fonts: List<Int>, private val ramp: ColourRamp) {
-    private class Glyph(val bitmap: Bitmap, val scale: Float)
-
-    private val glyphs = HashMap<Char, Glyph?>()
-    private val capHeights = fonts.associateWith { sty.glyph(it, 'A')?.height?.toFloat() }
+class GameFont(private val sty: StyFile, private val font: Int) {
+    private val glyphs = HashMap<Char, Bitmap?>()
+    private val capHeight = sty.glyph(font, 'A')?.height?.toFloat()
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = RectF()
 
-    // Scale is relative to the primary font's cap height, so mixed fonts line up.
-    private fun glyph(ch: Char): Glyph? = glyphs.getOrPut(ch) {
-        val primaryCap = capHeights[fonts.first()] ?: return@getOrPut null
-        fonts.firstNotNullOfOrNull { font ->
-            val cap = capHeights[font] ?: return@firstNotNullOfOrNull null
-            // Some fonts keep blank placeholders for characters they lack (font 1's '+'); treat those as missing.
-            sty.glyph(font, ch)?.takeIf(::hasInk)?.let { Glyph(ramp.recolour(it), primaryCap / cap) }
-        }
+    // Fonts keep blank placeholders for characters they lack; font 1's '+' is one, so it is built from its '-'.
+    private fun glyph(ch: Char): Bitmap? = glyphs.getOrPut(ch) {
+        sty.glyph(font, ch)?.takeIf(::hasInk) ?: if (ch == '+') glyph('-')?.let(::plusFromDash) else null
     }
 
-    private fun advance(ch: Char, scale: Float): Float {
-        val g = glyph(ch) ?: glyph('I')
-        return ((g?.let { it.bitmap.width * it.scale } ?: 4f) + LETTER_GAP) * scale
-    }
-
-    private fun scaleFor(height: Float): Float? = capHeights[fonts.first()]?.let { height / it }
+    private fun advance(ch: Char, scale: Float): Float = ((glyph(ch) ?: glyph('I'))?.width ?: 4) * scale
 
     /** Width of [text] with capitals [height] pixels tall. */
     fun width(text: String, height: Float): Float {
-        val scale = scaleFor(height) ?: return 0f
-        return text.sumOf { advance(it, scale).toDouble() }.toFloat() - LETTER_GAP * scale
+        val cap = capHeight ?: return 0f
+        return text.sumOf { advance(it, height / cap).toDouble() }.toFloat()
     }
 
     /** Draws [text] centred on ([cx], [cy]) with capitals [height] pixels tall. */
     fun drawCentred(canvas: Canvas, text: String, cx: Float, cy: Float, height: Float, alpha: Int) {
-        val scale = scaleFor(height) ?: return
+        val cap = capHeight ?: return
+        val scale = height / cap
         var x = cx - width(text, height) / 2f
         paint.alpha = alpha
         paint.isFilterBitmap = scale < 1f
         for (ch in text) {
             val g = if (ch == ' ') null else glyph(ch)
             if (g != null) {
-                val w = g.bitmap.width * g.scale * scale
-                val h = g.bitmap.height * g.scale * scale
-                dst.set(x, cy - h / 2f, x + w, cy + h / 2f)
-                canvas.drawBitmap(g.bitmap, null, dst, paint)
+                dst.set(x, cy - g.height * scale / 2f, x + g.width * scale, cy + g.height * scale / 2f)
+                canvas.drawBitmap(g, null, dst, paint)
             }
             x += advance(ch, scale)
         }
     }
-
-    private companion object {
-        // The glyph sprites already include their side bearings.
-        const val LETTER_GAP = 0
-    }
 }
 
-private fun hasInk(sprite: Bitmap): Boolean {
-    val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
-    return pixels.any { it ushr 24 != 0 }
-}
+internal fun pixelsOf(sprite: Bitmap): IntArray =
+    IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
 
-/**
- * A HUD colour scheme: one outline colour and, dark to light, the bright shades of one of the game's
- * sprites as fills. Recolouring maps a sprite's bright shades onto the fills by rank and the rest to the outline.
- */
-class ColourRamp private constructor(private val outline: Int, private val fills: List<Int>) {
-    fun recolour(sprite: Bitmap): Bitmap {
-        val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
-        val brights = pixels.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
-        val mapping = brights.withIndex().associate { (i, c) ->
-            c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
-        }
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            if (p ushr 24 != 0) pixels[i] = mapping[p] ?: outline
-        }
-        return Bitmap.createBitmap(pixels, sprite.width, sprite.height, Bitmap.Config.ARGB_8888)
+private fun hasInk(sprite: Bitmap): Boolean = pixelsOf(sprite).any { it ushr 24 != 0 }
+
+// A '+' with the font's own stroke: the dash, and the dash turned a quarter about its centre. Where the two
+// overlap, the brighter pixel wins, so the fill runs through the crossing instead of the outline.
+private fun plusFromDash(dash: Bitmap): Bitmap {
+    val w = dash.width
+    val h = dash.height
+    val src = pixelsOf(dash)
+    val inked = src.indices.filter { src[it] ushr 24 != 0 }
+    val x0 = inked.minOf { it % w }
+    val x1 = inked.maxOf { it % w }
+    val y0 = inked.minOf { it / w }
+    val y1 = inked.maxOf { it / w }
+    val out = src.copyOf()
+    for (i in inked) {
+        // Rotate about the stroke's centre, in doubled coordinates so half-pixel centres stay exact.
+        val rx = ((x0 + x1) + (2 * (i / w) - (y0 + y1))) / 2
+        val ry = ((y0 + y1) - (2 * (i % w) - (x0 + x1))) / 2
+        if (rx !in 0 until w || ry !in 0 until h) continue
+        val o = ry * w + rx
+        if (out[o] ushr 24 == 0 || luma(src[i]) > luma(out[o])) out[o] = src[i]
     }
-
-    companion object {
-        private const val DARK = 80
-
-        /** The bright shades of [sprite] as fills, with [outline] for everything darker; null without fills. */
-        fun of(sprite: Bitmap?, outline: Int): ColourRamp? {
-            sprite ?: return null
-            val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
-            val fills = pixels.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
-            return if (fills.isEmpty()) null else ColourRamp(outline, fills)
-        }
-
-        /** The shaded gold of the HUD's money (sprite values) on black, for when the style file can't be read. */
-        val MONEY_GOLD = ColourRamp(0xFF000000.toInt(), listOf(0xFF8D7034.toInt(), 0xFFAC9156.toInt(), 0xFFCEC074.toInt()))
-    }
+    return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
 }
 
 internal fun luma(argb: Int): Int =
     (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
 
 /**
+ * Gives a sprite the look of the text font: its bright shades mapped by rank onto [fills] (dark to light),
+ * everything else and a new one-pixel border in [outline].
+ */
+internal fun inFontColours(sprite: Bitmap, fills: List<Int>, outline: Int): Bitmap {
+    val w = sprite.width + 2
+    val h = sprite.height + 2
+    val src = pixelsOf(sprite)
+    val brights = src.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
+    val mapping = brights.withIndex().associate { (i, c) ->
+        c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
+    }
+    val out = IntArray(w * h)
+    for (y in 0 until sprite.height) {
+        for (x in 0 until sprite.width) {
+            val p = src[y * sprite.width + x]
+            if (p ushr 24 != 0) out[(y + 1) * w + x + 1] = mapping[p] ?: outline
+        }
+    }
+    val inked = out.copyOf()
+    for (i in out.indices) {
+        if (inked[i] != 0) continue
+        val x = i % w
+        val y = i / w
+        val touches = (x > 0 && inked[i - 1] != 0) || (x < w - 1 && inked[i + 1] != 0) ||
+            (y > 0 && inked[i - w] != 0) || (y < h - 1 && inked[i + w] != 0)
+        if (touches) out[i] = outline
+    }
+    return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+}
+
+private const val DARK = 80
+
+/**
  * The pieces of the in-game HUD the touch controls borrow, from the city style the game uses
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    // The shaded gold of the HUD's money ("$"), with a black outline for contrast; shared by labels and arrows.
-    private val gold = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MONEY_SIGN), BLACK) ?: ColourRamp.MONEY_GOLD
-
-    /** The HUD arrow (pointing up) in the money gold, placed around the stick. */
-    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let(gold::recolour)
-
     /**
-     * The lettering of mission briefs, pickups and player stats, the game's most used text font, in the
-     * money gold. Symbols it lacks, such as '+', come from the HUD's white font.
+     * The lettering of mission briefs, pickups and player stats, the game's most used text font, in its own
+     * colours: the shaded gold of the HUD's money with a dark outline.
      */
-    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), gold)
+    val labelFont = GameFont(sty, TEXT_FONT)
+
+    /** The HUD arrow (pointing up) in the text font's gold and outline, placed around the stick. */
+    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let { arrow ->
+        val glyph = sty.glyph(TEXT_FONT, 'A')?.let(::pixelsOf)?.filter { it ushr 24 != 0 }.orEmpty()
+        val fills = glyph.filter { luma(it) > DARK }.distinct().sortedBy(::luma).ifEmpty { FALLBACK_GOLD }
+        inFontColours(arrow, fills, glyph.minByOrNull(::luma) ?: FALLBACK_OUTLINE)
+    }
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -221,11 +225,11 @@ class GameStyle private constructor(sty: StyFile) {
         private const val USER = 4
         // Hud::SetFontTypes_5D6B00: briefs, pickups and stats use font 1 (non-Japanese).
         private const val TEXT_FONT = 1
-        private const val SYMBOL_FONT = 6
         private const val RED_PILL = 134
         private const val HUD_ARROW = 5
-        private const val MONEY_SIGN = 16
-        private const val BLACK = 0xFF000000.toInt()
+        // Font 1's shades, for when its glyphs can't be read.
+        private val FALLBACK_GOLD = listOf(0xFF8D7034.toInt(), 0xFFAC9156.toInt(), 0xFFCEC074.toInt())
+        private const val FALLBACK_OUTLINE = 0xFF070707.toInt()
 
         /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
         fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {
