@@ -44,7 +44,7 @@ void main() {
 )";
 
 const char* kFragSrc = R"(#version 300 es
-precision mediump float;
+precision highp float;
 in vec2 vUv;
 in vec4 vColour;
 in vec4 vWorld;
@@ -82,6 +82,8 @@ void main() {
             vec4 dwbc = uLightDyWBeamCeil[i];
             float k = att;
             if (dwbc.z > 0.5) {
+                // Beams (car headlights and brake lights) light the map only, never sprites such as their own car.
+                if (vWorld.w > 1.5) continue;
                 float fwd = d.x * cdx.w + d.y * dwbc.x;
                 if (fwd < 0.0) continue;
                 float side = abs(d.x * dwbc.x - d.y * cdx.w);

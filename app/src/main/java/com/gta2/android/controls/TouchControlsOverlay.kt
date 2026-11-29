@@ -308,17 +308,18 @@ class TouchControlsOverlay(
             // Utility strip sits directly on top of the thumb controls' panel
             val thumbsTop = minOf(stickCy - stickRadius, gameButtons.filter { it.id in COMPACT_THUMB_IDS }.minOf { it.cy - it.r })
             val rStrip = rSmall * 0.78f
-            val stripHalfH = rStrip * 1.15f
+            val stripHalfH = rStrip
             val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - stripHalfH
             setGameBtn("esc", w * 0.14f, stripY, rStrip)
             setGameBtn("cfg", w * 0.32f, stripY, rStrip)
             setGameBtn("horn", w * 0.50f, stripY, rStrip)
             setGameBtn("wprev", w * 0.68f, stripY, rStrip)
             setGameBtn("wnext", w * 0.86f, stripY, rStrip)
-            // Rectangles fit their labels better than circles in this narrow row.
+            // Rectangles fit their labels better than circles in this narrow row; sized from the control
+            // unit like everything else, so they follow the touch-controls scale.
             for (b in gameButtons) {
                 if (b.id in COMPACT_STRIP_IDS) {
-                    b.halfW = w * 0.075f
+                    b.halfW = rStrip * 1.5f
                     b.halfH = stripHalfH
                 }
             }
@@ -494,10 +495,10 @@ class TouchControlsOverlay(
         }
         val font = gameStyle?.labelFont
         if (font != null) {
-            // Fit the label inside the button: about 80% of its width at most and 55% of its height, and
-            // keep it more opaque than the button so it stays readable at low opacity settings.
-            val maxHeight = halfH * if (rect) 1.0f else 0.55f
-            val maxWidth = halfW * if (rect) 1.7f else 1.6f
+            // Fill most of the button without touching its edge, and keep the label more opaque than the
+            // button so it stays readable at low opacity settings.
+            val maxHeight = halfH * if (rect) 1.3f else 0.8f
+            val maxWidth = halfW * if (rect) 1.85f else 1.75f
             val height = min(maxHeight, maxHeight * maxWidth / font.width(label, maxHeight).coerceAtLeast(1f))
             font.drawCentred(canvas, label, b.cx, b.cy, height, (a * 1.4f).toInt().coerceAtMost(255))
         } else {

@@ -113,7 +113,8 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>, private v
         val primaryCap = capHeights[fonts.first()] ?: return@getOrPut null
         fonts.firstNotNullOfOrNull { font ->
             val cap = capHeights[font] ?: return@firstNotNullOfOrNull null
-            sty.glyph(font, ch)?.let { Glyph(ramp.recolour(it), primaryCap / cap) }
+            // Some fonts keep blank placeholders for characters they lack (font 1's '+'); treat those as missing.
+            sty.glyph(font, ch)?.takeIf(::hasInk)?.let { Glyph(ramp.recolour(it), primaryCap / cap) }
         }
     }
 
@@ -149,13 +150,19 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>, private v
     }
 
     private companion object {
-        const val LETTER_GAP = 1
+        // The glyph sprites already include their side bearings.
+        const val LETTER_GAP = 0
     }
 }
 
+private fun hasInk(sprite: Bitmap): Boolean {
+    val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
+    return pixels.any { it ushr 24 != 0 }
+}
+
 /**
- * A HUD colour scheme taken from one of the game's sprites: its darkest shade for outlines and the
- * rest, dark to light, for fills. Recolouring maps a sprite's shades onto it by rank, so shading survives.
+ * A HUD colour scheme taken from one of the game's sprites: its darkest shade for outlines and its
+ * bright shades, dark to light, for fills. Recolouring maps a sprite's shades onto it by rank.
  */
 class ColourRamp private constructor(private val outline: Int, private val fills: List<Int>) {
     fun recolour(sprite: Bitmap): Bitmap {
@@ -174,17 +181,18 @@ class ColourRamp private constructor(private val outline: Int, private val fills
     companion object {
         private const val DARK = 80
 
-        /** The ramp of [sprite]'s opaque shades, or null if it has fewer than two. */
+        /** The ramp of [sprite]: darkest shade as outline, bright shades as fills; null without both. */
         fun of(sprite: Bitmap?): ColourRamp? {
             sprite ?: return null
             val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
             val shades = pixels.filter { it ushr 24 != 0 }.distinct().sortedBy(::luma)
-            if (shades.size < 2) return null
-            return ColourRamp(shades.first(), shades.drop(1))
+            val fills = shades.filter { luma(it) > DARK }
+            if (shades.isEmpty() || fills.isEmpty()) return null
+            return ColourRamp(shades.first(), fills)
         }
 
-        /** The green of the HUD's multiplier "x" (sprite values), for when the style file can't be read. */
-        val HUD_GREEN = ColourRamp(0xFF182210.toInt(), listOf(0xFF3B5908.toInt(), 0xFF516E12.toInt(), 0xFF718C2D.toInt()))
+        /** The green of the HUD's multiplier digits (sprite values), for when the style file can't be read. */
+        val HUD_GREEN = ColourRamp(0xFF020600.toInt(), listOf(0xFF629128.toInt(), 0xFF619228.toInt()))
     }
 }
 
@@ -196,8 +204,8 @@ internal fun luma(argb: Int): Int =
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    // The green of the HUD's score multiplier ("x5"), shared by labels and arrows.
-    private val green = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MULTIPLIER_X)) ?: ColourRamp.HUD_GREEN
+    // The bright green and near-black outline of the HUD's multiplier digits (the "5" in "x5"), shared by labels and arrows.
+    private val green = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MULTIPLIER_DIGIT)) ?: ColourRamp.HUD_GREEN
 
     /** The HUD arrow (pointing up) in the multiplier's green, placed around the stick. */
     val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let(green::recolour)
@@ -218,7 +226,7 @@ class GameStyle private constructor(sty: StyFile) {
         private const val SYMBOL_FONT = 6
         private const val RED_PILL = 134
         private const val HUD_ARROW = 5
-        private const val MULTIPLIER_X = 17
+        private const val MULTIPLIER_DIGIT = 127
 
         /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
         fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {

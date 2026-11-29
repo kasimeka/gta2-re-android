@@ -17,6 +17,8 @@ namespace
 {
 constexpr u32 kHalogen = 0xFFFFDCA0u;
 constexpr u32 kRed = 0xFFFF5038u;
+// Beams start at the bumpers, about half a car length (in tiles) from its centre, not inside the car.
+constexpr f32 kBumper = 0.45f;
 
 void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx = 0.0f, f32 dy = 0.0f, f32 width = 0.0f)
 {
@@ -98,11 +100,11 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             const bool headlightLit = bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23);
             if (night > 0.0f && headlightLit)
             {
-                AddLight(cx + fx * 0.25f, cy + fy * 0.25f, z, 1.2f + 1.8f * night, static_cast<s32>(110.0f * night), kHalogen, fx, fy, 0.06f);
+                AddLight(cx + fx * kBumper, cy + fy * kBumper, z, 1.2f + 1.8f * night, static_cast<s32>(110.0f * night), kHalogen, fx, fy, 0.06f);
             }
             if (bits.mask_bit(CarDeltaBitsEnum::BackRightBrakeLight_5) || bits.mask_bit(CarDeltaBitsEnum::BackLeftBrakeLight_22))
             {
-                AddLight(cx - fx * 0.25f, cy - fy * 0.25f, z, 0.45f, 105, kRed, -fx, -fy, 0.06f);
+                AddLight(cx - fx * kBumper, cy - fy * kBumper, z, 0.45f, 105, kRed, -fx, -fy, 0.06f);
             }
         }
     }

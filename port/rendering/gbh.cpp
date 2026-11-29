@@ -190,7 +190,8 @@ u32 gLightCount = 0;
 bool gLastLightAdded = false;
 
 
-void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
+// Lit vertices carry their world position and a kind in w: 1 = map tile, 2 = sprite (see the light shader).
+void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour, bool isTile = false)
 {
     if (count < 3 || count > 4 || !tex || v[0].z <= 0.0f)
     {
@@ -242,7 +243,7 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
             const float wz = lit ? v[idx + 4].z : 0.0f;
             FrameVertex fv = {s.x - 0.5f, s.y - 0.5f, s.w, s.u / tw, s.v / th,
                               ((d >> 16) & 0xFF) | (d & 0xFF00) | ((d & 0xFF) << 16) | (d & 0xFF000000u),
-                              wx, wy, wz, lit ? 1.0f : 0.0f};
+                              wx, wy, wz, lit ? (isTile ? 1.0f : 2.0f) : 0.0f};
             gta2_frame_push_vertex(texId, blend, fv);
         }
     }
@@ -296,7 +297,7 @@ void DrawTile(u32 flags, STexture* tex, Vert* p, u32 colour)
     {
         assign({3, 2, 1, 0});
     }
-    Draw(drawFlags, tex, p, 4, colour);
+    Draw(drawFlags, tex, p, 4, colour, true);
 }
 
 u32 gGlobals[64];
