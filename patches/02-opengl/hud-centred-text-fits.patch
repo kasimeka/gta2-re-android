@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..6933d29 100644
+index 6049e6a..b9761f7 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -6,6 +6,7 @@
@@ -10,22 +10,25 @@ index 6049e6a..6933d29 100644
  #include "Game.hpp"
  #include "Gang.hpp"
  #include "Globals.hpp"
-@@ -1573,12 +1574,35 @@ void Hud_Message::FormatMessage_5D1860()
+@@ -1573,12 +1574,38 @@ void Hud_Message::FormatMessage_5D1860()
      }
  }
  
 +// Port: text the game centred across its 640x480 frame (messages, mission titles), drawn centred on the real screen
 +// at the HUD scale, shrunk to fit its width. Through the HUD anchoring a line wider than 360 starts left of the centre
 +// band and is pinned to the left edge, then scaled up by the HUD scale past the right edge. y is the 480-line y the
-+// game gave it; centred_y keeps text the game centred vertically in the middle of the screen.
-+static void DrawCentredText(const wchar_t* pStr, u16 font, s32 y, bool centred_y, s32 palette_type, s16 palette, s32 alpha, s32 alpha_flag)
++// game gave it; to_top puts text the game centred vertically (mission titles) near the top instead, under the zone name,
++// raised with it to sit under the status bar in a tall portrait view (gta2_gl_viewport_hud_top_lift, 0 elsewhere).
++extern "C" float gta2_gl_viewport_hud_top_lift();
++static void DrawCentredText(const wchar_t* pStr, u16 font, s32 y, bool to_top, s32 palette_type, s16 palette, s32 alpha, s32 alpha_flag)
 +{
++    // Below the zone name's banner (drawn around y 27 of the 480 lines, DrawZoneName_5D5900).
++    constexpr f32 kTitleTop = 52.0f;
 +    const s32 width = Frontend::GetMaxTextWidth_5D8990(const_cast<wchar_t*>(pStr), font);
-+    const s32 height = CountLineSpacing_5D8940(pStr, font);
 +    const f32 screen_w = static_cast<f32>(gViewCamera_676978->field_68_screen_px_width);
-+    const f32 screen_h = static_cast<f32>(gViewCamera_676978->field_6C_screen_px_height);
-+    const f32 scale = std::min(gViewCamera_676978->field_A8_ui_scale.ToFloat(), screen_w * 0.94f / static_cast<f32>(std::max(width, 1)));
-+    const f32 draw_y = centred_y ? (screen_h - static_cast<f32>(height) * scale) / 2.0f : static_cast<f32>(y) * scale;
++    const f32 ui_scale = gViewCamera_676978->field_A8_ui_scale.ToFloat();
++    const f32 scale = std::min(ui_scale, screen_w * 0.94f / static_cast<f32>(std::max(width, 1)));
++    const f32 draw_y = to_top ? kTitleTop * ui_scale - gta2_gl_viewport_hud_top_lift() : static_cast<f32>(y) * scale;
 +    DrawText_5D8A10(pStr,
 +                    Fix16((screen_w - static_cast<f32>(width) * scale) / 2.0f),
 +                    Fix16(draw_y),
@@ -47,7 +50,7 @@ index 6049e6a..6933d29 100644
      }
  }
  
-@@ -1662,6 +1686,21 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
+@@ -1662,6 +1689,21 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
  MATCH_FUNC(0x5d1d00)
  void Hud_TextEntry::Draw_5D1D00()
  {
