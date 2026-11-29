@@ -536,7 +536,9 @@ class MainActivity : AppCompatActivity() {
                 sfxVol = settings.sfxVolume,
                 cdVol = settings.musicVolume,
                 do3dSound = if (settings.do3dSound) 1 else 0,
-                playMovie = if (settings.playIntroMovie) 1 else 0
+                playMovie = if (settings.playIntroMovie) 1 else 0,
+                fancyLighting = if (settings.fancyLighting) 1 else 0,
+                dayNightCycle = if (settings.dayNightCycle) 1 else 0
             )
             if (viewW > 0 && viewH > 0) {
                 updateViewWidth(viewW, viewH)

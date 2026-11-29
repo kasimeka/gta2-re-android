@@ -1,0 +1,70 @@
+#include "lighting.hpp"
+#include "rng.hpp"
+
+extern "C" void gta2_port_set_ambient_rgb(float r, float g, float b, float lights);
+
+namespace PortLighting
+{
+namespace
+{
+bool sFancyLighting = true;
+bool sDayNightCycle = true;
+
+constexpr u32 kTicksPerMinute = 60000 / 33;
+constexpr u32 kDayMinutes = 12;
+constexpr u32 kStartHour = 8;
+
+f32 SmoothStep(f32 from, f32 to, f32 x)
+{
+    f32 t = (x - from) / (to - from);
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+f32 Daylight()
+{
+    const u32 dayTicks = kDayMinutes * kTicksPerMinute;
+    const u32 tick = (static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) + kStartHour * dayTicks / 24) % dayTicks;
+    const f32 hour = 24.0f * static_cast<f32>(tick) / static_cast<f32>(dayTicks);
+    return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
+}
+} // namespace
+
+void SetFancyLightingEnabled(bool enabled)
+{
+    sFancyLighting = enabled;
+}
+
+bool IsFancyLightingEnabled()
+{
+    return sFancyLighting;
+}
+
+void SetDayNightCycleEnabled(bool enabled)
+{
+    sDayNightCycle = enabled;
+}
+
+bool IsDayNightCycleEnabled()
+{
+    return sDayNightCycle;
+}
+
+void SetAmbient(float ambient)
+{
+    if (!sDayNightCycle || !gpRng_67AB34)
+    {
+        gta2_port_set_ambient_rgb(ambient, ambient, ambient, 1.0f);
+        return;
+    }
+    const f32 day = Daylight();
+    const f32 night = 1.0f - day;
+    const f32 warm = 4.0f * day * night;
+    const f32 level = ambient * night + day;
+    gta2_port_set_ambient_rgb(
+        level * (1.0f + 0.10f * warm - 0.05f * night),
+        level * (1.0f - 0.01f * warm - 0.02f * night),
+        level * (1.0f - 0.12f * warm + 0.06f * night),
+        night);
+}
+} // namespace PortLighting

@@ -183,15 +183,42 @@ STexture* NewTexture(s32 w, s32 h, BYTE* data)
 
 // Window and lights
 float gWinLeft = 0, gWinTop = 0, gWinRight = 640, gWinBottom = 480;
-float gAmbient = 255.0f; // ambient * 255, as the original driver keeps it
+float gAmbientR = 255.0f, gAmbientG = 255.0f, gAmbientB = 255.0f;
+float gLightScale = 1.0f;
 
 struct Light
 {
     u32 flags;
     float brightness, radius, radiusSq, invRadius, x, y, z, r, g, b;
+    float dx, dy, width, beam, ceiling;
 };
-Light gLights[256];
+Light gLights[512];
 u32 gLightCount = 0;
+bool gLastLightAdded = false;
+
+static float SmoothStep01(float t)
+{
+    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    return t * t * (3.0f - 2.0f * t);
+}
+
+static float BeamAttenuation(const Light& l, float dx, float dy)
+{
+    const float fwd = dx * l.dx + dy * l.dy;
+    if (fwd < 0.0f)
+    {
+        return 0.0f;
+    }
+    const float side = fabsf(dx * l.dy - dy * l.dx);
+    const float halfWidth = l.width + fwd * 0.45f;
+    if (side > halfWidth)
+    {
+        return 0.0f;
+    }
+    const float radial = 1.0f - SmoothStep01(fwd * l.invRadius);
+    const float lateral = 1.0f - SmoothStep01(side / halfWidth);
+    return radial * lateral;
+}
 
 u32 LitColour(const Vert& world, u8 multiplier, u32 colour)
 {
@@ -212,19 +239,22 @@ u32 LitColour(const Vert& world, u8 multiplier, u32 colour)
         const float att = (l.radius - sqrtf(d2)) * l.invRadius;
         if (att > 0)
         {
-            const float k = att * l.brightness;
+            const float beam = l.beam > 0.0f ? BeamAttenuation(l, dx, dy) : att;
+            const float ceilFade = 1.0f - SmoothStep01((world.z - l.ceiling) / 0.4f);
+            const float k = beam * ceilFade * l.brightness * gLightScale;
             lr += l.r * k;
             lg += l.g * k;
             lb += l.b * k;
         }
     }
     const float m = multiplier / 255.0f;
-    auto ch = [&](u32 c, float light) {
-        const float v = m * c * light + gAmbient;
+    auto ch = [&](u32 c, float light, float gAmb) {
+        const float amb = gAmb - (1.0f - gLightScale) * (255.0f - static_cast<float>(c)) * (gAmb / 255.0f);
+        const float v = m * c * light + amb;
         return static_cast<u32>(v > 255 ? 255 : v < 0 ? 0 : v);
     };
-    return (colour & 0xFF000000) | (ch((colour >> 16) & 0xFF, lr) << 16) | (ch((colour >> 8) & 0xFF, lg) << 8) |
-        ch(colour & 0xFF, lb);
+    return (colour & 0xFF000000) | (ch((colour >> 16) & 0xFF, lr, gAmbientR) << 16) |
+        (ch((colour >> 8) & 0xFF, lg, gAmbientG) << 8) | ch(colour & 0xFF, lb, gAmbientB);
 }
 
 void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
@@ -259,7 +289,7 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
             v[i].spec = 255;
         }
     }
-    if ((flags & kLighting) && gAmbient != 255.0f)
+    if ((flags & kLighting) && (gAmbientR != 255.0f || gAmbientG != 255.0f || gAmbientB != 255.0f || gLightScale > 0.0f))
     {
         // The game appends the world-space positions after the screen vertices.
         for (int i = 0; i < count; ++i)
@@ -406,16 +436,19 @@ void CC gbh_SetWindow(float left, float top, float right, float bottom)
 }
 void CC gbh_SetAmbient(float a)
 {
-    gAmbient = a * 255.0f;
+    gAmbientR = gAmbientG = gAmbientB = a * 255.0f;
+    gLightScale = 1.0f;
 }
 void CC gbh_ResetLights()
 {
     gLightCount = 0;
+    gLastLightAdded = false;
 }
 s32 CC gbh_AddLight(SLight* l)
 {
-    if (gLightCount >= 256)
+    if (gLightCount >= 512)
     {
+        gLastLightAdded = false;
         return -1;
     }
     Light& d = gLights[gLightCount];
@@ -429,7 +462,34 @@ s32 CC gbh_AddLight(SLight* l)
     d.radius = ((l->field_0 >> 8) & 0xFF) * k * 8.0f;
     d.radiusSq = d.radius * d.radius;
     d.invRadius = d.radius > 0 ? 1.0f / d.radius : 0;
+    d.dx = d.dy = d.width = d.beam = 0.0f;
+    d.ceiling = 1e6f;
+    gLastLightAdded = true;
     return static_cast<s32>(gLightCount++ * 0x2C);
+}
+
+extern "C" void gta2_port_set_ambient_rgb(float r, float g, float b, float lights)
+{
+    gAmbientR = r * 255.0f;
+    gAmbientG = g * 255.0f;
+    gAmbientB = b * 255.0f;
+    gLightScale = lights;
+}
+
+extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
+{
+    if (gLastLightAdded && gLightCount > 0)
+    {
+        Light& l = gLights[gLightCount - 1];
+        l.ceiling = l.z + 0.5f;
+        if (width > 0.0f)
+        {
+            l.dx = dx;
+            l.dy = dy;
+            l.width = width;
+            l.beam = 1.0f;
+        }
+    }
 }
 
 void CC gbh_BeginScene()

@@ -25,7 +25,9 @@ data class GameSettings(
     var touchOpacity: Int = 30,
     var touchScale: Int = 75,
     var hudScale: Int = 90,
-    // GTA2 Manager settings
+    // Game Settings
+    var fancyLighting: Boolean = true,
+    var dayNightCycle: Boolean = true,
     var duskLighting: Boolean = true,
     var explodingScores: Boolean = true,
     var maxFrameRate: Boolean = true,
@@ -72,6 +74,8 @@ data class GameSettings(
             explodingScores = b("explodingScores", explodingScores)
             maxFrameRate = b("maxFrameRate", maxFrameRate)
             showPlayerNames = b("showPlayerNames", showPlayerNames)
+            fancyLighting = b("fancyLighting", fancyLighting)
+            dayNightCycle = b("dayNightCycle", dayNightCycle)
             do3dSound = b("do3dSound", do3dSound)
             playIntroMovie = b("playIntroMovie", playIntroMovie)
             textSpeed = i("textSpeed", textSpeed)
@@ -96,6 +100,8 @@ data class GameSettings(
                 setProperty("touchOpacity", touchOpacity.toString())
                 setProperty("touchScale", touchScale.toString())
                 setProperty("hudScale", hudScale.toString())
+                setProperty("fancyLighting", fancyLighting.toString())
+                setProperty("dayNightCycle", dayNightCycle.toString())
                 setProperty("duskLighting", duskLighting.toString())
                 setProperty("explodingScores", explodingScores.toString())
                 setProperty("maxFrameRate", maxFrameRate.toString())
@@ -189,7 +195,9 @@ object SettingsDialog {
         addSlider(androidTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
         addSlider(androidTab, "In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
 
-        // GTA2 Manager tab
+        // Game Settings tab
+        addSwitch(managerTab, "Fancy Lighting", settings.fancyLighting) { settings.fancyLighting = it }
+        addSwitch(managerTab, "Day / Night Cycle", settings.dayNightCycle) { settings.dayNightCycle = it }
         addSwitch(managerTab, "Dusk Lighting (Off = Noon)", settings.duskLighting) { settings.duskLighting = it }
         addSwitch(managerTab, "Exploding Scores", settings.explodingScores) { settings.explodingScores = it }
         addSwitch(managerTab, "Frame Rate Limiter", settings.maxFrameRate) { settings.maxFrameRate = it }

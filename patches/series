@@ -14,3 +14,6 @@
 03-android/android-runloop-and-manager.patch
 03-android/frontend-plydat-and-menu.patch
 03-android/android-input-shim.patch
+
+# 04-lighting: Fancy dynamic lighting and day/night cycle
+04-lighting/fancy-lighting-hooks.patch

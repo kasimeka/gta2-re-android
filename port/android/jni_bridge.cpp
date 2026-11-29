@@ -15,6 +15,9 @@
 #include "sprite.hpp"
 #include "render/gl_renderer.h"
 #include "audio/audio_android.h"
+#if GTA2_FANCY_LIGHTING
+#include "lighting.hpp"
+#endif
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
@@ -360,8 +363,16 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeApplyManagerSett
     JNIEnv*, jclass,
     jint lighting, jint explodingScores, jint maxFrameRate,
     jint showPlayerNames, jint textSpeed, jint gamma,
-    jint sfxVol, jint cdVol, jint do3dSound, jint playMovie)
+    jint sfxVol, jint cdVol, jint do3dSound, jint playMovie,
+    jint fancyLighting, jint dayNightCycle)
 {
+#if GTA2_FANCY_LIGHTING
+    PortLighting::SetFancyLightingEnabled(fancyLighting != 0);
+    PortLighting::SetDayNightCycleEnabled(dayNightCycle != 0);
+#else
+    (void)fancyLighting;
+    (void)dayNightCycle;
+#endif
     const char* screen = "hkcu\\software\\dma design ltd\\gta2\\screen";
     const char* sound = "hkcu\\software\\dma design ltd\\gta2\\sound";
     gta2_port_reg_set_dword(screen, "lighting", static_cast<DWORD>(lighting));

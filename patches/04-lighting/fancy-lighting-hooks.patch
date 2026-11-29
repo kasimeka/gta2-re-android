@@ -1,0 +1,60 @@
+diff --git a/Source/Light.cpp b/Source/Light.cpp
+index 6fdc943..ec6af94 100644
+--- a/Source/Light.cpp
++++ b/Source/Light.cpp
+@@ -3,6 +3,9 @@
+ #include "crt_stubs.hpp"
+ #include "gbh_graphics.hpp"
+ #include <stdlib.h>
++#if GTA2_FANCY_LIGHTING
++#include "lighting.hpp"
++#endif
+ 
+ DEFINE_GLOBAL(Light**, gLightGrid_6F5400, 0x6F5400) ;
+ 
+@@ -139,4 +142,7 @@ void __stdcall LightGrid::SubmitLightsInArea_4D6E50(s32 min_x, s32 min_y, s32 ma
+             }
+         }
+     }
++#if GTA2_FANCY_LIGHTING
++    PortLighting::SubmitDynamicLights(min_x, min_y, max_x, max_y);
++#endif
+ }
+\ No newline at end of file
+diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
+index 207927b..64516cf 100644
+--- a/Source/MapRenderer.cpp
++++ b/Source/MapRenderer.cpp
+@@ -11,6 +11,9 @@
+ #include "TextureCache.hpp"
+ #include "winmain.hpp"
+ #include "block_face.hpp"
++#if GTA2_FANCY_LIGHTING
++#include "lighting.hpp"
++#endif
+ 
+ DEFINE_GLOBAL(MapRenderer*, gpMapRenderer_6F66E4, 0x6F66E4);
+ DEFINE_GLOBAL_INIT(Fix16_Point, kZeroOnePoint_6F6484, Fix16_Point(Fix16(0), Fix16(1)), 0x6F6484);
+@@ -3517,11 +3520,22 @@ MATCH_FUNC(0x4f6a20)
+ void MapRenderer::Draw_4F6A20()
+ {
+     // set ambient level
++#if GTA2_FANCY_LIGHTING
++    if (gLighting_626A09 || PortLighting::IsDayNightCycleEnabled())
++    {
++        PortLighting::SetAmbient(field_0_ambient.ToFloat());
++        if (gLighting_626A09)
++        {
++            MapRenderer::ambient_light_tick_4E9EA0();
++        }
++    }
++#else
+     if (gLighting_626A09)
+     {
+         pgbh_SetAmbient(field_0_ambient.ToFloat());
+         MapRenderer::ambient_light_tick_4E9EA0();
+     }
++#endif
+ 
+     // render all things
+     for (s32 zLayer = 0; zLayer < 7; zLayer++)

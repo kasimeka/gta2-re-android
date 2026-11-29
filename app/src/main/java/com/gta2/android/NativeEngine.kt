@@ -45,7 +45,9 @@ object NativeEngine {
         sfxVol: Int,
         cdVol: Int,
         do3dSound: Int,
-        playMovie: Int
+        playMovie: Int,
+        fancyLighting: Int,
+        dayNightCycle: Int
     )
     external fun nativeUnpackInstaller(exePath: String, outDir: String): Int
     external fun nativeShutdown()

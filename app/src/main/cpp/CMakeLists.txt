@@ -31,6 +31,17 @@ set(PORT_SOURCES
     "${GTA2_PORT}/android/unshield_unpack.cpp"
 )
 
+option(GTA2_ENABLE_FANCY_LIGHTING "Enable fancy dynamic lighting and day/night cycle" ON)
+if(GTA2_ENABLE_FANCY_LIGHTING)
+    list(APPEND PORT_SOURCES
+        "${GTA2_PORT}/lighting/day_night.cpp"
+        "${GTA2_PORT}/lighting/dynamic_lights.cpp"
+    )
+    set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=1")
+else()
+    set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=0")
+endif()
+
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
 file(GLOB UNSHIELD_SOURCES
     "${UNSHIELD_DIR}/lib/*.c"
@@ -84,6 +95,8 @@ target_compile_options(gta2native PRIVATE
     -DGTA2_PORT=1
     -DGTA2_PORT_64BIT=1
     -DGTA2_PORT_ANDROID=1
+    ${GTA2_FANCY_LIGHTING_DEF}
+    "-I${GTA2_PORT}/lighting"
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen
