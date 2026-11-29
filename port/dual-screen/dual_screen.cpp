@@ -103,7 +103,8 @@ void BeginViewportHudPass(int viewLoc, const Viewport& vp, float refW, float ref
     glViewport(vp.x, vp.y, vp.w, vp.h);
     const float viewH = static_cast<float>(vp.h) / portraitScale;
     const float s = gViewportHudScale;
-    const float yOff = (viewH - refH * s) * 0.5f;
+    constexpr float kBottomMarginRef = 4.0f;
+    const float yOff = viewH - refH * s - kBottomMarginRef * s;
     glUniform4f(viewLoc, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
 }
 
