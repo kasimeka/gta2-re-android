@@ -158,8 +158,11 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    /** The bold white, red-outlined capitals of the HUD and front end; the most legible of the game's fonts at button size. */
-    val labelFont = GameFont(sty, listOf(LABEL_FONT, PAGER_FONT))
+    /**
+     * The game's big message font ("MISSION PASSED", "BUSTED"): bold condensed capitals with an orange
+     * gradient and dark outline. Symbols it lacks, such as '+', come from the white HUD font.
+     */
+    val labelFont = GameFont(sty, listOf(MESSAGE_FONT, SYMBOL_FONT))
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -169,8 +172,8 @@ class GameStyle private constructor(sty: StyFile) {
 
     companion object {
         private const val USER = 4
-        private const val LABEL_FONT = 6
-        private const val PAGER_FONT = 1
+        private const val MESSAGE_FONT = 0
+        private const val SYMBOL_FONT = 6
         private const val RED_PILL = 134
         private const val YELLOW_ARROW = 5
 
