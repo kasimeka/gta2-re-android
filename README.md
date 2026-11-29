@@ -5,10 +5,11 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 ## Patchsets
 
 1. `patches/01-x64/`: 64-bit, ARM64, and Clang portability fixes.
-2. `patches/02-opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, and camera smoothing.
+2. `patches/02-opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, camera smoothing, and view bounds and map drawing that cover a tall portrait viewport.
 3. `patches/03-android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
-4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle.
-5. `patches/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, and power-ups.
+4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
+5. `patches/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
+6. `patches/06-spawn-distance/`: Cars and pedestrians spawn and despawn well off screen.
 
 ## Layout
 
@@ -20,7 +21,7 @@ Port code is organised as vertical slices: each feature owns its code end to end
 | `rendering` | GLES3 renderer, the game's GBH and DMA video driver interfaces, camera |
 | `hud` | In-game HUD scale and edge anchoring |
 | `dualscreen` | Portrait dual-screen panels and the viewport HUD pass |
-| `lighting` | Dynamic lights and the day/night cycle |
+| `lighting` | Dynamic lights, the day/night cycle, and the map cells that stop light |
 | `sound` | AAudio mixer behind the game's Miles Sound System calls |
 | `movies` | Bink stand-in (C++ only) |
 | `controls` | Touch overlay, gamepad and keyboard, DirectInput |
@@ -31,13 +32,13 @@ Shared plumbing lives in `port/common/` (Win32 and C-runtime shims, JNI registra
 
 ### Optional features
 
-Dynamic lighting and dual-screen are on by default and can be compiled out:
+Dynamic lighting, dual-screen and the wider spawn distance are on by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false
 ```
 
-Each property sets both the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`) and a `BuildConfig` flag that hides the matching settings.
+Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`). Lighting and dual-screen also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
 
 ## Requirements
 
@@ -72,7 +73,7 @@ detekt --input app/src/main/java --build-upon-default-config
 
 # C++: functions nothing calls, across the port and the patched game
 mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 \
+  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 \
   -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 ```
@@ -89,5 +90,5 @@ If the check fails, update the affected patches before you commit the new upstre
 ## Credits and Inspiration
 
 - [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re): the upstream GTA2 decompilation this port is built on.
-- [reG2-project/reG2](https://github.com/reG2-project/reG2): the GTA2 browser and cross-platform port. Used as a reference for dynamic lighting, the day/night cycle, and the OpenGL port design.
+- [reG2-project/reG2](https://github.com/reG2-project/reG2): the GTA2 browser and cross-platform port. Used as a reference for dynamic lighting, the day/night cycle, the OpenGL port design, and which map cells stop light (from its ambient occlusion).
 - [gebdag/gta2-rtx-remix](https://github.com/gebdag/gta2-rtx-remix): a reference for the day/night cycle and synthetic lighting.
