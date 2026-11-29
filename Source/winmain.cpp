@@ -2748,7 +2748,7 @@ extern "C" int Gta2Port_RunLoopSlice()
             else
             {
                 sState = MENUPAGE_START_MENU;
-                Shutdown_4DA740();
+                CleanUpInputAndOthers_4DA700();
                 bDoFrontEnd_626B68 = true;
                 sNeedsStageSetup = true;
             }
