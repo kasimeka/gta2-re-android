@@ -95,38 +95,52 @@ class StyFile private constructor(
     }
 }
 
-/** Text drawn with one of the game's bitmap fonts, scaled with nearest-neighbour so the pixels stay crisp. */
-class GameFont(private val sty: StyFile, private val font: Int) {
-    private val glyphs = HashMap<Char, Bitmap?>()
+/**
+ * Text drawn with the game's bitmap fonts, scaled with nearest-neighbour so the pixels stay crisp. Each
+ * character comes from the first of [fonts] that has it, scaled to the same cap height.
+ */
+class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
+    private class Glyph(val bitmap: Bitmap, val scale: Float)
+
+    private val glyphs = HashMap<Char, Glyph?>()
+    private val capHeights = fonts.associateWith { sty.glyph(it, 'A')?.height?.toFloat() }
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = RectF()
 
-    private fun glyph(ch: Char): Bitmap? = glyphs.getOrPut(ch) { sty.glyph(font, ch) }
+    // Scale is relative to the primary font's cap height, so mixed fonts line up.
+    private fun glyph(ch: Char): Glyph? = glyphs.getOrPut(ch) {
+        val primaryCap = capHeights[fonts.first()] ?: return@getOrPut null
+        fonts.firstNotNullOfOrNull { font ->
+            val cap = capHeights[font] ?: return@firstNotNullOfOrNull null
+            sty.glyph(font, ch)?.let { Glyph(it, primaryCap / cap) }
+        }
+    }
 
     private fun advance(ch: Char, scale: Float): Float {
         val g = glyph(ch) ?: glyph('I')
-        return ((g?.width ?: 4) + LETTER_GAP) * scale
+        return ((g?.let { it.bitmap.width * it.scale } ?: 4f) + LETTER_GAP) * scale
     }
 
-    /** Width of [text] with glyphs [height] pixels tall. */
+    private fun scaleFor(height: Float): Float? = capHeights[fonts.first()]?.let { height / it }
+
+    /** Width of [text] with capitals [height] pixels tall. */
     fun width(text: String, height: Float): Float {
-        val reference = glyph('A') ?: return 0f
-        val scale = height / reference.height
+        val scale = scaleFor(height) ?: return 0f
         return text.sumOf { advance(it, scale).toDouble() }.toFloat() - LETTER_GAP * scale
     }
 
-    /** Draws [text] centred on ([cx], [cy]) with glyphs [height] pixels tall. */
+    /** Draws [text] centred on ([cx], [cy]) with capitals [height] pixels tall. */
     fun drawCentred(canvas: Canvas, text: String, cx: Float, cy: Float, height: Float, alpha: Int) {
-        val reference = glyph('A') ?: return
-        val scale = height / reference.height
+        val scale = scaleFor(height) ?: return
         var x = cx - width(text, height) / 2f
-        val top = cy - height / 2f
         paint.alpha = alpha
         for (ch in text) {
             val g = if (ch == ' ') null else glyph(ch)
             if (g != null) {
-                dst.set(x, top, x + g.width * scale, top + g.height * scale)
-                canvas.drawBitmap(g, null, dst, paint)
+                val w = g.bitmap.width * g.scale * scale
+                val h = g.bitmap.height * g.scale * scale
+                dst.set(x, cy - h / 2f, x + w, cy + h / 2f)
+                canvas.drawBitmap(g.bitmap, null, dst, paint)
             }
             x += advance(ch, scale)
         }
@@ -142,8 +156,8 @@ class GameFont(private val sty: StyFile, private val font: Int) {
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    /** Gold, dark-outlined lettering of the mission text and pager. */
-    val labelFont = GameFont(sty, HUD_FONT)
+    /** Gold, dark-outlined lettering of the mission text and pager; symbols it lacks (such as '+') come from the white HUD font. */
+    val labelFont = GameFont(sty, listOf(HUD_FONT, HUD_FONT_SYMBOLS))
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -154,6 +168,7 @@ class GameStyle private constructor(sty: StyFile) {
     companion object {
         private const val USER = 4
         private const val HUD_FONT = 1
+        private const val HUD_FONT_SYMBOLS = 6
         private const val RED_PILL = 134
         private const val YELLOW_ARROW = 5
 
