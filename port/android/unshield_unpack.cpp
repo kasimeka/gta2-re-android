@@ -2,6 +2,9 @@
 #include <android/log.h>
 #include <cstdint>
 #include <cstdio>
+#ifdef fopen
+#undef fopen
+#endif
 #include <cstring>
 #include <string>
 #include <sys/stat.h>
