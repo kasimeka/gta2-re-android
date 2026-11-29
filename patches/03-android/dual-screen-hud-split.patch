@@ -10,46 +10,6 @@ index 6049e6a..5118a04 100644
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
  #include "voice_line.hpp"
-@@ -2182,7 +2184,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
-                 field_502_face_idx = 8; // neutral face
-             }
- 
--            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, pStartStr, MaxLineWidth_62689C, gBriefFont_7065C4);
-+            const s32 effectiveMaxWidth = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, pStartStr, effectiveMaxWidth, gBriefFont_7065C4);
-             num_chars = wcslen(field_0_str);
-             if (bShow_brief_number_67D504)
-             {
-@@ -2203,7 +2206,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
-                     pStartStr_2 = tmpBuff_67BD9C;
-                 }
-                 swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pStartStr_2);
--                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, MaxLineWidth_62689C, gBriefFont_7065C4);
-+                const s32 effW = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, effW, gBriefFont_7065C4);
-             }
-         }
-         else
-@@ -2220,7 +2224,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
-             {
-                 field_502_face_idx = 8; // neutral face
-             }
--            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, static_cast<const wchar_t*>(pBriefText), MaxLineWidth_62689C, gBriefFont_7065C4);
-+            const s32 effW2 = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, static_cast<const wchar_t*>(pBriefText), effW2, gBriefFont_7065C4);
-             num_chars = wcslen(field_0_str);
- 
-             if (bShow_brief_number_67D504)
-@@ -2238,7 +2243,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
-                     field_502_face_idx = 8; // neutral face
-                 }
-                 swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pString);
--                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, MaxLineWidth_62689C, gBriefFont_7065C4);
-+                const s32 effW = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, effW, gBriefFont_7065C4);
-             }
-         }
-     }
 @@ -3370,11 +3376,12 @@ void Hud::DrawGui_5D6860()
      {
          SetFullAmbient_5D6A70();
