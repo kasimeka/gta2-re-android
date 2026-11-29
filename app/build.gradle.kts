@@ -61,6 +61,9 @@ android {
     }
 
     buildTypes {
+        debug {
+            signingConfig = signingConfigs.findByName("release")
+        }
         release {
             signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
@@ -106,4 +109,5 @@ dependencies {
     implementation("androidx.appcompat:appcompat:1.8.0")
     implementation("com.google.android.material:material:1.14.0")
     implementation("org.tukaani:xz:1.12")
+    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 }

@@ -9,6 +9,7 @@
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
+#include <time.h>
 #include <algorithm>
 #include <cmath>
 #include <unordered_map>
@@ -349,6 +350,9 @@ void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
+    timespec ts0{};
+    clock_gettime(CLOCK_MONOTONIC, &ts0);
+    const int pendingTexCount = static_cast<int>(gPendingUploads.size());
     if (cmds && cmdCount > 0)
         gLastCmds.assign(cmds, cmds + cmdCount);
     else
@@ -465,10 +469,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         else if (dualActive && gHudCmdEndIdx > 0 && i == gHudCmdEndIdx)
         {
             glViewport(vpX, vpY, vpW, vpH);
-            const float viewH = static_cast<float>(vpH) / portraitScale;
-            const float yOff = (viewH - kRefH) * 0.5f;
-            const float s = gViewportHudScale > 1.0f ? 1.0f : gViewportHudScale;
-            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
+            glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)
@@ -539,6 +540,16 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         }
 
         glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
+    }
+    timespec ts1{};
+    clock_gettime(CLOCK_MONOTONIC, &ts1);
+    const double glMs = (ts1.tv_sec - ts0.tv_sec) * 1000.0 + (ts1.tv_nsec - ts0.tv_nsec) / 1e6;
+    static int sFrameCounter = 0;
+    if (glMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
+    {
+        __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
+            "gl=%.2fms cmds=%d verts=%d lights=%d texUp=%d",
+            glMs, cmdCount, vertCount, gGlLightCount, pendingTexCount);
     }
 }
 
