@@ -20,7 +20,7 @@
         };
 
         # Keep JDK/Android SDK/CMake/NDK versions in sync with
-        # android/app/build.gradle.kts.
+        # app/build.gradle.kts.
         jdk = pkgs.temurin-bin-21;
 
         androidEnv = pkgs.callPackage "${pkgs.path}/pkgs/development/mobile/androidenv" {
@@ -58,8 +58,8 @@
           ANDROID_NDK_ROOT = "${sdkRoot}/ndk/29.0.14206865";
 
           shellHook = ''
-            if [ -d android ] && [ ! -f android/local.properties ]; then
-              printf 'sdk.dir=%s\n' "$ANDROID_HOME" > android/local.properties
+            if [ ! -f local.properties ]; then
+              printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
             fi
 
             echo "GTA2 Android dev shell: $(java -version 2>&1 | head -n1)"

@@ -1,10 +1,9 @@
 build/
-android/local.properties
-android/.gradle/
-android/.kotlin/
-android/build/
-android/app/build/
-android/app/.cxx/
+local.properties
+.gradle/
+.kotlin/
+app/build/
+app/.cxx/
 *.iml
 .idea/
 .DS_Store

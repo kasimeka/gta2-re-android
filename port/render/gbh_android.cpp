@@ -651,26 +651,3 @@ u32 CC gbh_ConvertColour(u8 r, u8 g, u8 b)
 }
 
 } // extern "C"
-
-// Quick load (savestate_web.cpp): the game's memory was replaced, so the browser's textures no
-// longer match the ids in it (after a page reload there are none). Every texture the game holds
-// is uploaded again, under fresh ids, and the browser forgets the rest.
-void Gta2Port_ReuploadTextures()
-{
-    gta2_gl_free_all_textures();
-    gTextureByContent.clear();
-    for (STexture* t : gLiveTextures)
-    {
-        if (t->field_14_original_pixel_data_ptr)
-        {
-            UploadPaletted(t);
-        }
-    }
-    for (u32 i = 0; i < gImageCount; ++i)
-    {
-        if (gImages[i].loaded && gImages[i].pixels)
-        {
-            UploadImage(gImages[i].tex, gImages[i].pixels);
-        }
-    }
-}

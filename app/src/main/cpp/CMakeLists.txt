@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.22.1)
 project(gta2native LANGUAGES C CXX)
 
-set(GTA2_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../../..")
+set(GTA2_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../..")
 set(GTA2_CORE "${GTA2_ROOT}/build/src")
 set(GTA2_PORT "${GTA2_ROOT}/port")
 set(GTA2_ALIASES "${GTA2_ROOT}/build/case-aliases")
