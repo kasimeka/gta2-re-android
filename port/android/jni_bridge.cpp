@@ -208,7 +208,11 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
         gOnControlModeChanged = env->GetStaticMethodID(gEngineClass, "onControlModeChanged", "(I)V");
         gOnOpenManager = env->GetStaticMethodID(gEngineClass, "onOpenManager", "()V");
     }
-    if (gEngineStarted) return 0;
+    if (gEngineStarted)
+    {
+        gLastPushedControlMode = -1;
+        return 0;
+    }
 
     const char* dir = env->GetStringUTFChars(jGameDir, nullptr);
     gGameDir = dir ? dir : "";
@@ -241,6 +245,7 @@ JNIEXPORT jint JNICALL Java_com_gta2_android_NativeEngine_nativeStart(JNIEnv* en
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSurfaceCreated(JNIEnv*, jclass)
 {
+    gLastPushedControlMode = -1;
     gta2_gl_init();
 }
 

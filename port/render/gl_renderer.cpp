@@ -73,6 +73,7 @@ struct PendingTex
     int h;
     std::vector<uint8_t> rgba;
 };
+std::unordered_map<int, PendingTex> gSavedTextures;
 std::vector<PendingTex> gPendingUploads;
 std::vector<FrameCommand> gLastCmds;
 std::vector<FrameVertex> gLastVerts;
@@ -177,6 +178,10 @@ void gta2_gl_init()
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     gGlReady = true;
+    for (const auto& kv : gSavedTextures)
+    {
+        UploadNow(kv.first, kv.second.w, kv.second.h, kv.second.rgba.data());
+    }
     FlushPendingTextures();
     LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurfaceW, gSurfaceH);
 }
@@ -203,7 +208,6 @@ void gta2_gl_upload_texture(int id, int w, int h, const void* rgba)
     {
         return;
     }
-    if (!gGlReady)
     {
         PendingTex pt;
         pt.id = id;
@@ -211,14 +215,19 @@ void gta2_gl_upload_texture(int id, int w, int h, const void* rgba)
         pt.h = h;
         const size_t bytes = static_cast<size_t>(w) * static_cast<size_t>(h) * 4;
         pt.rgba.assign(static_cast<const uint8_t*>(rgba), static_cast<const uint8_t*>(rgba) + bytes);
-        gPendingUploads.push_back(std::move(pt));
-        return;
+        gSavedTextures[id] = pt;
+        if (!gGlReady)
+        {
+            gPendingUploads.push_back(std::move(pt));
+            return;
+        }
     }
     UploadNow(id, w, h, rgba);
 }
 
 void gta2_gl_free_texture(int id)
 {
+    gSavedTextures.erase(id);
     auto it = gTextures.find(id);
     if (it != gTextures.end())
     {
@@ -240,6 +249,7 @@ void gta2_gl_free_all_textures()
         }
     }
     gTextures.clear();
+    gSavedTextures.clear();
     gPendingUploads.clear();
 }
 
