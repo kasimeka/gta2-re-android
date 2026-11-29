@@ -465,15 +465,16 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             const int splitX = static_cast<int>(std::lround(gSurfaceW * 0.42f));
             glEnable(GL_SCISSOR_TEST);
             glScissor(0, hudPanelY, splitX, hudPanelH);
-            glClearColor(28.0f / 255.0f, 38.0f / 255.0f, 68.0f / 255.0f, 1.0f);
+            glClearColor(42.0f / 255.0f, 60.0f / 255.0f, 110.0f / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             glScissor(splitX, hudPanelY, gSurfaceW - splitX, hudPanelH);
-            glClearColor(68.0f / 255.0f, 20.0f / 255.0f, 28.0f / 255.0f, 1.0f);
+            glClearColor(110.0f / 255.0f, 34.0f / 255.0f, 48.0f / 255.0f, 1.0f);
             glClear(GL_COLOR_BUFFER_BIT);
             glDisable(GL_SCISSOR_TEST);
 
             const int hudH = std::max(1, static_cast<int>(std::lround(kRefH * portraitScale)));
-            const int hudY = std::max(0, vpY - hudH);
+            const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));
+            const int hudY = std::max(0, vpY - hudH - padTop);
             const int padX = std::max(0, static_cast<int>(std::lround(gSurfaceW * 0.03f)));
             glViewport(padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH);
             glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
@@ -483,7 +484,8 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             glViewport(vpX, vpY, vpW, vpH);
             const float viewH = static_cast<float>(vpH) / portraitScale;
             const float yOff = (viewH - kRefH) * 0.5f;
-            glUniform4f(gLocView, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
+            const float s = gViewportHudScale;
+            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, (1.0f - 2.0f * yOff / viewH) * s);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)
