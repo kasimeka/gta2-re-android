@@ -161,8 +161,8 @@ private fun hasInk(sprite: Bitmap): Boolean {
 }
 
 /**
- * A HUD colour scheme taken from one of the game's sprites: its darkest shade for outlines and its
- * bright shades, dark to light, for fills. Recolouring maps a sprite's shades onto it by rank.
+ * A HUD colour scheme: one outline colour and, dark to light, the bright shades of one of the game's
+ * sprites as fills. Recolouring maps a sprite's bright shades onto the fills by rank and the rest to the outline.
  */
 class ColourRamp private constructor(private val outline: Int, private val fills: List<Int>) {
     fun recolour(sprite: Bitmap): Bitmap {
@@ -181,18 +181,16 @@ class ColourRamp private constructor(private val outline: Int, private val fills
     companion object {
         private const val DARK = 80
 
-        /** The ramp of [sprite]: darkest shade as outline, bright shades as fills; null without both. */
-        fun of(sprite: Bitmap?): ColourRamp? {
+        /** The bright shades of [sprite] as fills, with [outline] for everything darker; null without fills. */
+        fun of(sprite: Bitmap?, outline: Int): ColourRamp? {
             sprite ?: return null
             val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
-            val shades = pixels.filter { it ushr 24 != 0 }.distinct().sortedBy(::luma)
-            val fills = shades.filter { luma(it) > DARK }
-            if (shades.isEmpty() || fills.isEmpty()) return null
-            return ColourRamp(shades.first(), fills)
+            val fills = pixels.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
+            return if (fills.isEmpty()) null else ColourRamp(outline, fills)
         }
 
-        /** The green of the HUD's multiplier digits (sprite values), for when the style file can't be read. */
-        val HUD_GREEN = ColourRamp(0xFF020600.toInt(), listOf(0xFF629128.toInt(), 0xFF619228.toInt()))
+        /** The shaded gold of the HUD's money (sprite values) on black, for when the style file can't be read. */
+        val MONEY_GOLD = ColourRamp(0xFF000000.toInt(), listOf(0xFF8D7034.toInt(), 0xFFAC9156.toInt(), 0xFFCEC074.toInt()))
     }
 }
 
@@ -204,17 +202,17 @@ internal fun luma(argb: Int): Int =
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    // The bright green and near-black outline of the HUD's multiplier digits (the "5" in "x5"), shared by labels and arrows.
-    private val green = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MULTIPLIER_DIGIT)) ?: ColourRamp.HUD_GREEN
+    // The shaded gold of the HUD's money ("$"), with a black outline for contrast; shared by labels and arrows.
+    private val gold = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MONEY_SIGN), BLACK) ?: ColourRamp.MONEY_GOLD
 
-    /** The HUD arrow (pointing up) in the multiplier's green, placed around the stick. */
-    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let(green::recolour)
+    /** The HUD arrow (pointing up) in the money gold, placed around the stick. */
+    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let(gold::recolour)
 
     /**
      * The lettering of mission briefs, pickups and player stats, the game's most used text font, in the
-     * multiplier's green. Symbols it lacks, such as '+', come from the HUD's white font.
+     * money gold. Symbols it lacks, such as '+', come from the HUD's white font.
      */
-    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), green)
+    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), gold)
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -226,7 +224,8 @@ class GameStyle private constructor(sty: StyFile) {
         private const val SYMBOL_FONT = 6
         private const val RED_PILL = 134
         private const val HUD_ARROW = 5
-        private const val MULTIPLIER_DIGIT = 127
+        private const val MONEY_SIGN = 16
+        private const val BLACK = 0xFF000000.toInt()
 
         /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
         fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {
