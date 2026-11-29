@@ -404,6 +404,8 @@ extern "C" void gta2_port_open_manager_ui()
     {
         return;
     }
+    gta2_port_release_all_keys();
+    gPaused = true;
     JNIEnv* env = nullptr;
     if (gJvm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) == JNI_OK && env)
     {

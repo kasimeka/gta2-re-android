@@ -43,6 +43,7 @@ class MainActivity : AppCompatActivity() {
     private var touchOverlay: TouchControlsOverlay? = null
     private val settings = GameSettings()
     private var gameRunning = false
+    private var settingsDialogOpen = false
     private var setupInfoText: TextView? = null
     private var selectFolderBtn: Button? = null
     private var downloadBtn: Button? = null
@@ -482,6 +483,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettingsDialog(openManagerTab: Boolean = false) {
+        if (settingsDialogOpen) return
+        settingsDialogOpen = true
         touchOverlay?.releaseAll()
         glView?.queueEvent {
             NativeEngine.nativeReleaseAllKeys()
@@ -492,6 +495,7 @@ class MainActivity : AppCompatActivity() {
             settings,
             openManagerTab = openManagerTab,
             onDismiss = {
+                settingsDialogOpen = false
                 glView?.queueEvent {
                     NativeEngine.nativeReleaseAllKeys()
                     NativeEngine.nativeSetPaused(false)
