@@ -17,6 +17,7 @@ struct FrameVertex
 {
     float x, y, w, u, v;
     uint32_t rgba; // little-endian R,G,B,A bytes
+    float wx, wy, wz, lit;
 };
 
 // 40 bytes. kind 0 = triangles, kind 1 = clear (colour + rect).

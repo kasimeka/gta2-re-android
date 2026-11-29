@@ -133,7 +133,7 @@ object SettingsDialog {
 
         // Android tab
         addSwitch(androidTab, "Widescreen Fill", settings.widescreen) { settings.widescreen = it }
-        addSwitch(androidTab, "Modern Camera (Smooth Zoom)", settings.modernCamera) { settings.modernCamera = it }
+        addSwitch(androidTab, "Smooth Zoom", settings.modernCamera) { settings.modernCamera = it }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
         addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider(androidTab, "In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
@@ -151,7 +151,7 @@ object SettingsDialog {
         addSlider(controlsTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
 
         // Game Settings tab
-        addSwitch(managerTab, "Fancy Lighting", settings.fancyLighting) { settings.fancyLighting = it }
+        addSwitch(managerTab, "Dynamic Lighting", settings.fancyLighting) { settings.fancyLighting = it }
         addSwitch(managerTab, "Day / Night Cycle", settings.dayNightCycle) { settings.dayNightCycle = it }
         addSwitch(managerTab, "Dusk Lighting (Off = Noon)", settings.duskLighting) { settings.duskLighting = it }
         addSwitch(managerTab, "Exploding Scores", settings.explodingScores) { settings.explodingScores = it }

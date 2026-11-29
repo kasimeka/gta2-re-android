@@ -196,66 +196,6 @@ Light gLights[512];
 u32 gLightCount = 0;
 bool gLastLightAdded = false;
 
-static float SmoothStep01(float t)
-{
-    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
-    return t * t * (3.0f - 2.0f * t);
-}
-
-static float BeamAttenuation(const Light& l, float dx, float dy)
-{
-    const float fwd = dx * l.dx + dy * l.dy;
-    if (fwd < 0.0f)
-    {
-        return 0.0f;
-    }
-    const float side = fabsf(dx * l.dy - dy * l.dx);
-    const float halfWidth = l.width + fwd * 0.45f;
-    if (side > halfWidth)
-    {
-        return 0.0f;
-    }
-    const float radial = 1.0f - SmoothStep01(fwd * l.invRadius);
-    const float lateral = 1.0f - SmoothStep01(side / halfWidth);
-    return radial * lateral;
-}
-
-u32 LitColour(const Vert& world, u8 multiplier, u32 colour)
-{
-    float lr = 0, lg = 0, lb = 0;
-    for (u32 i = 0; i < gLightCount; ++i)
-    {
-        const Light& l = gLights[i];
-        if ((l.flags & 0x30000) != 0x10000)
-        {
-            continue;
-        }
-        const float dx = world.x - l.x, dy = world.y - l.y, dz = world.z - l.z;
-        const float d2 = dx * dx + dy * dy + dz * dz;
-        if (d2 > l.radiusSq)
-        {
-            continue;
-        }
-        const float att = (l.radius - sqrtf(d2)) * l.invRadius;
-        if (att > 0)
-        {
-            const float beam = l.beam > 0.0f ? BeamAttenuation(l, dx, dy) : att;
-            const float ceilFade = 1.0f - SmoothStep01((world.z - l.ceiling) / 0.4f);
-            const float k = beam * ceilFade * l.brightness * gLightScale;
-            lr += l.r * k;
-            lg += l.g * k;
-            lb += l.b * k;
-        }
-    }
-    const float m = multiplier / 255.0f;
-    auto ch = [&](u32 c, float light, float gAmb) {
-        const float amb = gAmb - (1.0f - gLightScale) * (255.0f - static_cast<float>(c)) * (gAmb / 255.0f);
-        const float v = m * c * light + amb;
-        return static_cast<u32>(v > 255 ? 255 : v < 0 ? 0 : v);
-    };
-    return (colour & 0xFF000000) | (ch((colour >> 16) & 0xFF, lr, gAmbientR) << 16) |
-        (ch((colour >> 8) & 0xFF, lg, gAmbientG) << 8) | ch(colour & 0xFF, lb, gAmbientB);
-}
 
 void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
 {
@@ -289,14 +229,7 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
             v[i].spec = 255;
         }
     }
-    if ((flags & kLighting) && (gAmbientR != 255.0f || gAmbientG != 255.0f || gAmbientB != 255.0f || gLightScale > 0.0f))
-    {
-        // The game appends the world-space positions after the screen vertices.
-        for (int i = 0; i < count; ++i)
-        {
-            v[i].diff = LitColour(v[i + 4], static_cast<u8>(baseColour), v[i].diff);
-        }
-    }
+    const bool lit = (flags & kLighting) != 0;
     if (!tex->field_1C_ptr && tex->field_14_original_pixel_data_ptr)
     {
         UploadPaletted(tex);
@@ -308,10 +241,15 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
     {
         for (int c = 0; c < 3; ++c)
         {
-            const Vert& s = v[kFan[t][c]];
+            const int idx = kFan[t][c];
+            const Vert& s = v[idx];
             const u32 d = s.diff;
+            const float wx = lit ? v[idx + 4].x : 0.0f;
+            const float wy = lit ? v[idx + 4].y : 0.0f;
+            const float wz = lit ? v[idx + 4].z : 0.0f;
             FrameVertex fv = {s.x - 0.5f, s.y - 0.5f, s.w, s.u / tw, s.v / th,
-                              ((d >> 16) & 0xFF) | (d & 0xFF00) | ((d & 0xFF) << 16) | (d & 0xFF000000u)};
+                              ((d >> 16) & 0xFF) | (d & 0xFF00) | ((d & 0xFF) << 16) | (d & 0xFF000000u),
+                              wx, wy, wz, lit ? 1.0f : 0.0f};
             gta2_frame_push_vertex(texId, blend, fv);
         }
     }
@@ -492,11 +430,29 @@ extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
     }
 }
 
+void SyncGlLighting()
+{
+    GLLight out[32];
+    int n = 0;
+    for (u32 i = 0; i < gLightCount && n < 32; ++i)
+    {
+        const Light& l = gLights[i];
+        if ((l.flags & 0x30000) != 0x10000)
+        {
+            continue;
+        }
+        out[n++] = {l.x, l.y, l.z, l.radius, l.r * l.brightness, l.g * l.brightness, l.b * l.brightness,
+                    l.dx, l.dy, l.width, l.beam, l.ceiling};
+    }
+    gta2_gl_set_lighting(gAmbientR / 255.0f, gAmbientG / 255.0f, gAmbientB / 255.0f, gLightScale, out, n);
+}
+
 void CC gbh_BeginScene()
 {
 }
 void CC gbh_EndScene()
 {
+    SyncGlLighting();
 }
 void CC gbh_BeginLevel()
 {

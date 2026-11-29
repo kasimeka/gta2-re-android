@@ -26,15 +26,18 @@ layout(location = 0) in vec2 aPos;
 layout(location = 1) in float aRhw;
 layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec4 aColour;
+layout(location = 4) in vec4 aWorld;
 uniform vec4 uView;
 out vec2 vUv;
 out vec4 vColour;
+out vec4 vWorld;
 void main() {
     float w = 1.0 / max(aRhw, 1e-6);
     vec2 ndc = aPos * uView.xy + uView.zw;
     gl_Position = vec4(ndc * w, 0.0, w);
     vUv = aUv;
     vColour = aColour;
+    vWorld = aWorld;
 }
 )";
 
@@ -42,13 +45,54 @@ const char* kFragSrc = R"(#version 300 es
 precision mediump float;
 in vec2 vUv;
 in vec4 vColour;
+in vec4 vWorld;
 uniform sampler2D uTexture;
 uniform int uBlend;
+uniform vec3 uAmbient;
+uniform float uLightScale;
+uniform int uLightCount;
+uniform vec4 uLightPosRad[32];
+uniform vec4 uLightColDx[32];
+uniform vec4 uLightDyWBeamCeil[32];
 out vec4 outColour;
+
+float smooth01(float t) {
+    t = clamp(t, 0.0, 1.0);
+    return t * t * (3.0 - 2.0 * t);
+}
+
 void main() {
     vec4 t = texture(uTexture, vUv);
     if (t.a < 0.5) discard;
     vec3 rgb = t.rgb * vColour.rgb;
+    if (vWorld.w > 0.5) {
+        vec3 lightSum = vec3(0.0);
+        for (int i = 0; i < 32; ++i) {
+            if (i >= uLightCount) break;
+            vec4 pr = uLightPosRad[i];
+            vec3 d = vWorld.xyz - pr.xyz;
+            float d2 = dot(d, d);
+            float r = pr.w;
+            if (d2 > r * r) continue;
+            float dist = sqrt(d2);
+            float att = (r - dist) / max(r, 1e-4);
+            vec4 cdx = uLightColDx[i];
+            vec4 dwbc = uLightDyWBeamCeil[i];
+            float k = att;
+            if (dwbc.z > 0.5) {
+                float fwd = d.x * cdx.w + d.y * dwbc.x;
+                if (fwd < 0.0) continue;
+                float side = abs(d.x * dwbc.x - d.y * cdx.w);
+                float hw = dwbc.y + fwd * 0.45;
+                if (side > hw) continue;
+                k = (1.0 - smooth01(fwd / max(r, 1e-4))) * (1.0 - smooth01(side / hw));
+            }
+            float ceilFade = 1.0 - smooth01((vWorld.z - dwbc.w) / 0.4);
+            lightSum += cdx.rgb * (k * ceilFade * uLightScale);
+        }
+        vec3 amb = uAmbient - (1.0 - uLightScale) * (1.0 - vColour.rgb) * uAmbient;
+        rgb = t.rgb * clamp(vColour.rgb * lightSum + amb, 0.0, 1.0);
+    }
     float a = (uBlend == 1) ? (t.a * vColour.a) : 1.0;
     outColour = vec4(rgb, a);
 }
@@ -60,6 +104,15 @@ GLuint gVbo = 0;
 GLuint gWhiteTex = 0;
 GLint gLocView = -1;
 GLint gLocBlend = -1;
+GLint gLocAmbient = -1;
+GLint gLocLightScale = -1;
+GLint gLocLightCount = -1;
+GLint gLocLightPosRad = -1;
+GLint gLocLightColDx = -1;
+GLint gLocLightDyWBeamCeil = -1;
+float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
+GLLight gGlLights[32];
+int gGlLightCount = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
 bool gGlReady = false;
@@ -149,6 +202,12 @@ void gta2_gl_init()
 
     gLocView = glGetUniformLocation(gProgram, "uView");
     gLocBlend = glGetUniformLocation(gProgram, "uBlend");
+    gLocAmbient = glGetUniformLocation(gProgram, "uAmbient");
+    gLocLightScale = glGetUniformLocation(gProgram, "uLightScale");
+    gLocLightCount = glGetUniformLocation(gProgram, "uLightCount");
+    gLocLightPosRad = glGetUniformLocation(gProgram, "uLightPosRad");
+    gLocLightColDx = glGetUniformLocation(gProgram, "uLightColDx");
+    gLocLightDyWBeamCeil = glGetUniformLocation(gProgram, "uLightDyWBeamCeil");
 
     glUseProgram(gProgram);
     glUniform1i(glGetUniformLocation(gProgram, "uTexture"), 0);
@@ -166,6 +225,8 @@ void gta2_gl_init()
     glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(12));
     glEnableVertexAttribArray(3);
     glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(FrameVertex), reinterpret_cast<void*>(20));
+    glEnableVertexAttribArray(4);
+    glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(24));
 
     // 1x1 white fallback texture for untextured primitives
     glGenTextures(1, &gWhiteTex);
@@ -253,6 +314,19 @@ void gta2_gl_free_all_textures()
     gPendingUploads.clear();
 }
 
+void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, const GLLight* lights, int count)
+{
+    gAmbR = ambR;
+    gAmbG = ambG;
+    gAmbB = ambB;
+    gLightScaleVal = lightScale;
+    gGlLightCount = count > 32 ? 32 : (count < 0 ? 0 : count);
+    for (int i = 0; i < gGlLightCount; ++i)
+    {
+        gGlLights[i] = lights[i];
+    }
+}
+
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
     if (cmds && cmdCount > 0)
@@ -301,6 +375,34 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glViewport(vpX, vpY, vpW, vpH);
     glUseProgram(gProgram);
     glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+    glUniform3f(gLocAmbient, gAmbR, gAmbG, gAmbB);
+    glUniform1f(gLocLightScale, gLightScaleVal);
+    glUniform1i(gLocLightCount, gGlLightCount);
+    if (gGlLightCount > 0)
+    {
+        float posRad[32 * 4];
+        float colDx[32 * 4];
+        float dyWbc[32 * 4];
+        for (int i = 0; i < gGlLightCount; ++i)
+        {
+            const GLLight& l = gGlLights[i];
+            posRad[i * 4 + 0] = l.x;
+            posRad[i * 4 + 1] = l.y;
+            posRad[i * 4 + 2] = l.z;
+            posRad[i * 4 + 3] = l.radius;
+            colDx[i * 4 + 0] = l.r;
+            colDx[i * 4 + 1] = l.g;
+            colDx[i * 4 + 2] = l.b;
+            colDx[i * 4 + 3] = l.dx;
+            dyWbc[i * 4 + 0] = l.dy;
+            dyWbc[i * 4 + 1] = l.width;
+            dyWbc[i * 4 + 2] = l.beam;
+            dyWbc[i * 4 + 3] = l.ceiling;
+        }
+        glUniform4fv(gLocLightPosRad, gGlLightCount, posRad);
+        glUniform4fv(gLocLightColDx, gGlLightCount, colDx);
+        glUniform4fv(gLocLightDyWBeamCeil, gGlLightCount, dyWbc);
+    }
 
     glBindVertexArray(gVao);
     glBindBuffer(GL_ARRAY_BUFFER, gVbo);
