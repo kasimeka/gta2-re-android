@@ -26,6 +26,9 @@ internal object DisplayRefresh {
             .maxByOrNull { it.refreshRate }
     }
 
+    /** The panel's top refresh rate at the current resolution (60 when unknown). */
+    fun fastestRate(activity: Activity): Float = displayOf(activity)?.let(::fastestMode)?.refreshRate ?: 60f
+
     fun requestFastest(activity: Activity) {
         val mode = displayOf(activity)?.let(::fastestMode) ?: return
         activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = mode.modeId }

@@ -26,6 +26,7 @@ import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
 import com.gta2.android.rendering.DisplayRefresh
+import com.gta2.android.rendering.FramePacer
 import com.gta2.android.rendering.RenderingNative
 import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
@@ -95,11 +96,13 @@ class MainActivity : AppCompatActivity() {
     private fun launchGame(gameDir: File) {
         File(gameDir, "player").mkdirs()
         rootLayout.removeAllViews()
+        val framePacer = FramePacer(DisplayRefresh.fastestRate(this))
         val surfaceView = GLSurfaceView(this).apply {
             setEGLContextClientVersion(3)
             preserveEGLContextOnPause = true
             setRenderer(object : GLSurfaceView.Renderer {
                 override fun onSurfaceCreated(gl: GL10?, config: EGLConfig?) {
+                    framePacer.unlockSwapInterval()
                     GameNative.surfaceCreated()
                     if (!gameRunning) {
                         val rc = GameNative.start(gameDir.absolutePath)
@@ -117,6 +120,7 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 override fun onDrawFrame(gl: GL10?) {
+                    framePacer.waitForNextFrame()
                     if (gameRunning) {
                         GameNative.drawFrame()
                     }
