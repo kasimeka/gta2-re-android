@@ -559,6 +559,7 @@ class MainActivity : AppCompatActivity() {
             modern8WayWalk = settings.modern8WayWalk
             portraitScheme = settings.portraitScheme
             landscapeScheme = settings.landscapeScheme
+            dualScreenEnabled = settings.portraitDualScreen
         }
     }
 

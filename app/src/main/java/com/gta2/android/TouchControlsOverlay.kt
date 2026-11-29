@@ -153,6 +153,14 @@ class TouchControlsOverlay(
         isFakeBoldText = true
     }
 
+    var dualScreenEnabled: Boolean = false
+        set(value) {
+            if (field != value) {
+                field = value
+                invalidate()
+            }
+        }
+
     var portraitScheme: ControlScheme = ControlScheme.CLASSIC
         set(value) {
             if (field != value) {
@@ -255,8 +263,8 @@ class TouchControlsOverlay(
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
         if (isPortraitCompact()) {
-            // Portrait Thumb Layout: slim utility strip pulled close to the thumb controls
-            val stripY = h * 0.76f
+            // Portrait Thumb Layout: slim utility strip centered in the emerald strip (0.67..0.77)
+            val stripY = h * 0.72f
             val rStrip = rSmall * 0.78f
             setGameBtn("esc", w * 0.14f, stripY, rStrip)
             setGameBtn("cfg", w * 0.32f, stripY, rStrip)
@@ -264,19 +272,19 @@ class TouchControlsOverlay(
             setGameBtn("wprev", w * 0.68f, stripY, rStrip)
             setGameBtn("wnext", w * 0.86f, stripY, rStrip)
 
-            // 2D thumb stick closer to bottom-left
+            // 2D thumb stick centered in bottom panel (0.77..1.00)
             stickRadius = unit * 1.95f
             stickCx = w * 0.30f
-            stickCy = h * 0.88f
+            stickCy = h * 0.885f
             if (stickPointerId == -1) {
                 knobX = stickCx
                 knobY = stickCy
             }
 
-            // Tight arc of 3 big action buttons closer to bottom-right
-            setGameBtn("fire", w * 0.77f, h * 0.91f, rBig * 1.05f)
-            setGameBtn("car", w * 0.63f, h * 0.83f, rMed * 0.96f)
-            setGameBtn("jump", w * 0.85f, h * 0.82f, rMed * 0.96f)
+            // Tight arc of 3 big action buttons cleanly inside bottom panel
+            setGameBtn("fire", w * 0.77f, h * 0.92f, rBig * 1.05f)
+            setGameBtn("car", w * 0.63f, h * 0.84f, rMed * 0.96f)
+            setGameBtn("jump", w * 0.85f, h * 0.835f, rMed * 0.96f)
         } else if (isPortrait) {
             // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
@@ -306,8 +314,52 @@ class TouchControlsOverlay(
         textPaint.textSize = unit * 0.40f
     }
 
+    private fun drawGta2Panel(
+        canvas: Canvas,
+        left: Float,
+        top: Float,
+        right: Float,
+        bottom: Float,
+        fillColor: Int,
+        hiColor: Int,
+        loColor: Int
+    ) {
+        val b = (3f * resources.displayMetrics.density).coerceAtLeast(2f)
+        fillPaint.color = fillColor
+        canvas.drawRect(left, top, right, bottom, fillPaint)
+
+        // GTA2 PC-style 3D metallic bevel (top/left highlight, bottom/right shadow)
+        fillPaint.color = hiColor
+        canvas.drawRect(left, top, right, top + b, fillPaint)
+        canvas.drawRect(left, top, left + b, bottom, fillPaint)
+
+        fillPaint.color = loColor
+        canvas.drawRect(left, bottom - b, right, bottom, fillPaint)
+        canvas.drawRect(right - b, top, right, bottom, fillPaint)
+
+        strokePaint.color = Color.argb(230, 8, 10, 14)
+        strokePaint.strokeWidth = 2f
+        canvas.drawRect(left + 1f, top + 1f, right - 1f, bottom - 1f, strokePaint)
+        strokePaint.strokeWidth = 3f
+    }
+
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        val w = width.toFloat()
+        val h = height.toFloat()
+        if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
+            val midY = h * 0.50f
+            val stripTop = h * 0.67f
+            val stripBot = h * 0.77f
+            val splitX = w * 0.42f
+            // Top-left & top-right: solid backgrounds drawn in GL behind HUD; draw crisp 3D beveled borders here
+            drawGta2Panel(canvas, 0f, midY, splitX, stripTop, Color.TRANSPARENT, Color.argb(255, 110, 150, 220), Color.argb(255, 12, 16, 30))
+            drawGta2Panel(canvas, splitX, midY, w, stripTop, Color.TRANSPARENT, Color.argb(255, 210, 100, 95), Color.argb(255, 32, 8, 12))
+            // Middle utility strip: solid industrial emerald-gunmetal panel
+            drawGta2Panel(canvas, 0f, stripTop, w, stripBot, Color.argb(255, 20, 38, 30), Color.argb(255, 85, 145, 115), Color.argb(255, 10, 20, 16))
+            // Bottom thumb controls: solid brushed charcoal-steel panel
+            drawGta2Panel(canvas, 0f, stripBot, w, h, Color.argb(255, 26, 30, 38), Color.argb(255, 110, 120, 140), Color.argb(255, 12, 14, 18))
+        }
         val a = (overlayAlpha * 255).toInt()
 
         if (controlMode != ControlMode.MENU) {
