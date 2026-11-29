@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="setup_title">GTA2 Native ARM64</string>
-    <string name="setup_info">Select your GTA2 folder (e.g. /sdcard/GTA2) to import game data.</string>
+    <string name="setup_info">Download &amp; unpack the free GTA2 installer automatically, or select an existing GTA2 folder.</string>
     <string name="setup_select_folder">Select GTA2 Folder</string>
     <string name="setup_retry">Retry Launch</string>
     <string name="setup_scanning">Scanning selected folder…</string>

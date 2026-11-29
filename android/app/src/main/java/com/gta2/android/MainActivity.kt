@@ -177,9 +177,9 @@ class MainActivity : AppCompatActivity() {
 
         box.addView(title)
         box.addView(info)
+        box.addView(downloadRow)
         box.addView(pickBtn)
         box.addView(retryBtn)
-        box.addView(downloadRow)
         rootLayout.addView(box)
     }
 
