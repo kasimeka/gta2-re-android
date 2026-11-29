@@ -234,13 +234,13 @@ class MainActivity : AppCompatActivity() {
                                     val now = System.currentTimeMillis()
                                     if (now - lastUi >= 250L) {
                                         lastUi = now
-                                        val curMb = (downloaded / (1024 * 1024)).toInt()
-                                        val totMb = (totalBytes / (1024 * 1024)).toInt()
+                                        val curKib = (downloaded / 1024L).toInt()
+                                        val totKib = (totalBytes / 1024L).toInt()
                                         runOnUiThread {
-                                            setupInfoText?.text = if (totMb > 0) {
-                                                getString(R.string.setup_downloading, curMb, totMb)
+                                            setupInfoText?.text = if (totKib > 0) {
+                                                getString(R.string.setup_downloading, curKib, totKib)
                                             } else {
-                                                getString(R.string.setup_downloading_unknown, curMb)
+                                                getString(R.string.setup_downloading_unknown, curKib)
                                             }
                                         }
                                     }

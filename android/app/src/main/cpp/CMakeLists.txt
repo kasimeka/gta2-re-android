@@ -43,7 +43,13 @@ target_include_directories(unshield PUBLIC
     "${UNSHIELD_DIR}/lib/md5"
 )
 target_compile_options(unshield PRIVATE
-    -O2
+    -O3
+    -flto=thin
+    -fshort-wchar
+    -fomit-frame-pointer
+    -ffunction-sections
+    -fdata-sections
+    -fvisibility=hidden
     -w
     -DHAVE_CONFIG_H
     -include "${UNSHIELD_DIR}/lib/unshield_config.h"
@@ -81,14 +87,19 @@ target_compile_options(gta2native PRIVATE
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen
     -O3
+    -flto=thin
+    -fomit-frame-pointer
     -ffunction-sections
     -fdata-sections
     -include "${GTA2_PORT}/compat/port_prefix.h"
 )
 
 target_link_options(gta2native PRIVATE
+    -flto=thin
     -Wl,--gc-sections
+    -Wl,--icf=safe
     -Wl,--as-needed
+    -Wl,-O3
 )
 
 target_link_libraries(gta2native

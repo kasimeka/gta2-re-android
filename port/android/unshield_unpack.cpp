@@ -125,6 +125,15 @@ extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir
             }
             rel += fname;
 
+            if (rel.size() < 5 ||
+                !((rel[0] == 'd' || rel[0] == 'D') &&
+                  (rel[1] == 'a' || rel[1] == 'A') &&
+                  (rel[2] == 't' || rel[2] == 'T') &&
+                  (rel[3] == 'a' || rel[3] == 'A') &&
+                  rel[4] == '/')) {
+                continue;
+            }
+
             std::string fullPath = std::string(outDir) + "/" + rel;
             size_t slash = fullPath.rfind('/');
             if (slash != std::string::npos) {

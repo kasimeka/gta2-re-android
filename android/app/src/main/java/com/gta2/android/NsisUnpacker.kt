@@ -21,7 +21,7 @@ object NsisUnpacker {
         'I'.code.toByte(), 'n'.code.toByte(), 's'.code.toByte(), 't'.code.toByte()
     )
 
-    private const val EW_SETOUTPATH = 12
+    private const val EW_CREATEDIR = 11
     private const val EW_EXTRACTFILE = 20
 
     fun isNsisInstaller(file: File): Boolean = findHeaderOffset(file) >= 0L
@@ -118,15 +118,19 @@ object NsisUnpacker {
                 val p1 = bb.getInt(eOff + 8)
                 val p2 = bb.getInt(eOff + 12)
                 when (which) {
-                    EW_SETOUTPATH -> {
-                        val raw = readNsisString(strings, p0).replace('\\', '/').trim('/')
-                        curSubDir = raw
+                    EW_CREATEDIR -> {
+                        if (p1 != 0) {
+                            val raw = readNsisString(strings, p0).replace('\\', '/').trim('/')
+                            curSubDir = raw
+                        }
                     }
                     EW_EXTRACTFILE -> {
                         val name = readNsisString(strings, p1).replace('\\', '/').trim('/')
                         if (name.isNotEmpty() && !name.contains("..")) {
                             val rel = if (curSubDir.isNotEmpty()) "$curSubDir/$name" else name
-                            items.add(ExtractItem(p2.toLong() and 0xFFFFFFFFL, rel))
+                            if (rel.startsWith("data/", ignoreCase = true)) {
+                                items.add(ExtractItem(p2.toLong() and 0xFFFFFFFFL, rel))
+                            }
                         }
                     }
                 }
