@@ -23,6 +23,7 @@
 #include <cstring>
 #include <cwchar>
 #endif
+#include "common/gta2_assert.h"
 
 #ifdef __cplusplus
 extern "C" {

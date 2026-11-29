@@ -1,5 +1,6 @@
 // Native Android AAudio mixer for GTA2 (SFX samples + IMA ADPCM WAV streams).
 #include "sound/audio.h"
+#include "common/alloc_check.h"
 
 #include <aaudio/AAudio.h>
 #include <android/log.h>
@@ -326,6 +327,7 @@ void MixInto(float* mix, int numFrames, int nch, double outRate)
 aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioData, int32_t numFrames)
 {
     static std::array<float, size_t{kMixFrames} * kMaxOutChannels> mix;
+    const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
     auto* out = static_cast<int16_t*>(audioData);
     const int nch = gOutChannels;
     const double outRate = gOutRate.load(std::memory_order_relaxed);
@@ -345,6 +347,7 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
         }
         done += frames;
     }
+    AllocCheck::AssertNoneSince(allocsBefore, "audio callback");
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 

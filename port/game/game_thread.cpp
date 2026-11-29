@@ -1,5 +1,7 @@
 // The game's thread (see game_thread.h).
 #include "game/game_thread.h"
+#include "common/alloc_check.h"
+#include "common/gta2_assert.h"
 #include "common/jni_registry.h"
 #include "common/port_api.h"
 #include "game/game.h"
@@ -12,6 +14,7 @@
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <cinttypes>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -36,6 +39,11 @@ constexpr double kMaxAheadMs = 100.0;
 constexpr unsigned kPaceLogEvery = 600;
 // Refresh rates the display offers, at most.
 constexpr int kMaxRefreshRates = 16;
+#if GTA2_ALLOC_CHECK
+// Allocation check (common/alloc_check.h): refreshes in play, counted from the one that loads the level, that may
+// still allocate; every later refresh in play must allocate nothing.
+constexpr uint64_t kAllocWarmupRefreshes = 240;
+#endif
 
 void Check(bool ok, const char* what)
 {
@@ -136,6 +144,51 @@ uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
         },
         cap);
 }
+
+#if GTA2_ALLOC_CHECK
+// Refreshes shown in play in a row, the level loading in the first; none outside play.
+std::optional<uint64_t> NextPlayRefreshes(std::optional<uint64_t> played, PortGame::GameScreen screen)
+{
+    switch (screen)
+    {
+    case PortGame::GameScreen::Play:
+        return played.value_or(0) + 1;
+    case PortGame::GameScreen::Menus:
+        return std::nullopt;
+    }
+    return std::nullopt;
+}
+
+// ---- shell: allocation check ----
+
+// During the warm-up every refresh that allocated is logged; after it one that allocates fails the check.
+void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts used)
+{
+    if (!played)
+    {
+        return;
+    }
+    if (*played <= kAllocWarmupRefreshes)
+    {
+        if (!AllocCheck::IsNone(used))
+        {
+            LOGI("GTA2_ALLOC warm-up refresh %" PRIu64 ": allocations=%" PRIu64 " frees=%" PRIu64, *played,
+                 used.allocations, used.frees);
+        }
+        if (*played == kAllocWarmupRefreshes)
+        {
+            LOGI("GTA2_ALLOC warm-up over: every refresh in play from here must allocate nothing");
+        }
+        return;
+    }
+    if (*played % kPaceLogEvery == 0)
+    {
+        LOGI("GTA2_ALLOC %" PRIu64 " refreshes in play, none allocated", *played - kAllocWarmupRefreshes);
+    }
+    GTA2_ASSERT(AllocCheck::IsNone(used), "GTA2_ALLOC refresh %" PRIu64 " in play: allocations=%" PRIu64
+                " frees=%" PRIu64, *played, used.allocations, used.frees);
+}
+#endif
 
 // ---- shell: EGL ----
 
@@ -308,6 +361,9 @@ void Run()
     std::optional<uint64_t> appliedIntervalNs;
     bool engineTried = false;
     unsigned refreshes = 0;
+#if GTA2_ALLOC_CHECK
+    std::optional<uint64_t> played; // refreshes in play in a row
+#endif
     while (true)
     {
         Inbox in;
@@ -380,6 +436,9 @@ void Run()
             appliedIntervalNs = intervalNs;
             SwappyGL_setSwapIntervalNS(intervalNs);
         }
+#if GTA2_ALLOC_CHECK
+        const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
+#endif
         const double startMs = gta2_port_now_ms();
         if (++refreshes % kPaceLogEvery == 0)
         {
@@ -392,6 +451,10 @@ void Run()
             CallStatic(env, gOnScreenShown, static_cast<jint>(screen));
         }
         Swap(*egl, *target);
+#if GTA2_ALLOC_CHECK
+        played = NextPlayRefreshes(played, screen);
+        CheckRefreshAllocations(played, AllocCheck::Since(allocsBefore, AllocCheck::ThisThread()));
+#endif
     }
 
     if (target)

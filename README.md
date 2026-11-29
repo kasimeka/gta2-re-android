@@ -68,6 +68,23 @@ gradle lintRelease assembleRelease
 
 To sign release builds, add `release.storeFile`, `release.keyAlias`, `release.storePassword` and `release.keyPassword` to `local.properties`.
 
+## Asserts and the allocation check
+
+The port's asserts stay on in every build, release included: `GTA2_ASSERT(condition, "printf-style message", ...)` from `port/common/gta2_assert.h`, which `port/compat/port_prefix.h` makes available to port code and patches alike, and `assert()` in port sources (they undo CMake's `-DNDEBUG`). Upstream sources keep `NDEBUG`, so upstream's own `assert()` calls stay off. A failed one aborts with file:line, the condition and the message in logcat under the tag `GTA2_ASSERT`.
+
+The allocation check is a developer variant, off by default. It counts each thread's heap allocations and frees (every `malloc`-family call in the library, wrapped by the linker, and every replaceable `operator new`/`delete`, which allocate through them) and checks the hot paths:
+
+- the game thread, once a level is in play: the first `kAllocWarmupRefreshes` refreshes (`port/game/game_thread.cpp`) may allocate and each one that does is logged; after that a refresh that allocates fails an assert;
+- the audio callback: every callback, from the first.
+
+```bash
+gradle assembleRelease -Pgta2.allocCheck=true
+adb install -r app/build/outputs/apk/release/app-release.apk
+adb logcat -s GTA2_GAME:I GTA2_ASSERT:*
+```
+
+`GTA2_ALLOC warm-up refresh N: allocations=A frees=F` lines show what loading costs; `GTA2_ALLOC warm-up over` marks the start of the check, and a `GTA2_ALLOC ... refreshes in play, none allocated` line follows every 600 refreshes. A failure aborts with `GTA2_ALLOC refresh N in play: ...` or `GTA2_ALLOC audio callback: ...`; to find the caller, record the same build with Perfetto's heapprofd (`tools/heap_profile -n com.gta2.android` from the Perfetto repo; the release build is profileable). To check other code, wrap it with `AllocCheck::ThisThread()` and `AllocCheck::AssertNoneSince(before, "what")` from `port/common/alloc_check.h`; both compile to nothing in the default build. Allocations libc makes for itself (`strdup`, `fopen`), `libc++_shared.so`'s direct `malloc` calls and the GL driver's are not counted.
+
 ## Dead-code checks
 
 ```bash
@@ -76,7 +93,7 @@ detekt --input app/src/main/java --build-upon-default-config
 
 # C++: functions nothing calls, across the port and the patched game
 mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 \
+  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
   -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 ```

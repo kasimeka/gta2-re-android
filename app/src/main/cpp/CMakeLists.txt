@@ -16,7 +16,7 @@ endforeach()
 
 # Port sources, one line per vertical slice (see port/). Lighting and dual-screen are optional features.
 set(PORT_SOURCES
-    common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp
+    common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp common/gta2_assert.cpp
     game/game_jni.cpp game/game_thread.cpp
     rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
     hud/hud_jni.cpp
@@ -64,6 +64,19 @@ if(GTA2_ENABLE_BIRDS_EYE_CAMERA)
     set(GTA2_BIRDS_EYE_CAMERA_DEF "-DGTA2_BIRDS_EYE_CAMERA=1")
 else()
     set(GTA2_BIRDS_EYE_CAMERA_DEF "-DGTA2_BIRDS_EYE_CAMERA=0")
+endif()
+
+# Developer variant, not a feature: counts each thread's heap allocations and asserts there are none on the game
+# thread in steady play and in the audio callback (common/alloc_check.h).
+option(GTA2_ALLOC_CHECK "Count heap allocations per thread and assert none on hot paths" OFF)
+if(GTA2_ALLOC_CHECK)
+    list(APPEND PORT_SOURCES common/alloc_check.cpp)
+    set(GTA2_ALLOC_CHECK_DEF "-DGTA2_ALLOC_CHECK=1")
+    set(GTA2_ALLOC_CHECK_LINK
+        "-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=posix_memalign,--wrap=aligned_alloc,--wrap=memalign")
+else()
+    set(GTA2_ALLOC_CHECK_DEF "-DGTA2_ALLOC_CHECK=0")
+    set(GTA2_ALLOC_CHECK_LINK "")
 endif()
 
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
@@ -139,6 +152,7 @@ target_compile_options(gta2native PRIVATE
     ${GTA2_FANCY_LIGHTING_DEF}
     ${GTA2_WIDE_SPAWN_DEF}
     ${GTA2_BIRDS_EYE_CAMERA_DEF}
+    ${GTA2_ALLOC_CHECK_DEF}
     "-I${GTA2_PORT}/lighting"
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
@@ -159,6 +173,7 @@ target_link_options(gta2native PRIVATE
     -Wl,--icf=safe
     -Wl,--as-needed
     -Wl,-O3
+    ${GTA2_ALLOC_CHECK_LINK}
 )
 
 find_package(games-frame-pacing REQUIRED CONFIG)
@@ -174,8 +189,9 @@ target_link_libraries(gta2native
     android
 )
 
-# Upstream sources keep the target's gnu++17 with warnings off; the port's own code is strict C++23.
-set(PORT_STRICT "-std=c++23;-Wall;-Wextra;-Wpedantic;-Werror")
+# Upstream sources keep the target's gnu++17 with warnings off and NDEBUG (their asserts stay off: untested against
+# what the original game relies on); the port's own code is strict C++23 with assert() on.
+set(PORT_STRICT "-std=c++23;-Wall;-Wextra;-Wpedantic;-Werror;-UNDEBUG")
 set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "${PORT_STRICT}")
 set_source_files_properties("${GTA2_PORT}/rendering/exports.cpp" PROPERTIES COMPILE_OPTIONS "${PORT_STRICT};-Wno-cast-function-type-mismatch")
