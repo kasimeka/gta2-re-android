@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.os.PowerManager
 import androidx.core.content.ContextCompat
+import com.gta2.android.rendering.FrameCap
 
 /** When the game runs frugally: never, while Android's battery saver is on, or always. */
 enum class PowerSavingMode(val id: Int) {
@@ -23,8 +24,8 @@ enum class PowerSavingMode(val id: Int) {
  * steps 30 times a second, so frames beyond that are interpolation, and per-pixel lighting is the heaviest shader work.
  */
 data class PowerBudget(
-    /** Frames drawn per second at most; 0 = every display refresh. */
-    val maxFps: Int,
+    /** How often frames may be drawn. */
+    val frameCap: FrameCap,
     /** Ask the display for its slowest smooth rate (60 Hz) instead of its fastest. */
     val slowDisplay: Boolean,
     val interpolation: Boolean,
@@ -32,8 +33,8 @@ data class PowerBudget(
 )
 
 object PowerSaving {
-    private val full = PowerBudget(maxFps = 0, slowDisplay = false, interpolation = true, dynamicLighting = true)
-    private val frugal = PowerBudget(maxFps = 30, slowDisplay = true, interpolation = false, dynamicLighting = false)
+    private val full = PowerBudget(FrameCap.Uncapped, slowDisplay = false, interpolation = true, dynamicLighting = true)
+    private val frugal = PowerBudget(FrameCap.Fps(30), slowDisplay = true, interpolation = false, dynamicLighting = false)
 
     fun isFrugal(mode: PowerSavingMode, batterySaverOn: Boolean): Boolean = when (mode) {
         PowerSavingMode.OFF -> false

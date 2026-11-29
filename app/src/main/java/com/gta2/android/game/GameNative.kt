@@ -11,7 +11,7 @@ internal object GameNative {
     external fun start(gameDir: String): Int
     external fun surfaceCreated()
     external fun surfaceChanged(width: Int, height: Int)
-    /** Draws one refresh; returns the frame rate the content needs (30 in the menus), 0 = every refresh. */
+    /** Draws one refresh; returns the [GameScreen] id it showed. */
     external fun drawFrame(): Int
     external fun setPaused(paused: Boolean)
     external fun shutdown()

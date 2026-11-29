@@ -39,10 +39,13 @@ internal object DisplayRefresh {
         activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = mode.modeId }
     }
 
-    /** Also tells the compositor what the game's own surface draws at (Android 11+): [fps], or the mode's rate. */
-    fun request(activity: Activity, surface: Surface, slow: Boolean, fps: Int) {
+    /** Also tells the compositor what the game's own surface draws at (Android 11+): its cap, or the mode's rate. */
+    fun request(activity: Activity, surface: Surface, slow: Boolean, cap: FrameCap) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !surface.isValid) return
-        val rate = if (fps > 0) fps.toFloat() else modeFor(activity, slow)?.refreshRate ?: return
+        val rate = when (cap) {
+            FrameCap.Uncapped -> modeFor(activity, slow)?.refreshRate ?: return
+            is FrameCap.Fps -> cap.fps.toFloat()
+        }
         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
     }
 }

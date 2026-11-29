@@ -33,10 +33,12 @@ namespace
 {
 constexpr int kRunning = 0x7FFFFFFF;
 constexpr int kLoopContinues = -1;
-// drawFrame's answer to Kotlin (GameNative.drawFrame): how often frames have something new to show.
-constexpr jint kFpsEveryRefresh = 0;
-// The frontend steps every 33 ms (Frontend::Run_4AEDB0) and draws nothing in between.
-constexpr jint kFpsFrontend = 30;
+// What drawFrame just showed; matches GameScreen ids in Kotlin, which picks each one's frame cap.
+enum class GameScreen : jint
+{
+    Play = 0,
+    Menus = 1, // the frontend: steps every 33 ms (Frontend::Run_4AEDB0) and draws nothing in between
+};
 // The frontend updates on one call and draws on the next; by its fourth call after an update it always draws
 // (updates_since_render == 3), so this many slices bring every due frontend frame to the screen in one refresh.
 constexpr int kMaxFrontendSlices = 4;
@@ -139,13 +141,18 @@ void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
 }
 
 // One refresh of the game: the loop runs until it shows a frame (the frontend may need a few slices for one),
-// or the last frame is shown again. Returns the frame rate the content needs (kFps*).
+// or the last frame is shown again. Returns the GameScreen shown.
+GameScreen ShownScreen()
+{
+    return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
+}
+
 jint DrawFrame(JNIEnv* env, jobject)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
         gta2_gl_re_present();
-        return kFpsEveryRefresh;
+        return static_cast<jint>(ShownScreen());
     }
     PortControls::BeforeFrame();
     if (gGame_0x40_67E008)
@@ -171,7 +178,7 @@ jint DrawFrame(JNIEnv* env, jobject)
         LOGI("Gta2Port_RunLoopSlice exited with %d", r);
         gExited = true;
     }
-    return bDoFrontEnd_626B68 ? kFpsFrontend : kFpsEveryRefresh;
+    return static_cast<jint>(ShownScreen());
 }
 
 void SetPausedNative(JNIEnv*, jobject, jboolean paused)

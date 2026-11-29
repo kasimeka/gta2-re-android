@@ -164,7 +164,7 @@ class MainActivity : AppCompatActivity() {
 
                 override fun onDrawFrame(gl: GL10?) {
                     framePacer.waitForNextFrame()
-                    if (gameRunning && framePacer.updateContentFps(GameNative.drawFrame())) {
+                    if (gameRunning && framePacer.updateContent(GameScreen.fromId(GameNative.drawFrame()).cap)) {
                         requestSurfaceRate()
                     }
                 }
@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
         val frugal = PowerSaving.isFrugal(settings.powerSaving, PowerSaving.batterySaverOn(this))
         val budget = PowerSaving.budget(frugal)
         powerBudget = budget
-        framePacer.maxFps = budget.maxFps
+        framePacer.budget = budget.frameCap
         // Window attributes only change on the UI thread; applySettings also runs on the GL thread at start.
         runOnUiThread { DisplayRefresh.request(this, budget.slowDisplay) }
         requestSurfaceRate()
@@ -261,7 +261,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Tells the compositor how often the game's surface draws: the pacer's cap, or the display mode's rate. */
     internal fun requestSurfaceRate() {
-        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, framePacer.fps) }
+        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, framePacer.cap) }
     }
 
     internal fun applySettings() {
