@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gta2.android.BuildConfig
 import com.gta2.android.controls.ControlsNative
+import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
 import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
@@ -128,6 +129,7 @@ class MainActivity : AppCompatActivity() {
 
         glView = surfaceView
         touchOverlay = overlay
+        GameStyle.loadAsync(gameDir) { style -> runOnUiThread { touchOverlay?.gameStyle = style } }
         ControlsNative.controlModeListener = { mode ->
             runOnUiThread { touchOverlay?.controlMode = mode }
         }

@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.withRotation
 import com.gta2.android.dualscreen.Box
 import com.gta2.android.dualscreen.DualScreenLayout
 import com.gta2.android.dualscreen.DualScreenNative
@@ -152,6 +153,17 @@ class TouchControlsOverlay(
         color = Color.WHITE
         isFakeBoldText = true
     }
+
+    /** The game's own lettering and HUD graphics, once loaded from the player's style file; null = plain look. */
+    var gameStyle: GameStyle? = null
+        set(value) {
+            field = value
+            invalidate()
+        }
+
+    private val spritePaint = Paint().apply { isFilterBitmap = false }
+    private val spriteDst = RectF()
+    private val ringOval = RectF()
 
     var dualScreenEnabled: Boolean = false
         set(value) {
@@ -417,7 +429,10 @@ class TouchControlsOverlay(
 
             if (use2DStick()) {
                 canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
-                canvas.drawCircle(stickCx, stickCy, stickRadius, strokePaint)
+                drawBevelRing(canvas, stickCx, stickCy, stickRadius, a)
+                for (angle in listOf(0f, 90f, 180f, 270f)) {
+                    drawArrow(canvas, stickCx, stickCy, angle, stickRadius * 0.78f, stickRadius * 0.24f, a, fallback = null)
+                }
 
                 fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
                 canvas.drawCircle(knobX, knobY, stickRadius * 0.40f, fillPaint)
@@ -425,10 +440,9 @@ class TouchControlsOverlay(
                 canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
                 canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
 
-                textPaint.alpha = (a * 0.75f).toInt()
-                val arrowY = stickCy - (textPaint.descent() + textPaint.ascent()) / 2f
-                canvas.drawText("<", stickCx - stickHalfW + stickHalfH * 0.65f, arrowY, textPaint)
-                canvas.drawText(">", stickCx + stickHalfW - stickHalfH * 0.65f, arrowY, textPaint)
+                val arrowInset = stickHalfW - stickHalfH * 0.65f
+                drawArrow(canvas, stickCx, stickCy, 270f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = "<")
+                drawArrow(canvas, stickCx, stickCy, 90f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = ">")
 
                 fillPaint.color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
                 canvas.drawCircle(knobX, stickCy, stickHalfH * 0.72f, fillPaint)
@@ -436,19 +450,65 @@ class TouchControlsOverlay(
         }
 
         for (b in activeButtons()) {
-            fillPaint.color = if (b.pressed) {
-                Color.argb(a, 255, 180, 30)
-            } else {
-                Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
-            }
-            strokePaint.color = Color.argb(a, 235, 235, 245)
-            canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
-            canvas.drawCircle(b.cx, b.cy, b.r, strokePaint)
-
-            textPaint.alpha = a
-            val ty = b.cy - (textPaint.descent() + textPaint.ascent()) / 2f
-            canvas.drawText(displayLabel(b), b.cx, ty, textPaint)
+            drawButton(canvas, b, a)
         }
+    }
+
+    private fun drawButton(canvas: Canvas, b: ActionButton, a: Int) {
+        val face = gameStyle?.pressedFace
+        if (b.pressed && face != null) {
+            spritePaint.alpha = a
+            spriteDst.set(b.cx - b.r, b.cy - b.r, b.cx + b.r, b.cy + b.r)
+            canvas.drawBitmap(face, null, spriteDst, spritePaint)
+        } else {
+            fillPaint.color = if (b.pressed) Color.argb(a, 255, 180, 30) else Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
+            canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
+        }
+        drawBevelRing(canvas, b.cx, b.cy, b.r, a)
+
+        val label = displayLabel(b)
+        val direction = MENU_ARROW_ANGLES[label]
+        if (direction != null) {
+            drawArrow(canvas, b.cx, b.cy, direction, 0f, b.r * 0.9f, a, fallback = label)
+            return
+        }
+        val font = gameStyle?.labelFont
+        if (font != null) {
+            // Fit the label inside the circle: about 1.5 radii wide at most, 0.6 radii tall.
+            val maxHeight = b.r * 0.6f
+            val height = min(maxHeight, maxHeight * b.r * 1.5f / font.width(label, maxHeight).coerceAtLeast(1f))
+            font.drawCentred(canvas, label, b.cx, b.cy, height, a)
+        } else {
+            textPaint.alpha = a
+            canvas.drawText(label, b.cx, b.cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+        }
+    }
+
+    // Lit from the top left like the game's HUD bevels: light upper-left half, dark lower-right half.
+    private fun drawBevelRing(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Int) {
+        ringOval.set(cx - r, cy - r, cx + r, cy + r)
+        strokePaint.color = Color.argb(a, 225, 225, 240)
+        canvas.drawArc(ringOval, 135f, 180f, false, strokePaint)
+        strokePaint.color = Color.argb(a, 70, 74, 92)
+        canvas.drawArc(ringOval, 315f, 180f, false, strokePaint)
+    }
+
+    /** The HUD arrow sprite [distance] from the centre, pointing [angle] degrees clockwise from up. */
+    private fun drawArrow(canvas: Canvas, cx: Float, cy: Float, angle: Float, distance: Float, height: Float, a: Int, fallback: String?) {
+        val arrow = gameStyle?.arrow
+        if (arrow == null) {
+            if (fallback == null) return
+            val rad = Math.toRadians(angle.toDouble())
+            val x = cx + distance * kotlin.math.sin(rad).toFloat()
+            val y = cy - distance * kotlin.math.cos(rad).toFloat()
+            textPaint.alpha = a
+            canvas.drawText(fallback, x, y - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+            return
+        }
+        val width = height * arrow.width / arrow.height
+        spritePaint.alpha = a
+        spriteDst.set(cx - width / 2f, cy - distance - height / 2f, cx + width / 2f, cy - distance + height / 2f)
+        canvas.withRotation(angle, cx, cy) { drawBitmap(arrow, null, spriteDst, spritePaint) }
     }
 
     override fun performClick(): Boolean {
@@ -603,6 +663,7 @@ class TouchControlsOverlay(
 }
 
 private const val PANEL_PAD_UNITS = 0.55f
+private val MENU_ARROW_ANGLES = mapOf("^" to 0f, ">" to 90f, "v" to 180f, "<" to 270f)
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
 private val COMPACT_STRIP_IDS = setOf("esc", "cfg", "horn", "wprev", "wnext")

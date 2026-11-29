@@ -1,0 +1,169 @@
+package com.gta2.android.controls
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.RectF
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
+
+/**
+ * Sprites and fonts read from one of the player's own GTA2 style files, so the touch controls can use
+ * the game's lettering and HUD graphics without shipping any of them. Format: DMA Design's "GBH Style
+ * Format" (https://gtamp.com/gta2/gta2-style-sty-graphics-file-format/).
+ */
+class StyFile private constructor(
+    private val palx: ShortArray,
+    private val ppal: ByteBuffer,
+    private val spritePaletteBase: Int,
+    private val sprg: ByteArray,
+    private val sprx: ByteBuffer,
+    private val spriteBases: IntArray,
+    private val fontBases: IntArray
+) {
+    /** Base sprite number of a sprite type: 0 car, 1 ped, 2 code object, 3 map object, 4 user (HUD), 5 font. */
+    fun spriteBase(type: Int): Int = spriteBases[type]
+
+    fun sprite(number: Int): Bitmap? {
+        if (number < 0 || number * 8 + 6 > sprx.limit()) return null
+        val ptr = sprx.getInt(number * 8)
+        val w = sprx.get(number * 8 + 4).toInt() and 0xFF
+        val h = sprx.get(number * 8 + 5).toInt() and 0xFF
+        if (w == 0 || h == 0) return null
+        val physical = palx[number + spritePaletteBase].toInt() and 0xFFFF
+        val pixels = IntArray(w * h) { i -> colour(physical, sprg[ptr + (i / w) * 256 + i % w].toInt() and 0xFF) }
+        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+    }
+
+    /** The glyph sprite for [ch] in [font]; fonts start at '!' like the game's text code expects. */
+    fun glyph(font: Int, ch: Char): Bitmap? =
+        if (font !in fontBases.indices || ch < FIRST_CHAR) null else sprite(spriteBase(5) + fontBases[font] + (ch - FIRST_CHAR))
+
+    // Physical palettes are 256 BGRA colours stored as a column in 64K pages of 64 palettes; colour 0 is transparent.
+    private fun colour(physical: Int, index: Int): Int {
+        if (index == 0) return 0
+        val off = (physical / 64) * 65536 + (index * 64 + physical % 64) * 4
+        if (off + 3 >= ppal.limit()) return 0
+        val b = ppal.get(off).toInt() and 0xFF
+        val g = ppal.get(off + 1).toInt() and 0xFF
+        val r = ppal.get(off + 2).toInt() and 0xFF
+        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+    }
+
+    companion object {
+        private const val FIRST_CHAR = '!'
+        private val NEEDED = setOf("PALX", "PPAL", "PALB", "SPRG", "SPRX", "SPRB", "FONB")
+
+        fun load(file: File): Result<StyFile> = runCatching {
+            val chunks = RandomAccessFile(file, "r").use { readChunks(it) }
+            fun chunk(name: String) = ByteBuffer.wrap(chunks.getValue(name)).order(ByteOrder.LITTLE_ENDIAN)
+            val palx = chunk("PALX").asShortBuffer().let { buf -> ShortArray(buf.remaining()).also(buf::get) }
+            val palb = cumulative(chunk("PALB"), 0, 8)
+            val sprb = cumulative(chunk("SPRB"), 0, 6)
+            val fonb = chunk("FONB")
+            val fonts = cumulative(fonb, 2, fonb.getShort(0).toInt() and 0xFFFF)
+            StyFile(palx, chunk("PPAL"), palb[1], chunks.getValue("SPRG"), chunk("SPRX"), sprb, fonts)
+        }
+
+        // Header "GBST" + version, then named chunks; only the ones listed in NEEDED are read (tiles are skipped).
+        private fun readChunks(raf: RandomAccessFile): Map<String, ByteArray> {
+            val header = ByteArray(6).also(raf::readFully)
+            require(String(header, 0, 4, Charsets.US_ASCII) == "GBST") { "not a GTA2 style file" }
+            val out = HashMap<String, ByteArray>()
+            val chunkHeader = ByteArray(8)
+            while (raf.filePointer + 8 <= raf.length()) {
+                raf.readFully(chunkHeader)
+                val name = String(chunkHeader, 0, 4, Charsets.US_ASCII)
+                val size = ByteBuffer.wrap(chunkHeader, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                if (name in NEEDED) {
+                    out[name] = ByteArray(size).also(raf::readFully)
+                } else {
+                    raf.seek(raf.filePointer + size)
+                }
+            }
+            require(out.keys.containsAll(NEEDED)) { "style file is missing ${NEEDED - out.keys}" }
+            return out
+        }
+
+        // The file stores counts; bases are running totals starting at 0.
+        private fun cumulative(buf: ByteBuffer, offset: Int, n: Int): IntArray {
+            var total = 0
+            return IntArray(n) { i -> total.also { total += buf.getShort(offset + i * 2).toInt() and 0xFFFF } }
+        }
+    }
+}
+
+/** Text drawn with one of the game's bitmap fonts, scaled with nearest-neighbour so the pixels stay crisp. */
+class GameFont(private val sty: StyFile, private val font: Int) {
+    private val glyphs = HashMap<Char, Bitmap?>()
+    private val paint = Paint().apply { isFilterBitmap = false }
+    private val dst = RectF()
+
+    private fun glyph(ch: Char): Bitmap? = glyphs.getOrPut(ch) { sty.glyph(font, ch) }
+
+    private fun advance(ch: Char, scale: Float): Float {
+        val g = glyph(ch) ?: glyph('I')
+        return ((g?.width ?: 4) + LETTER_GAP) * scale
+    }
+
+    /** Width of [text] with glyphs [height] pixels tall. */
+    fun width(text: String, height: Float): Float {
+        val reference = glyph('A') ?: return 0f
+        val scale = height / reference.height
+        return text.sumOf { advance(it, scale).toDouble() }.toFloat() - LETTER_GAP * scale
+    }
+
+    /** Draws [text] centred on ([cx], [cy]) with glyphs [height] pixels tall. */
+    fun drawCentred(canvas: Canvas, text: String, cx: Float, cy: Float, height: Float, alpha: Int) {
+        val reference = glyph('A') ?: return
+        val scale = height / reference.height
+        var x = cx - width(text, height) / 2f
+        val top = cy - height / 2f
+        paint.alpha = alpha
+        for (ch in text) {
+            val g = if (ch == ' ') null else glyph(ch)
+            if (g != null) {
+                dst.set(x, top, x + g.width * scale, top + g.height * scale)
+                canvas.drawBitmap(g, null, dst, paint)
+            }
+            x += advance(ch, scale)
+        }
+    }
+
+    private companion object {
+        const val LETTER_GAP = 1
+    }
+}
+
+/**
+ * The pieces of the in-game HUD the touch controls borrow, from the city style the game uses
+ * (bil.sty). Indices were read from the released files.
+ */
+class GameStyle private constructor(sty: StyFile) {
+    /** Gold, dark-outlined lettering of the mission text and pager. */
+    val labelFont = GameFont(sty, HUD_FONT)
+
+    /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
+    val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
+
+    /** The yellow HUD arrow (pointing up), placed around the stick. */
+    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + YELLOW_ARROW)
+
+    companion object {
+        private const val USER = 4
+        private const val HUD_FONT = 1
+        private const val RED_PILL = 134
+        private const val YELLOW_ARROW = 5
+
+        /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
+        fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {
+            Thread {
+                val file = listOf("data/bil.sty", "DATA/BIL.STY", "data/BIL.STY").map { File(gameDir, it) }.firstOrNull(File::canRead)
+                    ?: return@Thread
+                StyFile.load(file).onSuccess { onLoaded(GameStyle(it)) }
+            }.start()
+        }
+    }
+}
