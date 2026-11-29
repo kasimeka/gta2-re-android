@@ -10,6 +10,7 @@
 // by the mixer; their status and position come from there.
 #include "3rdParty/mss.h"
 #include "sound/audio.h"
+#include "sound3d/sound3d.h"
 #include <stdlib.h>
 #include <string.h>
 
@@ -33,6 +34,12 @@ struct Sample
     S32 pan = 64;
     double startMs = -1;
     bool stopped = false;
+    // 3D samples: placed around the listener by the sound3d slice. Miles axes: x right, z ahead, in blocks.
+    bool is3d = false;
+    F32 x = 0.0f;
+    F32 z = 0.0f;
+    F32 minDist = 1.0f;
+    F32 maxDist = 16.0f;
 };
 
 struct Stream
@@ -72,12 +79,23 @@ bool Playing(const Sample* s)
     return Status(s) == SMP_PLAYING;
 }
 
+void Place(const Sample* s)
+{
+    const PortSound3d::SpeakerGains gains =
+        PortSound3d::Place(s->x, s->z, s->minDist, s->maxDist, s->volume, gta2_audio_output_channels());
+    gta2_audio_sample_place(Id(s), gains.data());
+}
+
 void Start(Sample* s)
 {
     s->startMs = Now();
     s->stopped = false;
     gta2_audio_sample_start(Id(s), s->data, static_cast<int>(s->len), s->rate, s->format, s->loops, s->loopStart, s->loopEnd,
                          s->volume, s->pan);
+    if (s->is3d)
+    {
+        Place(s);
+    }
 }
 
 void Stop(Sample* s)
@@ -94,6 +112,10 @@ void Update(Sample* s)
     if (Playing(s))
     {
         gta2_audio_sample_update(Id(s), s->volume, s->pan, s->rate);
+        if (s->is3d)
+        {
+            Place(s);
+        }
     }
 }
 
@@ -217,27 +239,43 @@ U32 AILCALL AIL_sample_status(HSAMPLE S)
     return Status(AsSample(S));
 }
 
-// 3D samples (no 3D providers are enumerated, so the game uses 2D samples)
-S32 AILCALL AIL_enumerate_3D_providers(HPROENUM FAR*, HPROVIDER FAR*, C8 FAR* FAR*)
+// 3D samples. With the sound3d slice compiled in, one provider is offered under the name the game looks for
+// (cSampleManager::Init3DProvider); without it, none, and the game keeps its 2D sound.
+S32 AILCALL AIL_enumerate_3D_providers(HPROENUM FAR* next, HPROVIDER FAR* dest, C8 FAR* FAR* name)
 {
-    return 0;
+    static C8 kName[] = "Microsoft DirectSound3D hardware support";
+    if (*next != 0 || !PortSound3d::Available())
+    {
+        return 0;
+    }
+    *next = 1;
+    *dest = 1;
+    *name = kName;
+    return 1;
 }
 M3DRESULT AILCALL AIL_open_3D_provider(HPROVIDER)
 {
-    return 1; // M3D_NOERR is 0; anything else fails
+    return PortSound3d::Available() ? M3D_NOERR : 1;
 }
 void AILCALL AIL_close_3D_provider(HPROVIDER)
 {
 }
-void AILCALL AIL_3D_provider_attribute(HPROVIDER, C8 FAR*, void FAR*)
+void AILCALL AIL_3D_provider_attribute(HPROVIDER, C8 FAR* name, void FAR* value)
 {
+    // The game reads this into one byte (Init3DProvider's u8 count), so only one is written.
+    if (value && strcmp(name, "Maximum supported samples") == 0)
+    {
+        *static_cast<U8*>(value) = 16;
+    }
 }
 void AILCALL AIL_set_3D_provider_preference(HPROVIDER, C8 FAR*, void FAR*)
 {
 }
 H3DSAMPLE AILCALL AIL_allocate_3D_sample_handle(HPROVIDER)
 {
-    return reinterpret_cast<H3DSAMPLE>(new Sample());
+    Sample* s = new Sample();
+    s->is3d = true;
+    return reinterpret_cast<H3DSAMPLE>(s);
 }
 void AILCALL AIL_release_3D_sample_handle(H3DSAMPLE S)
 {
@@ -272,11 +310,20 @@ void AILCALL AIL_set_3D_sample_loop_block(H3DSAMPLE S, S32 start, S32 end)
     reinterpret_cast<Sample*>(S)->loopStart = start;
     reinterpret_cast<Sample*>(S)->loopEnd = end;
 }
-void AILCALL AIL_set_3D_sample_float_distances(H3DSAMPLE, F32, F32, F32, F32)
+void AILCALL AIL_set_3D_sample_float_distances(H3DSAMPLE S, F32 maxDist, F32 minDist, F32, F32)
 {
+    Sample* s = reinterpret_cast<Sample*>(S);
+    s->maxDist = maxDist;
+    s->minDist = minDist;
+    Update(s);
 }
-void AILCALL AIL_set_3D_position(H3DPOBJECT, F32, F32, F32)
+// Relative to the listener: the game passes (x, 0, -y) from the sound to the player (sound_obj).
+void AILCALL AIL_set_3D_position(H3DPOBJECT obj, F32 x, F32, F32 z)
 {
+    Sample* s = reinterpret_cast<Sample*>(obj);
+    s->x = x;
+    s->z = z;
+    Update(s);
 }
 void AILCALL AIL_start_3D_sample(H3DSAMPLE S)
 {

@@ -269,7 +269,11 @@ object SettingsDialog {
         addSlider(managerTab, "Master volume", "Everything the game plays", "", 127, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
         addSlider(managerTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", 127, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
         addSlider(managerTab, "Music volume", "The car radio", "", 127, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
-        addSwitch(managerTab, "3D sound", "Sound effects placed around you", draft.do3dSound) { draft = draft.copy(do3dSound = it) }
+        if (BuildConfig.SOUND_3D) {
+            addSwitch(managerTab, "3D sound", "Sounds placed around you, in surround on headphones with spatial audio", draft.do3dSound) {
+                draft = draft.copy(do3dSound = it)
+            }
+        }
         addSwitch(managerTab, "Exploding scores", "Points burst out of the entity you score them on", draft.explodingScores) {
             draft = draft.copy(explodingScores = it)
         }

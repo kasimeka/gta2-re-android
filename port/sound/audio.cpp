@@ -4,6 +4,7 @@
 #include <aaudio/AAudio.h>
 #include <android/log.h>
 #include <algorithm>
+#include <array>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -19,6 +20,8 @@
 namespace
 {
 constexpr int kOutRate = 44100;
+// Output speakers: stereo, or 5.1 (FL, FR, FC, LFE, BL, BR) when the system spatializes it (sound3d slice).
+constexpr int kMaxOutChannels = 6;
 
 struct ActiveSample
 {
@@ -31,6 +34,9 @@ struct ActiveSample
     int loopEnd = 0;
     float gainL = 1.0f;
     float gainR = 1.0f;
+    // A sound placed around the listener (3D): its downmix goes to each output speaker at these gains.
+    bool placed = false;
+    std::array<float, kMaxOutChannels> speakerGains{};
     bool playing = false;
 };
 
@@ -51,6 +57,7 @@ std::unordered_map<int, ActiveSample> gSamples;
 std::unordered_map<int, ActiveStream> gStreams;
 std::atomic<float> gMasterVol{1.0f};
 AAudioStream* gOutStream = nullptr;
+int gOutChannels = 2; // of the open stream; set before it opens (gta2_audio_set_output_channels)
 
 // IMA ADPCM tables
 const int kImaIndexTable[16] = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
@@ -213,7 +220,8 @@ bool LoadWavFile(const char* path, ActiveStream& out)
 aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioData, int32_t numFrames)
 {
     auto* out = static_cast<int16_t*>(audioData);
-    std::vector<float> mix(static_cast<size_t>(numFrames) * 2, 0.0f);
+    const int nch = gOutChannels;
+    std::vector<float> mix(static_cast<size_t>(numFrames) * nch, 0.0f);
     const float master = gMasterVol.load(std::memory_order_relaxed);
 
     {
@@ -256,8 +264,20 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
                     l = s.pcm[idx * 2] * (1.0f / 32768.0f);
                     r = s.pcm[idx * 2 + 1] * (1.0f / 32768.0f);
                 }
-                mix[i * 2] += l * s.gainL;
-                mix[i * 2 + 1] += r * s.gainR;
+                float* frame = &mix[static_cast<size_t>(i) * nch];
+                if (s.placed)
+                {
+                    const float mono = 0.5f * (l + r);
+                    for (int c = 0; c < nch; ++c)
+                    {
+                        frame[c] += mono * s.speakerGains[c];
+                    }
+                }
+                else
+                {
+                    frame[0] += l * s.gainL;
+                    frame[1] += r * s.gainR;
+                }
                 s.pos += s.step;
             }
         }
@@ -297,14 +317,14 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
                     l = st.pcm[idx * 2] * (1.0f / 32768.0f);
                     r = st.pcm[idx * 2 + 1] * (1.0f / 32768.0f);
                 }
-                mix[i * 2] += l * st.gain;
-                mix[i * 2 + 1] += r * st.gain;
+                mix[static_cast<size_t>(i) * nch] += l * st.gain;
+                mix[static_cast<size_t>(i) * nch + 1] += r * st.gain;
                 st.pos += st.step;
             }
         }
     }
 
-    for (int i = 0; i < numFrames * 2; ++i)
+    for (int i = 0; i < numFrames * nch; ++i)
     {
         float v = std::clamp(mix[i] * master, -1.0f, 1.0f);
         out[i] = static_cast<int16_t>(v * 32767.0f);
@@ -331,7 +351,10 @@ void gta2_audio_init()
 
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
     AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
-    AAudioStreamBuilder_setChannelCount(builder, 2);
+    // Six channels are taken as 5.1; the game usage lets the system spatialize them for headphones.
+    AAudioStreamBuilder_setChannelCount(builder, gOutChannels);
+    AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_GAME);
+    AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_SONIFICATION);
     AAudioStreamBuilder_setSampleRate(builder, kOutRate);
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_LOW_LATENCY);
     AAudioStreamBuilder_setDataCallback(builder, AudioCallback, nullptr);
@@ -341,7 +364,7 @@ void gta2_audio_init()
     if (res == AAUDIO_OK && gOutStream)
     {
         AAudioStream_requestStart(gOutStream);
-        LOGI("AAudio mixer started at %d Hz stereo", kOutRate);
+        LOGI("AAudio mixer started at %d Hz, %d channels", kOutRate, gOutChannels);
     }
     else
     {
@@ -452,6 +475,43 @@ void gta2_audio_sample_update(int id, int volume, int pan, int rate)
     {
         ComputeGains(volume, pan, it->second.gainL, it->second.gainR);
         if (rate > 0) it->second.step = static_cast<double>(rate) / static_cast<double>(kOutRate);
+    }
+}
+
+void gta2_audio_set_output_channels(int channels)
+{
+    const int wanted = channels == kMaxOutChannels ? kMaxOutChannels : 2;
+    if (wanted == gOutChannels)
+    {
+        return;
+    }
+    const bool wasOpen = gOutStream != nullptr;
+    if (wasOpen)
+    {
+        AAudioStream_requestStop(gOutStream);
+        AAudioStream_close(gOutStream);
+        gOutStream = nullptr;
+    }
+    gOutChannels = wanted;
+    if (wasOpen)
+    {
+        gta2_audio_init(); // what was playing carries on in the new layout
+    }
+}
+
+int gta2_audio_output_channels()
+{
+    return gOutChannels;
+}
+
+void gta2_audio_sample_place(int id, const float* speakerGains)
+{
+    std::lock_guard<std::mutex> lk(gAudioMu);
+    auto it = gSamples.find(id);
+    if (it != gSamples.end())
+    {
+        it->second.placed = true;
+        std::copy(speakerGains, speakerGains + kMaxOutChannels, it->second.speakerGains.begin());
     }
 }
 

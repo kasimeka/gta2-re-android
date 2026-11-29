@@ -33,6 +33,8 @@ import com.gta2.android.settings.SettingsNative
 import com.gta2.android.settings.SettingsStore
 import com.gta2.android.settings.TimeOfDay
 import com.gta2.android.sound.SoundNative
+import com.gta2.android.sound3d.Sound3dNative
+import com.gta2.android.sound3d.Spatialization
 import java.io.File
 import javax.microedition.khronos.egl.EGLConfig
 import javax.microedition.khronos.opengles.GL10
@@ -77,6 +79,9 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(rootLayout)
         TopInset.track(rootLayout) { update -> glView?.queueEvent(update) }
+        if (BuildConfig.SOUND_3D) {
+            Spatialization.track(this) { if (gameRunning) applySpatialization() }
+        }
 
         val gameDir = findGameDataDir(this)
         if (gameDir != null) {
@@ -215,13 +220,14 @@ class MainActivity : AppCompatActivity() {
                 gamma = settings.gamma,
                 sfxVol = settings.sfxVolume,
                 cdVol = settings.musicVolume,
-                do3dSound = if (settings.do3dSound) 1 else 0,
+                do3dSound = if (BuildConfig.SOUND_3D && settings.do3dSound) 1 else 0,
                 playMovie = if (settings.playIntroMovie) 1 else 0
             )
             if (viewW > 0 && viewH > 0) {
                 updateViewWidth(viewW, viewH)
             }
         }
+        applySpatialization()
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
             overlayAlpha = (if (viewW > viewH) settings.landscapeTouchOpacity else settings.portraitTouchOpacity) / 100f
@@ -231,6 +237,13 @@ class MainActivity : AppCompatActivity() {
             landscapeScheme = settings.landscapeScheme
             dualScreenEnabled = dualScreen
         }
+    }
+
+    /** 3D sound in 5.1 for the system to spatialize when it can (headphones), otherwise in stereo. */
+    private fun applySpatialization() {
+        if (!BuildConfig.SOUND_3D) return
+        val spatialized = settings.do3dSound && Spatialization.canSpatialize(this)
+        glView?.queueEvent { Sound3dNative.setSpatialized(spatialized) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =

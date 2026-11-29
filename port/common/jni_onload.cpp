@@ -10,6 +10,7 @@ namespace PortHud { bool RegisterNatives(JNIEnv* env); }
 namespace PortDualScreen { bool RegisterNatives(JNIEnv* env); }
 namespace PortLighting { bool RegisterNatives(JNIEnv* env); }
 namespace PortSound { bool RegisterNatives(JNIEnv* env); }
+namespace PortSound3d { bool RegisterNatives(JNIEnv* env); }
 namespace PortControls { bool RegisterNatives(JNIEnv* env); }
 namespace PortGameDataImport { bool RegisterNatives(JNIEnv* env); }
 namespace PortSettings { bool RegisterNatives(JNIEnv* env); }
@@ -96,6 +97,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
         PortDualScreen::RegisterNatives,
         PortLighting::RegisterNatives,
         PortSound::RegisterNatives,
+        PortSound3d::RegisterNatives,
         PortControls::RegisterNatives,
         PortGameDataImport::RegisterNatives,
         PortSettings::RegisterNatives,

@@ -1,0 +1,55 @@
+package com.gta2.android.sound3d
+
+import android.content.Context
+import android.media.AudioAttributes
+import android.media.AudioDeviceCallback
+import android.media.AudioDeviceInfo
+import android.media.AudioFormat
+import android.media.AudioManager
+import android.media.Spatializer
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+
+/**
+ * Whether Android's Spatializer would render the game's 3D sound right now: available, switched on by the user,
+ * and able to take 5.1 game audio on the current output (headphones that support it). The mixer then outputs 5.1
+ * and the system places it around the listener, with head tracking where the headphones have it; otherwise 3D
+ * sound is placed in stereo.
+ */
+internal object Spatialization {
+    private val gameAudio = AudioAttributes.Builder()
+        .setUsage(AudioAttributes.USAGE_GAME)
+        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+        .build()
+
+    private val surround = AudioFormat.Builder()
+        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+        .setChannelMask(AudioFormat.CHANNEL_OUT_5POINT1)
+        .setSampleRate(44100)
+        .build()
+
+    fun canSpatialize(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) return false
+        val spatializer = context.getSystemService(AudioManager::class.java)?.spatializer ?: return false
+        return spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE &&
+            spatializer.isAvailable && spatializer.isEnabled && spatializer.canBeSpatialized(gameAudio, surround)
+    }
+
+    /** Calls [onChange] whenever the answer may have changed: output devices or the Spatializer's own state. */
+    fun track(context: Context, onChange: () -> Unit) {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return
+        val main = Handler(Looper.getMainLooper())
+        audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onChange()
+            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = onChange()
+        }, main)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
+            val listener = object : Spatializer.OnSpatializerStateChangedListener {
+                override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = onChange()
+                override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = onChange()
+            }
+            audio.spatializer.addOnSpatializerStateChangedListener(context.mainExecutor, listener)
+        }
+    }
+}

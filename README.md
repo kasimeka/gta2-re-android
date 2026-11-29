@@ -25,6 +25,7 @@ Port code is organised as vertical slices: each feature owns its code end to end
 | `dualscreen` | Portrait dual-screen panels and the viewport HUD pass |
 | `lighting` | Dynamic lights and the day/night cycle |
 | `sound` | AAudio mixer behind the game's Miles Sound System calls |
+| `sound3d` | The game's 3D sound mode: sounds placed around the listener, in 5.1 for Android's Spatializer on headphones that support it, otherwise in stereo |
 | `movies` | Bink stand-in (C++ only) |
 | `controls` | Touch overlay, gamepad and keyboard, DirectInput |
 | `gamedataimport` | First-run download, installer unpacking, folder import |
@@ -34,13 +35,13 @@ Shared plumbing lives in `port/common/` (Win32 and C-runtime shims, JNI registra
 
 ### Optional features
 
-Dynamic lighting, dual-screen, the wider spawn distance and the bird's-eye camera option are compiled in by default and can be compiled out:
+Dynamic lighting, dual-screen, the wider spawn distance, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false -Pgta2.birdsEyeCamera=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false -Pgta2.birdsEyeCamera=false -Pgta2.sound3d=false
 ```
 
-Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`, `GTA2_ENABLE_BIRDS_EYE_CAMERA`). Lighting, dual-screen and the bird's-eye camera also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
+Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`, `GTA2_ENABLE_BIRDS_EYE_CAMERA`, `GTA2_ENABLE_SOUND_3D`). All but the spawn distance also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
 
 ## Requirements
 

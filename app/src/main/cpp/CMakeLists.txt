@@ -43,6 +43,13 @@ else()
     list(APPEND PORT_SOURCES dualscreen/dual_screen_off.cpp)
 endif()
 
+option(GTA2_ENABLE_SOUND_3D "3D sound: the game's 3D mode, spatialized for headphones when the system can" ON)
+if(GTA2_ENABLE_SOUND_3D)
+    list(APPEND PORT_SOURCES sound3d/sound3d.cpp sound3d/sound3d_jni.cpp)
+else()
+    list(APPEND PORT_SOURCES sound3d/sound3d_off.cpp)
+endif()
+
 # Patch-only feature (06-spawn-distance): no port sources, just the switch its #if reads.
 option(GTA2_ENABLE_WIDE_SPAWN "Cars and peds spawn and despawn well off screen" ON)
 if(GTA2_ENABLE_WIDE_SPAWN)
