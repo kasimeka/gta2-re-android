@@ -1,3 +1,5 @@
+// The GLES3 renderer's entry points for the game's drivers and the platform: frames (gl_renderer.cpp), textures
+// (game_textures.cpp), lighting (light_grid.cpp). The touch controls have their own (controls_layer.h).
 #pragma once
 #include <stdint.h>
 
@@ -36,8 +38,4 @@ void gta2_gl_set_gamma(float gamma);
 
 #ifdef __cplusplus
 }
-
-// Compiles and links a GLSL ES program, logging errors; for the renderer's parts in other files
-// (rendering/controls_layer.cpp).
-unsigned int Gta2GlLinkProgram(const char* vert, const char* frag);
 #endif

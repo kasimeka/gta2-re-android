@@ -1,6 +1,6 @@
 // The touch controls over each frame (see controls_layer.h).
 #include "rendering/controls_layer.h"
-#include "rendering/gl_renderer.h"
+#include "rendering/gl_program.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -11,7 +11,6 @@
 #include <mutex>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace
@@ -233,10 +232,8 @@ namespace ControlsLayer
 {
 void InitGl()
 {
-    constexpr std::string_view kVersionLine = "#version 300 es\n";
-    const std::string frag = std::string(kVersionLine) + "#define MAX_BUTTONS " + std::to_string(kMaxControlButtons) +
-                             "\n" + std::string(std::string_view(kFragSrc).substr(kVersionLine.size()));
-    gProgram = Gta2GlLinkProgram(kVertSrc, frag.c_str());
+    const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_BUTTONS", kMaxControlButtons}});
+    gProgram = GlProgram::Link(kVertSrc, frag.c_str());
     gLocRect = glGetUniformLocation(gProgram, "uRect");
     gLocPressedRect = glGetUniformLocation(gProgram, "uPressedRect");
     gLocPressedCount = glGetUniformLocation(gProgram, "uPressedCount");
