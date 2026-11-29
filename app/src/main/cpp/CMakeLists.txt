@@ -44,12 +44,27 @@ else()
 endif()
 
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
+set(UNSHIELD_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/unshield")
+
+# unshield's own CMake generates this header; do the same for bionic, without iconv or dlfcn.
+function(gta2_configure_unshield)
+    set(PROJECT_NAME unshield)
+    set(PROJECT_VERSION 1.6.2)
+    foreach(h INTTYPES_H MEMORY_H STDBOOL_H STDINT_H STDLIB_H STRINGS_H STRING_H SYS_STAT_H SYS_TYPES_H UNISTD_H FNMATCH)
+        set(HAVE_${h} 1)
+    endforeach()
+    set(SIZE_FORMAT "zi")
+    set(USE_OUR_OWN_MD5 1)
+    configure_file("${UNSHIELD_DIR}/lib/unshield_config.h.in" "${UNSHIELD_CONFIG_DIR}/lib/unshield_config.h")
+endfunction()
+gta2_configure_unshield()
 file(GLOB UNSHIELD_SOURCES
     "${UNSHIELD_DIR}/lib/*.c"
     "${UNSHIELD_DIR}/lib/md5/md5c.c"
 )
 add_library(unshield STATIC ${UNSHIELD_SOURCES})
 target_include_directories(unshield PUBLIC
+    "${UNSHIELD_CONFIG_DIR}"
     "${UNSHIELD_DIR}"
     "${UNSHIELD_DIR}/lib"
     "${UNSHIELD_DIR}/lib/md5"
@@ -64,7 +79,7 @@ target_compile_options(unshield PRIVATE
     -fvisibility=hidden
     -w
     -DHAVE_CONFIG_H
-    -include "${UNSHIELD_DIR}/lib/unshield_config.h"
+    -include "${UNSHIELD_CONFIG_DIR}/lib/unshield_config.h"
 )
 target_link_libraries(unshield z)
 
