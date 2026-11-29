@@ -275,8 +275,8 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     int vpW, vpH, vpX, vpY;
     if (gSurfaceH > gSurfaceW)
     {
-        // Portrait mode: preserve exact aspect ratio (no stretching), 1.18x zoom, centered vertically
-        const float scale = (static_cast<float>(gSurfaceW) / refW) * 1.18f;
+        // Portrait mode: fit full width cleanly so HUD stays inside screen borders, centered vertically
+        const float scale = static_cast<float>(gSurfaceW) / refW;
         vpW = std::max(1, static_cast<int>(std::lround(refW * scale)));
         vpH = std::max(1, static_cast<int>(std::lround(kRefH * scale)));
         vpX = (gSurfaceW - vpW) / 2;
