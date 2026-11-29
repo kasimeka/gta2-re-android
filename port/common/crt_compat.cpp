@@ -1,10 +1,10 @@
-// MSVC C-runtime behaviour the game relies on, for the wasm32 build.
+// MSVC C-runtime behaviour the game relies on, for the Android build.
 //
 // wchar_t is 2 bytes here (-fshort-wchar) while the C library assumes 4, so
 // the wide-string functions the game uses are reimplemented over UTF-16.
-// File paths arrive Windows-style ("data\\Bil.sty"); the shell stores the
-// game files lowercased with '/' separators, and every path is normalised
-// the same way before it reaches the filesystem.
+// File paths arrive Windows-style ("data\\Bil.sty"); the imported game files
+// are stored lowercased with '/' separators, and every path is normalised the
+// same way before it reaches the filesystem.
 #include <ctype.h>
 #include <errno.h>
 #include <dirent.h>
@@ -325,18 +325,6 @@ char* gta2_strupr(char* s)
     return s;
 }
 
-// Files written under player/ (profiles and saved games) are handed to the
-// shell when closed, which persists them in IndexedDB (web/storage.js).
-static std::map<FILE*, std::string> gPersistentWrites;
-
-static void gta2_js_file_written(const char*) {}
-static void gta2_js_file_removed(const char*) {}
-
-static bool IsPersistent(const std::string& norm)
-{
-    return norm.compare(0, 7, "player/") == 0;
-}
-
 FILE* gta2_fopen(const char* path, const char* mode)
 {
     const std::string norm = NormalisePath(path);
@@ -345,34 +333,18 @@ FILE* gta2_fopen(const char* path, const char* mode)
     {
         fprintf(stderr, "fopen(\"%s\" -> \"%s\", \"%s\"): %s\n", path, norm.c_str(), mode, strerror(errno));
     }
-    else if (IsPersistent(norm) && (strchr(mode, 'w') || strchr(mode, 'a') || strchr(mode, '+')))
-    {
-        gPersistentWrites[f] = norm;
-    }
     return f;
 }
 
 int gta2_fclose(FILE* f)
 {
-    const int r = fclose(f);
-    auto it = gPersistentWrites.find(f);
-    if (it != gPersistentWrites.end())
-    {
-        gta2_js_file_written(it->second.c_str());
-        gPersistentWrites.erase(it);
-    }
-    return r;
+    return fclose(f);
 }
 
 int gta2_remove(const char* path)
 {
     const std::string norm = NormalisePath(path);
-    const int r = remove(norm.c_str());
-    if (r == 0 && IsPersistent(norm))
-    {
-        gta2_js_file_removed(norm.c_str());
-    }
-    return r;
+    return remove(norm.c_str());
 }
 
 // Path normalisation for other port layers (e.g. audio streams).
@@ -383,16 +355,10 @@ const char* gta2_port_normalise_path(const char* path)
     return last.c_str();
 }
 
-// Monotonic milliseconds: since page load, or continuing from a loaded quick save's clock
-// (gta2_port_set_clock), so the game never sees time jump or run backwards.
-static double gClockOffset = 0;
+// Monotonic milliseconds, so the game never sees time jump or run backwards.
 double gta2_port_now_ms()
 {
-    return monotonic_now_ms() + gClockOffset;
-}
-void gta2_port_set_clock(double ms)
-{
-    gClockOffset = ms - monotonic_now_ms();
+    return monotonic_now_ms();
 }
 
 // The game reads the x86 time-stamp counter for its profiler and CPU-speed
@@ -404,12 +370,14 @@ unsigned long long gta2_port_rdtsc()
 
 } // extern "C"
 
+// Called by winmain.cpp; cppcheck mistakes it for unused because MSVC's _stat is also a struct.
+// cppcheck-suppress unusedFunction
 int _stat(const char* path, struct _stat* st)
 {
     return stat(NormalisePath(path).c_str(), st);
 }
 
-// _findfirst/_findnext/_findclose over the in-memory filesystem.
+// _findfirst/_findnext/_findclose over the game folder on disk.
 namespace
 {
 struct FindState

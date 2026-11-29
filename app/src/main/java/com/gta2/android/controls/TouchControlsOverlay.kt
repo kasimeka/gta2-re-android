@@ -1,11 +1,11 @@
 package com.gta2.android.controls
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.RectF
-import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import com.gta2.android.dualscreen.Box
@@ -15,7 +15,6 @@ import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
 import com.gta2.android.dualscreen.PanelStyle
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -24,20 +23,14 @@ import kotlin.math.min
  * - MODE_ON_FOOT (1): 2D 8-way stick (or horizontal steer + GO/REV when disabled) + FIRE/JUMP/CAR/HORN/W-/W+
  * - MODE_IN_CAR (2): Horizontal Dreamcast steer slider + GAS/BRK/HBRK/EXIT/FIRE/HORN/W-/W+
  */
+// Only ever created in code, never inflated from XML.
+@SuppressLint("ViewConstructor")
 class TouchControlsOverlay(
     context: Context,
     private val onKey: (dik: Int, vk: Int, down: Boolean, ch: Int) -> Unit,
     private val onModernStick: (dx: Float, dy: Float, active: Boolean) -> Unit,
     private val onOpenSettings: () -> Unit
 ) : View(context) {
-
-    @JvmOverloads
-    constructor(context: Context, attrs: AttributeSet? = null, defStyleAttr: Int = 0) : this(
-        context,
-        { _, _, _, _ -> },
-        { _, _, _ -> },
-        {}
-    )
 
 
     var overlayAlpha: Float = 0.30f

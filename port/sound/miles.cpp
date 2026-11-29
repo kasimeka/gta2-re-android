@@ -1,18 +1,17 @@
-// Miles Sound System calls used by the game (55 of them), over Web Audio.
+// Miles Sound System calls used by the game (55 of them), over the port's AAudio
+// mixer (sound/audio.cpp).
 //
 // Effects: the game points samples at PCM inside its loaded sound bank; on
-// start the bytes and parameters go to web/audio.js, which plays them.
+// start the bytes and parameters go to the mixer, which plays them.
 // Status ("is it still playing?") is answered here from the sample's real
 // duration on the wall clock, so game logic keeps the original pacing even
-// while the browser holds audio back (before the first user gesture).
+// while the mixer is paused.
 // Streams (speech, radio, music) are IMA ADPCM WAV files decoded and played
-// by web/audio.js; their status and position come from there.
+// by the mixer; their status and position come from there.
 #include "3rdParty/mss.h"
 #include "sound/audio.h"
 #include <stdlib.h>
 #include <string.h>
-#include <algorithm>
-#include <vector>
 
 extern "C" const char* gta2_port_normalise_path(const char* path);
 extern "C" double gta2_port_now_ms();
@@ -41,24 +40,11 @@ struct Stream
     S32 loops = 1;
     S32 rate = 22050;
     S32 volume = 127;
-    char path[192] = {}; // to reopen it after a quick load
-    bool started = false;
-    bool playing = false; // as of the last quick save
-    S32 positionMs = 0;
 };
-
-// Every sample and stream handle, so a quick load can rebuild what web/audio.js plays.
-std::vector<Sample*> gSamples;
-std::vector<Stream*> gStreams;
-
-template <typename T> void Forget(std::vector<T*>& list, T* p)
-{
-    list.erase(std::remove(list.begin(), list.end(), p), list.end());
-}
 
 double Now()
 {
-    return gta2_port_now_ms(); // continues across a quick load
+    return gta2_port_now_ms();
 }
 
 int Id(const void* p)
@@ -169,14 +155,12 @@ void AILCALL AIL_set_digital_master_volume(HDIGDRIVER, S32 volume)
 // 2D samples
 HSAMPLE AILCALL AIL_allocate_sample_handle(HDIGDRIVER)
 {
-    gSamples.push_back(new Sample());
-    return reinterpret_cast<HSAMPLE>(gSamples.back());
+    return reinterpret_cast<HSAMPLE>(new Sample());
 }
 void AILCALL AIL_release_sample_handle(HSAMPLE S)
 {
     if (!S) return;
     Stop(AsSample(S));
-    Forget(gSamples, AsSample(S));
     delete AsSample(S);
 }
 void AILCALL AIL_init_sample(HSAMPLE S)
@@ -253,13 +237,11 @@ void AILCALL AIL_set_3D_provider_preference(HPROVIDER, C8 FAR*, void FAR*)
 }
 H3DSAMPLE AILCALL AIL_allocate_3D_sample_handle(HPROVIDER)
 {
-    gSamples.push_back(new Sample());
-    return reinterpret_cast<H3DSAMPLE>(gSamples.back());
+    return reinterpret_cast<H3DSAMPLE>(new Sample());
 }
 void AILCALL AIL_release_3D_sample_handle(H3DSAMPLE S)
 {
     Stop(reinterpret_cast<Sample*>(S));
-    Forget(gSamples, reinterpret_cast<Sample*>(S));
     delete reinterpret_cast<Sample*>(S);
 }
 S32 AILCALL AIL_set_3D_sample_info(H3DSAMPLE S, AILSOUNDINFO FAR* info)
@@ -318,19 +300,15 @@ HSTREAM AILCALL AIL_open_stream(HDIGDRIVER, char FAR* filename, S32)
         delete s;
         return nullptr; // missing or unreadable file: the game handles a null stream
     }
-    strncpy(s->path, gta2_port_normalise_path(filename), sizeof(s->path) - 1);
-    gStreams.push_back(s);
     return reinterpret_cast<HSTREAM>(s);
 }
 void AILCALL AIL_close_stream(HSTREAM s)
 {
     gta2_audio_stream_close(Id(s));
-    Forget(gStreams, reinterpret_cast<Stream*>(s));
     delete reinterpret_cast<Stream*>(s);
 }
 void AILCALL AIL_start_stream(HSTREAM s)
 {
-    reinterpret_cast<Stream*>(s)->started = true;
     gta2_audio_stream_start(Id(s), reinterpret_cast<Stream*>(s)->loops);
 }
 S32 AILCALL AIL_stream_status(HSTREAM s)
@@ -378,42 +356,3 @@ S32 AILCALL AIL_stream_volume(HSTREAM s)
 }
 
 } // extern "C"
-
-// Quick save (savestate_web.cpp): stream positions live in web/audio.js, so they are copied
-// into the game's memory before it is saved.
-void Gta2Port_AudioBeforeSave()
-{
-    for (Stream* s : gStreams)
-    {
-        s->playing = s->started && gta2_audio_stream_playing(Id(s));
-        s->positionMs = gta2_audio_stream_ms(Id(s), 1);
-    }
-}
-
-// Quick load: the game's memory now holds the saved sounds. web/audio.js drops what it was
-// playing and gets the saved streams back where they were and the looping effects (engines,
-// sirens). One-shot effects finish silently; the game still sees them for their real length.
-void Gta2Port_AudioAfterRestore()
-{
-    gta2_audio_reset();
-    for (Stream* s : gStreams)
-    {
-        if (!gta2_audio_stream_open(Id(s), s->path))
-        {
-            continue;
-        }
-        gta2_audio_stream_set(Id(s), s->volume, s->rate);
-        gta2_audio_stream_seek(Id(s), s->positionMs);
-        if (s->playing)
-        {
-            gta2_audio_stream_start(Id(s), s->loops);
-        }
-    }
-    for (Sample* s : gSamples)
-    {
-        if (s->loops == 0 && Playing(s))
-        {
-            Start(s);
-        }
-    }
-}

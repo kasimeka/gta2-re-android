@@ -1,9 +1,8 @@
-/* DirectInput 7 surface used by gta2_re, for the browser port.
+/* DirectInput 7 surface used by gta2_re.
  *
  * Declarations and standard constant values only (scan codes, flags, error
  * codes) so key tables and error handling keep their meaning. The device
- * objects are implemented over DOM keyboard/mouse events in
- * port/platform/dinput_web.cpp.
+ * objects are implemented in port/controls/dinput.cpp.
  */
 #pragma once
 #include <windows.h>

@@ -1,9 +1,9 @@
-/* Force-included before every gta2_re translation unit in the browser build.
+/* Force-included before every gta2_re translation unit.
  *
  * The build uses -fshort-wchar so wchar_t is 2 bytes as on Win32 (struct
  * layouts and GXT text depend on it). The C library's wide functions assume
  * 4-byte wchar_t, so the ones the game uses are redirected to UTF-16
- * implementations in port/platform/crt_compat.cpp. System headers are
+ * implementations in port/common/crt_compat.cpp. System headers are
  * included first so the redirects never rename their declarations.
  */
 #pragma once

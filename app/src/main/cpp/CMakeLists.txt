@@ -146,6 +146,8 @@ target_link_libraries(gta2native
     android
 )
 
+# Upstream sources keep the target's gnu++17 with warnings off; the port's own code is strict C++23.
+set(PORT_STRICT "-std=c++23;-Wall;-Wextra;-Wpedantic;-Werror")
 set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
-set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
-set_source_files_properties("${GTA2_PORT}/rendering/exports.cpp" PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wno-cast-function-type-mismatch")
+set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "${PORT_STRICT}")
+set_source_files_properties("${GTA2_PORT}/rendering/exports.cpp" PROPERTIES COMPILE_OPTIONS "${PORT_STRICT};-Wno-cast-function-type-mismatch")

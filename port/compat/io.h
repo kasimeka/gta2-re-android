@@ -1,4 +1,4 @@
-/* _findfirst family over the in-memory game filesystem (port/platform). */
+/* _findfirst family over the game folder on disk (port/common/crt_compat.cpp). */
 #pragma once
 #include <stdint.h>
 #include <time.h>

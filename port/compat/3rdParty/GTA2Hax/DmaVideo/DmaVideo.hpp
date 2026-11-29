@@ -1,9 +1,9 @@
-/* Browser-port declaration of the DMA video driver interface (dmavideo.dll).
+/* Port declaration of the DMA video driver interface (dmavideo.dll).
  *
  * Shadows 3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp on the include path. Written
  * for the port from the interface the game uses: export names, argument
  * lists and the SVideo fields the game reads. No GTA2Hax or DirectX SDK code.
- * Implementation: port/render/vid_web.cpp.
+ * Implementation: port/rendering/vid.cpp.
  */
 #pragma once
 #include <windows.h>

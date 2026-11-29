@@ -1,7 +1,7 @@
-// The Win32 surface gta2_re uses, implemented for a single browser canvas.
+// The Win32 surface gta2_re uses, implemented for the single Android GL surface.
 //
-// One window, one message queue fed by the shell's input events, an in-memory
-// registry (seeded and persisted by the shell), and LoadLibrary/GetProcAddress
+// One window, one message queue fed by the controls slice, an in-memory registry
+// (seeded at engine start by game/game_jni.cpp), and LoadLibrary/GetProcAddress
 // that hand out the port's renderer (gbh_*) and video (Vid_*) functions.
 #include <windows.h>
 #include <dinput.h>
@@ -108,7 +108,7 @@ HKEY NewHandle(const std::string& path)
 }
 } // namespace
 
-// ------------------------------------------------------------------ exports for the shell and renderer
+// ------------------------------------------------------------------ entry points for the port slices and renderer
 extern "C" {
 
 void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value)
@@ -123,31 +123,6 @@ void gta2_port_reg_set_string(const char* path, const char* name, const char* va
     RegValue& v = gRegistry[Lower(path)][Lower(name)];
     v.type = REG_SZ;
     v.data.assign(value, value + strlen(value) + 1);
-}
-
-// Serialises DWORD and string values as "path|name|type|value\n" for the
-// shell to persist in browser storage.
-const char* gta2_port_reg_export()
-{
-    static std::string out;
-    out.clear();
-    for (auto& key : gRegistry)
-    {
-        for (auto& val : key.second)
-        {
-            if (val.second.type == REG_DWORD && val.second.data.size() == 4)
-            {
-                DWORD d;
-                memcpy(&d, val.second.data.data(), 4);
-                out += key.first + "|" + val.first + "|d|" + std::to_string(d) + "\n";
-            }
-            else if (val.second.type == REG_SZ && !val.second.data.empty())
-            {
-                out += key.first + "|" + val.first + "|s|" + reinterpret_cast<const char*>(val.second.data.data()) + "\n";
-            }
-        }
-    }
-    return out.c_str();
 }
 
 void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
@@ -172,7 +147,7 @@ DWORD GetTickCount(void)
 }
 void Sleep(DWORD)
 {
-    // The browser cannot block; callers only use Sleep to yield or pause briefly.
+    // The engine runs one loop slice per GL frame and must not block; callers only use Sleep to yield.
 }
 BOOL QueryPerformanceCounter(LARGE_INTEGER* c)
 {
@@ -226,7 +201,7 @@ BOOL CloseHandle(HANDLE)
 }
 BOOL GetComputerNameA(LPSTR buf, LPDWORD size)
 {
-    const char name[] = "BROWSER";
+    const char name[] = "ANDROID";
     if (*size < sizeof(name))
     {
         return FALSE;
@@ -242,7 +217,7 @@ BOOL GetKeyboardLayoutNameA(LPSTR buf)
 }
 HINSTANCE ShellExecuteA(HWND, LPCSTR, LPCSTR file, LPCSTR, LPCSTR, INT)
 {
-    fprintf(stderr, "ShellExecute(%s) is not available in the browser\n", file ? file : "");
+    fprintf(stderr, "ShellExecute(%s) is not available on Android\n", file ? file : "");
     return reinterpret_cast<HINSTANCE>(2); // <= 32 means failure
 }
 int wsprintfA(LPSTR buf, LPCSTR fmt, ...)
@@ -309,7 +284,7 @@ BOOL ShowWindow(HWND, int cmd)
 {
     if (cmd == SW_HIDE || cmd == SW_MINIMIZE || cmd == SW_SHOWMINNOACTIVE || cmd == SW_SHOWMINIMIZED)
     {
-        // The page cannot be minimised; the game asks for this on focus loss.
+        // Android owns the window; the game asks to minimise on focus loss, which is ignored.
         return TRUE;
     }
     // As on Windows, activation messages are sent only when the window becomes
@@ -383,7 +358,7 @@ BOOL PeekMessageA(LPMSG msg, HWND, UINT, UINT, UINT remove)
 }
 BOOL TranslateMessage(const MSG*)
 {
-    return TRUE; // the shell posts WM_CHAR itself
+    return TRUE; // the controls slice posts WM_CHAR itself
 }
 LRESULT DispatchMessageA(const MSG* msg)
 {

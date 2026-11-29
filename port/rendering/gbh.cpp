@@ -1,11 +1,11 @@
 #include <algorithm>
-// The GBH renderer interface (d3ddll.dll) for the browser.
+// The GBH renderer interface (d3ddll.dll) for Android.
 //
 // The game hands this layer pre-transformed vertices in a 640x480 reference
 // space, 8-bit paletted textures and per-draw flags. Each draw becomes
 // triangles in a per-frame vertex array, batched while texture and blend mode
-// stay the same; the WebGL2 renderer (web/renderer.js) draws the batches when
-// the frame is presented. Textures are converted to RGBA once, on register,
+// stay the same; the GLES3 renderer (rendering/gl_renderer.cpp) draws the
+// batches when the frame is presented. Textures are converted to RGBA once, on register,
 // palette change or unlock. No depth buffer: draw order is the game's (D07).
 //
 // Semantics (flags, palette layout, lighting, tile UV rotation) follow the
@@ -15,16 +15,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 #include "gbh_graphics.hpp"
 #include "common/port_api.h"
 #include "rendering/frame.h"
-
-// ---------------------------------------------------------------------------
-// JavaScript side (web/renderer.js via Module.gta2Renderer)
-
 
 namespace
 {
@@ -68,7 +63,6 @@ struct ImageEntry
     BOOL loaded;
     DWORD w, h;
     STexture* tex;
-    u8* pixels; // a copy of the 16-bit image, to upload it again after a quick load
 };
 ImageEntry* gImages = nullptr;
 u32 gImageCount = 0;
@@ -87,8 +81,6 @@ constexpr int kPagePitch = 256;
 // the one matching its current content when it is registered or unlocked.
 std::unordered_map<uint64_t, intptr_t> gTextureByContent;
 
-// Every texture the game holds, so a quick load can rebuild the GPU side (savestate_web.cpp).
-std::unordered_set<STexture*> gLiveTextures;
 
 uint64_t ContentKey(const u8* pix, int w, int h, int palId)
 {
@@ -178,7 +170,6 @@ STexture* NewTexture(s32 w, s32 h, BYTE* data)
     t->field_E_width = static_cast<u16>(w);
     t->field_10_height = static_cast<u16>(h);
     t->field_14_original_pixel_data_ptr = data;
-    gLiveTextures.insert(t);
     return t;
 }
 
@@ -590,7 +581,6 @@ STexture* CC gbh_UnlockTexture(STexture* t)
 void CC gbh_FreeTexture(STexture* t)
 {
     // GPU textures are shared by content; they stay cached (see UploadPaletted).
-    gLiveTextures.erase(t);
     free(t);
 }
 
@@ -607,7 +597,6 @@ s32 CC gbh_FreeImageTable()
         if (gImages[i].loaded)
         {
             gbh_FreeTexture(gImages[i].tex);
-            free(gImages[i].pixels);
         }
     }
     free(gImages);
@@ -630,13 +619,7 @@ s32 CC gbh_LoadImage(SImage* img)
             t->field_1C_ptr = reinterpret_cast<void*>(static_cast<intptr_t>(gNextTextureId++));
             const u8* src = reinterpret_cast<const u8*>(&img->field_12) + img->field_0;
             UploadImage(t, src);
-            const size_t bytes = static_cast<size_t>(img->field_C_width) * img->field_E_height * 2;
-            u8* copy = static_cast<u8*>(malloc(bytes));
-            if (copy)
-            {
-                memcpy(copy, src, bytes);
-            }
-            gImages[i] = {TRUE, img->field_C_width, img->field_E_height, t, copy};
+            gImages[i] = {TRUE, img->field_C_width, img->field_E_height, t};
             return static_cast<s32>(i);
         }
     }

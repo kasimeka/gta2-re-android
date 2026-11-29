@@ -1,9 +1,9 @@
-// DirectInput 7 keyboard and mouse over browser input events.
+// DirectInput 7 keyboard (and an idle mouse device) for the game.
 //
-// The shell calls gta2_port_key / gta2_port_mouse_* with DirectInput scan
-// codes; devices expose both immediate state (GetDeviceState) and the
-// buffered event queue (GetDeviceData) the game uses. No joysticks are
-// enumerated yet (controller support is a later enhancement).
+// The controls slice calls gta2_port_key with DirectInput scan codes for touch,
+// keyboard and gamepad input; devices expose both immediate state
+// (GetDeviceState) and the buffered event queue (GetDeviceData) the game uses.
+// The game opens a mouse too, but Android never feeds it.
 #include <windows.h>
 #include <dinput.h>
 #include <deque>
@@ -44,8 +44,6 @@ LONG gMouseDX = 0, gMouseDY = 0, gMouseDZ = 0;
 BYTE gMouseButtons[4];
 std::deque<DIDEVICEOBJECTDATA> gMouseEvents;
 DWORD gSequence = 0;
-// Diagnostics, read by the shell: [kbd GetDeviceData calls, events returned, GetDeviceState calls, acquires]
-uint32_t gInputStats[4];
 
 void Push(std::deque<DIDEVICEOBJECTDATA>& q, DWORD ofs, DWORD data)
 {
@@ -107,7 +105,6 @@ class WebDevice final : public IDirectInputDevice2A
     }
     HRESULT Acquire() override
     {
-        gInputStats[3]++;
         mAcquired = true;
         return DI_OK;
     }
@@ -124,7 +121,6 @@ class WebDevice final : public IDirectInputDevice2A
         }
         if (mKind == Kind::Keyboard)
         {
-            gInputStats[2]++;
             BYTE state[256];
             for (int i = 0; i < 256; ++i)
             {
@@ -150,7 +146,6 @@ class WebDevice final : public IDirectInputDevice2A
         std::deque<DIDEVICEOBJECTDATA>& q = mKind == Kind::Keyboard ? gKeyEvents : gMouseEvents;
         if (mKind == Kind::Keyboard)
         {
-            gInputStats[0]++;
         }
         const DWORD want = *inOut;
         DWORD n = 0;
@@ -168,7 +163,6 @@ class WebDevice final : public IDirectInputDevice2A
         *inOut = n;
         if (mKind == Kind::Keyboard && out && !(flags & DIGDD_PEEK))
         {
-            gInputStats[1] += n;
         }
         return DI_OK;
     }
@@ -332,35 +326,7 @@ void gta2_port_key(int scancode, int vk, int down, int ch)
     }
 }
 
-void gta2_port_mouse_move(int dx, int dy)
-{
-    gMouseDX += dx;
-    gMouseDY += dy;
-    if (dx)
-    {
-        Push(gMouseEvents, 0, static_cast<DWORD>(dx));
-    }
-    if (dy)
-    {
-        Push(gMouseEvents, 4, static_cast<DWORD>(dy));
-    }
-}
-
-void gta2_port_mouse_button(int button, int down)
-{
-    if (button >= 0 && button < 4)
-    {
-        gMouseButtons[button] = down ? 0x80 : 0;
-        Push(gMouseEvents, 12 + button, gMouseButtons[button]);
-    }
-}
-
-const uint32_t* gta2_port_input_stats()
-{
-    return gInputStats;
-}
-
-// Releases every held key, e.g. when the page loses focus.
+// Releases every held key, e.g. when the app goes to the background.
 // Frontend.cpp (patch 0025): whether a key is down, or was pressed since the game last read the
 // keyboard. The menus that come back after a game treat such keys as held until released.
 int Gta2Port_KeyHeld(int scancode)

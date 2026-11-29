@@ -50,6 +50,9 @@
             pkgs.gradle_9
             pkgs.ninja
             pkgs.git
+            # Dead-code checks: cppcheck (unusedFunction over port/ + build/src), detekt (Kotlin Unused* rules)
+            pkgs.cppcheck
+            pkgs.detekt
           ];
 
           JAVA_HOME = "${jdk}";

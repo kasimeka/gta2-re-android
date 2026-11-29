@@ -1,9 +1,8 @@
 // GetProcAddress table: the names the game looks up in d3ddll.dll and
 // dmavideo.dll, mapped to the port's implementations.
 //
-// WebAssembly checks indirect-call signatures at run time, so every entry is
-// static_cast to the game's own function-pointer typedef: a mismatch fails the
-// build instead of trapping in the browser.
+// Every entry is static_cast to the game's own function-pointer typedef, so a
+// signature mismatch fails the build instead of corrupting the call at run time.
 #include <string.h>
 
 #include "dma_video.hpp"

@@ -1,5 +1,5 @@
 /* Multimedia types referenced by the Miles header and game audio code. The
- * browser port plays audio through Web Audio (port/audio), so these are type
+ * port plays audio through its AAudio mixer (port/sound), so these are type
  * declarations only. */
 #pragma once
 #include <windows.h>

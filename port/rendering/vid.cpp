@@ -1,10 +1,10 @@
-// The DMA video driver interface (dmavideo.dll) for the browser.
+// The DMA video driver interface (dmavideo.dll) for Android.
 //
 // One device and one 640x480 mode: the game renders in its reference space
-// and the WebGL2 renderer scales the result to the canvas. For widescreen the
-// shell sets a wider view (gta2_port_set_view_width); the screen rectangle
-// reported to the game is then that wide, still 480 high. Presenting a
-// frame hands the draw list to JavaScript (render/frame.cpp).
+// and the GLES3 renderer scales the result to the surface. For widescreen,
+// Kotlin sets a wider view (RenderingNative.setViewWidth); the screen
+// rectangle reported to the game is then that wide, still 480 high.
+// Presenting a frame hands the draw list to the renderer (rendering/frame.cpp).
 #include <stdlib.h>
 #include <string.h>
 
@@ -21,7 +21,7 @@ SVideoFunctions* gFuncs = nullptr;
 SDisplayMode gMode = {};
 SDevice gDevice = {};
 s32 gEnumIdx = 0;
-SVidVersion gVersion = {0x3FE7AE14, "GTA2 browser port video driver"};
+SVidVersion gVersion = {0x3FE7AE14, "GTA2 Android port video driver"};
 constexpr s32 kModeId = 1;
 s32 gViewWidth = 640;
 } // namespace

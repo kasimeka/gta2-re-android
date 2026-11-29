@@ -7,14 +7,41 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 1. `patches/01-x64/`: 64-bit, ARM64, and Clang portability fixes.
 2. `patches/02-opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, and camera smoothing.
 3. `patches/03-android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
-4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Both are on by default. The CMake option `GTA2_ENABLE_FANCY_LIGHTING` turns them off.
+4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle.
 5. `patches/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, and power-ups.
 
-Port code that isn't a patch lives under `port/`. Android app code lives under `app/`.
+## Layout
+
+Port code is organised as vertical slices: each feature owns its code end to end. The C++ slices are in `port/`, and the Kotlin slices mirror their names under `app/src/main/java/com/gta2/android/`.
+
+| Slice | What it does |
+|---|---|
+| `game` | Engine lifecycle: start, GL surface, one engine slice per frame, pause |
+| `rendering` | GLES3 renderer, the game's GBH and DMA video driver interfaces, camera |
+| `hud` | In-game HUD scale and edge anchoring |
+| `dualscreen` | Portrait dual-screen panels and the viewport HUD pass |
+| `lighting` | Dynamic lights and the day/night cycle |
+| `sound` | AAudio mixer behind the game's Miles Sound System calls |
+| `movies` | Bink stand-in (C++ only) |
+| `controls` | Touch overlay, gamepad and keyboard, DirectInput |
+| `gamedataimport` | First-run download, installer unpacking, folder import |
+| `settings` | Settings screen and storage, game options |
+
+Shared plumbing lives in `port/common/` (Win32 and C-runtime shims, JNI registration) and `port/compat/` (Windows headers). Each slice binds its own natives in `JNI_OnLoad` with `RegisterNatives`, so the library exports no `Java_*` symbols.
+
+### Optional features
+
+Dynamic lighting and dual-screen are on by default and can be compiled out:
+
+```bash
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false
+```
+
+Each property sets both the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`) and a `BuildConfig` flag that hides the matching settings.
 
 ## Requirements
 
-Use the Nix dev shell. It pins JDK 21, the Android SDK (platform 37, build-tools 36.0.0, CMake 3.22.1), and NDK 29.0.14206865:
+Use the Nix dev shell. It pins JDK 21, Gradle 9, the Android SDK (platform 37, build-tools 36.0.0, CMake 3.22.1), and NDK 29.0.14206865, plus `cppcheck` and `detekt` for dead-code checks:
 
 ```bash
 nix develop
@@ -32,7 +59,22 @@ python3 scripts/fetch_upstream.py
 python3 scripts/patches.py apply build/src patches
 
 # 3. Build the release APK
-./gradlew lintRelease assembleRelease -Pandroid.builder.sdkDownload=false
+gradle lintRelease assembleRelease
+```
+
+To sign release builds, add `release.storeFile`, `release.keyAlias`, `release.storePassword` and `release.keyPassword` to `local.properties`.
+
+## Dead-code checks
+
+```bash
+# Kotlin: unused imports, private members and parameters
+detekt --input app/src/main/java --build-upon-default-config
+
+# C++: functions nothing calls, across the port and the patched game
+mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
+  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 \
+  -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
+  port build/src/Source
 ```
 
 ## Upgrading Upstream

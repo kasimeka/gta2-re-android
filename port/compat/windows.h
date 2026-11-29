@@ -1,6 +1,6 @@
-/* Minimal Win32 surface for compiling gta2_re to wasm32 (browser port).
+/* Minimal Win32 surface for compiling gta2_re for Android.
  *
- * Declarations only: implementations live in port/platform (or are no-ops
+ * Declarations only: implementations live in port/common (or are no-ops
  * there). Sizes follow 32-bit Windows so struct layouts and GTA2_ASSERT_SIZEOF
  * checks keep their original meaning. Add entries as the compile probe asks
  * for them; don't pull in anything that hides a real platform dependency.

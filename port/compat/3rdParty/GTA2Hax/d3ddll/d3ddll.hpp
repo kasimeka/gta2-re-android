@@ -1,9 +1,9 @@
-/* Browser-port declaration of the GBH renderer interface (d3ddll.dll).
+/* Port declaration of the GBH renderer interface (d3ddll.dll).
  *
  * Shadows 3rdParty/GTA2Hax/d3ddll/d3ddll.hpp on the include path. Written for
  * the port from the interface the game uses (gbh_graphics.hpp typedefs and
  * the structures passed through it). No GTA2Hax or Direct3D SDK code.
- * Implementation: port/render/gbh_web.cpp.
+ * Implementation: port/rendering/gbh.cpp.
  */
 #pragma once
 #include "../DmaVideo/DmaVideo.hpp"
@@ -25,7 +25,7 @@ struct STexture
     u8 field_13_flags;
     BYTE* field_14_original_pixel_data_ptr;
     WORD* field_18_pPaltData;
-    void* field_1C_ptr; // renderer-owned handle (a WebGL texture slot in the port)
+    void* field_1C_ptr; // renderer-owned handle (a GL texture slot in the port)
 };
 #ifndef GTA2_PORT_64BIT
 static_assert(sizeof(STexture) == 0x20, "STexture layout");

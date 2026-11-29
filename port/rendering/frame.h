@@ -1,5 +1,5 @@
-// Per-frame draw list shared by the GBH renderer and the video driver, read
-// by web/renderer.js when a frame is presented.
+// Per-frame draw list shared by the GBH renderer and the video driver, drawn
+// by the GLES3 renderer (rendering/gl_renderer.cpp) when a frame is presented.
 #pragma once
 #include <stdint.h>
 

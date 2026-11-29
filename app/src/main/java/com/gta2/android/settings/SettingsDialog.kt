@@ -32,9 +32,9 @@ object SettingsDialog {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 0, 0, pad / 2)
         }
-        val btnAndroid = Button(context).apply { text = "Display" }
-        val btnControls = Button(context).apply { text = "Controls" }
-        val btnManager = Button(context).apply { text = "Game" }
+        val btnAndroid = Button(context).apply { setText(R.string.tab_display) }
+        val btnControls = Button(context).apply { setText(R.string.tab_controls) }
+        val btnManager = Button(context).apply { setText(R.string.tab_game) }
         val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         tabBar.addView(btnAndroid, lp)
         tabBar.addView(btnControls, lp)
@@ -108,8 +108,8 @@ object SettingsDialog {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, pad / 2, 0, pad / 4)
         }
-        val btnPortrait = Button(context).apply { text = "Portrait" }
-        val btnLandscape = Button(context).apply { text = "Landscape" }
+        val btnPortrait = Button(context).apply { setText(R.string.tab_portrait) }
+        val btnLandscape = Button(context).apply { setText(R.string.tab_landscape) }
         orientBar.addView(btnPortrait, lp)
         orientBar.addView(btnLandscape, lp)
         androidTab.addView(orientBar)

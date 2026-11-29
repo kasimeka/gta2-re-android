@@ -1,6 +1,6 @@
 /* DirectPlay data types referenced by NetPlay.hpp (public layouts). The
- * DirectPlay transport itself is excluded from the browser build (D02);
- * co-op uses WebRTC instead (D11). */
+ * DirectPlay transport itself is not built; multiplayer is stubbed out
+ * (port/common/net_stub.cpp). */
 #pragma once
 #include <windows.h>
 typedef DWORD DPID, *LPDPID;
