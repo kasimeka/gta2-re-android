@@ -47,7 +47,7 @@
           packages = [
             jdk
             sdk
-            pkgs.gradle
+            pkgs.gradle_9
             pkgs.ninja
             pkgs.git
           ];
