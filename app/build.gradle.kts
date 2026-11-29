@@ -76,12 +76,10 @@ android {
 
     kotlin {
         compilerOptions {
+            jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
             freeCompilerArgs.addAll(
-                "-Xno-call-assertions",
-                "-Xno-param-assertions",
-                "-Xno-receiver-assertions",
-                "-Xlambdas=indy",
-                "-Xstring-concat=indy-with-constants"
+                "-Xsam-conversions=indy",
+                "-Xassertions=jvm"
             )
         }
     }
