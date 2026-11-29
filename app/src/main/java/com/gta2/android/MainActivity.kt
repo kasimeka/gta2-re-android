@@ -513,8 +513,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             640
         }
-        val landscapeZoomBias = if (surfaceW > surfaceH) -1.5f else 0.0f
-        NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias + landscapeZoomBias)
+        val orientationZoomBias = if (surfaceW > surfaceH) -1.5f else -2.0f
+        NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias + orientationZoomBias)
         NativeEngine.nativeSetViewWidth(refW)
     }
 
