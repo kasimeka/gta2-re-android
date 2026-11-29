@@ -6,6 +6,7 @@ import com.gta2.android.controls.ControlScheme
 data class GameSettings(
     val widescreen: Boolean = true,
     val modernCamera: Boolean = true,
+    val birdsEyeCamera: Boolean = false,
     val interpolation: Boolean = true,
     val hudEdges: Boolean = true,
     val showTouchControls: Boolean = true,

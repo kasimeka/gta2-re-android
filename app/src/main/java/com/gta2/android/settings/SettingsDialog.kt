@@ -129,6 +129,11 @@ object SettingsDialog {
         // Display tab: graphics, and the zoom for each orientation
         addSwitch(androidTab, "Widescreen Fill", draft.widescreen) { draft = draft.copy(widescreen = it) }
         addSwitch(androidTab, "Smooth Zoom", draft.modernCamera) { draft = draft.copy(modernCamera = it) }
+        if (BuildConfig.BIRDS_EYE_CAMERA) {
+            addSwitch(androidTab, "Bird's-Eye Camera (No Zoom While Driving)", draft.birdsEyeCamera) {
+                draft = draft.copy(birdsEyeCamera = it)
+            }
+        }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", draft.interpolation) { draft = draft.copy(interpolation = it) }
         if (BuildConfig.FANCY_LIGHTING) {
             addSwitch(androidTab, "Dynamic Lighting", draft.fancyLighting) { draft = draft.copy(fancyLighting = it) }

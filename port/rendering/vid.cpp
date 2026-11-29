@@ -70,6 +70,14 @@ void gta2_port_set_camera(int mode, float heightBias)
     gGta2PortCameraHeightBias = heightBias < 0.5f ? 0.5f : heightBias > 4.0f ? 4.0f : heightBias;
 }
 
+// Read by the game's camera (08-birds-eye-camera patch): hold the zoomed-out height instead of rising with speed.
+s32 gGta2PortBirdsEyeCamera = 0;
+
+void gta2_port_set_birds_eye_camera(int on)
+{
+    gGta2PortBirdsEyeCamera = on ? 1 : 0;
+}
+
 SVidVersion* CC Vid_GetVersion()
 {
     return &gVersion;

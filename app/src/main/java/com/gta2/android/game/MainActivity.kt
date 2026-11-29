@@ -196,6 +196,7 @@ class MainActivity : AppCompatActivity() {
         glView?.queueEvent {
             RenderingNative.setCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
             RenderingNative.setInterpolation(settings.interpolation)
+            RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && settings.birdsEyeCamera)
             HudNative.setHudEdges(true)
             DualScreenNative.setEnabled(dualScreen)
             DualScreenNative.setViewportHudScale(settings.portraitViewportHudScale / 100f)

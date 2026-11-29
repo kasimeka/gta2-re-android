@@ -4,6 +4,7 @@
 extern "C" int gta2_port_set_view_width(int width);
 extern "C" void gta2_port_set_camera(int mode, float heightBias);
 extern "C" void gta2_port_set_interpolation(int on);
+extern "C" void gta2_port_set_birds_eye_camera(int on);
 
 namespace
 {
@@ -21,6 +22,11 @@ void SetInterpolation(JNIEnv*, jobject, jboolean on)
 {
     gta2_port_set_interpolation(on ? 1 : 0);
 }
+
+void SetBirdsEyeCamera(JNIEnv*, jobject, jboolean on)
+{
+    gta2_port_set_birds_eye_camera(on ? 1 : 0);
+}
 } // namespace
 
 namespace PortRendering
@@ -31,6 +37,7 @@ bool RegisterNatives(JNIEnv* env)
         {"setViewWidth", "(I)I", reinterpret_cast<void*>(SetViewWidth)},
         {"setCamera", "(IF)V", reinterpret_cast<void*>(SetCamera)},
         {"setInterpolation", "(Z)V", reinterpret_cast<void*>(SetInterpolation)},
+        {"setBirdsEyeCamera", "(Z)V", reinterpret_cast<void*>(SetBirdsEyeCamera)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/rendering/RenderingNative", kMethods);
 }

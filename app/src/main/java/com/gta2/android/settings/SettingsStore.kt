@@ -84,6 +84,7 @@ object SettingsStore {
     private val codecs: List<PropertyCodec<*>> = listOf(
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
         boolCodec("modernCamera", { it.modernCamera }, { s, v -> s.copy(modernCamera = v) }),
+        boolCodec("birdsEyeCamera", { it.birdsEyeCamera }, { s, v -> s.copy(birdsEyeCamera = v) }),
         boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
         boolCodec("hudEdges", { it.hudEdges }, { s, v -> s.copy(hudEdges = v) }),
         boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),

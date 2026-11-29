@@ -1,0 +1,64 @@
+diff --git a/Source/Camera.cpp b/Source/Camera.cpp
+index b5ba002..fc158bb 100644
+--- a/Source/Camera.cpp
++++ b/Source/Camera.cpp
+@@ -3,6 +3,21 @@
+ extern "C" f32 gGta2PortCameraHeightBias;
+ // Rows of the reference frame the renderer shows: 480 at 4:3, more in a tall portrait viewport.
+ extern "C" f32 gGta2PortViewRows;
++#if GTA2_BIRDS_EYE_CAMERA
++// Port setting (port/rendering/vid.cpp): the camera stays zoomed out instead of rising with driving speed.
++extern "C" s32 gGta2PortBirdsEyeCamera;
++// The height it stays at, in blocks above the usual one: a car going about 0.25 blocks a tick, a fast cruise for most
++// cars (nyc.gci max_speed: median 0.30) as ApplyCarVelocityCameraOffset raises it (16 * speed).
++static Fix16 BirdsEyeLift()
++{
++    return gGta2PortBirdsEyeCamera ? Fix16(4) : Fix16(0);
++}
++#else
++static Fix16 BirdsEyeLift()
++{
++    return Fix16(0);
++}
++#endif
+ #include "Car.hpp"
+ #include "CarPhysics.hpp"
+ #include "Function.hpp"
+@@ -316,6 +331,10 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
+ 
+     if (speed > kFpOneAndHalf_67674C)
+     {
++#if GTA2_BIRDS_EYE_CAMERA
++        // Held at BirdsEyeLift's height instead (UpdateFollowCarCamera, UpdateFollowPedCamera).
++        if (!gGta2PortBirdsEyeCamera)
++#endif
+         *pOutZ += speed;
+ 
+         if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900())
+@@ -611,7 +630,7 @@ void Camera::UpdateFollowCarCamera_4364A0(Car* pCar)
+         Fix16 new_y;
+         new_y = pCar->GetY_41E440();
+         Fix16 new_z;
+-        new_z = Max_41E130(pCar->GetZ_41E450() - kTwo_676820, kOne_67681C);
++        new_z = Max_41E130(pCar->GetZ_41E450() - kTwo_676820, kOne_67681C) + BirdsEyeLift();
+         Fix16 zoom = kDefaultZoom_6766D4;
+ 
+         AccumulateSuspicionOnDriver_435F90(pCar);
+@@ -638,7 +657,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+         {
+             xpos = pPed->get_cam_x();
+             ypos = pPed->get_cam_y();
+-            zpos = Max_41E130(pPed->get_cam_z() - kTwo_676820, kOne_67681C);
++            zpos = Max_41E130(pPed->get_cam_z() - kTwo_676820, kOne_67681C) + BirdsEyeLift();
+             zposToUse = zpos;
+             if (pCar)
+             {
+@@ -650,7 +669,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+         {
+             xpos = pCar_2->GetX_41E430();
+             ypos = pCar_2->GetY_41E440();
+-            zpos = Max_41E130(pCar_2->GetZ_41E450() - kTwo_676820, kOne_67681C);
++            zpos = Max_41E130(pCar_2->GetZ_41E450() - kTwo_676820, kOne_67681C) + BirdsEyeLift();
+             zposToUse = zpos;
+             Camera::AccumulateSuspicionOnDriver_435F90(pCar_2);
+             Camera::ApplyCarVelocityCameraOffset_436200(pCar_2, &xpos, &ypos, &zposToUse);

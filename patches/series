@@ -34,3 +34,6 @@
 
 # 07-interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
 07-interpolation/display-rate-interpolation.patch
+
+# 08-birds-eye-camera: an option to keep the camera zoomed out instead of rising with driving speed
+08-birds-eye-camera/birds-eye-camera.patch

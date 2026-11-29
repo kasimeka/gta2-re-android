@@ -9,6 +9,7 @@ fun feature(name: String) = (findProperty("gta2.$name") as String?)?.toBooleanSt
 val fancyLighting = feature("fancyLighting")
 val dualScreen = feature("dualScreen")
 val wideSpawn = feature("wideSpawn")
+val birdsEyeCamera = feature("birdsEyeCamera")
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
 val localProps = Properties().apply {
@@ -35,6 +36,7 @@ android {
 
         buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
         buildConfigField("boolean", "DUAL_SCREEN", dualScreen.toString())
+        buildConfigField("boolean", "BIRDS_EYE_CAMERA", birdsEyeCamera.toString())
 
         externalNativeBuild {
             cmake {
@@ -42,7 +44,8 @@ android {
                     "-DANDROID_STL=c++_shared",
                     "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
                     "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
-                    "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}"
+                    "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",
+                    "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}"
                 )
             }
         }

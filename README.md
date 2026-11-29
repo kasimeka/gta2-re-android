@@ -10,6 +10,8 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
 5. `patches/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
 6. `patches/06-spawn-distance/`: Cars and pedestrians spawn and despawn well off screen.
+7. `patches/07-interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
+8. `patches/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
 
 ## Layout
 
@@ -32,13 +34,13 @@ Shared plumbing lives in `port/common/` (Win32 and C-runtime shims, JNI registra
 
 ### Optional features
 
-Dynamic lighting, dual-screen and the wider spawn distance are on by default and can be compiled out:
+Dynamic lighting, dual-screen, the wider spawn distance and the bird's-eye camera option are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false -Pgta2.birdsEyeCamera=false
 ```
 
-Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`). Lighting and dual-screen also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
+Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`, `GTA2_ENABLE_BIRDS_EYE_CAMERA`). Lighting, dual-screen and the bird's-eye camera also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
 
 ## Requirements
 
@@ -73,7 +75,7 @@ detekt --input app/src/main/java --build-upon-default-config
 
 # C++: functions nothing calls, across the port and the patched game
 mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 \
+  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 \
   -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 ```
