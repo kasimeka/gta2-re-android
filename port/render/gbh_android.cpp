@@ -185,6 +185,7 @@ STexture* NewTexture(s32 w, s32 h, BYTE* data)
 float gWinLeft = 0, gWinTop = 0, gWinRight = 640, gWinBottom = 480;
 float gAmbientR = 255.0f, gAmbientG = 255.0f, gAmbientB = 255.0f;
 float gLightScale = 1.0f;
+bool gDrawingHud = false;
 
 struct Light
 {
@@ -229,7 +230,7 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour)
             v[i].spec = 255;
         }
     }
-    const bool lit = (flags & kLighting) != 0;
+    const bool lit = !gDrawingHud && ((flags & kLighting) != 0);
     if (!tex->field_1C_ptr && tex->field_14_original_pixel_data_ptr)
     {
         UploadPaletted(tex);
@@ -376,8 +377,10 @@ void CC gbh_SetAmbient(float a)
 {
     if (a >= 0.999f)
     {
-        return; // Hud.cpp resets ambient to 1.0 before present; HUD quads are unlit (vWorld.w == 0)
+        gDrawingHud = true;
+        return; // Hud.cpp resets ambient to 1.0 before drawing HUD; exclude HUD from dynamic lighting
     }
+    gDrawingHud = false;
     gAmbientR = gAmbientG = gAmbientB = a * 255.0f;
     gLightScale = 1.0f;
 }
@@ -412,6 +415,7 @@ s32 CC gbh_AddLight(SLight* l)
 
 extern "C" void gta2_port_set_ambient_rgb(float r, float g, float b, float lights)
 {
+    gDrawingHud = false;
     gAmbientR = r * 255.0f;
     gAmbientG = g * 255.0f;
     gAmbientB = b * 255.0f;

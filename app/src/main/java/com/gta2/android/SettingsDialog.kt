@@ -43,8 +43,10 @@ data class GameSettings(
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
-    var touchScale: Int = 75,
-    var hudScale: Int = 90,
+    var portraitTouchScale: Int = 75,
+    var landscapeTouchScale: Int = 75,
+    var portraitHudScale: Int = 90,
+    var landscapeHudScale: Int = 90,
     var portraitZoom: Int = 200,
     var landscapeZoom: Int = 150,
     // Game Settings
@@ -80,9 +82,9 @@ object SettingsDialog {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, 0, 0, pad / 2)
         }
-        val btnAndroid = Button(context).apply { text = context.getString(R.string.tab_android) }
+        val btnAndroid = Button(context).apply { text = "Display" }
         val btnControls = Button(context).apply { text = "Controls" }
-        val btnManager = Button(context).apply { text = context.getString(R.string.tab_manager) }
+        val btnManager = Button(context).apply { text = "Game" }
         val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         tabBar.addView(btnAndroid, lp)
         tabBar.addView(btnControls, lp)
@@ -133,40 +135,73 @@ object SettingsDialog {
             parent.addView(bar)
         }
 
-        // Android tab
+        // Display tab (graphics + Portrait/Landscape subtabs)
         addSwitch(androidTab, "Widescreen Fill", settings.widescreen) { settings.widescreen = it }
         addSwitch(androidTab, "Smooth Zoom", settings.modernCamera) { settings.modernCamera = it }
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
-        addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
-        addSlider(androidTab, "In-Game HUD Scale (%)", 150, settings.hudScale) { settings.hudScale = it.coerceAtLeast(50) }
-        addSlider(androidTab, "Portrait Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
-        addSlider(androidTab, "Landscape Zoom (%)", 300, settings.landscapeZoom) { settings.landscapeZoom = it.coerceAtLeast(100) }
+        addSwitch(androidTab, "Dynamic Lighting", settings.fancyLighting) { settings.fancyLighting = it }
+        addSwitch(androidTab, "Day / Night Cycle", settings.dayNightCycle) { settings.dayNightCycle = it }
+        addSwitch(androidTab, "Dusk Lighting (Off = Noon)", settings.duskLighting) { settings.duskLighting = it }
+        addSlider(androidTab, "Gamma", 20, settings.gamma) { settings.gamma = it }
+
+        val orientBar = LinearLayout(context).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, pad / 2, 0, pad / 4)
+        }
+        val btnPortrait = Button(context).apply { text = "Portrait" }
+        val btnLandscape = Button(context).apply { text = "Landscape" }
+        orientBar.addView(btnPortrait, lp)
+        orientBar.addView(btnLandscape, lp)
+        androidTab.addView(orientBar)
+
+        val portraitSubTab = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.VISIBLE
+        }
+        val landscapeSubTab = LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            visibility = View.GONE
+        }
+        addSwitch(portraitSubTab, "Compact Control Scheme (Off = Classic)", settings.portraitScheme == ControlScheme.COMPACT) {
+            settings.portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
+        }
+        addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
+        addSlider(portraitSubTab, "In-Game HUD Scale (%)", 150, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }
+        addSlider(portraitSubTab, "Touch Controls Scale (%)", 130, settings.portraitTouchScale) { settings.portraitTouchScale = it.coerceAtLeast(40) }
+
+        addSwitch(landscapeSubTab, "Compact Control Scheme (Off = Classic)", settings.landscapeScheme == ControlScheme.COMPACT) {
+            settings.landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
+        }
+        addSlider(landscapeSubTab, "Zoom (%)", 300, settings.landscapeZoom) { settings.landscapeZoom = it.coerceAtLeast(100) }
+        addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 150, settings.landscapeHudScale) { settings.landscapeHudScale = it.coerceAtLeast(50) }
+        addSlider(landscapeSubTab, "Touch Controls Scale (%)", 130, settings.landscapeTouchScale) { settings.landscapeTouchScale = it.coerceAtLeast(40) }
+
+        btnPortrait.setOnClickListener {
+            portraitSubTab.visibility = View.VISIBLE
+            landscapeSubTab.visibility = View.GONE
+        }
+        btnLandscape.setOnClickListener {
+            portraitSubTab.visibility = View.GONE
+            landscapeSubTab.visibility = View.VISIBLE
+        }
+        androidTab.addView(portraitSubTab)
+        androidTab.addView(landscapeSubTab)
 
         // Controls tab
         addSwitch(controlsTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
-        addSwitch(controlsTab, "Portrait: Compact Scheme (Off = Classic)", settings.portraitScheme == ControlScheme.COMPACT) {
-            settings.portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
-        }
-        addSwitch(controlsTab, "Landscape: Compact Scheme (Off = Classic)", settings.landscapeScheme == ControlScheme.COMPACT) {
-            settings.landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
-        }
         addSwitch(controlsTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider(controlsTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
-        addSlider(controlsTab, "Touch Controls Scale (%)", 130, settings.touchScale) { settings.touchScale = it.coerceAtLeast(40) }
 
-        // Game Settings tab
-        addSwitch(managerTab, "Dynamic Lighting", settings.fancyLighting) { settings.fancyLighting = it }
-        addSwitch(managerTab, "Day / Night Cycle", settings.dayNightCycle) { settings.dayNightCycle = it }
-        addSwitch(managerTab, "Dusk Lighting (Off = Noon)", settings.duskLighting) { settings.duskLighting = it }
+        // Game tab (audio & gameplay)
+        addSlider(managerTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
+        addSlider(managerTab, "SFX Volume", 127, settings.sfxVolume) { settings.sfxVolume = it }
+        addSlider(managerTab, "Music / CD Volume", 127, settings.musicVolume) { settings.musicVolume = it }
+        addSwitch(managerTab, "3D Sound", settings.do3dSound) { settings.do3dSound = it }
         addSwitch(managerTab, "Exploding Scores", settings.explodingScores) { settings.explodingScores = it }
         addSwitch(managerTab, "Frame Rate Limiter", settings.maxFrameRate) { settings.maxFrameRate = it }
         addSwitch(managerTab, "Show Player Names", settings.showPlayerNames) { settings.showPlayerNames = it }
-        addSwitch(managerTab, "3D Sound", settings.do3dSound) { settings.do3dSound = it }
         addSwitch(managerTab, "Play Intro Movie", settings.playIntroMovie) { settings.playIntroMovie = it }
         addSlider(managerTab, "Text Speed", 5, settings.textSpeed) { settings.textSpeed = it.coerceAtLeast(1) }
-        addSlider(managerTab, "Gamma", 20, settings.gamma) { settings.gamma = it }
-        addSlider(managerTab, "SFX Volume", 127, settings.sfxVolume) { settings.sfxVolume = it }
-        addSlider(managerTab, "Music / CD Volume", 127, settings.musicVolume) { settings.musicVolume = it }
 
         btnAndroid.setOnClickListener {
             androidTab.visibility = View.VISIBLE

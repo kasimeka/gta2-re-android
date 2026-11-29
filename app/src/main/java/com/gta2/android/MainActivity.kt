@@ -513,8 +513,11 @@ class MainActivity : AppCompatActivity() {
         } else {
             640
         }
-        val zoomScale = (if (surfaceW > surfaceH) settings.landscapeZoom else settings.portraitZoom) / 100f
+        val isLandscape = surfaceW > surfaceH
+        val zoomScale = (if (isLandscape) settings.landscapeZoom else settings.portraitZoom) / 100f
         NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, zoomScale)
+        NativeEngine.nativeSetHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
+        touchOverlay?.controlsScale = (if (isLandscape) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
         NativeEngine.nativeSetViewWidth(refW)
     }
 
@@ -526,7 +529,8 @@ class MainActivity : AppCompatActivity() {
             NativeEngine.nativeSetCamera(if (settings.modernCamera) 1 else 0, settings.cameraBias)
             NativeEngine.nativeSetInterpolation(settings.interpolation)
             NativeEngine.nativeSetHudEdges(true)
-            NativeEngine.nativeSetHudScale(settings.hudScale / 100f)
+            val isLandscape = viewW > viewH
+            NativeEngine.nativeSetHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
             NativeEngine.nativeSetMasterVolume(settings.masterVolume)
             NativeEngine.nativeApplyManagerSettings(
                 lighting = if (settings.duskLighting) 1 else 0,
@@ -549,7 +553,7 @@ class MainActivity : AppCompatActivity() {
         touchOverlay?.apply {
             visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
             overlayAlpha = settings.touchOpacity / 100f
-            controlsScale = settings.touchScale / 100f
+            controlsScale = (if (viewW > viewH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
             modern8WayWalk = settings.modern8WayWalk
             portraitScheme = settings.portraitScheme
             landscapeScheme = settings.landscapeScheme
