@@ -40,8 +40,9 @@ index 207927b..64516cf 100644
  {
      // set ambient level
 +#if GTA2_FANCY_LIGHTING
-+    if (gLighting_626A09 || PortLighting::IsDayNightCycleEnabled())
++    if (gLighting_626A09 || PortLighting::IsDayNightCycleEnabled() || PortLighting::IsFancyLightingEnabled())
 +    {
++        gLightingDrawFlag_7068F4 = 0x8000;
 +        PortLighting::SetAmbient(field_0_ambient.ToFloat());
 +        if (gLighting_626A09)
 +        {
