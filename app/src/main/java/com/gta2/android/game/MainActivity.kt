@@ -252,7 +252,8 @@ class MainActivity : AppCompatActivity() {
         val budget = PowerSaving.budget(frugal)
         powerBudget = budget
         framePacer.maxFps = budget.maxFps
-        DisplayRefresh.request(this, budget.slowDisplay)
+        // Window attributes only change on the UI thread; applySettings also runs on the GL thread at start.
+        runOnUiThread { DisplayRefresh.request(this, budget.slowDisplay) }
         glView?.holder?.surface?.let { DisplayRefresh.request(this, it, budget.slowDisplay, budget.maxFps) }
         return budget
     }
