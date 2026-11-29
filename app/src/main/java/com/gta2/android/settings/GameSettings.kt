@@ -1,10 +1,12 @@
 package com.gta2.android.settings
 
 import com.gta2.android.controls.ControlScheme
+import com.gta2.android.power.PowerSavingMode
 
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
 data class GameSettings(
     val widescreen: Boolean = true,
+    val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val birdsEyeCamera: Boolean = false,
     val interpolation: Boolean = true,
     val hudEdges: Boolean = true,

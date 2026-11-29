@@ -6,10 +6,12 @@ import android.view.Display
 import android.view.Surface
 
 /**
- * Asks for the display's fastest refresh rate. Without this, Android (and vendor per-app limits) keep
- * the game at 60 Hz on 90/120 Hz screens, and frame interpolation never gets past 60 fps.
+ * Picks the display's refresh rate: its fastest normally (without asking, Android and vendor per-app limits keep the
+ * game at 60 Hz on 90/120 Hz screens), its slowest smooth one (60 Hz) to save power.
  */
 internal object DisplayRefresh {
+    private const val SMOOTH_HZ = 59f
+
     private fun displayOf(activity: Activity): Display? =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             activity.display
@@ -18,23 +20,29 @@ internal object DisplayRefresh {
             activity.windowManager.defaultDisplay
         }
 
-    /** The fastest mode at the current resolution, so the switch never changes the screen size. */
-    private fun fastestMode(display: Display): Display.Mode? {
-        val current = display.mode
-        return display.supportedModes
-            .filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
-            .maxByOrNull { it.refreshRate }
+    /** Among the modes at the current resolution (a switch never changes the screen size): the fastest, or the
+     *  slowest still at least 60 Hz when [slow]. */
+    fun pick(modes: List<Display.Mode>, current: Display.Mode, slow: Boolean): Display.Mode? {
+        val sameSize = modes.filter { it.physicalWidth == current.physicalWidth && it.physicalHeight == current.physicalHeight }
+        return if (slow) {
+            sameSize.filter { it.refreshRate >= SMOOTH_HZ }.minByOrNull { it.refreshRate } ?: sameSize.minByOrNull { it.refreshRate }
+        } else {
+            sameSize.maxByOrNull { it.refreshRate }
+        }
     }
 
-    fun requestFastest(activity: Activity) {
-        val mode = displayOf(activity)?.let(::fastestMode) ?: return
+    private fun modeFor(activity: Activity, slow: Boolean): Display.Mode? =
+        displayOf(activity)?.let { pick(it.supportedModes.toList(), it.mode, slow) }
+
+    fun request(activity: Activity, slow: Boolean) {
+        val mode = modeFor(activity, slow) ?: return
         activity.window.attributes = activity.window.attributes.apply { preferredDisplayModeId = mode.modeId }
     }
 
-    /** Also tells the compositor the game's own surface wants that rate (Android 11+). */
-    fun requestFastest(activity: Activity, surface: Surface) {
+    /** Also tells the compositor what the game's own surface draws at (Android 11+): [fps], or the mode's rate. */
+    fun request(activity: Activity, surface: Surface, slow: Boolean, fps: Int) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R || !surface.isValid) return
-        val rate = displayOf(activity)?.let(::fastestMode)?.refreshRate ?: return
+        val rate = if (fps > 0) fps.toFloat() else modeFor(activity, slow)?.refreshRate ?: return
         surface.setFrameRate(rate, Surface.FRAME_RATE_COMPATIBILITY_FIXED_SOURCE)
     }
 }

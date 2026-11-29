@@ -29,7 +29,10 @@ import com.gta2.android.gamedataimport.GameDataImportScreen
 import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
+import com.gta2.android.power.PowerBudget
+import com.gta2.android.power.PowerSaving
 import com.gta2.android.rendering.DisplayRefresh
+import com.gta2.android.rendering.FramePacer
 import com.gta2.android.rendering.RenderingNative
 import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
@@ -52,6 +55,11 @@ class MainActivity : AppCompatActivity() {
     private var gameRunning = false
     private var settingsDialogOpen = false
     private val gamepad = GamepadInput()
+
+    // What the battery allows now (power slice); read on the GL thread.
+    @Volatile
+    internal var powerBudget = PowerSaving.budget(frugalMode = false)
+    internal val framePacer = FramePacer()
     private val importScreen: GameDataImportScreen by lazy {
         GameDataImportScreen(this, rootLayout, pickFolder = { pickFolderLauncher.launch(null) }, onGameDataReady = ::launchGame)
     }
@@ -76,7 +84,8 @@ class MainActivity : AppCompatActivity() {
         SettingsStore.load(this).onSuccess { (loaded, _) -> settings = loaded }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
-        DisplayRefresh.requestFastest(this)
+        applyPowerBudget()
+        PowerSaving.track(this) { if (gameRunning) applySettings() else applyPowerBudget() }
 
         rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -150,10 +159,12 @@ class MainActivity : AppCompatActivity() {
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
                     GameNative.surfaceChanged(width, height)
                     updateViewWidth(width, height)
-                    glView?.holder?.surface?.let { DisplayRefresh.requestFastest(this@MainActivity, it) }
+                    val budget = powerBudget
+                    glView?.holder?.surface?.let { DisplayRefresh.request(this@MainActivity, it, budget.slowDisplay, budget.maxFps) }
                 }
 
                 override fun onDrawFrame(gl: GL10?) {
+                    framePacer.waitForNextFrame()
                     if (gameRunning) {
                         GameNative.drawFrame()
                     }
@@ -235,13 +246,25 @@ class MainActivity : AppCompatActivity() {
         RenderingNative.setViewWidth(refW)
     }
 
+    /** Works out what the battery allows (the power slice) and applies the display side of it. */
+    private fun applyPowerBudget(): PowerBudget {
+        val frugal = PowerSaving.isFrugal(settings.powerSaving, PowerSaving.batterySaverOn(this))
+        val budget = PowerSaving.budget(frugal)
+        powerBudget = budget
+        framePacer.maxFps = budget.maxFps
+        DisplayRefresh.request(this, budget.slowDisplay)
+        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, budget.slowDisplay, budget.maxFps) }
+        return budget
+    }
+
     internal fun applySettings() {
         SettingsStore.save(this, settings)
+        val budget = applyPowerBudget()
         val dualScreen = BuildConfig.DUAL_SCREEN && settings.portraitDualScreen
         val viewW = glView?.width ?: 0
         val viewH = glView?.height ?: 0
         glView?.queueEvent {
-            RenderingNative.setInterpolation(settings.interpolation)
+            RenderingNative.setInterpolation(settings.interpolation && budget.interpolation)
             RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && settings.birdsEyeCamera)
             HudNative.setHudEdges(true)
             DualScreenNative.setEnabled(dualScreen)
@@ -250,7 +273,7 @@ class MainActivity : AppCompatActivity() {
             val isLandscape = viewW > viewH
             HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
             SoundNative.setMasterVolume(settings.masterVolume)
-            LightingNative.setFancyLighting(settings.fancyLighting)
+            LightingNative.setFancyLighting(settings.fancyLighting && budget.dynamicLighting)
             LightingNative.setDayNightCycle(settings.timeOfDay == TimeOfDay.CYCLE)
             SettingsNative.applyGameOptions(
                 lighting = if (settings.timeOfDay.dusk) 1 else 0,

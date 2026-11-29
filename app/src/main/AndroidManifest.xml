@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
 
     <uses-permission android:name="android.permission.INTERNET" />
 
@@ -14,6 +15,9 @@
         android:appCategory="game"
         android:theme="@style/Theme.Material3.Dark.NoActionBar"
         android:hardwareAccelerated="true">
+
+        <!-- Lets simpleperf and the Android Studio profiler sample the release build over adb. -->
+        <profileable android:shell="true" tools:targetApi="29" />
 
         <activity
             android:name=".game.MainActivity"

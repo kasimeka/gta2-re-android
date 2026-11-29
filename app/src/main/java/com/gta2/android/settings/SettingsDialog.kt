@@ -19,6 +19,7 @@ import androidx.core.content.ContextCompat
 import com.gta2.android.BuildConfig
 import com.gta2.android.R
 import com.gta2.android.controls.ControlScheme
+import com.gta2.android.power.PowerSavingMode
 
 object SettingsDialog {
     fun show(
@@ -195,6 +196,16 @@ object SettingsDialog {
         }
 
         // Display tab: graphics, and the zoom for each orientation
+        addChoice(
+            androidTab,
+            "Power saving",
+            listOf(
+                Triple(PowerSavingMode.WITH_BATTERY_SAVER, "With battery saver", "Saves power while Android's battery saver is on"),
+                Triple(PowerSavingMode.ALWAYS, "Always", "30 fps at 60 Hz, without frame interpolation or dynamic lighting"),
+                Triple(PowerSavingMode.OFF, "Off", "Every frame the screen can show, with all effects")
+            ),
+            draft.powerSaving
+        ) { draft = draft.copy(powerSaving = it) }
         addSwitch(androidTab, "Widescreen", "In landscape, fill the screen's width instead of the original 4:3 frame", draft.widescreen) {
             draft = draft.copy(widescreen = it)
         }

@@ -6,6 +6,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Properties
 import com.gta2.android.controls.ControlScheme
+import com.gta2.android.power.PowerSavingMode
 
 private data class PropertyCodec<T>(
     val key: String,
@@ -97,6 +98,7 @@ object SettingsStore {
         intCodec("landscapeZoom", { it.landscapeZoom }, { s, v -> s.copy(landscapeZoom = v) }),
         boolCodec("fancyLighting", { it.fancyLighting }, { s, v -> s.copy(fancyLighting = v) }),
         idCodec("timeOfDay", { it.timeOfDay }, { s, v -> s.copy(timeOfDay = v) }, { it.id }, TimeOfDay::fromId),
+        idCodec("powerSaving", { it.powerSaving }, { s, v -> s.copy(powerSaving = v) }, { it.id }, PowerSavingMode::fromId),
         boolCodec("explodingScores", { it.explodingScores }, { s, v -> s.copy(explodingScores = v) }),
         boolCodec("maxFrameRate", { it.maxFrameRate }, { s, v -> s.copy(maxFrameRate = v) }),
         boolCodec("showPlayerNames", { it.showPlayerNames }, { s, v -> s.copy(showPlayerNames = v) }),
