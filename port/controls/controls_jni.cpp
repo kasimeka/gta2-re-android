@@ -5,6 +5,7 @@
 #include <mutex>
 #include <utility>
 
+#include "Frontend.hpp"
 #include "Game.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
@@ -30,6 +31,7 @@ enum class ControlMode : int
     Menu = 0,
     OnFoot = 1,
     InCar = 2,
+    TextEntry = 3, // the frontend wants typed text (a new player's name, a password)
 };
 
 // Analog stick state; it drives the standard direction keys.
@@ -88,6 +90,11 @@ Ped* LocalPlayerPed()
 
 ControlMode CurrentControlMode()
 {
+    if (gFrontend_67DC84 && (gFrontend_67DC84->field_110_state == FrontendState::User_Typing_New_Player_Name_3 ||
+                             gFrontend_67DC84->field_110_state == FrontendState::User_Typing_Password_5))
+    {
+        return ControlMode::TextEntry;
+    }
     if (!gGame_0x40_67E008)
     {
         return ControlMode::Menu;

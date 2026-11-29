@@ -13,7 +13,10 @@ enum class ControlScheme(val id: Int) {
 enum class ControlMode(val id: Int) {
     MENU(0),
     ON_FOOT(1),
-    IN_CAR(2);
+    IN_CAR(2),
+
+    /** The frontend wants typed text (a new player's name, a password): the system keyboard is shown. */
+    TEXT_ENTRY(3);
 
     companion object {
         fun fromId(id: Int): ControlMode? = entries.firstOrNull { it.id == id }

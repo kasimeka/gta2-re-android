@@ -15,9 +15,11 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gta2.android.BuildConfig
+import com.gta2.android.controls.ControlMode
 import com.gta2.android.controls.ControlsNative
 import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
+import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.TopInset
@@ -141,8 +143,16 @@ class MainActivity : AppCompatActivity() {
         glView = surfaceView
         touchOverlay = overlay
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { touchOverlay?.gameStyle = style } }
+        // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
+        val textInput = TextEntryInput(this) { key ->
+            ControlsNative.setKey(key.dik, key.vk, true, key.ch)
+            ControlsNative.setKey(key.dik, key.vk, false, key.ch)
+        }
         ControlsNative.controlModeListener = { mode ->
-            runOnUiThread { touchOverlay?.controlMode = mode }
+            runOnUiThread {
+                touchOverlay?.controlMode = if (mode == ControlMode.TEXT_ENTRY) ControlMode.MENU else mode
+                textInput.setActive(mode == ControlMode.TEXT_ENTRY)
+            }
         }
         DualScreenNative.hudContentListener = { left, right ->
             runOnUiThread { touchOverlay?.setHudContentBottoms(left, right) }
@@ -152,6 +162,7 @@ class MainActivity : AppCompatActivity() {
         }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
+        rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
     }
 
     private fun openSettingsDialog(openManagerTab: Boolean = false) {
