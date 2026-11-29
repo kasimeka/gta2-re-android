@@ -25,8 +25,7 @@ data class GameSettings(
     val landscapeZoom: Int = 100,
     // Game Settings
     val fancyLighting: Boolean = true,
-    val dayNightCycle: Boolean = true,
-    val duskLighting: Boolean = true,
+    val timeOfDay: TimeOfDay = TimeOfDay.CYCLE,
     val explodingScores: Boolean = true,
     val maxFrameRate: Boolean = true,
     val showPlayerNames: Boolean = true,

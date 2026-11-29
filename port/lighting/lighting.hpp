@@ -15,7 +15,8 @@ struct FrameLighting
 };
 FrameLighting LightingForFrame(bool duskLighting);
 
-void SetAmbient(float ambient);
+// duskLighting: the game's dusk (its LIGHTING option); without it and without the cycle, it is full daylight.
+void SetAmbient(float ambient, bool duskLighting);
 float NightAmount();
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y);
 } // namespace PortLighting

@@ -37,12 +37,13 @@ f32 DaylightAtTick(u32 tick)
     return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
 }
 
-AmbientState ComputeAmbientState(f32 baseAmbient, u32 tick, bool cycleEnabled)
+AmbientState ComputeAmbientState(f32 baseAmbient, u32 tick, bool cycleEnabled, bool duskLighting)
 {
     const f32 nightAmb = (baseAmbient > 0.05f && baseAmbient < 0.7f) ? baseAmbient : 0.25f;
     if (!cycleEnabled)
     {
-        return {nightAmb, nightAmb, nightAmb, 1.0f};
+        // Always dusk: the game's dim light with every light showing. Always noon: full daylight.
+        return duskLighting ? AmbientState{nightAmb, nightAmb, nightAmb, 1.0f} : AmbientState{1.0f, 1.0f, 1.0f, 0.0f};
     }
     const f32 day = DaylightAtTick(tick);
     const f32 night = 1.0f - day;
@@ -87,10 +88,10 @@ float NightAmount()
     return 1.0f - DaylightAtTick(tick);
 }
 
-void SetAmbient(float ambient)
+void SetAmbient(float ambient, bool duskLighting)
 {
     const u32 tick = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
-    const AmbientState s = ComputeAmbientState(ambient, tick, sDayNightCycle && gpRng_67AB34 != nullptr);
+    const AmbientState s = ComputeAmbientState(ambient, tick, sDayNightCycle && gpRng_67AB34 != nullptr, duskLighting);
     gta2_port_set_ambient_rgb(s.r, s.g, s.b, s.lights);
 }
 } // namespace PortLighting

@@ -31,6 +31,7 @@ import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
 import com.gta2.android.settings.SettingsNative
 import com.gta2.android.settings.SettingsStore
+import com.gta2.android.settings.TimeOfDay
 import com.gta2.android.sound.SoundNative
 import java.io.File
 import javax.microedition.khronos.egl.EGLConfig
@@ -204,9 +205,9 @@ class MainActivity : AppCompatActivity() {
             HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
             SoundNative.setMasterVolume(settings.masterVolume)
             LightingNative.setFancyLighting(settings.fancyLighting)
-            LightingNative.setDayNightCycle(settings.dayNightCycle)
+            LightingNative.setDayNightCycle(settings.timeOfDay == TimeOfDay.CYCLE)
             SettingsNative.applyGameOptions(
-                lighting = if (settings.duskLighting) 1 else 0,
+                lighting = if (settings.timeOfDay.dusk) 1 else 0,
                 explodingScores = if (settings.explodingScores) 1 else 0,
                 maxFrameRate = if (settings.maxFrameRate) 1 else 0,
                 showPlayerNames = if (settings.showPlayerNames) 1 else 0,

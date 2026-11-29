@@ -46,7 +46,7 @@ index 85b9efd..0b13280 100644
 +    gLightingDrawFlag_7068F4 = frameLighting.lit ? 0x8000 : 0;
 +    if (frameLighting.lit)
 +    {
-+        PortLighting::SetAmbient(field_0_ambient.ToFloat());
++        PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 +        if (gLighting_626A09)
 +        {
 +            MapRenderer::ambient_light_tick_4E9EA0();

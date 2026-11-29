@@ -2,9 +2,14 @@ package com.gta2.android.settings
 
 import android.app.AlertDialog
 import android.content.Context
+import android.text.SpannableStringBuilder
+import android.text.Spanned
+import android.text.style.RelativeSizeSpan
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
@@ -91,6 +96,32 @@ object SettingsDialog {
             parent.addView(row)
         }
 
+        /** A title, then one radio button per choice, each with its own description under its label. */
+        fun <T> addChoice(parent: LinearLayout, title: String, choices: List<Triple<T, String, String>>, initial: T, onChange: (T) -> Unit) {
+            parent.addView(TextView(context).apply {
+                text = title
+                setPadding(0, pad / 2, 0, 0)
+            })
+            val group = RadioGroup(context)
+            choices.forEach { (value, label, summary) ->
+                val button = RadioButton(context).apply {
+                    id = View.generateViewId()
+                    text = SpannableStringBuilder(label).append('\n').append(
+                        summary,
+                        RelativeSizeSpan(0.85f),
+                        Spanned.SPAN_EXCLUSIVE_EXCLUSIVE
+                    )
+                    setPadding(pad / 4, pad / 4, 0, pad / 4)
+                    setOnCheckedChangeListener { _, checked -> if (checked) onChange(value) }
+                }
+                group.addView(button)
+                if (value == initial) {
+                    group.check(button.id)
+                }
+            }
+            parent.addView(group)
+        }
+
         /** A title with its current value ([unit] after it), a description, then the slider. */
         fun addSlider(
             parent: LinearLayout,
@@ -171,13 +202,14 @@ object SettingsDialog {
             addSwitch(androidTab, "Dynamic lighting", "Headlights, brake lights, gunfire, fires and explosions light up their surroundings", draft.fancyLighting) {
                 draft = draft.copy(fancyLighting = it)
             }
-            addSwitch(androidTab, "Day and night cycle", "The light changes through a 12-minute day", draft.dayNightCycle) {
-                draft = draft.copy(dayNightCycle = it)
-            }
         }
-        addSwitch(androidTab, "Dusk lighting", "The game's own dusk with its lamps lit. Off, it's always noon", draft.duskLighting) {
-            draft = draft.copy(duskLighting = it)
-        }
+        val timeChoices = listOfNotNull(
+            Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf { BuildConfig.FANCY_LIGHTING },
+            Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
+            Triple(TimeOfDay.NOON, "Always noon", "Full daylight")
+        )
+        val initialTime = draft.timeOfDay.takeIf { t -> timeChoices.any { it.first == t } } ?: TimeOfDay.DUSK
+        addChoice(androidTab, "Time of day", timeChoices, initialTime) { draft = draft.copy(timeOfDay = it) }
         addSlider(androidTab, "Gamma", "Brightness of the mid-tones; 10 is the original", "", 20, draft.gamma) { draft = draft.copy(gamma = it) }
 
         val (displayPortrait, displayLandscape) = addOrientationTabs(androidTab)

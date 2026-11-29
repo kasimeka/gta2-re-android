@@ -49,22 +49,31 @@ object SettingsStore {
         }
     )
 
-    private fun schemeCodec(
+    /** An enum stored by its numeric id. */
+    private fun <T> idCodec(
         key: String,
-        get: (GameSettings) -> ControlScheme,
-        set: (GameSettings, ControlScheme) -> GameSettings
+        get: (GameSettings) -> T,
+        set: (GameSettings, T) -> GameSettings,
+        idOf: (T) -> Int,
+        fromId: (Int) -> T?
     ) = PropertyCodec(
         key = key,
         get = get,
         set = set,
-        encode = { it.id.toString() },
+        encode = { idOf(it).toString() },
         decode = { raw ->
             val id = raw.toIntOrNull()
-                ?: return@PropertyCodec Result.failure(IllegalArgumentException("$key: invalid scheme id '$raw'"))
-            ControlScheme.fromId(id)?.let { Result.success(it) }
-                ?: Result.failure(IllegalArgumentException("$key: unknown scheme id $id"))
+                ?: return@PropertyCodec Result.failure(IllegalArgumentException("$key: invalid id '$raw'"))
+            fromId(id)?.let { Result.success(it) }
+                ?: Result.failure(IllegalArgumentException("$key: unknown id $id"))
         }
     )
+
+    private fun schemeCodec(
+        key: String,
+        get: (GameSettings) -> ControlScheme,
+        set: (GameSettings, ControlScheme) -> GameSettings
+    ) = idCodec(key, get, set, { it.id }, ControlScheme::fromId)
 
     private val codecs: List<PropertyCodec<*>> = listOf(
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
@@ -87,8 +96,7 @@ object SettingsStore {
         intCodec("portraitZoom", { it.portraitZoom }, { s, v -> s.copy(portraitZoom = v) }),
         intCodec("landscapeZoom", { it.landscapeZoom }, { s, v -> s.copy(landscapeZoom = v) }),
         boolCodec("fancyLighting", { it.fancyLighting }, { s, v -> s.copy(fancyLighting = v) }),
-        boolCodec("dayNightCycle", { it.dayNightCycle }, { s, v -> s.copy(dayNightCycle = v) }),
-        boolCodec("duskLighting", { it.duskLighting }, { s, v -> s.copy(duskLighting = v) }),
+        idCodec("timeOfDay", { it.timeOfDay }, { s, v -> s.copy(timeOfDay = v) }, { it.id }, TimeOfDay::fromId),
         boolCodec("explodingScores", { it.explodingScores }, { s, v -> s.copy(explodingScores = v) }),
         boolCodec("maxFrameRate", { it.maxFrameRate }, { s, v -> s.copy(maxFrameRate = v) }),
         boolCodec("showPlayerNames", { it.showPlayerNames }, { s, v -> s.copy(showPlayerNames = v) }),

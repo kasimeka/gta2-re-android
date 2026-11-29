@@ -46,7 +46,7 @@ index 0b13280..f8996bc 100644
 @@ -3529,7 +3530,8 @@ void MapRenderer::Draw_4F6A20()
      if (frameLighting.lit)
      {
-         PortLighting::SetAmbient(field_0_ambient.ToFloat());
+         PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 -        if (gLighting_626A09)
 +        // Port: the fade advances once per logic step however often the frame is drawn (07-interpolation).
 +        for (u32 steps = gLighting_626A09 ? gta2_interp_steps_before_draw() : 0; steps; steps--)
