@@ -543,6 +543,7 @@ class MainActivity : AppCompatActivity() {
             overlayAlpha = settings.touchOpacity / 100f
             controlsScale = settings.touchScale / 100f
             modern8WayWalk = settings.modern8WayWalk
+            portraitCompactLayout = settings.portraitCompactControls
         }
     }
 

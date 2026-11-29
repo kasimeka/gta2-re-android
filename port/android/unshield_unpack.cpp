@@ -108,10 +108,10 @@ extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir
         if (!eqIgnoreCase(grp->name, "App Executables") && !eqIgnoreCase(grp->name, "App_Executables")) {
             continue;
         }
-        for (size_t i = grp->first_file; i <= grp->last_file; ++i) {
-            if (!unshield_file_is_valid(u, static_cast<int>(i))) continue;
-            const char* fname = unshield_file_name(u, static_cast<int>(i));
-            int dirIdx = unshield_file_directory(u, static_cast<int>(i));
+        for (int i = grp->first_file; i <= grp->last_file; ++i) {
+            if (!unshield_file_is_valid(u, i)) continue;
+            const char* fname = unshield_file_name(u, i);
+            int dirIdx = unshield_file_directory(u, i);
             const char* dname = (dirIdx >= 0) ? unshield_directory_name(u, dirIdx) : "";
             if (!fname || !fname[0]) continue;
 

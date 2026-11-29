@@ -278,7 +278,7 @@ FARPROC GetProcAddress(HMODULE module, LPCSTR name)
     FARPROC p = gta2_port_find_export(name);
     if (!p)
     {
-        fprintf(stderr, "GetProcAddress(%p, %s): not exported by the port\n", module, name);
+        fprintf(stderr, "GetProcAddress(%p, %s): not exported by the port\n", static_cast<const void*>(module), name);
     }
     return p;
 }

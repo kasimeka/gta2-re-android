@@ -272,11 +272,26 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     FlushPendingTextures();
 
     const float refW = refWidth > 0 ? static_cast<float>(refWidth) : 640.0f;
-    const float scale = std::min(static_cast<float>(gSurfaceW) / refW, static_cast<float>(gSurfaceH) / kRefH);
-    const int vpW = std::max(1, static_cast<int>(std::lround(refW * scale)));
-    const int vpH = std::max(1, static_cast<int>(std::lround(kRefH * scale)));
-    const int vpX = (gSurfaceW - vpW) / 2;
-    const int vpY = (gSurfaceH - vpH) / 2;
+    int vpW, vpH, vpX, vpY;
+    if (gSurfaceH > gSurfaceW)
+    {
+        // Portrait mode: preserve exact aspect ratio (no stretching), 1.18x zoom, centered vertically
+        const float scale = (static_cast<float>(gSurfaceW) / refW) * 1.18f;
+        vpW = std::max(1, static_cast<int>(std::lround(refW * scale)));
+        vpH = std::max(1, static_cast<int>(std::lround(kRefH * scale)));
+        vpX = (gSurfaceW - vpW) / 2;
+        vpY = (gSurfaceH - vpH) / 2;
+    }
+    else
+    {
+        const float scale = std::min(static_cast<float>(gSurfaceW) / refW, static_cast<float>(gSurfaceH) / kRefH);
+        vpW = std::max(1, static_cast<int>(std::lround(refW * scale)));
+        vpH = std::max(1, static_cast<int>(std::lround(kRefH * scale)));
+        vpX = (gSurfaceW - vpW) / 2;
+        vpY = (gSurfaceH - vpH) / 2;
+    }
+    const float scaleX = static_cast<float>(vpW) / refW;
+    const float scaleY = static_cast<float>(vpH) / kRefH;
 
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, gSurfaceW, gSurfaceH);
@@ -308,10 +323,10 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             const int l = c.rect[0], t = c.rect[1], ri = c.rect[2], bo = c.rect[3];
             if (ri > l && bo > t)
             {
-                const int sx = vpX + static_cast<int>(std::floor(l * scale));
-                const int sy = vpY + vpH - static_cast<int>(std::ceil(bo * scale));
-                const int sw = std::max(1, static_cast<int>(std::ceil((ri - l) * scale)));
-                const int sh = std::max(1, static_cast<int>(std::ceil((bo - t) * scale)));
+                const int sx = vpX + static_cast<int>(std::floor(l * scaleX));
+                const int sy = vpY + vpH - static_cast<int>(std::ceil(bo * scaleY));
+                const int sw = std::max(1, static_cast<int>(std::ceil((ri - l) * scaleX)));
+                const int sh = std::max(1, static_cast<int>(std::ceil((bo - t) * scaleY)));
                 glEnable(GL_SCISSOR_TEST);
                 glScissor(sx, sy, sw, sh);
                 glClearColor(r, g, b, 1.0f);

@@ -121,8 +121,19 @@ class TouchControlsOverlay(
     private var stickPointerId = -1
     private val trackRect = RectF()
 
+    var portraitCompactLayout: Boolean = true
+        set(value) {
+            if (field != value) {
+                field = value
+                if (width > 0 && height > 0) layoutControls(width, height)
+                invalidate()
+            }
+        }
+
     private var dirLeft = false
     private var dirRight = false
+    private var dirUp = false
+    private var dirDown = false
 
     private val buttonPointers = mutableMapOf<Int, ActionButton>()
 
@@ -137,10 +148,17 @@ class TouchControlsOverlay(
         isFakeBoldText = true
     }
 
-    private fun use2DStick(): Boolean = controlMode == MODE_ON_FOOT && modern8WayWalk
+    private fun isPortraitCompact(): Boolean = height > width && portraitCompactLayout
+
+    private fun use2DStick(): Boolean =
+        (controlMode == MODE_ON_FOOT && modern8WayWalk) ||
+            (controlMode == MODE_IN_CAR && isPortraitCompact())
 
     private fun activeButtons(): List<ActionButton> {
         if (controlMode == MODE_MENU) return menuButtons
+        if (isPortraitCompact()) {
+            return gameButtons.filter { it.id != "go" && it.id != "rev" }
+        }
         if (controlMode == MODE_ON_FOOT && modern8WayWalk) {
             // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
             return gameButtons.filter { it.id != "go" }
@@ -213,7 +231,28 @@ class TouchControlsOverlay(
         setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
-        if (isPortrait) {
+        if (isPortrait && portraitCompactLayout) {
+            // Portrait Thumb Layout: slim utility strip above lower controls
+            val stripY = h * 0.69f
+            val rStrip = rSmall * 0.78f
+            setGameBtn("wprev", w * 0.14f, stripY, rStrip)
+            setGameBtn("wnext", w * 0.32f, stripY, rStrip)
+            setGameBtn("horn", w * 0.50f, stripY, rStrip)
+            setGameBtn("esc", w * 0.68f, stripY, rStrip)
+            setGameBtn("cfg", w * 0.86f, stripY, rStrip)
+
+            // 2D thumb stick closer to bottom-left
+            stickRadius = unit * 1.95f
+            stickCx = w * 0.30f
+            stickCy = h * 0.87f
+            knobX = stickCx
+            knobY = stickCy
+
+            // Tight arc of 3 big action buttons closer to bottom-right
+            setGameBtn("fire", w * 0.77f, h * 0.90f, rBig * 1.05f)
+            setGameBtn("car", w * 0.63f, h * 0.81f, rMed * 0.96f)
+            setGameBtn("jump", w * 0.84f, h * 0.79f, rMed * 0.96f)
+        } else if (isPortrait) {
             // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
             setGameBtn("esc", jumpX, jumpY - unit * 3.55f, rSmall * 0.88f)
@@ -315,7 +354,9 @@ class TouchControlsOverlay(
                     invalidate()
                     return true
                 }
-                if (controlMode != MODE_MENU && stickPointerId == -1 && x < width * 0.45f && y > height * 0.25f) {
+                val stickMaxX = if (isPortraitCompact()) width * 0.56f else width * 0.45f
+                val stickMinY = if (isPortraitCompact()) height * 0.72f else height * 0.25f
+                if (controlMode != MODE_MENU && stickPointerId == -1 && x < stickMaxX && y > stickMinY) {
                     stickPointerId = pid
                     updateStick(x, y)
                     invalidate()
@@ -358,7 +399,19 @@ class TouchControlsOverlay(
         knobX = stickCx
         knobY = stickCy
         setSteer(false, false)
+        setThrottle(false, false)
         onModernStick(0f, 0f, false)
+    }
+
+    private fun setThrottle(up: Boolean, down: Boolean) {
+        if (up != dirUp) {
+            dirUp = up
+            onKey(InputMapper.DIK_UP, 0x26, up, 0)
+        }
+        if (down != dirDown) {
+            dirDown = down
+            onKey(InputMapper.DIK_DOWN, 0x28, down, 0)
+        }
     }
 
     fun releaseAll() {
@@ -380,10 +433,20 @@ class TouchControlsOverlay(
             if (dist > 1e-3f) {
                 knobX = stickCx + dx / dist * clamped
                 knobY = stickCy + dy / dist * clamped
-                onModernStick((knobX - stickCx) / stickRadius, (knobY - stickCy) / stickRadius, true)
+                val nx = (knobX - stickCx) / stickRadius
+                val ny = (knobY - stickCy) / stickRadius
+                if (controlMode == MODE_IN_CAR && isPortraitCompact()) {
+                    setSteer(nx < -0.22f, nx > 0.22f)
+                    setThrottle(ny < -0.22f, ny > 0.28f)
+                } else {
+                    setThrottle(false, false)
+                    onModernStick(nx, ny, true)
+                }
             } else {
                 knobX = stickCx
                 knobY = stickCy
+                setSteer(false, false)
+                setThrottle(false, false)
                 onModernStick(0f, 0f, false)
             }
         } else {

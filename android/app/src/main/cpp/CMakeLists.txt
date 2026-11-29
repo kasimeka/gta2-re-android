@@ -58,11 +58,13 @@ target_link_libraries(unshield z)
 
 add_library(gta2native SHARED ${CORE_SOURCES} ${PORT_SOURCES})
 
-target_include_directories(gta2native PRIVATE
+target_include_directories(gta2native SYSTEM PRIVATE
     "${GTA2_PORT}/compat"
     "${GTA2_CORE}/Source"
     "${GTA2_CORE}"
     "${GTA2_ALIASES}"
+)
+target_include_directories(gta2native PRIVATE
     "${GTA2_PORT}"
 )
 
@@ -76,7 +78,6 @@ target_compile_options(gta2native PRIVATE
     -fno-strict-return
     -fms-extensions
     -fdeclspec
-    -w
     -Wno-c++11-narrowing
     -Wno-address-of-temporary
     -Wno-dynamic-exception-spec
@@ -111,3 +112,7 @@ target_link_libraries(gta2native
     log
     android
 )
+
+set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
+set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror")
+set_source_files_properties("${GTA2_PORT}/render/exports.cpp" PROPERTIES COMPILE_OPTIONS "-Wall;-Wextra;-Wpedantic;-Werror;-Wno-cast-function-type-mismatch")

@@ -19,6 +19,7 @@ data class GameSettings(
     var hudEdges: Boolean = true,
     var showTouchControls: Boolean = true,
     var modern8WayWalk: Boolean = true,
+    var portraitCompactControls: Boolean = true,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
@@ -61,6 +62,7 @@ data class GameSettings(
             hudEdges = b("hudEdges", hudEdges)
             showTouchControls = b("showTouchControls", showTouchControls)
             modern8WayWalk = b("modern8WayWalk", modern8WayWalk)
+            portraitCompactControls = b("portraitCompactControls", portraitCompactControls)
             cameraBias = fl("cameraBias", cameraBias)
             masterVolume = i("masterVolume", masterVolume)
             touchOpacity = i("touchOpacity", touchOpacity)
@@ -88,6 +90,7 @@ data class GameSettings(
                 setProperty("hudEdges", hudEdges.toString())
                 setProperty("showTouchControls", showTouchControls.toString())
                 setProperty("modern8WayWalk", modern8WayWalk.toString())
+                setProperty("portraitCompactControls", portraitCompactControls.toString())
                 setProperty("cameraBias", cameraBias.toString())
                 setProperty("masterVolume", masterVolume.toString())
                 setProperty("touchOpacity", touchOpacity.toString())
@@ -180,6 +183,7 @@ object SettingsDialog {
         addSwitch(androidTab, "60/120 FPS Frame Interpolation", settings.interpolation) { settings.interpolation = it }
         addSwitch(androidTab, "Anchor HUD to Screen Edges", settings.hudEdges) { settings.hudEdges = it }
         addSwitch(androidTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
+        addSwitch(androidTab, "Portrait Thumb Layout", settings.portraitCompactControls) { settings.portraitCompactControls = it }
         addSwitch(androidTab, "Modern 8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider(androidTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }
         addSlider(androidTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
