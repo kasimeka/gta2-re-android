@@ -17,6 +17,8 @@ float gta2_gl_viewport_hud_bottom_gap();
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
 // Lowest HUD pixel left and right of the quadrant split from the last frame, view pixels; -1 = none.
 void gta2_gl_hud_content_bottoms(float* left, float* right);
+// Forgets the measured HUD extents, e.g. after the HUD scale changes.
+void gta2_gl_reset_hud_content();
 void gta2_gl_set_surface_size(int width, int height);
 // Read by the game's HUD (Hud.cpp, dual-screen patch): 1 when dual-screen portrait is active.
 int gta2_gl_dual_screen_active();

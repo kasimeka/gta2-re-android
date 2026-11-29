@@ -387,7 +387,12 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetViewportHudSc
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetHudScale(JNIEnv*, jclass, jfloat scale)
 {
-    gGta2PortHudScale = scale < 0.5f ? 0.5f : scale > 3.0f ? 3.0f : scale;
+    const float clamped = scale < 0.5f ? 0.5f : scale > 3.0f ? 3.0f : scale;
+    if (clamped != gGta2PortHudScale)
+    {
+        gta2_gl_reset_hud_content();
+    }
+    gGta2PortHudScale = clamped;
     if (gGame_0x40_67E008)
     {
         gGame_0x40_67E008->SetScreenSize_4B8E00(gta2_port_get_view_width(), 480);

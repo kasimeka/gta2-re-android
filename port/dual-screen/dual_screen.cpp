@@ -19,9 +19,16 @@ struct PanelRect
 PanelRect gHudLeft{};
 PanelRect gHudRight{};
 bool gHasPanels = false;
-// Lowest HUD pixel on each side of the quadrant split (view pixels, top-left origin); -1 = nothing drawn.
+// Lowest HUD pixel ever drawn on each side of the quadrant split (view pixels, top-left origin); -1 = nothing yet.
+// Kept as a running maximum so bobbing or intermittent elements (the wanted-level cop heads) never move the layout.
 float gContentBottomLeft = -1.0f;
 float gContentBottomRight = -1.0f;
+
+void ResetHudContent()
+{
+    gContentBottomLeft = -1.0f;
+    gContentBottomRight = -1.0f;
+}
 int gHudStartIdx = 0;
 int gHudEndIdx = 0;
 int gSurfaceW = 1280;
@@ -32,12 +39,27 @@ float gBottomGapRef = 0.0f;
 
 extern "C" void gta2_gl_set_dual_screen(int on)
 {
+    if (gEnabled != (on ? 1 : 0))
+    {
+        ResetHudContent();
+    }
     gEnabled = on ? 1 : 0;
+}
+
+extern "C" void gta2_gl_reset_hud_content()
+{
+    ResetHudContent();
 }
 
 extern "C" void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float leftR, float leftB,
                                                float rightL, float rightT, float rightR, float rightB)
 {
+    // Only a moved split changes which side an element counts toward; panel heights must not reset the
+    // measurement, since they are derived from it.
+    if (!gHasPanels || std::fabs(leftR - gHudLeft.right) > 1.0f)
+    {
+        ResetHudContent();
+    }
     gHudLeft = {leftL, leftT, leftR, leftB};
     gHudRight = {rightL, rightT, rightR, rightB};
     gHasPanels = true;
@@ -56,6 +78,10 @@ extern "C" void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
 
 extern "C" void gta2_gl_set_surface_size(int width, int height)
 {
+    if (width != gSurfaceW || height != gSurfaceH)
+    {
+        ResetHudContent();
+    }
     gSurfaceW = std::max(1, width);
     gSurfaceH = std::max(1, height);
 }
@@ -166,8 +192,8 @@ void MeasureHudContent(const FrameCommand* cmds, int cmdCount, const FrameVertex
     }
     const float hudTop = static_cast<float>(gSurfaceH - hud.y - hud.h);
     const auto toPixels = [&](float y) { return y < 0.0f ? -1.0f : hudTop + y * hud.h / refH; };
-    gContentBottomLeft = toPixels(maxLeft);
-    gContentBottomRight = toPixels(maxRight);
+    gContentBottomLeft = std::max(gContentBottomLeft, toPixels(maxLeft));
+    gContentBottomRight = std::max(gContentBottomRight, toPixels(maxRight));
 }
 
 void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
