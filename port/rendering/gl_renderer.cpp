@@ -62,42 +62,11 @@ uniform int uLightCount;
 uniform vec4 uLightPosRad[MAX_LIGHTS];
 uniform vec4 uLightColDx[MAX_LIGHTS];
 uniform vec4 uLightDyWBeamCeil[MAX_LIGHTS];
-uniform highp sampler3D uSolid;
-uniform int uOcclusion;
 out vec4 outColour;
 
 float smooth01(float t) {
     t = clamp(t, 0.0, 1.0);
     return t * t * (3.0 - 2.0 * t);
-}
-
-bool solidAt(ivec3 c) {
-    if (any(lessThan(c, ivec3(0))) || any(greaterThan(c, ivec3(255, 255, 7)))) return false;
-    return texelFetch(uSolid, c, 0).r > 0.5;
-}
-
-// Wolfenstein-style walk over the map's cells from the lit point to the light: true when a solid cell
-// lies in between. The two end cells are skipped (a wall's face sits on its cell, a lamp may sit in one),
-// and both ends are lifted a little so the ground a light stands on never hides it.
-bool occluded(vec3 from, vec3 to) {
-    if (dot(to - from, to - from) < 1e-4) return false;
-    from += normalize(to - from) * 0.05 + vec3(0.0, 0.0, 0.1);
-    to += vec3(0.0, 0.0, 0.1);
-    vec3 d = to - from;
-    ivec3 cell = ivec3(floor(from));
-    ivec3 last = ivec3(floor(to));
-    ivec3 stepDir = ivec3(sign(d));
-    vec3 tDelta = 1.0 / max(abs(d), vec3(1e-5));
-    vec3 tMax = mix(from - floor(from), floor(from) + 1.0 - from, step(0.0, d)) * tDelta;
-    for (int i = 0; i < 48; ++i) {
-        if (min(tMax.x, min(tMax.y, tMax.z)) >= 1.0) return false;
-        if (tMax.x < tMax.y && tMax.x < tMax.z) { cell.x += stepDir.x; tMax.x += tDelta.x; }
-        else if (tMax.y < tMax.z) { cell.y += stepDir.y; tMax.y += tDelta.y; }
-        else { cell.z += stepDir.z; tMax.z += tDelta.z; }
-        if (cell == last) return false;
-        if (solidAt(cell)) return true;
-    }
-    return false;
 }
 
 void main() {
@@ -131,8 +100,6 @@ void main() {
                 k = (1.0 - smooth01(fwd / max(r, 1e-4))) * (1.0 - smooth01(side / hw));
             }
             float ceilFade = 1.0 - smooth01((vWorld.z - dwbc.w) / 0.4);
-            if (k * ceilFade <= 0.0) continue;
-            if (uOcclusion == 1 && occluded(vWorld.xyz, pr.xyz)) continue;
             lightSum += cdx.rgb * (k * ceilFade * uLightScale);
         }
         vec3 amb = uAmbient - (1.0 - uLightScale) * (1.0 - vColour.rgb) * uAmbient;
@@ -157,12 +124,6 @@ GLint gLocLightCount = -1;
 GLint gLocLightPosRad = -1;
 GLint gLocLightColDx = -1;
 GLint gLocLightDyWBeamCeil = -1;
-GLint gLocOcclusion = -1;
-// Solid map cells for the lights' occlusion walk; uploaded at present when changed (and after a context loss).
-constexpr size_t kOcclusionBytes = size_t{kOcclusionSize} * kOcclusionSize * kOcclusionLevels;
-std::vector<uint8_t> gOcclusionCells;
-bool gOcclusionDirty = false;
-GLuint gOcclusionTex = 0;
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
 GLLight gGlLights[kMaxGlLights];
 int gGlLightCount = 0;
@@ -231,28 +192,6 @@ void FlushPendingTextures()
     }
     gPendingUploads.clear();
 }
-
-// Texture unit 1 holds the occlusion volume; unit 0 stays the sprite and tile texture.
-void SyncOcclusion()
-{
-    if (gOcclusionDirty && !gOcclusionCells.empty())
-    {
-        if (!gOcclusionTex)
-        {
-            glGenTextures(1, &gOcclusionTex);
-        }
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_3D, gOcclusionTex);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexImage3D(GL_TEXTURE_3D, 0, GL_R8, kOcclusionSize, kOcclusionSize, kOcclusionLevels, 0, GL_RED, GL_UNSIGNED_BYTE,
-                     gOcclusionCells.data());
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_3D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glActiveTexture(GL_TEXTURE0);
-    }
-    gOcclusionDirty = false;
-    glUniform1i(gLocOcclusion, gOcclusionTex && !gOcclusionCells.empty() ? 1 : 0);
-}
 } // namespace
 
 extern "C" {
@@ -289,13 +228,8 @@ void gta2_gl_init()
     gLocLightColDx = glGetUniformLocation(gProgram, "uLightColDx");
     gLocLightDyWBeamCeil = glGetUniformLocation(gProgram, "uLightDyWBeamCeil");
 
-    gLocOcclusion = glGetUniformLocation(gProgram, "uOcclusion");
-
     glUseProgram(gProgram);
     glUniform1i(glGetUniformLocation(gProgram, "uTexture"), 0);
-    glUniform1i(glGetUniformLocation(gProgram, "uSolid"), 1);
-    gOcclusionTex = 0; // a new context has none; uploaded again at the next present
-    gOcclusionDirty = !gOcclusionCells.empty();
 
     glGenVertexArrays(1, &gVao);
     glGenBuffers(1, &gVbo);
@@ -484,7 +418,6 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glUniform1f(gLocLightScale, gLightScaleVal);
     glUniform1f(gLocGamma, gGamma);
     glUniform1i(gLocLightCount, gGlLightCount);
-    SyncOcclusion();
     if (gGlLightCount > 0)
     {
         float posRad[kMaxGlLights * 4];
@@ -622,19 +555,6 @@ void gta2_gl_re_present()
 void gta2_gl_set_gamma(float gamma)
 {
     gGamma = gamma < 0.3f ? 0.3f : (gamma > 3.0f ? 3.0f : gamma);
-}
-
-void gta2_gl_set_occlusion(const uint8_t* cells)
-{
-    if (cells)
-    {
-        gOcclusionCells.assign(cells, cells + kOcclusionBytes);
-    }
-    else
-    {
-        gOcclusionCells.clear();
-    }
-    gOcclusionDirty = true;
 }
 
 } // extern "C"

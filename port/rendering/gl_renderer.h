@@ -33,14 +33,6 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 void gta2_gl_re_present();
 // The game's gamma (registry "gamma" / 10): 1 leaves colours as they are, higher brightens the mid-tones.
 void gta2_gl_set_gamma(float gamma);
-// Map cells that stop light, kOcclusionSize x kOcclusionSize columns of kOcclusionLevels levels, laid out
-// [level][y][x], non-zero = solid. Copied; nullptr turns occlusion off. Lights do not shine through these.
-enum
-{
-    kOcclusionSize = 256,
-    kOcclusionLevels = 8
-};
-void gta2_gl_set_occlusion(const uint8_t* cells);
 
 #ifdef __cplusplus
 }

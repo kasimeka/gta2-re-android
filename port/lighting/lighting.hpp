@@ -18,8 +18,4 @@ FrameLighting LightingForFrame(bool duskLighting);
 void SetAmbient(float ambient);
 float NightAmount();
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y);
-
-// Keeps the renderer's solid-cell volume in step with the map (light_occlusion.cpp), or drops it.
-void UpdateOcclusion();
-void ClearOcclusion();
 } // namespace PortLighting

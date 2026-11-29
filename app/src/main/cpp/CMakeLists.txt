@@ -30,7 +30,7 @@ set(PORT_SOURCES
 
 option(GTA2_ENABLE_FANCY_LIGHTING "Dynamic lighting and day/night cycle" ON)
 if(GTA2_ENABLE_FANCY_LIGHTING)
-    list(APPEND PORT_SOURCES lighting/day_night.cpp lighting/dynamic_lights.cpp lighting/light_occlusion.cpp)
+    list(APPEND PORT_SOURCES lighting/day_night.cpp lighting/dynamic_lights.cpp)
     set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=1")
 else()
     set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=0")

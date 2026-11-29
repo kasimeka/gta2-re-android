@@ -21,7 +21,7 @@ Port code is organised as vertical slices: each feature owns its code end to end
 | `rendering` | GLES3 renderer, the game's GBH and DMA video driver interfaces, camera |
 | `hud` | In-game HUD scale and edge anchoring |
 | `dualscreen` | Portrait dual-screen panels and the viewport HUD pass |
-| `lighting` | Dynamic lights, the day/night cycle, and the map cells that stop light |
+| `lighting` | Dynamic lights and the day/night cycle |
 | `sound` | AAudio mixer behind the game's Miles Sound System calls |
 | `movies` | Bink stand-in (C++ only) |
 | `controls` | Touch overlay, gamepad and keyboard, DirectInput |
@@ -90,5 +90,5 @@ If the check fails, update the affected patches before you commit the new upstre
 ## Credits and Inspiration
 
 - [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re): the upstream GTA2 decompilation this port is built on.
-- [reG2-project/reG2](https://github.com/reG2-project/reG2): the GTA2 browser and cross-platform port. Used as a reference for dynamic lighting, the day/night cycle, the OpenGL port design, and which map cells stop light (from its ambient occlusion).
+- [reG2-project/reG2](https://github.com/reG2-project/reG2): the GTA2 browser and cross-platform port. Used as a reference for dynamic lighting, the day/night cycle, and the OpenGL port design.
 - [gebdag/gta2-rtx-remix](https://github.com/gebdag/gta2-rtx-remix): a reference for the day/night cycle and synthetic lighting.
