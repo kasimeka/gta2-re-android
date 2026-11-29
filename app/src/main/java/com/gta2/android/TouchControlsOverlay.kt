@@ -32,11 +32,6 @@ class TouchControlsOverlay(
         {}
     )
 
-    companion object {
-        const val MODE_MENU = 0
-        const val MODE_ON_FOOT = 1
-        const val MODE_IN_CAR = 2
-    }
 
     var overlayAlpha: Float = 0.30f
         set(value) {
@@ -62,15 +57,15 @@ class TouchControlsOverlay(
             }
         }
 
-    var controlMode: Int = MODE_MENU
+    var controlMode: ControlMode = ControlMode.MENU
         set(value) {
             if (field != value) {
                 val prev = field
                 field = value
-                if (prev == MODE_MENU || value == MODE_MENU) {
+                if (prev == ControlMode.MENU || value == ControlMode.MENU) {
                     releaseAll()
                 } else if (stickPointerId != -1) {
-                    if (value == MODE_IN_CAR) {
+                    if (value == ControlMode.IN_CAR) {
                         onModernStick(0f, 0f, false)
                     }
                     updateStick(knobX, knobY)
@@ -156,7 +151,7 @@ class TouchControlsOverlay(
         isFakeBoldText = true
     }
 
-    var portraitScheme: Int = 1
+    var portraitScheme: ControlScheme = ControlScheme.CLASSIC
         set(value) {
             if (field != value) {
                 field = value
@@ -165,7 +160,7 @@ class TouchControlsOverlay(
             }
         }
 
-    var landscapeScheme: Int = 0
+    var landscapeScheme: ControlScheme = ControlScheme.CLASSIC
         set(value) {
             if (field != value) {
                 field = value
@@ -175,18 +170,18 @@ class TouchControlsOverlay(
         }
 
     private fun isPortraitCompact(): Boolean =
-        if (height > width) portraitScheme == 1 else landscapeScheme == 1
+        if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
 
     private fun use2DStick(): Boolean =
-        (controlMode == MODE_ON_FOOT && modern8WayWalk) ||
-            (controlMode == MODE_IN_CAR && isPortraitCompact())
+        (controlMode == ControlMode.ON_FOOT && modern8WayWalk) ||
+            (controlMode == ControlMode.IN_CAR && isPortraitCompact())
 
     private fun activeButtons(): List<ActionButton> {
-        if (controlMode == MODE_MENU) return menuButtons
+        if (controlMode == ControlMode.MENU) return menuButtons
         if (isPortraitCompact()) {
             return gameButtons.filter { it.id != "go" && it.id != "rev" }
         }
-        if (controlMode == MODE_ON_FOOT && modern8WayWalk) {
+        if (controlMode == ControlMode.ON_FOOT && modern8WayWalk) {
             // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
             return gameButtons.filter { it.id != "go" }
         }
@@ -194,7 +189,7 @@ class TouchControlsOverlay(
     }
 
     private fun displayLabel(b: ActionButton): String {
-        if (controlMode == MODE_IN_CAR) {
+        if (controlMode == ControlMode.IN_CAR) {
             return when (b.id) {
                 "go" -> "GAS"
                 "jump" -> "HBRK"
@@ -312,7 +307,7 @@ class TouchControlsOverlay(
         super.onDraw(canvas)
         val a = (overlayAlpha * 255).toInt()
 
-        if (controlMode != MODE_MENU) {
+        if (controlMode != ControlMode.MENU) {
             fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
             strokePaint.color = Color.argb(a, 220, 220, 240)
 
@@ -383,7 +378,7 @@ class TouchControlsOverlay(
                 }
                 val stickMaxX = if (isPortraitCompact()) width * 0.56f else width * 0.45f
                 val stickMinY = if (isPortraitCompact()) height * 0.72f else height * 0.25f
-                if (controlMode != MODE_MENU && stickPointerId == -1 && x < stickMaxX && y > stickMinY) {
+                if (controlMode != ControlMode.MENU && stickPointerId == -1 && x < stickMaxX && y > stickMinY) {
                     stickPointerId = pid
                     updateStick(x, y)
                     invalidate()
@@ -392,7 +387,7 @@ class TouchControlsOverlay(
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (stickPointerId != -1 && controlMode != MODE_MENU) {
+                if (stickPointerId != -1 && controlMode != ControlMode.MENU) {
                     val pIdx = event.findPointerIndex(stickPointerId)
                     if (pIdx >= 0) {
                         updateStick(event.getX(pIdx), event.getY(pIdx))
@@ -462,7 +457,7 @@ class TouchControlsOverlay(
                 knobY = stickCy + dy / dist * clamped
                 val nx = (knobX - stickCx) / stickRadius
                 val ny = (knobY - stickCy) / stickRadius
-                if (controlMode == MODE_IN_CAR && isPortraitCompact()) {
+                if (controlMode == ControlMode.IN_CAR && isPortraitCompact()) {
                     setSteer(nx < -0.22f, nx > 0.22f)
                     setThrottle(ny < -0.22f, ny > 0.28f)
                 } else {

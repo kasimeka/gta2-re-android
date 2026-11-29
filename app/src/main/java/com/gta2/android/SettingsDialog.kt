@@ -12,6 +12,25 @@ import androidx.appcompat.widget.SwitchCompat
 import java.io.File
 import java.util.Properties
 
+enum class ControlScheme(val id: Int) {
+    CLASSIC(0),
+    COMPACT(1);
+
+    companion object {
+        fun fromId(id: Int): ControlScheme = entries.firstOrNull { it.id == id } ?: CLASSIC
+    }
+}
+
+enum class ControlMode(val id: Int) {
+    MENU(0),
+    ON_FOOT(1),
+    IN_CAR(2);
+
+    companion object {
+        fun fromId(id: Int): ControlMode = entries.firstOrNull { it.id == id } ?: MENU
+    }
+}
+
 data class GameSettings(
     var widescreen: Boolean = true,
     var modernCamera: Boolean = true,
@@ -19,9 +38,8 @@ data class GameSettings(
     var hudEdges: Boolean = true,
     var showTouchControls: Boolean = true,
     var modern8WayWalk: Boolean = true,
-    var portraitCompactControls: Boolean = false,
-    var portraitScheme: Int = 1, // 0 = Classic, 1 = Compact
-    var landscapeScheme: Int = 0, // 0 = Classic, 1 = Compact
+    var portraitScheme: ControlScheme = ControlScheme.CLASSIC,
+    var landscapeScheme: ControlScheme = ControlScheme.CLASSIC,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
     var touchOpacity: Int = 30,
@@ -66,9 +84,8 @@ data class GameSettings(
             hudEdges = b("hudEdges", hudEdges)
             showTouchControls = b("showTouchControls", showTouchControls)
             modern8WayWalk = b("modern8WayWalk", modern8WayWalk)
-            portraitCompactControls = b("portraitCompactControls", portraitCompactControls)
-            portraitScheme = i("portraitScheme", if (portraitCompactControls) 1 else 0).coerceIn(0, 1)
-            landscapeScheme = i("landscapeScheme", 0).coerceIn(0, 1)
+            portraitScheme = ControlScheme.fromId(i("portraitScheme", ControlScheme.CLASSIC.id))
+            landscapeScheme = ControlScheme.fromId(i("landscapeScheme", ControlScheme.CLASSIC.id))
             cameraBias = fl("cameraBias", cameraBias)
             masterVolume = i("masterVolume", masterVolume)
             touchOpacity = i("touchOpacity", touchOpacity)
@@ -98,9 +115,8 @@ data class GameSettings(
                 setProperty("hudEdges", hudEdges.toString())
                 setProperty("showTouchControls", showTouchControls.toString())
                 setProperty("modern8WayWalk", modern8WayWalk.toString())
-                setProperty("portraitCompactControls", (portraitScheme == 1).toString())
-                setProperty("portraitScheme", portraitScheme.toString())
-                setProperty("landscapeScheme", landscapeScheme.toString())
+                setProperty("portraitScheme", portraitScheme.id.toString())
+                setProperty("landscapeScheme", landscapeScheme.id.toString())
                 setProperty("cameraBias", cameraBias.toString())
                 setProperty("masterVolume", masterVolume.toString())
                 setProperty("touchOpacity", touchOpacity.toString())
@@ -204,11 +220,11 @@ object SettingsDialog {
 
         // Controls tab
         addSwitch(controlsTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
-        addSwitch(controlsTab, "Portrait: Compact Scheme (Off = Classic)", settings.portraitScheme == 1) {
-            settings.portraitScheme = if (it) 1 else 0
+        addSwitch(controlsTab, "Portrait: Compact Scheme (Off = Classic)", settings.portraitScheme == ControlScheme.COMPACT) {
+            settings.portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
         }
-        addSwitch(controlsTab, "Landscape: Compact Scheme (Off = Classic)", settings.landscapeScheme == 1) {
-            settings.landscapeScheme = if (it) 1 else 0
+        addSwitch(controlsTab, "Landscape: Compact Scheme (Off = Classic)", settings.landscapeScheme == ControlScheme.COMPACT) {
+            settings.landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
         }
         addSwitch(controlsTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
         addSlider(controlsTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }

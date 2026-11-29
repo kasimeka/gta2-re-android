@@ -11,14 +11,14 @@ object NativeEngine {
     external fun nativeDrawFrame(): Int
     external fun nativeSetKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
     @Volatile
-    var controlModeListener: ((Int) -> Unit)? = null
+    var controlModeListener: ((ControlMode) -> Unit)? = null
 
     @Volatile
     var openManagerListener: (() -> Unit)? = null
 
     @JvmStatic
     fun onControlModeChanged(mode: Int) {
-        controlModeListener?.invoke(mode)
+        controlModeListener?.invoke(ControlMode.fromId(mode))
     }
 
     @JvmStatic
