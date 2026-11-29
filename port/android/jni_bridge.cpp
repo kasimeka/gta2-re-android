@@ -14,6 +14,7 @@
 #include "char.hpp"
 #include "sprite.hpp"
 #include "render/gl_renderer.h"
+#include "dual-screen/dual_screen.h"
 #include "audio/audio_android.h"
 #if GTA2_FANCY_LIGHTING
 #include "lighting.hpp"

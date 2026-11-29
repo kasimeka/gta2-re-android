@@ -1,0 +1,40 @@
+#pragma once
+
+// Portrait dual-screen mode: the 3D world renders in the top 50% of the screen, the HUD in a
+// solid-coloured panel above the touch-control area. Also owns the viewport-HUD pass (subtitles etc.).
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+void gta2_gl_set_dual_screen(int on);
+void gta2_gl_set_viewport_hud_scale(float scale);
+void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
+void gta2_gl_set_surface_size(int width, int height);
+// Read by the game's HUD (Hud.cpp, dual-screen patch): 1 when dual-screen portrait is active.
+int gta2_gl_dual_screen_active();
+
+#ifdef __cplusplus
+}
+
+namespace DualScreen
+{
+struct Viewport
+{
+    int x, y, w, h;
+};
+
+// True when dual-screen should drive this frame (portrait, enabled, HUD command range known).
+bool Active(int cmdCount);
+// Top-half world viewport.
+Viewport WorldViewport();
+// Writes the world view uniform (vec4 scale/offset) for the top-half viewport.
+void WorldViewUniform(int viewLoc, const Viewport& vp, float refW, float refH);
+// First HUD command: draws the solid panels and sets viewport/uniform for the lower HUD band.
+void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH);
+// After the lower HUD: scissored viewport-HUD pass (subtitles, zone names...).
+void BeginViewportHudPass(int viewLoc, const Viewport& vp, float refW, float refH);
+int HudStartIdx();
+int HudEndIdx();
+} // namespace DualScreen
+#endif

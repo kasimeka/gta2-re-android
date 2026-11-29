@@ -1,6 +1,7 @@
 // Draw-list storage and presentation (see frame.h).
 #include "render/frame.h"
 #include "render/gl_renderer.h"
+#include "dual-screen/dual_screen.h"
 #include <vector>
 
 #include "platform/port_api.h"

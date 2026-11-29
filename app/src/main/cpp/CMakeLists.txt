@@ -24,6 +24,7 @@ set(PORT_SOURCES
     "${GTA2_PORT}/render/gbh_android.cpp"
     "${GTA2_PORT}/render/vid_android.cpp"
     "${GTA2_PORT}/render/gl_renderer.cpp"
+    "${GTA2_PORT}/dual-screen/dual_screen.cpp"
     "${GTA2_PORT}/audio/bink_android.cpp"
     "${GTA2_PORT}/audio/miles_android.cpp"
     "${GTA2_PORT}/audio/audio_android.cpp"

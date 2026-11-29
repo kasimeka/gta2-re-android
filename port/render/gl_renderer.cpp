@@ -6,6 +6,7 @@
 // hardware GPU at native display resolution and 60/120 Hz.
 #include "render/gl_renderer.h"
 #include "render/frame.h"
+#include "dual-screen/dual_screen.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -114,10 +115,6 @@ GLint gLocLightDyWBeamCeil = -1;
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScaleVal = 1.0f;
 GLLight gGlLights[16];
 int gGlLightCount = 0;
-int gDualScreen = 0;
-float gViewportHudScale = 1.0f;
-int gHudCmdStartIdx = 0;
-int gHudCmdEndIdx = 0;
 int gSurfaceW = 1280;
 int gSurfaceH = 720;
 bool gGlReady = false;
@@ -256,6 +253,7 @@ void gta2_gl_resize(int width, int height)
 {
     gSurfaceW = std::max(1, width);
     gSurfaceH = std::max(1, height);
+    gta2_gl_set_surface_size(width, height);
 }
 
 void gta2_gl_shutdown()
@@ -332,27 +330,6 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     }
 }
 
-extern "C" int gta2_gl_dual_screen_active()
-{
-    return (gDualScreen != 0 && gSurfaceH > gSurfaceW) ? 1 : 0;
-}
-
-void gta2_gl_set_dual_screen(int on)
-{
-    gDualScreen = on ? 1 : 0;
-}
-
-void gta2_gl_set_viewport_hud_scale(float scale)
-{
-    gViewportHudScale = scale < 0.5f ? 0.5f : (scale > 1.5f ? 1.5f : scale);
-}
-
-void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
-{
-    gHudCmdStartIdx = hudStart > 0 ? hudStart : 0;
-    gHudCmdEndIdx = hudEnd > gHudCmdStartIdx ? hudEnd : 0;
-}
-
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
     timespec ts0{};
@@ -401,22 +378,17 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
 
-    const bool dualActive = (gDualScreen != 0) && (gSurfaceH > gSurfaceW) && (gHudCmdStartIdx > 0) && (gHudCmdStartIdx < cmdCount);
-    const float portraitScale = static_cast<float>(gSurfaceW) / refW;
+    const bool dualActive = DualScreen::Active(cmdCount);
     if (dualActive)
     {
-        vpW = gSurfaceW;
-        vpH = std::max(1, static_cast<int>(std::lround(gSurfaceH * 0.50f)));
-        vpX = 0;
-        vpY = gSurfaceH - vpH;
+        const DualScreen::Viewport dvp = DualScreen::WorldViewport();
+        vpX = dvp.x, vpY = dvp.y, vpW = dvp.w, vpH = dvp.h;
     }
     glViewport(vpX, vpY, vpW, vpH);
     glUseProgram(gProgram);
     if (dualActive)
     {
-        const float viewH = static_cast<float>(vpH) / portraitScale;
-        const float yOff = (viewH - kRefH) * 0.5f;
-        glUniform4f(gLocView, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
+        DualScreen::WorldViewUniform(gLocView, {vpX, vpY, vpW, vpH}, refW, kRefH);
     }
     else
     {
@@ -463,36 +435,13 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
     for (int i = 0; i < cmdCount; ++i)
     {
-        if (dualActive && i == gHudCmdStartIdx)
+        if (dualActive && i == DualScreen::HudStartIdx())
         {
-            const int hudPanelH = static_cast<int>(std::lround(gSurfaceH * 0.17f));
-            const int hudPanelY = std::max(0, vpY - hudPanelH);
-            const int splitX = static_cast<int>(std::lround(gSurfaceW * 0.42f));
-            glEnable(GL_SCISSOR_TEST);
-            glScissor(0, hudPanelY, splitX, hudPanelH);
-            glClearColor(110.0f / 255.0f, 34.0f / 255.0f, 48.0f / 255.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-            glScissor(splitX, hudPanelY, gSurfaceW - splitX, hudPanelH);
-            glClearColor(42.0f / 255.0f, 60.0f / 255.0f, 110.0f / 255.0f, 1.0f);
-            glClear(GL_COLOR_BUFFER_BIT);
-            glScissor(0, hudPanelY, gSurfaceW, hudPanelH);
-
-            const int hudH = std::max(1, static_cast<int>(std::lround(kRefH * portraitScale)));
-            const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));
-            const int hudY = std::max(0, vpY - hudH - padTop);
-            const int padX = std::max(0, static_cast<int>(std::lround(gSurfaceW * 0.03f)));
-            glViewport(padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH);
-            glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
+            DualScreen::BeginHudPass(gLocView, {vpX, vpY, vpW, vpH}, refW, kRefH);
         }
-        else if (dualActive && gHudCmdEndIdx > 0 && i == gHudCmdEndIdx)
+        else if (dualActive && DualScreen::HudEndIdx() > 0 && i == DualScreen::HudEndIdx())
         {
-            glEnable(GL_SCISSOR_TEST);
-            glScissor(vpX, vpY, vpW, vpH);
-            glViewport(vpX, vpY, vpW, vpH);
-            const float viewH = static_cast<float>(vpH) / portraitScale;
-            const float s = gViewportHudScale;
-            const float yOff = (viewH - kRefH * s) * 0.5f;
-            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
+            DualScreen::BeginViewportHudPass(gLocView, {vpX, vpY, vpW, vpH}, refW, kRefH);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)

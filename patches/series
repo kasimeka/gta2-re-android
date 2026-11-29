@@ -17,7 +17,9 @@
 
 # 04-lighting: Fancy dynamic lighting and day/night cycle
 04-lighting/fancy-lighting-hooks.patch
-03-android/dual-screen-hud-split.patch
-03-android/hud-brief-subtitle-reflow.patch
-03-android/hud-quit-message-reflow.patch
-03-android/hud-wanted-level-position.patch
+
+# 05-dual-screen: portrait dual-screen HUD split and HUD reflow
+05-dual-screen/dual-screen-hud-split.patch
+05-dual-screen/hud-brief-subtitle-reflow.patch
+05-dual-screen/hud-quit-message-reflow.patch
+05-dual-screen/hud-wanted-level-position.patch
