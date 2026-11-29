@@ -167,11 +167,11 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>, private v
     }
 }
 
-private fun luma(argb: Int): Int =
+internal fun luma(argb: Int): Int =
     (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
 
 // The most frequent opaque colour of a sprite: its main shade, e.g. the HUD arrow's yellow.
-private fun mainColour(sprite: Bitmap?): Int? {
+internal fun mainColour(sprite: Bitmap?): Int? {
     sprite ?: return null
     val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
     return pixels.filter { it ushr 24 != 0 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
