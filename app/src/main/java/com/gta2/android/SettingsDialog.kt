@@ -43,7 +43,8 @@ data class GameSettings(
     var portraitDualScreen: Boolean = true,
     var cameraBias: Float = 0.0f,
     var masterVolume: Int = 100,
-    var touchOpacity: Int = 30,
+    var portraitTouchOpacity: Int = 65,
+    var landscapeTouchOpacity: Int = 30,
     var portraitTouchScale: Int = 75,
     var landscapeTouchScale: Int = 75,
     var portraitHudScale: Int = 200,
@@ -181,6 +182,7 @@ object SettingsDialog {
         addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
         addSlider(portraitSubTab, "In-Game HUD Scale (%)", 300, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }
         addSlider(portraitSubTab, "Viewport HUD Scale (%)", 150, settings.portraitViewportHudScale) { settings.portraitViewportHudScale = it.coerceAtLeast(50) }
+        addSlider(portraitSubTab, "Touch Controls Opacity (%)", 100, settings.portraitTouchOpacity) { settings.portraitTouchOpacity = it }
         addSlider(portraitSubTab, "Touch Controls Scale (%)", 130, settings.portraitTouchScale) { settings.portraitTouchScale = it.coerceAtLeast(40) }
 
         addSwitch(landscapeSubTab, "Compact Control Scheme (Off = Classic)", settings.landscapeScheme == ControlScheme.COMPACT) {
@@ -188,6 +190,7 @@ object SettingsDialog {
         }
         addSlider(landscapeSubTab, "Zoom (%)", 300, settings.landscapeZoom) { settings.landscapeZoom = it.coerceAtLeast(100) }
         addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 300, settings.landscapeHudScale) { settings.landscapeHudScale = it.coerceAtLeast(50) }
+        addSlider(landscapeSubTab, "Touch Controls Opacity (%)", 100, settings.landscapeTouchOpacity) { settings.landscapeTouchOpacity = it }
         addSlider(landscapeSubTab, "Touch Controls Scale (%)", 130, settings.landscapeTouchScale) { settings.landscapeTouchScale = it.coerceAtLeast(40) }
 
         val orientButtons = listOf(btnPortrait, btnLandscape)
@@ -208,7 +211,6 @@ object SettingsDialog {
         // Controls tab
         addSwitch(controlsTab, "Show Touch Controls", settings.showTouchControls) { settings.showTouchControls = it }
         addSwitch(controlsTab, "8-Way Walk Stick", settings.modern8WayWalk) { settings.modern8WayWalk = it }
-        addSlider(controlsTab, "Touch Opacity (%)", 100, settings.touchOpacity) { settings.touchOpacity = it }
 
         // Game tab (audio & gameplay)
         addSlider(managerTab, "Master Volume", 127, settings.masterVolume) { settings.masterVolume = it }

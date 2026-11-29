@@ -352,8 +352,8 @@ class TouchControlsOverlay(
             val stripTop = h * 0.67f
             val splitX = w * 0.42f
             // Top-left & top-right: solid backgrounds drawn in GL behind HUD; draw crisp 3D beveled borders here
-            drawGta2Panel(canvas, 0f, midY, splitX, stripTop, Color.TRANSPARENT, Color.argb(255, 110, 150, 220), Color.argb(255, 12, 16, 30))
-            drawGta2Panel(canvas, splitX, midY, w, stripTop, Color.TRANSPARENT, Color.argb(255, 210, 100, 95), Color.argb(255, 32, 8, 12))
+            drawGta2Panel(canvas, 0f, midY, splitX, stripTop, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
+            drawGta2Panel(canvas, splitX, midY, w, stripTop, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
             if (isPortraitCompact()) {
                 val stripBot = h * 0.77f
                 // Middle utility strip: solid brighter industrial emerald panel
