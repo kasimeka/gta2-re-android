@@ -255,8 +255,8 @@ class TouchControlsOverlay(
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
         if (isPortraitCompact()) {
-            // Portrait Thumb Layout: slim utility strip cleanly below the viewport
-            val stripY = h * 0.73f
+            // Portrait Thumb Layout: slim utility strip pulled close to the thumb controls
+            val stripY = h * 0.76f
             val rStrip = rSmall * 0.78f
             setGameBtn("esc", w * 0.14f, stripY, rStrip)
             setGameBtn("cfg", w * 0.32f, stripY, rStrip)
@@ -267,16 +267,16 @@ class TouchControlsOverlay(
             // 2D thumb stick closer to bottom-left
             stickRadius = unit * 1.95f
             stickCx = w * 0.30f
-            stickCy = h * 0.87f
+            stickCy = h * 0.88f
             if (stickPointerId == -1) {
                 knobX = stickCx
                 knobY = stickCy
             }
 
             // Tight arc of 3 big action buttons closer to bottom-right
-            setGameBtn("fire", w * 0.77f, h * 0.90f, rBig * 1.05f)
-            setGameBtn("car", w * 0.63f, h * 0.81f, rMed * 0.96f)
-            setGameBtn("jump", w * 0.84f, h * 0.79f, rMed * 0.96f)
+            setGameBtn("fire", w * 0.77f, h * 0.91f, rBig * 1.05f)
+            setGameBtn("car", w * 0.63f, h * 0.83f, rMed * 0.96f)
+            setGameBtn("jump", w * 0.85f, h * 0.82f, rMed * 0.96f)
         } else if (isPortrait) {
             // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
