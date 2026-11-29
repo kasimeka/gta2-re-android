@@ -52,6 +52,7 @@ uniform sampler2D uTexture;
 uniform int uBlend;
 uniform vec3 uAmbient;
 uniform float uLightScale;
+uniform float uGamma;
 uniform int uLightCount;
 uniform vec4 uLightPosRad[16];
 uniform vec4 uLightColDx[16];
@@ -98,7 +99,7 @@ void main() {
         rgb = t.rgb * clamp(vColour.rgb * lightSum + amb, 0.0, 1.0);
     }
     float a = (uBlend == 1) ? (t.a * vColour.a) : 1.0;
-    outColour = vec4(rgb, a);
+    outColour = vec4(pow(rgb, vec3(1.0 / uGamma)), a);
 }
 )";
 
@@ -110,6 +111,8 @@ GLint gLocView = -1;
 GLint gLocBlend = -1;
 GLint gLocAmbient = -1;
 GLint gLocLightScale = -1;
+GLint gLocGamma = -1;
+float gGamma = 1.0f;
 GLint gLocLightCount = -1;
 GLint gLocLightPosRad = -1;
 GLint gLocLightColDx = -1;
@@ -208,6 +211,7 @@ void gta2_gl_init()
     gLocBlend = glGetUniformLocation(gProgram, "uBlend");
     gLocAmbient = glGetUniformLocation(gProgram, "uAmbient");
     gLocLightScale = glGetUniformLocation(gProgram, "uLightScale");
+    gLocGamma = glGetUniformLocation(gProgram, "uGamma");
     gLocLightCount = glGetUniformLocation(gProgram, "uLightCount");
     gLocLightPosRad = glGetUniformLocation(gProgram, "uLightPosRad");
     gLocLightColDx = glGetUniformLocation(gProgram, "uLightColDx");
@@ -399,6 +403,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     }
     glUniform3f(gLocAmbient, gAmbR, gAmbG, gAmbB);
     glUniform1f(gLocLightScale, gLightScaleVal);
+    glUniform1f(gLocGamma, gGamma);
     glUniform1i(gLocLightCount, gGlLightCount);
     if (gGlLightCount > 0)
     {
@@ -532,6 +537,11 @@ void gta2_gl_re_present()
 {
     if (!gGlReady || !gProgram || gLastCmds.empty()) return;
     gta2_gl_present(gLastCmds.data(), static_cast<int>(gLastCmds.size()), gLastVerts.data(), static_cast<int>(gLastVerts.size()), gLastRefWidth);
+}
+
+void gta2_gl_set_gamma(float gamma)
+{
+    gGamma = gamma < 0.3f ? 0.3f : (gamma > 3.0f ? 3.0f : gamma);
 }
 
 } // extern "C"

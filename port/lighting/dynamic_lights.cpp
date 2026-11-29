@@ -102,9 +102,9 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             const f32 fx = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat();
             const f32 fy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
             const f32 z = pSprite->field_1C_zpos.ToFloat();
-            // The car's right, for the lamps at its corners (y grows down the screen).
-            const f32 rx = -fy;
-            const f32 ry = fx;
+            // The car's right, for the lamps at its corners (checked against the lit-lamp overlays).
+            const f32 rx = fy;
+            const f32 ry = -fx;
             BitSet32& bits = pCar->field_8_damaged_areas;
             // Each lamp is its own beam. These are sprite overlay ("delta") bits: set means that lamp is drawn
             // lit, and damage clears it, so a broken lamp leaves its side dark.

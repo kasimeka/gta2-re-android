@@ -125,6 +125,16 @@ void gta2_port_reg_set_string(const char* path, const char* name, const char* va
     v.data.assign(value, value + strlen(value) + 1);
 }
 
+// Some settings are flags by presence alone (the game's "do_3d_sound"), so turning them off removes them.
+void gta2_port_reg_delete(const char* path, const char* name)
+{
+    auto key = gRegistry.find(Lower(path));
+    if (key != gRegistry.end())
+    {
+        key->second.erase(Lower(name));
+    }
+}
+
 void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
 {
     MSG m = {};

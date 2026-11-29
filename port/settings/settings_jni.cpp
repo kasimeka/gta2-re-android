@@ -5,8 +5,14 @@
 #include "common/jni_registry.h"
 #include "game/game.h"
 
+#include "Frontend.hpp"
+#include "Hud.hpp"
+#include "debug.hpp"
+#include "root_sound.hpp"
+
 void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
 extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
+extern "C" void gta2_port_reg_delete(const char* path, const char* name);
 extern "C" void gta2_port_release_all_keys();
 
 namespace
@@ -19,23 +25,46 @@ jmethodID gOnOpenGameSettings = nullptr;
 void ApplyGameOptions(JNIEnv*, jobject, jint lighting, jint explodingScores, jint maxFrameRate, jint showPlayerNames,
                       jint textSpeed, jint gamma, jint sfxVol, jint cdVol, jint do3dSound, jint playMovie)
 {
+    // Stored where the game reads each one, so the next start agrees with what is applied below.
     const char* screen = "hkcu\\software\\dma design ltd\\gta2\\screen";
     const char* sound = "hkcu\\software\\dma design ltd\\gta2\\sound";
+    const char* network = "hkcu\\software\\dma design ltd\\gta2\\network";
+    const char* option = "hkcu\\software\\dma design ltd\\gta2\\option";
     gta2_port_reg_set_dword(screen, "lighting", static_cast<DWORD>(lighting));
     gta2_port_reg_set_dword(screen, "exploding_on", static_cast<DWORD>(explodingScores));
     gta2_port_reg_set_dword(screen, "max_frame_rate", static_cast<DWORD>(maxFrameRate));
-    gta2_port_reg_set_dword(screen, "show_player_names", static_cast<DWORD>(showPlayerNames));
-    gta2_port_reg_set_dword(screen, "text_speed", static_cast<DWORD>(textSpeed));
+    gta2_port_reg_set_dword(network, "show_player_names", static_cast<DWORD>(showPlayerNames));
+    gta2_port_reg_set_dword(option, "text_speed", static_cast<DWORD>(textSpeed));
     gta2_port_reg_set_dword(screen, "gamma", static_cast<DWORD>(gamma));
     gta2_port_reg_set_dword(screen, "do_play_movie", static_cast<DWORD>(playMovie));
 
     gta2_port_reg_set_dword(sound, "SFXVol", static_cast<DWORD>(sfxVol));
     gta2_port_reg_set_dword(sound, "CDVol", static_cast<DWORD>(cdVol));
-    gta2_port_reg_set_dword(sound, "do_3d_sound", static_cast<DWORD>(do3dSound));
-
-    if (PortGame::IsStarted())
+    // 3D sound is on when the value exists at all, whatever it holds.
+    if (do3dSound)
     {
-        Init_FrameRateLightingAndExplodingScores_5D8EB0();
+        gta2_port_reg_set_dword(sound, "do_3d_sound", 1);
+    }
+    else
+    {
+        gta2_port_reg_delete(sound, "do_3d_sound");
+    }
+
+    if (!PortGame::IsStarted())
+    {
+        return;
+    }
+    // Apply everything to the running game; the game itself only reads most of these at start-up.
+    Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, dusk lighting, exploding scores
+    SetGamma_5D9910(gamma);
+    gRoot_sound_66B038.SetSfxVol_40F0B0(static_cast<u8>(sfxVol));
+    gRoot_sound_66B038.SetCDVol_40F0F0(static_cast<u8>(cdVol));
+    gRoot_sound_66B038.Set3DSound_40F160(do3dSound != 0);
+    bDo_3d_sound_67D6C2 = do3dSound != 0;
+    bShow_player_names_67D54C = showPlayerNames != 0;
+    if (gHud_2B00_706620)
+    {
+        gHud_2B00_706620->field_13C4_text_speed = static_cast<u32>(textSpeed);
     }
 }
 } // namespace

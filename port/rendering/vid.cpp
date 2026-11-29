@@ -11,6 +11,7 @@
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "dma_video.hpp"
 #include "rendering/frame.h"
+#include "rendering/gl_renderer.h"
 #include "Game.hpp"
 #include "winmain.hpp"
 
@@ -208,9 +209,11 @@ s32 CC Vid_ClearScreen(SVideo*, u8 r, u8 g, u8 b, s32 left, s32 top, s32 right, 
     return 0;
 }
 
-s32 CC Vid_SetGamma(SVideo*, f32, f32, f32)
+// The game passes one value for all three channels (Frontend.cpp SetGamma_5D9910).
+s32 CC Vid_SetGamma(SVideo*, f32 r, f32, f32)
 {
-    return 0;
+    gta2_gl_set_gamma(r);
+    return 1;
 }
 
 s32 CC Vid_WindowProc(SVideo*, HWND, u32, WPARAM, LPARAM)
