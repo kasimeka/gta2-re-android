@@ -94,8 +94,9 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             const f32 fy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
             const f32 z = pSprite->field_1C_zpos.ToFloat();
             BitSet32& bits = pCar->field_8_damaged_areas;
-            const bool headlightBroken = bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23);
-            if (night > 0.0f && !headlightBroken)
+            // These are sprite overlay ("delta") bits: set means the lit headlight is drawn; damage clears it.
+            const bool headlightLit = bits.mask_bit(CarDeltaBitsEnum::FrontRightHeadlight_6) || bits.mask_bit(CarDeltaBitsEnum::FrontLeftHeadlight_23);
+            if (night > 0.0f && headlightLit)
             {
                 AddLight(cx + fx * 0.25f, cy + fy * 0.25f, z, 1.2f + 1.8f * night, static_cast<s32>(110.0f * night), kHalogen, fx, fy, 0.06f);
             }
