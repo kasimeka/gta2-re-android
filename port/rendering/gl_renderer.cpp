@@ -357,7 +357,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     UploadVertices(verts, vertCount);
 
     uint32_t lastBlend = 0xFFFFFFFFu;
-    uint32_t lastTex = 0xFFFFFFFFu;
+    GLuint lastTex = 0; // GL's own "no texture": the first command binds
     for (int i = 0; i < cmdCount; ++i)
     {
         if (dualActive && i == PortDualScreen::HudStartIdx())
@@ -383,11 +383,12 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             lastBlend = c.blend;
             ApplyBlend(c.blend);
         }
-        if (c.texture != lastTex)
+        const GLuint tex = GameTextures::GlName(c.texture);
+        if (tex != lastTex)
         {
-            lastTex = c.texture;
+            lastTex = tex;
             glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, GameTextures::GlName(c.texture));
+            glBindTexture(GL_TEXTURE_2D, tex);
         }
         glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
     }

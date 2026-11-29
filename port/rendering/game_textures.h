@@ -1,20 +1,65 @@
-// The game's textures (the GBH driver's uploads): a CPU copy of each, kept to upload again into a new GL context, its
-// GL name in the current one, and uploads that arrived while there was no context. The C entry points
-// (gta2_gl_upload_texture, gta2_gl_free_texture, gta2_gl_free_all_textures) are in rendering/gl_renderer.h.
+// The game's textures (the GBH driver's uploads): a fixed pool of slots, each holding a CPU copy of its texture, kept
+// to upload again into a new GL context, and its GL name in the current one. Uploads that arrive without a context go
+// up when one exists.
 #pragma once
 #include <GLES3/gl3.h>
 #include <stdint.h>
 
+#include <optional>
+#include <span>
+
+#include "rendering/texture_pool.h"
+
+struct TextureSize
+{
+    uint16_t w;
+    uint16_t h;
+    constexpr uint32_t Bytes() const { return static_cast<uint32_t>(w) * h * 4; }
+};
+
 namespace GameTextures
 {
-// A new GL context: the white fallback, and every kept texture uploaded again.
+// Paletted textures are at most a style page (256x256); front-end images at most the 640x480 screen, one slot per
+// entry of the game's image table.
+inline constexpr uint32_t kMaxImages = 25;
+inline constexpr TextureClassSpecs kClasses{{
+    {64 * 64 * 4, 2048, Eviction::WhenUnused},
+    {128 * 128 * 4, 512, Eviction::WhenUnused},
+    {256 * 256 * 4, 64, Eviction::WhenUnused},
+    {640 * 480 * 4, kMaxImages, Eviction::Never},
+}};
+using Pool = TexturePool<kClasses>;
+inline constexpr uint32_t kMaxContentTextures = Pool::FirstSlot(TextureClass::Image);
+inline constexpr uint32_t kMaxTextureBytes = kClasses[static_cast<size_t>(TextureClass::Image)].maxBytes;
+
+// The smallest content-addressed class that holds a texture this size.
+constexpr std::optional<TextureClass> PalettedClassFor(TextureSize size)
+{
+    for (const TextureClass c : {TextureClass::Small, TextureClass::Medium, TextureClass::Large})
+    {
+        if (size.Bytes() <= kClasses[static_cast<size_t>(c)].maxBytes)
+        {
+            return c;
+        }
+    }
+    return std::nullopt;
+}
+
+// A new GL context: the white fallback, and every live texture uploaded again.
 void InitGl();
 // The context is gone: its names with it.
 void LoseGl();
 // Uploads that arrived without a context and have not gone up yet.
 int PendingCount();
 void FlushPending();
-// The GL name to draw the game's texture id with: a 1x1 white texture for untextured primitives (id 0) and ids
-// the game has not uploaded.
-GLuint GlName(uint32_t id);
+
+// Asserts the class has room: every slot of it in use by the last two frames means its bound is too small. An
+// evicted texture's slot and GL name carry the new one.
+Pool::Acquired Create(TextureClass c, TextureSize size, std::span<const uint8_t> rgba);
+void Release(TextureId id);
+bool Live(TextureId id);
+// Drawn by the frame being recorded: not evicted until two presents later.
+void MarkUsed(TextureId id);
+// The GL name to draw with: a 1x1 white texture for untextured primitives and stale ids.
+GLuint GlName(std::optional<TextureId> id);
 } // namespace GameTextures

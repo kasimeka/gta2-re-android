@@ -1,5 +1,6 @@
 // Draw-list storage and presentation (see frame.h).
 #include "rendering/frame.h"
+#include "rendering/game_textures.h"
 #include "rendering/gl_renderer.h"
 #include "dualscreen/dual_screen.h"
 
@@ -86,6 +87,15 @@ FixedList<FrameVertex, kMaxHudVertices> gHudVerts;
 FixedList<FrameCommand, kMaxHudCommands> gHudCmds;
 size_t gHudVertStart = 0;
 
+// Textures a frame draws stay until it has been replaced on screen (GameTextures::MarkUsed).
+void MarkUsed(std::optional<TextureId> texture)
+{
+    if (texture)
+    {
+        GameTextures::MarkUsed(*texture);
+    }
+}
+
 void Present(size_t which)
 {
     const FrameLists& f = gLists[which];
@@ -96,7 +106,7 @@ void Present(size_t which)
 
 extern "C" {
 
-void gta2_frame_push_vertex(uint32_t texture, uint32_t blend, const FrameVertex& v)
+void gta2_frame_push_vertex(std::optional<TextureId> texture, uint32_t blend, const FrameVertex& v)
 {
     FrameLists& f = Recording();
     FrameCommand* last = f.cmds.Last();
@@ -104,6 +114,7 @@ void gta2_frame_push_vertex(uint32_t texture, uint32_t blend, const FrameVertex&
     {
         last = &f.cmds.Append({0, texture, blend, static_cast<uint32_t>(f.verts.count), 0, 0, {0, 0, 0, 0}},
                               "frame commands full");
+        MarkUsed(texture);
     }
     ++last->count;
     FrameVertex placed = v;
@@ -113,7 +124,7 @@ void gta2_frame_push_vertex(uint32_t texture, uint32_t blend, const FrameVertex&
 
 void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
-    Recording().cmds.Append({1, 0, 0, 0, 0,
+    Recording().cmds.Append({1, std::nullopt, 0, 0, 0,
                              static_cast<uint32_t>(r) | (static_cast<uint32_t>(g) << 8) | (static_cast<uint32_t>(b) << 16),
                              {left, top, right, bottom}},
                             "frame commands full");
@@ -214,6 +225,7 @@ void Gta2Port_HudReplay()
             c.first += base;
         }
         f.cmds.Append(c, "frame commands full");
+        MarkUsed(c.texture);
     }
 }
 

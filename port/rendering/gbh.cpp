@@ -14,12 +14,17 @@
 #include <math.h>
 #include <stdlib.h>
 #include <string.h>
-#include <unordered_map>
-#include <vector>
+
+#include <array>
+#include <optional>
+#include <span>
+#include <utility>
 
 #include "gbh_graphics.hpp"
 #include "common/port_api.h"
+#include "rendering/content_table.h"
 #include "rendering/frame.h"
+#include "rendering/game_textures.h"
 
 namespace
 {
@@ -33,13 +38,15 @@ constexpr u32 kTileUVGiven = 0x4000;
 // Palettes: the game passes 256 32-bit colours stored as a column (stride 64
 // DWORDs). The 16-bit copy the game can read through STexture is kept, and
 // the palette id is stored just before it so textures can find the source.
+constexpr int kMaxPalettes = 16384;
 struct Palette
 {
-    DWORD* original = nullptr;
-    u16* data565 = nullptr; // points 2 u16 past the allocation (id stored there)
-    u32 loaded = 0;
+    const DWORD* original;
+    std::array<u16, 2 + 512> block; // the id in the first two, then the 256 colours twice
+    u16* Data565() { return block.data() + 2; }
 };
-Palette gPalettes[16384];
+// Indexed by the game's palette id; empty while not registered. All zero until used, so it stays in .bss.
+std::array<std::optional<Palette>, kMaxPalettes> gPalettes{};
 
 u16 ToRGB565(u32 rgb)
 {
@@ -55,20 +62,26 @@ int PaletteIdOf(const u16* data565)
     }
     u32 id;
     memcpy(&id, data565 - 2, 4);
+    GTA2_ASSERT(id < kMaxPalettes, "palette id %u past kMaxPalettes", id);
     return static_cast<int>(id);
 }
 
-struct ImageEntry
+const Palette* RegisteredPalette(int palId)
 {
-    BOOL loaded;
-    DWORD w, h;
+    return palId >= 0 && gPalettes[palId] ? &*gPalettes[palId] : nullptr;
+}
+
+// The game's image table holds at most GameTextures::kMaxImages (Frontend's gTableSize_61FF20).
+struct Image
+{
     STexture* tex;
+    TextureId id;
 };
-ImageEntry* gImages = nullptr;
+std::array<std::optional<Image>, GameTextures::kMaxImages> gImages{};
 u32 gImageCount = 0;
 
-u32 gNextTextureId = 1;
-std::vector<u8> gConvert;
+// The largest texture converted at once: a front-end image (a paletted one is at most a 256x256 page).
+std::array<u8, GameTextures::kMaxTextureBytes> gConvert{};
 
 // Paletted textures point into the style file's 256-pixel-wide pages, so
 // every row is 256 bytes apart (the game indexes them as data[row * 256]).
@@ -77,12 +90,64 @@ constexpr int kPagePitch = 256;
 // The game re-fills some STexture objects many times per frame (the shared
 // text texture, digits, car damage) while the renderer draws at present time.
 // Textures are therefore content-addressed: each distinct (pixels, size,
-// palette) gets its own GPU texture, and STexture::field_1C_ptr is pointed at
-// the one matching its current content when it is registered or unlocked.
-std::unordered_map<uint64_t, intptr_t> gTextureByContent;
+// palette) gets its own GPU texture, and STexture::field_1C_ptr holds the
+// TextureId matching its current content from when it is registered or unlocked.
+// A content texture evicted to make room leaves that id stale; drawing the
+// STexture then makes it again from its pixels.
+constexpr size_t kContentTableSize = 8192;
+static_assert(GameTextures::kMaxContentTextures <= ContentTable<kContentTableSize>::kMaxEntries);
+ContentTable<kContentTableSize> gContent;
+// The key each content texture's slot is filed under; empty for image slots and free ones.
+std::array<std::optional<ContentKey>, GameTextures::Pool::kSlots> gKeyBySlot{};
 
+// STexture::field_1C_ptr carries a TextureId; null when the texture has none.
+static_assert(sizeof(void*) == sizeof(uint64_t));
+std::optional<TextureId> TextureIdOf(const STexture& t)
+{
+    const auto bits = reinterpret_cast<uintptr_t>(t.field_1C_ptr);
+    if (bits == 0)
+    {
+        return std::nullopt;
+    }
+    return TextureId{static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32)};
+}
 
-uint64_t ContentKey(const u8* pix, int w, int h, int palId)
+void SetTextureId(STexture& t, TextureId id)
+{
+    // generation is never 0, so a set id is never null.
+    t.field_1C_ptr = reinterpret_cast<void*>(static_cast<uintptr_t>(id.generation) << 32 | id.slot);
+}
+
+namespace ContentChecks
+{
+constexpr bool FindsAfterEraseInProbeChain()
+{
+    ContentTable<8> table;
+    // 1, 9 and 17 share home 1; 2 lands behind them.
+    table.Insert({1}, {1, 1});
+    table.Insert({9}, {2, 1});
+    table.Insert({17}, {3, 1});
+    table.Insert({2}, {4, 1});
+    table.Erase({9});
+    table.Erase({1});
+    return !table.Find({1}) && !table.Find({9}) && table.Find({17}) == TextureId{3, 1} &&
+           table.Find({2}) == TextureId{4, 1} && table.Count() == 2;
+}
+static_assert(FindsAfterEraseInProbeChain());
+
+constexpr bool WrapsAroundTheEnd()
+{
+    ContentTable<8> table;
+    table.Insert({7}, {1, 1});
+    table.Insert({15}, {2, 1});
+    table.Insert({0}, {3, 1});
+    table.Erase({7});
+    return table.Find({15}) == TextureId{2, 1} && table.Find({0}) == TextureId{3, 1} && !table.Find({7});
+}
+static_assert(WrapsAroundTheEnd());
+} // namespace ContentChecks
+
+ContentKey ContentKeyOf(const u8* pix, int w, int h, int palId)
 {
     uint64_t hash = 1469598103934665603ull;
     auto mix = [&](uint64_t v) {
@@ -99,31 +164,31 @@ uint64_t ContentKey(const u8* pix, int w, int h, int palId)
             mix(row[x]);
         }
     }
-    return hash;
+    return {hash};
 }
 
-void UploadPaletted(STexture* t)
+std::optional<TextureId> UploadPaletted(STexture* t)
 {
     const int w = t->field_E_width, h = t->field_10_height;
     const u8* pix = t->field_14_original_pixel_data_ptr;
     const int palId = PaletteIdOf(t->field_18_pPaltData);
     if (!pix || w <= 0 || h <= 0 || w > kPagePitch)
     {
-        return;
+        return std::nullopt;
     }
-    const uint64_t key = ContentKey(pix, w, h, palId);
-    auto it = gTextureByContent.find(key);
-    if (it != gTextureByContent.end())
+    const ContentKey key = ContentKeyOf(pix, w, h, palId);
+    if (const std::optional<TextureId> cached = gContent.Find(key))
     {
-        t->field_1C_ptr = reinterpret_cast<void*>(it->second);
-        return;
+        GameTextures::MarkUsed(*cached);
+        SetTextureId(*t, *cached);
+        return cached;
     }
-    const intptr_t id = gNextTextureId++;
-    gTextureByContent.emplace(key, id);
-    t->field_1C_ptr = reinterpret_cast<void*>(id);
 
-    gConvert.resize(static_cast<size_t>(w) * h * 4);
-    const DWORD* pal = palId >= 0 && gPalettes[palId].loaded ? gPalettes[palId].original : nullptr;
+    const TextureSize size{static_cast<u16>(w), static_cast<u16>(h)};
+    const std::optional<TextureClass> cls = GameTextures::PalettedClassFor(size);
+    GTA2_ASSERT(cls.has_value(), "paletted texture %dx%d larger than a page", w, h);
+    const Palette* palette = RegisteredPalette(palId);
+    const DWORD* pal = palette ? palette->original : nullptr;
     for (int y = 0; y < h; ++y)
     {
         const u8* row = pix + static_cast<size_t>(y) * kPagePitch;
@@ -138,14 +203,27 @@ void UploadPaletted(STexture* t)
             o[3] = idx == 0 ? 0 : 255; // colour 0 of every palette is transparent
         }
     }
-    gta2_gl_upload_texture(static_cast<int>(id), w, h, gConvert.data());
+    const GameTextures::Pool::Acquired created =
+        GameTextures::Create(*cls, size, std::span(gConvert).first(size.Bytes()));
+    if (created.evicted)
+    {
+        if (const std::optional<ContentKey> evictedKey = std::exchange(gKeyBySlot[created.evicted->slot], std::nullopt))
+        {
+            gContent.Erase(*evictedKey);
+        }
+    }
+    gContent.Insert(key, created.id);
+    gKeyBySlot[created.id.slot] = key;
+    SetTextureId(*t, created.id);
+    return created.id;
 }
 
 // 16-bit RGB555 TGA images (front-end backgrounds), stored bottom-up.
-void UploadImage(STexture* t, const u8* src)
+TextureId UploadImage(STexture* t, const u8* src)
 {
     const int w = t->field_E_width, h = t->field_10_height;
-    gConvert.resize(static_cast<size_t>(w) * h * 4);
+    const TextureSize size{static_cast<u16>(w), static_cast<u16>(h)};
+    GTA2_ASSERT(w > 0 && h > 0 && size.Bytes() <= gConvert.size(), "image %dx%d larger than the screen", w, h);
     for (int y = 0; y < h; ++y)
     {
         for (int x = 0; x < w; ++x)
@@ -159,18 +237,47 @@ void UploadImage(STexture* t, const u8* src)
             o[3] = 255;
         }
     }
-    gta2_gl_upload_texture(reinterpret_cast<intptr_t>(t->field_1C_ptr), w, h, gConvert.data());
+    const TextureId id = GameTextures::Create(TextureClass::Image, size, std::span(gConvert).first(size.Bytes())).id;
+    SetTextureId(*t, id);
+    return id;
 }
+
+// Texture records: a style registers one per sprite and remap (30,000+), the front end a few.
+constexpr u32 kMaxTextureRecords = 65536;
+// All zero until used, so they stay in .bss.
+std::array<STexture, kMaxTextureRecords> gTextureRecords{};
+std::array<u32, kMaxTextureRecords> gFreeTextureRecords{};
+u32 gFreeTextureRecordCount = 0;
+u32 gFreshTextureRecords = 0; // records [0, this) have been handed out at least once
 
 STexture* NewTexture(s32 w, s32 h, BYTE* data)
 {
-    auto* t = static_cast<STexture*>(calloc(1, sizeof(STexture)));
+    STexture* t = nullptr;
+    if (gFreeTextureRecordCount > 0)
+    {
+        t = &gTextureRecords[gFreeTextureRecords[--gFreeTextureRecordCount]];
+        *t = STexture{};
+    }
+    else
+    {
+        GTA2_ASSERT(gFreshTextureRecords < kMaxTextureRecords, "more than kMaxTextureRecords (%u) textures",
+                    kMaxTextureRecords);
+        t = &gTextureRecords[gFreshTextureRecords++];
+    }
     static u16 sNextId = 0;
     t->field_0_id = sNextId++;
     t->field_E_width = static_cast<u16>(w);
     t->field_10_height = static_cast<u16>(h);
     t->field_14_original_pixel_data_ptr = data;
     return t;
+}
+
+void FreeTextureRecord(STexture* t)
+{
+    const auto index = static_cast<size_t>(t - gTextureRecords.data());
+    GTA2_ASSERT(index < gFreshTextureRecords && gFreeTextureRecordCount < kMaxTextureRecords,
+                "texture record %zu not from the pool", index);
+    gFreeTextureRecords[gFreeTextureRecordCount++] = static_cast<u32>(index);
 }
 
 // Window and lights
@@ -224,12 +331,12 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour, bool isT
         }
     }
     const bool lit = !gDrawingHud && ((flags & kLighting) != 0);
-    if (!tex->field_1C_ptr && tex->field_14_original_pixel_data_ptr)
+    std::optional<TextureId> texId = TextureIdOf(*tex);
+    if ((!texId || !GameTextures::Live(*texId)) && tex->field_14_original_pixel_data_ptr)
     {
-        UploadPaletted(tex);
+        texId = UploadPaletted(tex);
     }
     const u32 blend = (flags & kAdditive) ? kBlendAdditive : (flags & kAlphaBlend) ? kBlendAlpha : kBlendOpaque;
-    const u32 texId = static_cast<u32>(reinterpret_cast<intptr_t>(tex->field_1C_ptr));
     static const int kFan[2][3] = {{0, 1, 2}, {0, 2, 3}};
     for (int t = 0; t < count - 2; ++t)
     {
@@ -499,7 +606,7 @@ void CC gbh_EndLevel()
 
 u32 CC gbh_RegisterPalette(s32 id, DWORD* data)
 {
-    if (id < 0 || id >= 16384)
+    if (id < 0 || id >= kMaxPalettes)
     {
         return 0;
     }
@@ -515,36 +622,32 @@ u32 CC gbh_RegisterPalette(s32 id, DWORD* data)
             *p = 0x10000; // keeps other black entries opaque
         }
     }
-    Palette& pal = gPalettes[id];
-    free(pal.data565 ? pal.data565 - 2 : nullptr);
-    u16* block = static_cast<u16*>(malloc((2 + 512) * sizeof(u16)));
+    Palette& pal = gPalettes[id].emplace();
     const u32 id32 = static_cast<u32>(id);
-    memcpy(block, &id32, 4);
-    pal.data565 = block + 2;
+    memcpy(pal.block.data(), &id32, 4);
     pal.original = data;
-    pal.loaded = 1;
+    u16* data565 = pal.Data565();
     for (int i = 0; i < 256; ++i)
     {
-        pal.data565[i] = pal.data565[256 + i] = ToRGB565(data[i * 64]);
+        data565[i] = data565[256 + i] = ToRGB565(data[i * 64]);
     }
     return static_cast<u32>(id);
 }
 void CC gbh_FreePalette(s32 id)
 {
-    if (id >= 0 && id < 16384 && gPalettes[id].data565)
+    if (id >= 0 && id < kMaxPalettes)
     {
-        free(gPalettes[id].data565 - 2);
-        gPalettes[id] = Palette();
+        gPalettes[id].reset();
     }
 }
 
 STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, char_type)
 {
     STexture* t = NewTexture(width, height, data);
-    if (palId >= 0 && palId < 16384)
+    if (palId >= 0 && palId < kMaxPalettes)
     {
-        t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].loaded);
-        t->field_18_pPaltData = gPalettes[palId].data565;
+        t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].has_value());
+        t->field_18_pPaltData = gPalettes[palId] ? gPalettes[palId]->Data565() : nullptr;
     }
     // Lazy GPU upload on first Draw() so loading 30,000+ style remap textures
     // does not stall or exhaust GLES texture memory on Android.
@@ -552,12 +655,12 @@ STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, c
 }
 void CC gbh_AssignPalette(STexture* t, s32 palId)
 {
-    if (palId < 0 || palId >= 16384)
+    if (palId < 0 || palId >= kMaxPalettes)
     {
         return;
     }
-    t->field_18_pPaltData = gPalettes[palId].data565;
-    t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].loaded);
+    t->field_18_pPaltData = gPalettes[palId] ? gPalettes[palId]->Data565() : nullptr;
+    t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].has_value());
     if (!(t->field_13_flags & 1))
     {
         t->field_1C_ptr = nullptr;
@@ -580,27 +683,28 @@ STexture* CC gbh_UnlockTexture(STexture* t)
 }
 void CC gbh_FreeTexture(STexture* t)
 {
-    // GPU textures are shared by content; they stay cached (see UploadPaletted).
-    free(t);
+    // GPU textures are shared by content; they stay cached until evicted (see UploadPaletted).
+    FreeTextureRecord(t);
 }
 
 s32 CC gbh_InitImageTable(s32 size)
 {
-    gImages = static_cast<ImageEntry*>(calloc(size, sizeof(ImageEntry)));
-    gImageCount = gImages ? static_cast<u32>(size) : 0;
-    return gImages ? 0 : -1;
+    GTA2_ASSERT(size >= 0 && static_cast<u32>(size) <= GameTextures::kMaxImages, "image table of %d past kMaxImages",
+                size);
+    gImageCount = static_cast<u32>(size);
+    return 0;
 }
 s32 CC gbh_FreeImageTable()
 {
-    for (u32 i = 0; i < gImageCount; ++i)
+    for (std::optional<Image>& image : std::span(gImages).first(gImageCount))
     {
-        if (gImages[i].loaded)
+        if (image)
         {
-            gbh_FreeTexture(gImages[i].tex);
+            GameTextures::Release(image->id);
+            FreeTextureRecord(image->tex);
+            image.reset();
         }
     }
-    free(gImages);
-    gImages = nullptr;
     gImageCount = 0;
     return 0;
 }
@@ -613,13 +717,11 @@ s32 CC gbh_LoadImage(SImage* img)
     }
     for (u32 i = 0; i < gImageCount; ++i)
     {
-        if (!gImages[i].loaded)
+        if (!gImages[i])
         {
             STexture* t = NewTexture(img->field_C_width, img->field_E_height, nullptr);
-            t->field_1C_ptr = reinterpret_cast<void*>(static_cast<intptr_t>(gNextTextureId++));
             const u8* src = reinterpret_cast<const u8*>(&img->field_12) + img->field_0;
-            UploadImage(t, src);
-            gImages[i] = {TRUE, img->field_C_width, img->field_E_height, t};
+            gImages[i] = Image{t, UploadImage(t, src)};
             return static_cast<s32>(i);
         }
     }
@@ -627,7 +729,7 @@ s32 CC gbh_LoadImage(SImage* img)
 }
 s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x, s32 y)
 {
-    if (index < 0 || static_cast<u32>(index) >= gImageCount || !gImages[index].loaded)
+    if (index < 0 || static_cast<u32>(index) >= gImageCount || !gImages[index])
     {
         return -1;
     }
@@ -643,7 +745,7 @@ s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x,
         v[i].v = top + ys[i];
         v[i].diff = 0xFFFFFFFF;
     }
-    Draw(kUseVertexDiffuse, gImages[index].tex, v, 4, 0xFF);
+    Draw(kUseVertexDiffuse, gImages[index]->tex, v, 4, 0xFF);
     return 0;
 }
 

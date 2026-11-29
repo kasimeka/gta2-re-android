@@ -3,6 +3,10 @@
 #pragma once
 #include <stdint.h>
 
+#include <optional>
+
+#include "rendering/texture_pool.h"
+
 enum : uint32_t
 {
     kBlendOpaque = 0, // texture alpha 0 is discarded (palette colour 0)
@@ -20,15 +24,18 @@ struct FrameVertex
     float wx, wy, wz, lit;
 };
 
-// 40 bytes. kind 0 = triangles, kind 1 = clear (colour + rect).
+// 48 bytes. kind 0 = triangles (untextured ones draw white), kind 1 = clear (colour + rect).
 struct FrameCommand
 {
-    uint32_t kind, texture, blend, first, count, colour;
+    uint32_t kind;
+    std::optional<TextureId> texture;
+    uint32_t blend, first, count, colour;
     int32_t rect[4];
 };
+static_assert(sizeof(FrameCommand) == 48);
 
 extern "C" {
-void gta2_frame_push_vertex(uint32_t texture, uint32_t blend, const FrameVertex& v);
+void gta2_frame_push_vertex(std::optional<TextureId> texture, uint32_t blend, const FrameVertex& v);
 void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top, int32_t right, int32_t bottom);
 void gta2_frame_present();
 // The last presented frame again (the game showed nothing new this refresh).
