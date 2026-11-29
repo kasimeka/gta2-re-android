@@ -10,6 +10,7 @@
 02-opengl/widescreen-and-hud-anchoring.patch
 02-opengl/frame-interpolation-and-camera.patch
 02-opengl/camera-view-bounds.patch
+02-opengl/hud-centred-text-fits.patch
 
 # 03-android: Android runloop, frontend, input shim
 03-android/android-runloop-and-manager.patch
