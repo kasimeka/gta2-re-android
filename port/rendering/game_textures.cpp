@@ -2,6 +2,9 @@
 #include "rendering/game_textures.h"
 #include "rendering/gl_renderer.h"
 
+#include <android/log.h>
+
+#include <optional>
 #include <unordered_map>
 #include <vector>
 
@@ -16,23 +19,26 @@ struct KeptTexture
 
 bool gGlLive = false;
 GLuint gWhite = 0;
-std::unordered_map<int, GLuint> gNames;
+// Indexed by the game's texture id (gbh.cpp hands them out counting up from 1): one lookup per texture change in the
+// draw loop. Grows when a new id is uploaded, never while drawing.
+std::vector<std::optional<GLuint>> gNames;
 std::unordered_map<int, KeptTexture> gKept;
 std::vector<int> gPending; // ids in gKept waiting for a context
 
 void UploadNow(int id, const KeptTexture& t)
 {
-    const auto it = gNames.find(id);
-    GLuint name = 0;
-    if (it != gNames.end())
+    const auto at = static_cast<size_t>(id);
+    if (at >= gNames.size())
     {
-        name = it->second;
+        gNames.resize(at + 1);
     }
-    else
+    if (!gNames[at])
     {
-        glGenTextures(1, &name);
-        gNames[id] = name;
+        GLuint fresh = 0;
+        glGenTextures(1, &fresh);
+        gNames[at] = fresh;
     }
+    const GLuint name = *gNames[at];
     glBindTexture(GL_TEXTURE_2D, name);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.w, t.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, t.rgba.data());
@@ -94,12 +100,7 @@ void FlushPending()
 
 GLuint GlName(uint32_t id)
 {
-    if (id == 0)
-    {
-        return gWhite;
-    }
-    const auto it = gNames.find(static_cast<int>(id));
-    return it != gNames.end() ? it->second : gWhite;
+    return id < gNames.size() && gNames[id] ? *gNames[id] : gWhite;
 }
 } // namespace GameTextures
 
@@ -107,6 +108,10 @@ extern "C" {
 
 void gta2_gl_upload_texture(int id, int w, int h, const void* rgba)
 {
+    if (id <= 0)
+    {
+        __android_log_assert("id", "GTA2_GL", "texture id %d: gbh.cpp hands them out from 1", id);
+    }
     if (!rgba || w <= 0 || h <= 0)
     {
         return;
@@ -130,14 +135,14 @@ void gta2_gl_upload_texture(int id, int w, int h, const void* rgba)
 void gta2_gl_free_texture(int id)
 {
     gKept.erase(id);
-    const auto it = gNames.find(id);
-    if (it != gNames.end())
+    const auto at = static_cast<size_t>(id);
+    if (at < gNames.size() && gNames[at])
     {
         if (gGlLive)
         {
-            glDeleteTextures(1, &it->second);
+            glDeleteTextures(1, &*gNames[at]);
         }
-        gNames.erase(it);
+        gNames[at].reset();
     }
 }
 
@@ -145,9 +150,12 @@ void gta2_gl_free_all_textures()
 {
     if (gGlLive)
     {
-        for (auto& [id, name] : gNames)
+        for (const std::optional<GLuint>& name : gNames)
         {
-            glDeleteTextures(1, &name);
+            if (name)
+            {
+                glDeleteTextures(1, &*name);
+            }
         }
     }
     gNames.clear();
