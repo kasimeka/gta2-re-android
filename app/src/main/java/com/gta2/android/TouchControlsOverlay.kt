@@ -254,7 +254,7 @@ class TouchControlsOverlay(
         setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
-        if (isPortrait && portraitCompactLayout) {
+        if (isPortraitCompact()) {
             // Portrait Thumb Layout: slim utility strip cleanly below the viewport
             val stripY = h * 0.73f
             val rStrip = rSmall * 0.78f

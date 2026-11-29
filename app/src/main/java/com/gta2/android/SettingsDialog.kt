@@ -174,7 +174,7 @@ object SettingsDialog {
         addSwitch(portraitSubTab, "Compact Control Scheme (Off = Classic)", settings.portraitScheme == ControlScheme.COMPACT) {
             settings.portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
         }
-        addSwitch(portraitSubTab, "Dual-Screen HUD (Top 60% Viewport)", settings.portraitDualScreen) {
+        addSwitch(portraitSubTab, "Dual-Screen HUD", settings.portraitDualScreen) {
             settings.portraitDualScreen = it
         }
         addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }

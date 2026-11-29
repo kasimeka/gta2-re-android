@@ -389,7 +389,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     if (dualActive)
     {
         vpW = gSurfaceW;
-        vpH = std::max(1, static_cast<int>(std::lround(gSurfaceH * 0.60f)));
+        vpH = std::max(1, static_cast<int>(std::lround(gSurfaceH * 0.50f)));
         vpX = 0;
         vpY = gSurfaceH - vpH;
     }
