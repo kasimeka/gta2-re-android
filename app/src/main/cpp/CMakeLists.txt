@@ -18,7 +18,7 @@ endforeach()
 set(PORT_SOURCES
     common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp
     game/game_jni.cpp
-    rendering/gl_renderer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp
+    rendering/gl_renderer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
     hud/hud_jni.cpp
     lighting/lighting_jni.cpp
     sound/audio.cpp sound/miles.cpp sound/sound_jni.cpp

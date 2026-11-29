@@ -30,3 +30,6 @@
 
 # 06-spawn-distance: cars and peds spawn and despawn well off screen
 06-spawn-distance/spawn-distance.patch
+
+# 07-interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
+07-interpolation/display-rate-interpolation.patch
