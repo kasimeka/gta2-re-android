@@ -1,5 +1,5 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index b5ba002..fc158bb 100644
+index b5ba002..c46bafe 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
 @@ -3,6 +3,21 @@
@@ -24,7 +24,7 @@ index b5ba002..fc158bb 100644
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
-@@ -316,6 +331,10 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
+@@ -316,9 +331,18 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
  
      if (speed > kFpOneAndHalf_67674C)
      {
@@ -34,8 +34,33 @@ index b5ba002..fc158bb 100644
 +#endif
          *pOutZ += speed;
  
++#if GTA2_BIRDS_EYE_CAMERA
++        // The bird's-eye camera keeps the player in the middle: no looking ahead of the car.
++        if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900() && !gGta2PortBirdsEyeCamera)
++#else
          if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900())
-@@ -611,7 +630,7 @@ void Camera::UpdateFollowCarCamera_4364A0(Car* pCar)
++#endif
+         {
+             angle = vel.atan2_40F790();
+ 
+@@ -537,6 +561,16 @@ void Camera::Update_435FF0()
+                                   field_98_cur_pos.field_C_zoom,
+                                   kFpOne64th_6766FC,
+                                   kFpOneSixteenth_6766A4);
++#if GTA2_BIRDS_EYE_CAMERA
++            // The bird's-eye camera stays on the player instead of trailing behind; height and zoom still ease.
++            if (gGta2PortBirdsEyeCamera)
++            {
++                field_98_cur_pos.field_0_x = field_0_target_pos.field_0_x;
++                field_98_cur_pos.field_4_y = field_0_target_pos.field_4_y;
++                field_AC_cam_velocity.field_0_x = kZero_676818;
++                field_AC_cam_velocity.field_4_y = kZero_676818;
++            }
++#endif
+             break;
+         case camera_follow_mode::snap_2:
+             field_98_cur_pos.field_0_x = field_0_target_pos.field_0_x;
+@@ -611,7 +645,7 @@ void Camera::UpdateFollowCarCamera_4364A0(Car* pCar)
          Fix16 new_y;
          new_y = pCar->GetY_41E440();
          Fix16 new_z;
@@ -44,7 +69,7 @@ index b5ba002..fc158bb 100644
          Fix16 zoom = kDefaultZoom_6766D4;
  
          AccumulateSuspicionOnDriver_435F90(pCar);
-@@ -638,7 +657,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+@@ -638,7 +672,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
          {
              xpos = pPed->get_cam_x();
              ypos = pPed->get_cam_y();
@@ -53,7 +78,7 @@ index b5ba002..fc158bb 100644
              zposToUse = zpos;
              if (pCar)
              {
-@@ -650,7 +669,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+@@ -650,7 +684,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
          {
              xpos = pCar_2->GetX_41E430();
              ypos = pCar_2->GetY_41E440();
