@@ -27,10 +27,19 @@ extern "C" void gta2_port_reg_set_string(const char* path, const char* name, con
 
 namespace PortDualScreen { void AfterFrame(JNIEnv* env); }
 
+extern bool bDoFrontEnd_626B68;
+
 namespace
 {
 constexpr int kRunning = 0x7FFFFFFF;
 constexpr int kLoopContinues = -1;
+// drawFrame's answer to Kotlin (GameNative.drawFrame): how often frames have something new to show.
+constexpr jint kFpsEveryRefresh = 0;
+// The frontend steps every 33 ms (Frontend::Run_4AEDB0) and draws nothing in between.
+constexpr jint kFpsFrontend = 30;
+// The frontend updates on one call and draws on the next; by its fourth call after an update it always draws
+// (updates_since_render == 3), so this many slices bring every due frontend frame to the screen in one refresh.
+constexpr int kMaxFrontendSlices = 4;
 bool gEngineStarted = false;
 bool gPaused = false;
 bool gExited = false;
@@ -129,12 +138,14 @@ void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
     gta2_gl_resize(w, h);
 }
 
+// One refresh of the game: the loop runs until it shows a frame (the frontend may need a few slices for one),
+// or the last frame is shown again. Returns the frame rate the content needs (kFps*).
 jint DrawFrame(JNIEnv* env, jobject)
 {
     if (!gEngineStarted || gPaused || gExited)
     {
         gta2_gl_re_present();
-        return 0;
+        return kFpsEveryRefresh;
     }
     PortControls::BeforeFrame();
     if (gGame_0x40_67E008)
@@ -142,7 +153,13 @@ jint DrawFrame(JNIEnv* env, jobject)
         Gta2Port_SetFrameLayout(gta2_port_get_view_width(), 0);
     }
     const uint32_t before = gta2_port_present_count();
-    const int r = Gta2Port_RunLoopSlice();
+    int r = Gta2Port_RunLoopSlice();
+    for (int slices = 1; r == kLoopContinues && bDoFrontEnd_626B68 && gta2_port_present_count() == before &&
+                         slices < kMaxFrontendSlices;
+         ++slices)
+    {
+        r = Gta2Port_RunLoopSlice();
+    }
     PortControls::AfterFrame(env);
     PortDualScreen::AfterFrame(env);
     if (gta2_port_present_count() == before)
@@ -153,9 +170,8 @@ jint DrawFrame(JNIEnv* env, jobject)
     {
         LOGI("Gta2Port_RunLoopSlice exited with %d", r);
         gExited = true;
-        return r;
     }
-    return 0;
+    return bDoFrontEnd_626B68 ? kFpsFrontend : kFpsEveryRefresh;
 }
 
 void SetPausedNative(JNIEnv*, jobject, jboolean paused)

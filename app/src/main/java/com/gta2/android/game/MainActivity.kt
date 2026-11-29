@@ -159,14 +159,13 @@ class MainActivity : AppCompatActivity() {
                 override fun onSurfaceChanged(gl: GL10?, width: Int, height: Int) {
                     GameNative.surfaceChanged(width, height)
                     updateViewWidth(width, height)
-                    val budget = powerBudget
-                    glView?.holder?.surface?.let { DisplayRefresh.request(this@MainActivity, it, budget.slowDisplay, budget.maxFps) }
+                    requestSurfaceRate()
                 }
 
                 override fun onDrawFrame(gl: GL10?) {
                     framePacer.waitForNextFrame()
-                    if (gameRunning) {
-                        GameNative.drawFrame()
+                    if (gameRunning && framePacer.updateContentFps(GameNative.drawFrame())) {
+                        requestSurfaceRate()
                     }
                 }
             })
@@ -256,8 +255,13 @@ class MainActivity : AppCompatActivity() {
         framePacer.maxFps = budget.maxFps
         // Window attributes only change on the UI thread; applySettings also runs on the GL thread at start.
         runOnUiThread { DisplayRefresh.request(this, budget.slowDisplay) }
-        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, budget.slowDisplay, budget.maxFps) }
+        requestSurfaceRate()
         return budget
+    }
+
+    /** Tells the compositor how often the game's surface draws: the pacer's cap, or the display mode's rate. */
+    internal fun requestSurfaceRate() {
+        glView?.holder?.surface?.let { DisplayRefresh.request(this, it, powerBudget.slowDisplay, framePacer.fps) }
     }
 
     internal fun applySettings() {
