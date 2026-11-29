@@ -9,6 +9,7 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import java.nio.ByteBuffer
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.view.isVisible
@@ -241,6 +242,7 @@ class TouchControlsOverlay(
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
         layoutControls(w, h)
+        redrawAll()
     }
 
     private fun layoutControls(w: Int, h: Int) {
@@ -432,55 +434,64 @@ class TouchControlsOverlay(
         }
     }
 
-    // Everything but the stick's knob, drawn once into a bitmap and reused until something in it changes (a press,
-    // the control mode, the layout, a setting): moving the stick only redraws the knob, not every panel and label.
+    // The game's renderer draws the controls over each frame (gl_renderer.h): this view only takes touches and never
+    // draws, so Android has nothing to redraw while playing. Everything but the knob is drawn here into a bitmap and
+    // sent as one texture when it changes; the knob goes as a position.
     private var base: Bitmap? = null
-    private var baseDirty = true
+    private val layerBuffers = arrayOfNulls<ByteBuffer>(2) // alternated: one may still be waiting for the GL thread
+    private var layerIndex = 0
+    private var publishPending = false
 
-    /** Something other than the knob changed: rebuild the cached layer, then draw. */
-    private fun redrawAll() {
-        baseDirty = true
-        invalidate()
+    /** Runs a call on the GL thread (MainActivity: the game view's event queue). */
+    var onGlThread: ((Runnable) -> Unit)? = null
+
+    init {
+        setWillNotDraw(true)
     }
 
-    override fun onDraw(canvas: Canvas) {
-        super.onDraw(canvas)
-        if (width <= 0 || height <= 0) return
-        val cached = base?.takeIf { it.width == width && it.height == height }
-            ?: createBitmap(width, height).also { base = it; baseDirty = true }
-        if (baseDirty) {
-            cached.eraseColor(Color.TRANSPARENT)
-            drawBase(Canvas(cached))
-            baseDirty = false
+    /** Something other than the knob changed: redraw the controls' layer and send it, once per UI pass. */
+    private fun redrawAll() {
+        if (publishPending) return
+        publishPending = true
+        post {
+            publishPending = false
+            publishLayer()
         }
-        canvas.drawBitmap(cached, 0f, 0f, null)
+    }
+
+    private fun publishLayer() {
+        if (width <= 0 || height <= 0) return
+        val layer = base?.takeIf { it.width == width && it.height == height } ?: createBitmap(width, height).also { base = it }
+        layer.eraseColor(Color.TRANSPARENT)
+        if (isVisible) {
+            drawBase(Canvas(layer))
+        }
+        val bytes = layer.byteCount
+        layerIndex = 1 - layerIndex
+        val buffer = layerBuffers[layerIndex]?.takeIf { it.capacity() == bytes }
+            ?: ByteBuffer.allocateDirect(bytes).also { layerBuffers[layerIndex] = it }
+        buffer.rewind()
+        layer.copyPixelsToBuffer(buffer)
+        buffer.rewind()
+        val w = width
+        val h = height
+        onGlThread?.invoke { ControlsNative.setControlsLayer(buffer, w, h) }
         syncKnob()
     }
 
-    /** The knob view, drawn over this one (StickKnob); kept where the stick is. */
-    internal var knob: StickKnob? = null
-        set(value) {
-            field = value
-            syncKnob()
-        }
-
     private fun syncKnob() {
-        val k = knob ?: return
         val shown = isVisible && controlMode != ControlMode.MENU
-        k.isVisible = shown
-        if (!shown) return
         val a = (overlayAlpha * 255).toInt()
         val color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        if (use2DStick()) {
-            k.place(knobX, knobY, stickRadius * 0.40f, color)
-        } else {
-            k.place(knobX, stickCy, stickHalfH * 0.72f, color)
-        }
+        val cx = knobX
+        val cy = if (use2DStick()) knobY else stickCy
+        val r = if (use2DStick()) stickRadius * 0.40f else stickHalfH * 0.72f
+        onGlThread?.invoke { ControlsNative.setControlsKnob(cx, cy, r, color, shown) }
     }
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        syncKnob()
+        redrawAll()
     }
 
     private fun drawBase(canvas: Canvas) {

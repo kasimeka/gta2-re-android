@@ -12,6 +12,12 @@ internal object ControlsNative {
     external fun releaseAllKeys()
     external fun setStick(dx: Float, dy: Float, active: Boolean)
 
+    /** The controls' look (premultiplied RGBA in a direct buffer), drawn by the renderer over the game. GL thread. */
+    external fun setControlsLayer(pixels: java.nio.ByteBuffer, width: Int, height: Int)
+
+    /** The stick's knob: a disc of radius [r] at ([cx], [cy]) in surface pixels, ARGB colour. GL thread. */
+    external fun setControlsKnob(cx: Float, cy: Float, r: Float, argb: Int, visible: Boolean)
+
     @Volatile
     var controlModeListener: ((ControlMode) -> Unit)? = null
 

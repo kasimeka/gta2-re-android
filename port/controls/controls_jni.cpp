@@ -13,6 +13,7 @@
 #include "sprite.hpp"
 #include "common/jni_registry.h"
 #include "controls/controls.h"
+#include "rendering/gl_renderer.h"
 
 extern "C" void gta2_port_key(int scancode, int vk, int down, int ch);
 extern "C" void gta2_port_release_all_keys();
@@ -190,6 +191,17 @@ void ReleaseAllKeys(JNIEnv*, jobject)
     gta2_port_release_all_keys();
 }
 
+// The touch controls' look, drawn by the renderer over the game (rendering/gl_renderer.h). Both on the GL thread.
+void SetControlsLayer(JNIEnv* env, jobject, jobject directBuffer, jint width, jint height)
+{
+    gta2_gl_set_controls_layer(env->GetDirectBufferAddress(directBuffer), width, height);
+}
+
+void SetControlsKnob(JNIEnv*, jobject, jfloat cx, jfloat cy, jfloat r, jint argb, jboolean visible)
+{
+    gta2_gl_set_controls_knob(cx, cy, r, static_cast<uint32_t>(argb), visible ? 1 : 0);
+}
+
 void SetStick(JNIEnv*, jobject, jfloat dx, jfloat dy, jboolean active)
 {
     gStickX = dx;
@@ -227,6 +239,8 @@ bool RegisterNatives(JNIEnv* env)
         {"setKey", "(IIZI)V", reinterpret_cast<void*>(SetKey)},
         {"releaseAllKeys", "()V", reinterpret_cast<void*>(ReleaseAllKeys)},
         {"setStick", "(FFZ)V", reinterpret_cast<void*>(SetStick)},
+        {"setControlsLayer", "(Ljava/nio/ByteBuffer;II)V", reinterpret_cast<void*>(SetControlsLayer)},
+        {"setControlsKnob", "(FFFIZ)V", reinterpret_cast<void*>(SetControlsKnob)},
     };
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {
