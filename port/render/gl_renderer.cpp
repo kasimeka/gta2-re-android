@@ -466,8 +466,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         {
             glViewport(vpX, vpY, vpW, vpH);
             const float viewH = static_cast<float>(vpH) / portraitScale;
-            const float s = gViewportHudScale;
-            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f);
+            const float yOff = (viewH - kRefH) * 0.5f;
+            const float s = gViewportHudScale > 1.0f ? 1.0f : gViewportHudScale;
+            glUniform4f(gLocView, (2.0f / refW) * s, (-2.0f / viewH) * s, -s, 1.0f - 2.0f * yOff / viewH);
         }
         const FrameCommand& c = cmds[i];
         if (c.kind == 1)

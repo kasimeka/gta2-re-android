@@ -179,7 +179,7 @@ object SettingsDialog {
             settings.portraitDualScreen = it
         }
         addSlider(portraitSubTab, "Zoom (%)", 300, settings.portraitZoom) { settings.portraitZoom = it.coerceAtLeast(100) }
-        addSlider(portraitSubTab, "In-Game HUD Scale (%)", 150, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }
+        addSlider(portraitSubTab, "In-Game HUD Scale (%)", 300, settings.portraitHudScale) { settings.portraitHudScale = it.coerceAtLeast(50) }
         addSlider(portraitSubTab, "Viewport HUD Scale (%)", 150, settings.portraitViewportHudScale) { settings.portraitViewportHudScale = it.coerceAtLeast(50) }
         addSlider(portraitSubTab, "Touch Controls Scale (%)", 130, settings.portraitTouchScale) { settings.portraitTouchScale = it.coerceAtLeast(40) }
 
@@ -187,7 +187,7 @@ object SettingsDialog {
             settings.landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC
         }
         addSlider(landscapeSubTab, "Zoom (%)", 300, settings.landscapeZoom) { settings.landscapeZoom = it.coerceAtLeast(100) }
-        addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 150, settings.landscapeHudScale) { settings.landscapeHudScale = it.coerceAtLeast(50) }
+        addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 300, settings.landscapeHudScale) { settings.landscapeHudScale = it.coerceAtLeast(50) }
         addSlider(landscapeSubTab, "Touch Controls Scale (%)", 130, settings.landscapeTouchScale) { settings.landscapeTouchScale = it.coerceAtLeast(40) }
 
         val orientButtons = listOf(btnPortrait, btnLandscape)
