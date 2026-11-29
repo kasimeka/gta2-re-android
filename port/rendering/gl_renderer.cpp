@@ -161,10 +161,22 @@ Viewport FitViewport(int surfaceW, int surfaceH, float refW)
     return {(surfaceW - w) / 2, (surfaceH - h) / 2, w, h};
 }
 
-double MsBetween(const timespec& a, const timespec& b)
+double NowMs()
 {
-    return static_cast<double>(b.tv_sec - a.tv_sec) * 1000.0 + static_cast<double>(b.tv_nsec - a.tv_nsec) / 1e6;
+    timespec ts{};
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) / 1e6;
 }
+
+// Where a present's CPU time went (GTA2_PERF): until the first clear of the window (the driver takes a free buffer
+// from the compositor there, waiting if none is free), the game's frame, then the touch controls.
+struct PresentTimes
+{
+    double startMs;
+    double acquiredMs;
+    double sceneMs;
+    double doneMs;
+};
 
 // ---- shell ----
 
@@ -305,8 +317,7 @@ void gta2_gl_shutdown()
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
 {
-    timespec ts0{};
-    clock_gettime(CLOCK_MONOTONIC, &ts0);
+    PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
     if (cmds != gLastCmds.data())
     {
@@ -331,6 +342,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     glViewport(0, 0, gSurfaceW, gSurfaceH);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    times.acquiredMs = NowMs();
 
     const bool dualActive = PortDualScreen::Active(cmdCount);
     if (dualActive)
@@ -390,19 +402,22 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         }
         glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
     }
+    times.sceneMs = NowMs();
     glViewport(0, 0, gSurfaceW, gSurfaceH);
     ControlsLayer::Draw(gSurfaceW, gSurfaceH);
     GpuTimer::End();
+    times.doneMs = NowMs();
 
-    timespec ts1{};
-    clock_gettime(CLOCK_MONOTONIC, &ts1);
-    const double cpuMs = MsBetween(ts0, ts1);
+    const double cpuMs = times.doneMs - times.startMs;
     static int sFrameCounter = 0;
     if (cpuMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
     {
-        __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF", "cpu=%.2fms gpu=%.2fms cmds=%d verts=%d lights=%d texUp=%d",
-                            cpuMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount, LightGrid::Count(),
-                            pendingTexCount);
+        __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
+                            "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
+                            "texUp=%d",
+                            cpuMs, times.acquiredMs - times.startMs, times.sceneMs - times.acquiredMs,
+                            times.doneMs - times.sceneMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount,
+                            LightGrid::Count(), pendingTexCount);
     }
 }
 
