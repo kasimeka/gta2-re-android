@@ -409,8 +409,10 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     times.doneMs = NowMs();
 
     const double cpuMs = times.doneMs - times.startMs;
+    // Waiting for a buffer is where a paced frame idles, so a slow frame is one whose own work took long.
+    const double workMs = times.doneMs - times.acquiredMs;
     static int sFrameCounter = 0;
-    if (cpuMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
+    if (workMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
     {
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
                             "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "

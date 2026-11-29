@@ -14,6 +14,7 @@
 #include <atomic>
 #include <condition_variable>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -276,9 +277,19 @@ void Swap(const Egl& egl, const Target& t)
 void LogPace(double refreshStartMs)
 {
     const double ahead = gHavePresent.load(std::memory_order_acquire) ? PresentMs() - refreshStartMs : 0.0;
-    LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms swappy=%d", ahead,
+    std::array<uint64_t, kMaxRefreshRates> periods{};
+    const int n = std::clamp(SwappyGL_getSupportedRefreshPeriodsNS(periods.data(), kMaxRefreshRates), 0, kMaxRefreshRates);
+    std::array<char, 128> rates{};
+    size_t used = 0;
+    for (int i = 0; i < n && used < rates.size(); ++i)
+    {
+        const int w = std::snprintf(rates.data() + used, rates.size() - used, "%s%.2f", i ? "," : "",
+                                    static_cast<double>(periods[static_cast<size_t>(i)]) / 1e6);
+        used += static_cast<size_t>(std::max(w, 0));
+    }
+    LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms periods=[%s] swappy=%d", ahead,
          static_cast<double>(SwappyGL_getSwapIntervalNS()) / 1e6,
-         static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / 1e6, SwappyGL_isEnabled() ? 1 : 0);
+         static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / 1e6, rates.data(), SwappyGL_isEnabled() ? 1 : 0);
 }
 
 void Run()
