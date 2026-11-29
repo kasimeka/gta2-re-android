@@ -2,6 +2,7 @@
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
 #include "dualscreen/dual_screen.h"
+#include <utility>
 #include <vector>
 
 #include "common/port_api.h"
@@ -12,6 +13,13 @@ namespace
 std::vector<FrameVertex> gVerts;
 std::vector<FrameCommand> gCmds;
 uint32_t gPresents = 0;
+
+// The last frame shown, drawn again when the game shows nothing new (gta2_frame_re_present). Swapped with the
+// recording lists at each present, so no frame is copied and both keep their capacity.
+std::vector<FrameVertex> gShownVerts;
+std::vector<FrameCommand> gShownCmds;
+int32_t gShownWidth = 640;
+size_t gShownHudStart = 0, gShownHudEnd = 0;
 
 // Gameplay frames are as wide as the selected view (widescreen); everything
 // else (menus, loading screens, movies) is laid out in the 640x480 box and
@@ -70,6 +78,11 @@ void gta2_frame_present()
     gta2_gbh_sync_lighting();
     gta2_gl_set_hud_cmd_range(static_cast<int>(gHudCmdStart), static_cast<int>(gHudCmdEnd));
     gta2_gl_present(gCmds.data(), static_cast<int>(gCmds.size()), gVerts.data(), static_cast<int>(gVerts.size()), gFrameWidth);
+    std::swap(gCmds, gShownCmds);
+    std::swap(gVerts, gShownVerts);
+    gShownWidth = gFrameWidth;
+    gShownHudStart = gHudCmdStart;
+    gShownHudEnd = gHudCmdEnd;
     gCmds.clear();
     gVerts.clear();
     gHudCmdStart = 0;
@@ -77,6 +90,17 @@ void gta2_frame_present()
     gFrameWidth = 640;
     gHudOffsetX = 0.0f;
     ++gPresents;
+}
+
+void gta2_frame_re_present()
+{
+    if (gShownCmds.empty())
+    {
+        return;
+    }
+    gta2_gl_set_hud_cmd_range(static_cast<int>(gShownHudStart), static_cast<int>(gShownHudEnd));
+    gta2_gl_present(gShownCmds.data(), static_cast<int>(gShownCmds.size()), gShownVerts.data(),
+                    static_cast<int>(gShownVerts.size()), gShownWidth);
 }
 
 // Read by the game's HUD (Hud.cpp, port patch): anchor HUD parts to the screen edges in widescreen.

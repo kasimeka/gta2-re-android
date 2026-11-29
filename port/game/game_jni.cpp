@@ -227,7 +227,7 @@ GameScreen Refresh(JNIEnv* env)
     if (!gEngineStarted || gPaused || gExited)
     {
         gLastRefresh.reset();
-        gta2_gl_re_present();
+        gta2_frame_re_present();
         return ShownScreen();
     }
     const double startMs = gta2_port_now_ms();
@@ -249,7 +249,7 @@ GameScreen Refresh(JNIEnv* env)
     PortDualScreen::AfterFrame(env);
     if (gta2_port_present_count() == before)
     {
-        gta2_gl_re_present();
+        gta2_frame_re_present();
     }
     if (r != kLoopContinues)
     {

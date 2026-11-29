@@ -137,10 +137,6 @@ int gSurfaceW = 1280;
 int gSurfaceH = 720;
 bool gGlReady = false;
 
-// The last frame's draw list, drawn again when the game shows nothing new (gta2_gl_re_present); capacity reused.
-std::vector<FrameCommand> gLastCmds;
-std::vector<FrameVertex> gLastVerts;
-int gLastRefWidth = 640;
 
 // ---- core ----
 
@@ -319,13 +315,6 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 {
     PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
-    if (cmds != gLastCmds.data())
-    {
-        gLastCmds.assign(cmds, cmds + std::max(0, cmdCount));
-        gLastVerts.assign(verts, verts + std::max(0, vertCount));
-        gLastRefWidth = refWidth;
-    }
-
     if (!gGlReady || !gProgram)
     {
         return;
@@ -421,16 +410,6 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
                             times.doneMs - times.sceneMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount,
                             LightGrid::Count(), pendingTexCount);
     }
-}
-
-void gta2_gl_re_present()
-{
-    if (!gGlReady || !gProgram || gLastCmds.empty())
-    {
-        return;
-    }
-    gta2_gl_present(gLastCmds.data(), static_cast<int>(gLastCmds.size()), gLastVerts.data(),
-                    static_cast<int>(gLastVerts.size()), gLastRefWidth);
 }
 
 void gta2_gl_set_gamma(float gamma)
