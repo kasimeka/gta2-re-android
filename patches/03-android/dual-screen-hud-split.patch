@@ -2,10 +2,11 @@ diff --git a/Source/Hud.cpp b/Source/Hud.cpp
 index 6049e6a..5118a04 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -1,5 +1,7 @@
+@@ -1,5 +1,8 @@
  #define FIX16_POINT_ZERO kFpZero_7064C0
  #include "Hud.hpp"
 +extern "C" void gta2_frame_mark_hud_end();
++extern "C" int gta2_gl_dual_screen_active();
 +extern "C" float gGta2PortHudScale;
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"

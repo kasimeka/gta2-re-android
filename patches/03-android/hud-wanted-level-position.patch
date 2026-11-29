@@ -1,0 +1,22 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 6049e6a..6e983b1 100644
+--- a/Source/Hud.cpp
++++ b/Source/Hud.cpp
+@@ -525,6 +528,17 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
+ {
+     Fix16 xpos = (Fix16(640) - (field_4C_w_fp * field_48_cop_level)) / 2;
+     Fix16 y_base = field_50_h_fp / 2;
++    if (gta2_gl_dual_screen_active())
++    {
++        // Dual-screen: left-aligned in the gang bars quadrant, on the row below the last gang bar
++        s32 gang_rows = 0;
++        for (Gang* pGang = gGangPool_CA8_67E274->FirstGang_4BECA0(); pGang; pGang = gGangPool_CA8_67E274->NextGang_4BECE0())
++        {
++            gang_rows++;
++        }
++        xpos = Fix16(10);
++        y_base = Fix16(11 + 27 * gang_rows + 2) + field_50_h_fp / 2;
++    }
+ 
+     s32 cop_head_idx = 0;
+     Hud_CopHead* pHead = field_1028_cop_heads;

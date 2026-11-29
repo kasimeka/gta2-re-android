@@ -332,6 +332,11 @@ void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, 
     }
 }
 
+extern "C" int gta2_gl_dual_screen_active()
+{
+    return (gDualScreen != 0 && gSurfaceH > gSurfaceW) ? 1 : 0;
+}
+
 void gta2_gl_set_dual_screen(int on)
 {
     gDualScreen = on ? 1 : 0;
