@@ -179,6 +179,9 @@ class TouchControlsOverlay(
             }
         }
 
+    private var pushedLeftFrac = -1f
+    private var pushedRightFrac = -1f
+
     private fun isPortraitCompact(): Boolean =
         if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
 
@@ -350,6 +353,17 @@ class TouchControlsOverlay(
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
             val midY = h * DualScreenLayout.VIEWPORT_FRAC
             val splitX = w * 0.42f
+            val unit = (min(w, h) / 10f) * controlsScale
+            // Classic: red quadrant stops above the stick (which grows with the touch scale)
+            val classicLeft = ((h - unit * 5.1f) / h - DualScreenLayout.VIEWPORT_FRAC)
+                .coerceIn(DualScreenLayout.CLASSIC_LEFT_MIN, DualScreenLayout.CLASSIC_LEFT)
+            val leftFrac = if (isPortraitCompact()) DualScreenLayout.COMPACT_TOP else classicLeft
+            val rightFrac = if (isPortraitCompact()) DualScreenLayout.COMPACT_TOP else DualScreenLayout.CLASSIC_RIGHT
+            if (leftFrac != pushedLeftFrac || rightFrac != pushedRightFrac) {
+                pushedLeftFrac = leftFrac
+                pushedRightFrac = rightFrac
+                NativeEngine.nativeSetDualScreenLayout(leftFrac, rightFrac)
+            }
             val steelFill = Color.argb(255, 46, 53, 69)
             val steelHi = Color.argb(255, 135, 148, 175)
             val steelLo = Color.argb(255, 18, 22, 30)
@@ -365,8 +379,8 @@ class TouchControlsOverlay(
                 drawGta2Panel(canvas, 0f, stripBot, w, h, steelFill, steelHi, steelLo)
             } else {
                 // Classic: tall left quadrant reaching down toward the left stick, short right quadrant
-                val leftBot = midY + h * DualScreenLayout.CLASSIC_LEFT
-                val rightBot = midY + h * DualScreenLayout.CLASSIC_RIGHT
+                val leftBot = midY + h * leftFrac
+                val rightBot = midY + h * rightFrac
                 drawGta2Panel(canvas, 0f, midY, splitX, leftBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
                 drawGta2Panel(canvas, splitX, midY, w, rightBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
                 // Joystick quadrant: hugs the stick track (slightly past the HUD split), in its own teal
@@ -574,5 +588,6 @@ object DualScreenLayout {
     const val COMPACT_TOP = 0.22f
     const val COMPACT_STRIP_BOTTOM = 0.775f
     const val CLASSIC_LEFT = 0.30f
+    const val CLASSIC_LEFT_MIN = 0.12f
     const val CLASSIC_RIGHT = 0.17f
 }

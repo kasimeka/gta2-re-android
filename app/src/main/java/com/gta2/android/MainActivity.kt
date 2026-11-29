@@ -530,11 +530,6 @@ class MainActivity : AppCompatActivity() {
             NativeEngine.nativeSetInterpolation(settings.interpolation)
             NativeEngine.nativeSetHudEdges(true)
             NativeEngine.nativeSetDualScreen(settings.portraitDualScreen)
-            if (settings.portraitScheme == ControlScheme.COMPACT) {
-                NativeEngine.nativeSetDualScreenLayout(DualScreenLayout.COMPACT_TOP, DualScreenLayout.COMPACT_TOP)
-            } else {
-                NativeEngine.nativeSetDualScreenLayout(DualScreenLayout.CLASSIC_LEFT, DualScreenLayout.CLASSIC_RIGHT)
-            }
             NativeEngine.nativeSetViewportHudScale(settings.portraitViewportHudScale / 100f)
             val isLandscape = viewW > viewH
             NativeEngine.nativeSetHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)

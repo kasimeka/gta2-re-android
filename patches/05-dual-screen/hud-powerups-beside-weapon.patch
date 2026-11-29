@@ -1,0 +1,54 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 6049e6a..89fe837 100644
+--- a/Source/Hud.cpp
++++ b/Source/Hud.cpp
+@@ -2901,6 +2928,8 @@ Hud_MapZone::Hud_MapZone()
+     field_8C_local_nav_zone = NULL;
+ }
+ 
++static s32 gPowerupYShift = 0;
++
+ MATCH_FUNC(0x5d5c80)
+ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+ {
+@@ -2918,6 +2947,22 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+     }
+ 
+     s32 powerup_xpos = 639;
++    gPowerupYShift = 0;
++    if (gta2_gl_dual_screen_active())
++    {
++        // Dual-screen: status effects (fast reload, kill frenzy...) go left of the weapon icon, on its row
++        if (ammo_idx == -1)
++        {
++            gPowerupYShift = 55 - 117;
++        }
++        else
++        {
++            const s32 weapon_w = get_sprite_width_4C7220(ammo_idx + 85);
++            const s32 weapon_h = get_sprite_height_4C7250(ammo_idx + 85);
++            powerup_xpos = 638 - weapon_w - 6;
++            gPowerupYShift = (weapon_h / 2 + 44) - 117;
++        }
++    }
+     for (s32 powerup_idx = 0; powerup_idx < 17; powerup_idx++)
+     {
+         u16 powerup_timer = pPlayer->field_6F4_power_up_timers[powerup_idx];
+@@ -3104,7 +3149,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+     DrawFigureScaled_5D7670(sprite_types_enum::user_6,
+                             powerup_idx + 141,
+                             base_xpos - (width / 2),
+-                            117,
++                            117 + gPowerupYShift,
+                             kAngZero_706610,
+                             palette_types_enum::sprites_2,
+                             0,
+@@ -3119,7 +3164,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+         s32 x_offset = optional_number < 10 ? 18 : 22;
+         DrawText_5D7720(tmpBuff_67BD9C,
+                         static_cast<u32>(base_xpos - x_offset),
+-                        127,
++                        127 + gPowerupYShift,
+                         gPlayerStatsFont_70646C,
+                         palette_types_enum::font_remaps_8,
+                         6,
