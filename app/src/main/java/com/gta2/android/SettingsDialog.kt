@@ -91,6 +91,14 @@ object SettingsDialog {
         tabBar.addView(btnManager, lp)
         root.addView(tabBar)
 
+        fun styleTabs(buttons: List<Button>, activeIndex: Int) {
+            buttons.forEachIndexed { idx, btn ->
+                btn.alpha = if (idx == activeIndex) 1.0f else 0.45f
+            }
+        }
+        val mainButtons = listOf(btnAndroid, btnControls, btnManager)
+        styleTabs(mainButtons, if (openManagerTab) 2 else 0)
+
         val androidTab = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
             visibility = if (openManagerTab) View.GONE else View.VISIBLE
@@ -176,13 +184,17 @@ object SettingsDialog {
         addSlider(landscapeSubTab, "In-Game HUD Scale (%)", 150, settings.landscapeHudScale) { settings.landscapeHudScale = it.coerceAtLeast(50) }
         addSlider(landscapeSubTab, "Touch Controls Scale (%)", 130, settings.landscapeTouchScale) { settings.landscapeTouchScale = it.coerceAtLeast(40) }
 
+        val orientButtons = listOf(btnPortrait, btnLandscape)
+        styleTabs(orientButtons, 0)
         btnPortrait.setOnClickListener {
             portraitSubTab.visibility = View.VISIBLE
             landscapeSubTab.visibility = View.GONE
+            styleTabs(orientButtons, 0)
         }
         btnLandscape.setOnClickListener {
             portraitSubTab.visibility = View.GONE
             landscapeSubTab.visibility = View.VISIBLE
+            styleTabs(orientButtons, 1)
         }
         androidTab.addView(portraitSubTab)
         androidTab.addView(landscapeSubTab)
@@ -207,16 +219,19 @@ object SettingsDialog {
             androidTab.visibility = View.VISIBLE
             controlsTab.visibility = View.GONE
             managerTab.visibility = View.GONE
+            styleTabs(mainButtons, 0)
         }
         btnControls.setOnClickListener {
             androidTab.visibility = View.GONE
             controlsTab.visibility = View.VISIBLE
             managerTab.visibility = View.GONE
+            styleTabs(mainButtons, 1)
         }
         btnManager.setOnClickListener {
             androidTab.visibility = View.GONE
             controlsTab.visibility = View.GONE
             managerTab.visibility = View.VISIBLE
+            styleTabs(mainButtons, 2)
         }
 
         val content = LinearLayout(context).apply {
