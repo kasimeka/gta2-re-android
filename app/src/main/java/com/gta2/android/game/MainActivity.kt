@@ -11,7 +11,6 @@ import android.view.WindowManager
 import android.widget.FrameLayout
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -21,6 +20,7 @@ import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
 import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
+import com.gta2.android.dualscreen.TopInset
 import com.gta2.android.gamedataimport.GameDataImportScreen
 import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.hud.HudNative
@@ -43,7 +43,6 @@ class MainActivity : AppCompatActivity() {
     private var settings = GameSettings()
     private var gameRunning = false
     private var settingsDialogOpen = false
-    private var topInset = 0f
     private val gamepad = GamepadInput()
     private val importScreen: GameDataImportScreen by lazy {
         GameDataImportScreen(this, rootLayout, pickFolder = { pickFolderLauncher.launch(null) }, onGameDataReady = ::launchGame)
@@ -74,13 +73,7 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
         }
         setContentView(rootLayout)
-        // The status bar and camera cutout stay where they are even while the bars are hidden; top-anchored
-        // HUD (zone names) is kept below them.
-        ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { _, insets ->
-            topInset = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top.toFloat()
-            glView?.queueEvent { DualScreenNative.setTopInset(topInset) }
-            insets
-        }
+        TopInset.track(rootLayout) { update -> glView?.queueEvent(update) }
 
         val gameDir = findGameDataDir(this)
         if (gameDir != null) {
@@ -203,7 +196,7 @@ class MainActivity : AppCompatActivity() {
             HudNative.setHudEdges(true)
             DualScreenNative.setEnabled(dualScreen)
             DualScreenNative.setViewportHudScale(settings.portraitViewportHudScale / 100f)
-            DualScreenNative.setTopInset(topInset)
+            DualScreenNative.setTopInset(TopInset.px)
             val isLandscape = viewW > viewH
             HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
             SoundNative.setMasterVolume(settings.masterVolume)
