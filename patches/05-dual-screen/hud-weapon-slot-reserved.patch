@@ -1,0 +1,21 @@
+--- a/Source/Hud.cpp
++++ b/Source/Hud.cpp
+@@ -4,6 +4,7 @@
+ extern "C" int gta2_gl_dual_screen_active();
+ extern "C" float gta2_gl_viewport_hud_bottom_gap();
+ extern "C" float gta2_gl_viewport_hud_top_lift();
++extern "C" void gta2_gl_reserve_hud_right_bottom(float y);
+ extern "C" float gGta2PortHudScale;
+ #include "hud_message_priority.hpp"
+ #include "hud_brief_priority.hpp"
+@@ -2962,6 +2963,10 @@
+     gPowerupYShift = 0;
+     if (gta2_gl_dual_screen_active())
+     {
++        // Size the right HUD panel for the weapon and its ammo count (DrawAmmo_5D6060) even while no weapon
++        // is held, so the empty slot shows. Draw coordinates are scaled by the UI scale (AnchorHudY).
++        const s32 ammo_bottom = 82 + GetLineSpacingFromFontType_5D7700_inlined(gPlayerStatsFont_70646C);
++        gta2_gl_reserve_hud_right_bottom(ammo_bottom * gViewCamera_676978->field_A8_ui_scale.ToFloat());
+         // Dual-screen: status effects (fast reload, kill frenzy...) go left of the weapon icon, on its row
+         if (ammo_idx == -1)
+         {

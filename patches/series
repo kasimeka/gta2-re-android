@@ -26,6 +26,7 @@
 05-dual-screen/hud-wanted-level-position.patch
 05-dual-screen/hud-powerups-beside-weapon.patch
 05-dual-screen/hud-zone-name-under-status-bar.patch
+05-dual-screen/hud-weapon-slot-reserved.patch
 
 # 06-spawn-distance: cars and peds spawn and despawn well off screen
 06-spawn-distance/spawn-distance.patch

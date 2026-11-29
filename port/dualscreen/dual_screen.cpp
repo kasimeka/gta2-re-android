@@ -40,7 +40,15 @@ float gTopInsetPx = 0.0f;
 // How far to raise top-anchored viewport HUD so it sits just under that inset instead of where the
 // centred pass puts it, in HUD draw units; from the last viewport-HUD pass.
 float gTopLift = 0.0f;
+// Lowest reference row the right HUD panel must hold even when nothing is drawn there yet (the weapon slot);
+// -1 = no reservation. Set by the game's HUD each frame.
+float gReservedRightRef = -1.0f;
 } // namespace
+
+extern "C" void gta2_gl_reserve_hud_right_bottom(float y)
+{
+    gReservedRightRef = y;
+}
 
 extern "C" void gta2_gl_set_top_inset(float px)
 {
@@ -208,6 +216,10 @@ void MeasureHudContent(const FrameCommand* cmds, int cmdCount, const FrameVertex
             float& side = verts[v].x < splitRef ? maxLeft : maxRight;
             side = std::max(side, verts[v].y);
         }
+    }
+    if (maxRight >= 0.0f)
+    {
+        maxRight = std::max(maxRight, gReservedRightRef);
     }
     const float hudTop = static_cast<float>(gSurfaceH - hud.y - hud.h);
     const auto toPixels = [&](float y) { return y < 0.0f ? -1.0f : hudTop + y * hud.h / refH; };

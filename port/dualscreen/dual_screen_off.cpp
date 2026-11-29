@@ -11,6 +11,7 @@ extern "C" float gta2_gl_viewport_hud_bottom_gap()
     return 0.0f;
 }
 extern "C" void gta2_gl_set_top_inset(float) {}
+extern "C" void gta2_gl_reserve_hud_right_bottom(float) {}
 extern "C" float gta2_gl_viewport_hud_top_lift()
 {
     return 0.0f;
