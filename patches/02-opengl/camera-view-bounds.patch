@@ -21,3 +21,25 @@ index 060711f..e016a01 100644
  
      field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
      if (field_78_view_bounds.field_8_top < kZero_676818)
+diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
+index 207927b..85b9efd 100644
+--- a/Source/MapRenderer.cpp
++++ b/Source/MapRenderer.cpp
+@@ -1,4 +1,6 @@
+ #include "MapRenderer.hpp"
++// Rows of the reference frame on screen: 480 at 4:3, more in a tall portrait viewport (gl_renderer.cpp).
++extern "C" f32 gGta2PortViewRows;
+ #include "Camera.hpp"
+ #include "winmain.hpp"
+ #include "gbh_graphics.hpp"
+@@ -3543,7 +3545,9 @@ void MapRenderer::Draw_4F6A20()
+             Fix16 layer_row_width = z_distance / gViewCamera_676978->field_98_cur_pos.field_C_zoom;
+ 
+             // narrow the y direction because of assymetric monitor resolution
+-            Fix16 layer_column_width = layer_row_width * kScreenAspectRatio_6F638C;
++            // The original's 3/4 covers a 4:3 frame; a tall portrait viewport shows more rows than that.
++            const f32 rowsPerWidth = gGta2PortViewRows / 640.0f;
++            Fix16 layer_column_width = rowsPerWidth > 0.75f ? layer_row_width * Fix16(rowsPerWidth) : layer_row_width * kScreenAspectRatio_6F638C;
+ 
+             // compute x boundary
+             Fix16 half_x = layer_row_width / 2;
