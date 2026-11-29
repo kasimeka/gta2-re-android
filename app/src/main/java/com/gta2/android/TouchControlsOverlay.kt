@@ -9,6 +9,7 @@ import android.util.AttributeSet
 import android.view.MotionEvent
 import android.view.View
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 
 /**
@@ -179,8 +180,7 @@ class TouchControlsOverlay(
             }
         }
 
-    private var pushedLeftFrac = -1f
-    private var pushedRightFrac = -1f
+    private var pushedPanels: DualScreenPanels? = null
 
     private fun isPortraitCompact(): Boolean =
         if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
@@ -317,33 +317,71 @@ class TouchControlsOverlay(
         textPaint.textSize = unit * 0.40f
     }
 
-    private fun drawGta2Panel(
-        canvas: Canvas,
-        left: Float,
-        top: Float,
-        right: Float,
-        bottom: Float,
-        fillColor: Int,
-        hiColor: Int,
-        loColor: Int
-    ) {
+    // Panel colours are toned toward grey and darkened so they sit quietly next to the game at night.
+    private fun muted(r: Int, g: Int, b: Int): Int {
+        val luma = 0.299f * r + 0.587f * g + 0.114f * b
+        fun channel(c: Int) = ((luma + (c - luma) * PANEL_SATURATION) * PANEL_BRIGHTNESS).toInt().coerceIn(0, 255)
+        return Color.argb(255, channel(r), channel(g), channel(b))
+    }
+
+    private fun drawGta2Panel(canvas: Canvas, box: Box, fillColor: Int, hiColor: Int, loColor: Int) {
         val b = (3f * resources.displayMetrics.density).coerceAtLeast(2f)
         fillPaint.color = fillColor
-        canvas.drawRect(left, top, right, bottom, fillPaint)
+        canvas.drawRect(box.left, box.top, box.right, box.bottom, fillPaint)
 
         // GTA2 PC-style 3D metallic bevel (top/left highlight, bottom/right shadow)
         fillPaint.color = hiColor
-        canvas.drawRect(left, top, right, top + b, fillPaint)
-        canvas.drawRect(left, top, left + b, bottom, fillPaint)
+        canvas.drawRect(box.left, box.top, box.right, box.top + b, fillPaint)
+        canvas.drawRect(box.left, box.top, box.left + b, box.bottom, fillPaint)
 
         fillPaint.color = loColor
-        canvas.drawRect(left, bottom - b, right, bottom, fillPaint)
-        canvas.drawRect(right - b, top, right, bottom, fillPaint)
+        canvas.drawRect(box.left, box.bottom - b, box.right, box.bottom, fillPaint)
+        canvas.drawRect(box.right - b, box.top, box.right, box.bottom, fillPaint)
 
         strokePaint.color = Color.argb(230, 8, 10, 14)
         strokePaint.strokeWidth = 2f
-        canvas.drawRect(left + 1f, top + 1f, right - 1f, bottom - 1f, strokePaint)
+        canvas.drawRect(box.left + 1f, box.top + 1f, box.right - 1f, box.bottom - 1f, strokePaint)
         strokePaint.strokeWidth = 3f
+    }
+
+    private fun buttonBox(b: ActionButton) = Box.circle(b.cx, b.cy, b.r)
+
+    // Panels wrap the controls they hold, so they follow the touch-controls scale.
+    private fun dualScreenPanels(w: Float, h: Float): DualScreenPanels {
+        val unit = (min(w, h) / 10f) * controlsScale
+        val margin = PANEL_MARGIN_DP * resources.displayMetrics.density
+        val pad = unit * 0.3f
+        val stick = Box.circle(stickCx, stickCy, stickRadius)
+        if (isPortraitCompact()) {
+            val strip = gameButtons.filter { it.id in COMPACT_STRIP_IDS }.map(::buttonBox).reduce(Box::union)
+            val thumbs = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.map(::buttonBox).fold(stick, Box::union)
+            return DualScreenLayout.compact(w, h, margin, pad, strip, thumbs)
+        }
+        // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
+        val stickArea = stick.union(Box(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom))
+        val buttons = gameButtons.map(::buttonBox).reduce(Box::union)
+        return DualScreenLayout.classic(w, h, margin, pad, stickArea, buttons)
+    }
+
+    private fun pushPanels(panels: DualScreenPanels) {
+        if (panels.hudLeft == pushedPanels?.hudLeft && panels.hudRight == pushedPanels?.hudRight) return
+        pushedPanels = panels
+        val l = panels.hudLeft
+        val r = panels.hudRight
+        NativeEngine.nativeSetDualScreenPanels(l.left, l.top, l.right, l.bottom, r.left, r.top, r.right, r.bottom)
+    }
+
+    private fun drawDualScreenPanels(canvas: Canvas, panels: DualScreenPanels) {
+        // HUD quadrant fills are cleared in GL behind the HUD; only their bevels are drawn here.
+        drawGta2Panel(canvas, panels.hudLeft, Color.TRANSPARENT, muted(255, 120, 110), muted(40, 6, 10))
+        drawGta2Panel(canvas, panels.hudRight, Color.TRANSPARENT, muted(110, 160, 255), muted(6, 14, 40))
+        for (panel in panels.controls) {
+            when (panel.style) {
+                PanelStyle.STICK -> drawGta2Panel(canvas, panel.box, muted(22, 74, 90), muted(95, 190, 210), muted(6, 26, 34))
+                PanelStyle.BUTTONS -> drawGta2Panel(canvas, panel.box, muted(46, 53, 69), muted(135, 148, 175), muted(18, 22, 30))
+                PanelStyle.STRIP -> drawGta2Panel(canvas, panel.box, muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24))
+            }
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -351,43 +389,9 @@ class TouchControlsOverlay(
         val w = width.toFloat()
         val h = height.toFloat()
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
-            val midY = h * DualScreenLayout.VIEWPORT_FRAC
-            val splitX = w * 0.42f
-            val unit = (min(w, h) / 10f) * controlsScale
-            // Classic: red quadrant stops above the stick (which grows with the touch scale)
-            val classicLeft = ((h - unit * 5.1f) / h - DualScreenLayout.VIEWPORT_FRAC)
-                .coerceIn(DualScreenLayout.CLASSIC_LEFT_MIN, DualScreenLayout.CLASSIC_LEFT)
-            val leftFrac = if (isPortraitCompact()) DualScreenLayout.COMPACT_TOP else classicLeft
-            val rightFrac = if (isPortraitCompact()) DualScreenLayout.COMPACT_TOP else DualScreenLayout.CLASSIC_RIGHT
-            if (leftFrac != pushedLeftFrac || rightFrac != pushedRightFrac) {
-                pushedLeftFrac = leftFrac
-                pushedRightFrac = rightFrac
-                NativeEngine.nativeSetDualScreenLayout(leftFrac, rightFrac)
-            }
-            val steelFill = Color.argb(255, 46, 53, 69)
-            val steelHi = Color.argb(255, 135, 148, 175)
-            val steelLo = Color.argb(255, 18, 22, 30)
-            // Top-left & top-right: solid backgrounds drawn in GL behind HUD; draw crisp 3D beveled borders here
-            if (isPortraitCompact()) {
-                val topBot = midY + h * DualScreenLayout.COMPACT_TOP
-                val stripBot = h * DualScreenLayout.COMPACT_STRIP_BOTTOM
-                drawGta2Panel(canvas, 0f, midY, splitX, topBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
-                drawGta2Panel(canvas, splitX, midY, w, topBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
-                // Slim utility strip: solid emerald panel
-                drawGta2Panel(canvas, 0f, topBot, w, stripBot, Color.argb(255, 34, 78, 58), Color.argb(255, 110, 185, 145), Color.argb(255, 14, 34, 24))
-                // Bottom thumb controls: solid brushed steel-slate panel
-                drawGta2Panel(canvas, 0f, stripBot, w, h, steelFill, steelHi, steelLo)
-            } else {
-                // Classic: tall left quadrant reaching down toward the left stick, short right quadrant
-                val leftBot = midY + h * leftFrac
-                val rightBot = midY + h * rightFrac
-                drawGta2Panel(canvas, 0f, midY, splitX, leftBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
-                drawGta2Panel(canvas, splitX, midY, w, rightBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
-                // Joystick quadrant: hugs the stick track (slightly past the HUD split), in its own teal
-                val stickRight = (stickCx + stickHalfW + stickHalfH * 0.6f).coerceAtLeast(splitX)
-                drawGta2Panel(canvas, stickRight, rightBot, w, h, steelFill, steelHi, steelLo)
-                drawGta2Panel(canvas, 0f, leftBot, stickRight, h, Color.argb(255, 22, 74, 90), Color.argb(255, 95, 190, 210), Color.argb(255, 6, 26, 34))
-            }
+            val panels = dualScreenPanels(w, h)
+            pushPanels(panels)
+            drawDualScreenPanels(canvas, panels)
         }
         val a = (overlayAlpha * 255).toInt()
 
@@ -582,12 +586,67 @@ class TouchControlsOverlay(
     }
 }
 
-/** Shared fractions of screen height, mirrored by the native dual-screen HUD panels. */
+private const val PANEL_MARGIN_DP = 6f
+private const val PANEL_SATURATION = 0.4f
+private const val PANEL_BRIGHTNESS = 0.75f
+private val COMPACT_STRIP_IDS = setOf("esc", "cfg", "horn", "wprev", "wnext")
+private val COMPACT_THUMB_IDS = setOf("fire", "car", "jump")
+
+/** A rectangle in view pixels. */
+data class Box(val left: Float, val top: Float, val right: Float, val bottom: Float) {
+    fun union(other: Box) = Box(min(left, other.left), min(top, other.top), max(right, other.right), max(bottom, other.bottom))
+
+    companion object {
+        fun circle(cx: Float, cy: Float, r: Float) = Box(cx - r, cy - r, cx + r, cy + r)
+    }
+}
+
+enum class PanelStyle { STICK, BUTTONS, STRIP }
+
+data class ControlPanel(val box: Box, val style: PanelStyle)
+
+/** Background panels for portrait dual-screen; the HUD boxes are also sent to the native renderer. */
+data class DualScreenPanels(val hudLeft: Box, val hudRight: Box, val controls: List<ControlPanel>)
+
 object DualScreenLayout {
     const val VIEWPORT_FRAC = 0.50f
     const val COMPACT_TOP = 0.22f
     const val COMPACT_STRIP_BOTTOM = 0.775f
-    const val CLASSIC_LEFT = 0.30f
-    const val CLASSIC_LEFT_MIN = 0.12f
-    const val CLASSIC_RIGHT = 0.17f
+    private const val HUD_SPLIT = 0.42f
+    private const val MIN_HUD_FRAC = 0.08f
+
+    /** Stick panel bottom-left, buttons panel bottom-right; the HUD quadrants fill the space above them. */
+    fun classic(w: Float, h: Float, margin: Float, pad: Float, stick: Box, buttons: Box): DualScreenPanels {
+        val stickRaw = Box(margin, stick.top - pad, stick.right + pad, h - margin)
+        val buttonsRaw = Box(buttons.left - pad, buttons.top - pad, w - margin, h - margin)
+        // At large control scales the two areas meet; split the difference so the panels never overlap.
+        val overlap = stickRaw.right + margin > buttonsRaw.left
+        val split = (stick.right + buttons.left) / 2f
+        val stickPanel = if (overlap) stickRaw.copy(right = split - margin / 2f) else stickRaw
+        val buttonsPanel = if (overlap) buttonsRaw.copy(left = split + margin / 2f) else buttonsRaw
+        return DualScreenPanels(
+            hudLeft = hudBox(w, h, margin, 0f, HUD_SPLIT, stickPanel.top - margin),
+            hudRight = hudBox(w, h, margin, HUD_SPLIT, 1f, buttonsPanel.top - margin),
+            controls = listOf(ControlPanel(stickPanel, PanelStyle.STICK), ControlPanel(buttonsPanel, PanelStyle.BUTTONS))
+        )
+    }
+
+    /** Utility strip above a full-width thumb panel; both HUD quadrants end above the strip. */
+    fun compact(w: Float, h: Float, margin: Float, pad: Float, strip: Box, thumbs: Box): DualScreenPanels {
+        val thumbsPanel = Box(margin, thumbs.top - pad, w - margin, h - margin)
+        val stripPanel = Box(margin, strip.top - pad, w - margin, min(strip.bottom + pad, thumbsPanel.top - margin))
+        val hudBottom = stripPanel.top - margin
+        return DualScreenPanels(
+            hudLeft = hudBox(w, h, margin, 0f, HUD_SPLIT, hudBottom),
+            hudRight = hudBox(w, h, margin, HUD_SPLIT, 1f, hudBottom),
+            controls = listOf(ControlPanel(stripPanel, PanelStyle.STRIP), ControlPanel(thumbsPanel, PanelStyle.BUTTONS))
+        )
+    }
+
+    private fun hudBox(w: Float, h: Float, margin: Float, fromFrac: Float, toFrac: Float, bottom: Float): Box {
+        val top = h * VIEWPORT_FRAC + margin
+        val left = if (fromFrac == 0f) margin else w * fromFrac + margin / 2f
+        val right = if (toFrac == 1f) w - margin else w * toFrac - margin / 2f
+        return Box(left, top, right, max(bottom, top + h * MIN_HUD_FRAC))
+    }
 }

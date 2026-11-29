@@ -8,8 +8,17 @@ namespace
 {
 int gEnabled = 0;
 float gViewportHudScale = 1.0f;
-float gLeftFrac = 0.22f;
-float gRightFrac = 0.22f;
+// HUD quadrant backgrounds in view pixels (top-left origin), sent by the Kotlin overlay.
+struct PanelRect
+{
+    float left;
+    float top;
+    float right;
+    float bottom;
+};
+PanelRect gHudLeft{};
+PanelRect gHudRight{};
+bool gHasPanels = false;
 int gHudStartIdx = 0;
 int gHudEndIdx = 0;
 int gSurfaceW = 1280;
@@ -23,10 +32,12 @@ extern "C" void gta2_gl_set_dual_screen(int on)
     gEnabled = on ? 1 : 0;
 }
 
-extern "C" void gta2_gl_set_dual_screen_layout(float leftFrac, float rightFrac)
+extern "C" void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float leftR, float leftB,
+                                               float rightL, float rightT, float rightR, float rightB)
 {
-    gLeftFrac = std::clamp(leftFrac, 0.05f, 0.45f);
-    gRightFrac = std::clamp(rightFrac, 0.05f, 0.45f);
+    gHudLeft = {leftL, leftT, leftR, leftB};
+    gHudRight = {rightL, rightT, rightR, rightB};
+    gHasPanels = true;
 }
 
 extern "C" void gta2_gl_set_viewport_hud_scale(float scale)
@@ -77,22 +88,50 @@ void WorldViewUniform(int viewLoc, const Viewport& vp, float refW, float refH)
     glUniform4f(viewLoc, 2.0f / refW, -2.0f / viewH, -1.0f, 1.0f - 2.0f * yOff / viewH);
 }
 
+// Same toning as the Kotlin panels (TouchControlsOverlay.muted): toward grey, then darker.
+void ClearMuted(float r, float g, float b)
+{
+    constexpr float kSaturation = 0.4f;
+    constexpr float kBrightness = 0.75f;
+    const float luma = 0.299f * r + 0.587f * g + 0.114f * b;
+    const auto channel = [&](float c) { return (luma + (c - luma) * kSaturation) * kBrightness / 255.0f; };
+    glClearColor(channel(r), channel(g), channel(b), 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+// Converts a top-left-origin panel to a GL scissor box and clears it.
+void ScissorPanel(const PanelRect& p)
+{
+    const int x = static_cast<int>(std::lround(p.left));
+    const int top = static_cast<int>(std::lround(p.top));
+    const int bottom = static_cast<int>(std::lround(p.bottom));
+    glScissor(x, gSurfaceH - bottom, std::max(0, static_cast<int>(std::lround(p.right)) - x), std::max(0, bottom - top));
+}
+
+// Until the overlay reports its panels, split the band under the world view like the old fixed layout.
+PanelRect DefaultLeft()
+{
+    return {0.0f, gSurfaceH * 0.5f, gSurfaceW * 0.42f, gSurfaceH * 0.8f};
+}
+
+PanelRect DefaultRight()
+{
+    return {gSurfaceW * 0.42f, gSurfaceH * 0.5f, static_cast<float>(gSurfaceW), gSurfaceH * 0.67f};
+}
+
 void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
 {
     const float portraitScale = static_cast<float>(gSurfaceW) / refW;
-    const int leftH = static_cast<int>(std::lround(gSurfaceH * gLeftFrac));
-    const int rightH = static_cast<int>(std::lround(gSurfaceH * gRightFrac));
-    const int hudPanelH = std::max(leftH, rightH);
-    const int hudPanelY = std::max(0, vp.y - hudPanelH);
-    const int splitX = static_cast<int>(std::lround(gSurfaceW * 0.42f));
+    const PanelRect left = gHasPanels ? gHudLeft : DefaultLeft();
+    const PanelRect right = gHasPanels ? gHudRight : DefaultRight();
     glEnable(GL_SCISSOR_TEST);
-    glScissor(0, std::max(0, vp.y - leftH), splitX, leftH);
-    glClearColor(110.0f / 255.0f, 34.0f / 255.0f, 48.0f / 255.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glScissor(splitX, std::max(0, vp.y - rightH), gSurfaceW - splitX, rightH);
-    glClearColor(42.0f / 255.0f, 60.0f / 255.0f, 110.0f / 255.0f, 1.0f);
-    glClear(GL_COLOR_BUFFER_BIT);
-    glScissor(0, hudPanelY, gSurfaceW, hudPanelH);
+    ScissorPanel(left);
+    ClearMuted(110.0f, 34.0f, 48.0f);
+    ScissorPanel(right);
+    ClearMuted(42.0f, 60.0f, 110.0f);
+    // HUD content is clipped to the area covered by both quadrants.
+    ScissorPanel({std::min(left.left, right.left), std::min(left.top, right.top),
+                  std::max(left.right, right.right), std::max(left.bottom, right.bottom)});
 
     const int hudH = std::max(1, static_cast<int>(std::lround(refH * portraitScale)));
     const int padTop = std::max(4, static_cast<int>(std::lround(gSurfaceH * 0.015f)));

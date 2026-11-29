@@ -1,6 +1,6 @@
-# GTA2 RE Android (Chromium-Style Patchset Build)
+# GTA2 RE Android
 
-A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re). The project follows the Chromium, ungoogled-chromium, and Helium approach: upstream `gta2_re` is not vendored in this repo. Instead, the script fetches it into `build/src` at a pinned commit, and the patches in `patches/series` are applied on top.
+A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re), following Chromium fork conventions: upstream `gta2_re` is not vendored here. A script fetches it into `build/src` at a pinned commit, and the patches in `patches/series` are applied on top.
 
 ## Patchsets
 

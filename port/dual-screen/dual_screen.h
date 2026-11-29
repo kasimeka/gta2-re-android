@@ -8,7 +8,9 @@ extern "C" {
 #endif
 
 void gta2_gl_set_dual_screen(int on);
-void gta2_gl_set_dual_screen_layout(float leftFrac, float rightFrac); // HUD panel heights as fractions of screen height
+// HUD quadrant backgrounds in view pixels, top-left origin: left panel, then right panel.
+void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float leftR, float leftB,
+                                    float rightL, float rightT, float rightR, float rightB);
 void gta2_gl_set_viewport_hud_scale(float scale);
 // Space below the centered viewport HUD in reference units; 0 outside portrait dual-screen.
 float gta2_gl_viewport_hud_bottom_gap();

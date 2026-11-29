@@ -351,9 +351,10 @@ JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetDualScreen(JN
     gta2_gl_set_dual_screen(on ? 1 : 0);
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetDualScreenLayout(JNIEnv*, jclass, jfloat leftFrac, jfloat rightFrac)
+JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetDualScreenPanels(
+    JNIEnv*, jclass, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB, jfloat rightL, jfloat rightT, jfloat rightR, jfloat rightB)
 {
-    gta2_gl_set_dual_screen_layout(leftFrac, rightFrac);
+    gta2_gl_set_dual_screen_panels(leftL, leftT, leftR, leftB, rightL, rightT, rightR, rightB);
 }
 
 JNIEXPORT void JNICALL Java_com_gta2_android_NativeEngine_nativeSetViewportHudScale(JNIEnv*, jclass, jfloat scale)
