@@ -40,6 +40,12 @@
 
         sdk = android.androidsdk;
         sdkRoot = "${sdk}/libexec/android-sdk";
+        ndkRoot = "${sdkRoot}/ndk/29.0.14206865";
+        # The NDK ships its host tools for x86_64 only (Rosetta on Apple silicon).
+        ndkHost =
+          if pkgs.stdenv.hostPlatform.isDarwin
+          then "darwin"
+          else "linux";
       in {
         default = pkgs.mkShell {
           name = "gta2-android";
@@ -53,14 +59,20 @@
             # Dead-code checks: cppcheck (unusedFunction over port/ + build/src), detekt (Kotlin Unused* rules)
             pkgs.cppcheck
             pkgs.detekt
+            # Profiling (README, "Profiling"): runs the NDK's simpleperf scripts
+            pkgs.python3
           ];
 
           JAVA_HOME = "${jdk}";
           ANDROID_HOME = sdkRoot;
           ANDROID_SDK_ROOT = sdkRoot;
-          ANDROID_NDK_ROOT = "${sdkRoot}/ndk/29.0.14206865";
+          ANDROID_NDK_ROOT = ndkRoot;
 
           shellHook = ''
+            # Profiling tools from the NDK: simpleperf and its scripts, llvm-symbolizer, llvm-readelf. Appended, so
+            # the NDK's clang and ld never shadow the shell's own.
+            export PATH="$PATH:${ndkRoot}/simpleperf/bin/${ndkHost}/x86_64:${ndkRoot}/simpleperf:${ndkRoot}/toolchains/llvm/prebuilt/${ndkHost}-x86_64/bin"
+
             if [ ! -f local.properties ]; then
               printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
             fi

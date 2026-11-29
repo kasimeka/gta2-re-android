@@ -1,0 +1,7 @@
+/* JNI_OnLoad is the library's one entry point: each slice binds its natives from it (port/common/jni_onload.cpp). */
+{
+  global:
+    JNI_OnLoad;
+  local:
+    *;
+};

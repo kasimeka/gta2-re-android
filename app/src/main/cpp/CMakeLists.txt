@@ -164,22 +164,37 @@ target_compile_options(gta2native PRIVATE
     -fdata-sections
     -fvisibility=hidden
     -fvisibility-inlines-hidden
+    -fno-exceptions
+    -fno-rtti
     -include "${GTA2_PORT}/compat/port_prefix.h"
 )
 
+set(GTA2_EXPORTS "${CMAKE_CURRENT_LIST_DIR}/libgta2native.map")
 target_link_options(gta2native PRIVATE
     -flto=thin
     -Wl,--gc-sections
     -Wl,--icf=safe
     -Wl,--as-needed
     -Wl,-O3
+    -Wl,--exclude-libs,ALL
+    "-Wl,--version-script=${GTA2_EXPORTS}"
     ${GTA2_ALLOC_CHECK_LINK}
 )
+set_target_properties(gta2native PROPERTIES LINK_DEPENDS "${GTA2_EXPORTS}")
 
-find_package(games-frame-pacing REQUIRED CONFIG)
+# Swappy's static library, unpacked from its AAR into GTA2_SWAPPY_DIR by app/build.gradle.kts.
+set(GTA2_SWAPPY_LIB "${GTA2_SWAPPY_DIR}/libs/android.${ANDROID_ABI}/libswappy_static.a")
+if(NOT EXISTS "${GTA2_SWAPPY_LIB}")
+    message(FATAL_ERROR "${GTA2_SWAPPY_LIB} is missing: run gradle's unpackSwappy task first")
+endif()
+add_library(swappy_static STATIC IMPORTED)
+set_target_properties(swappy_static PROPERTIES
+    IMPORTED_LOCATION "${GTA2_SWAPPY_LIB}"
+    INTERFACE_INCLUDE_DIRECTORIES "${GTA2_SWAPPY_DIR}/include"
+)
 
 target_link_libraries(gta2native
-    games-frame-pacing::swappy_static
+    swappy_static
     unshield
     z
     GLESv3

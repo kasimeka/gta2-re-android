@@ -83,7 +83,78 @@ adb install -r app/build/outputs/apk/release/app-release.apk
 adb logcat -s GTA2_GAME:I GTA2_ASSERT:*
 ```
 
-`GTA2_ALLOC warm-up refresh N: allocations=A frees=F` lines show what loading costs; `GTA2_ALLOC warm-up over` marks the start of the check, and a `GTA2_ALLOC ... refreshes in play, none allocated` line follows every 600 refreshes. A failure aborts with `GTA2_ALLOC refresh N in play: ...` or `GTA2_ALLOC audio callback: ...`; to find the caller, record the same build with Perfetto's heapprofd (`tools/heap_profile -n com.gta2.android` from the Perfetto repo; the release build is profileable). To check other code, wrap it with `AllocCheck::ThisThread()` and `AllocCheck::AssertNoneSince(before, "what")` from `port/common/alloc_check.h`; both compile to nothing in the default build. Allocations libc makes for itself (`strdup`, `fopen`), `libc++_shared.so`'s direct `malloc` calls and the GL driver's are not counted.
+`GTA2_ALLOC warm-up refresh N: allocations=A frees=F` lines show what loading costs; `GTA2_ALLOC warm-up over` marks the start of the check, and a `GTA2_ALLOC ... refreshes in play, none allocated` line follows every 600 refreshes. A failure aborts with `GTA2_ALLOC refresh N in play: ...` or `GTA2_ALLOC audio callback: ...`; to find the caller, record a heap profile of the same build (see "Profiling"). To check other code, wrap it with `AllocCheck::ThisThread()` and `AllocCheck::AssertNoneSince(before, "what")` from `port/common/alloc_check.h`; both compile to nothing in the default build. The C++ runtime and Swappy are linked into the library, so their allocations are counted; allocations libc makes for itself (`strdup`, `fopen`) and the GL driver's are not.
+
+## Profiling
+
+Profile the release build: it is optimised, `profileable` from the shell, and built with debug info. The APK carries the stripped `libgta2native.so`, which exports only `JNI_OnLoad`; the unstripped one used for symbols is `app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a/libgta2native.so` (the most recently modified one is the build you installed). The dev shell puts `simpleperf`, its Python scripts, `llvm-symbolizer` and `llvm-readelf` from the NDK on `PATH`.
+
+```bash
+gradle assembleRelease
+adb install -r app/build/outputs/apk/release/app-release.apk
+```
+
+Turn battery saver off first: with it on, HyperOS and others cap the display at 60 Hz. The game's logs tell you the rate: `GTA2_PACE` (tag `GTA2_GAME`, every 600 refreshes) shows `interval=8.33ms` at 120 Hz, `GTA2_PERF` reports the frame's own work every 120 frames, and `GTA2_HITCH` each late refresh in play.
+
+### CPU time with simpleperf
+
+Record 25 s while playing actively (walk, drive, press buttons), or while sitting idle in the menus, with the logs alongside:
+
+```bash
+mkdir -p prof && cd prof
+adb logcat -c
+adb logcat -v time -s GTA2_GAME GTA2_PERF GTA2_HITCH > play.log &
+adb shell simpleperf record --app com.gta2.android -g --duration 25 -o /data/local/tmp/play.data
+kill %1
+adb pull /data/local/tmp/play.data
+binary_cache_builder.py -i play.data -lib ../app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a
+```
+
+`binary_cache_builder.py` copies the unstripped library (matched by build id) and the device's system libraries into `binary_cache/`, which the reports read for symbols:
+
+```bash
+simpleperf report -i play.data --symfs binary_cache --sort comm -n                    # per thread
+simpleperf report -i play.data --symfs binary_cache --comms GTA2Game --sort dso -n    # GPU driver / our library / kernel
+simpleperf report -i play.data --symfs binary_cache --comms GTA2Game --sort dso,symbol -n | grep libgta2native   # our functions
+report_html.py -i play.data -o play.html                                              # flame graphs, per thread
+```
+
+`GTA2Game` is the game thread (it renders too); the UI thread is `com.gta2.android`, the mixer runs in `AudioTrack`'s thread and Swappy's in `Thread-N`. Without `binary_cache`, `llvm-symbolizer --obj=<unstripped libgta2native.so> --functions=short --inlines 0x<offset>` turns a raw offset into a function.
+
+Cycles per frame: a thread's cycles are its share of the report's `Event count` (`--sort comm`). The frame rate is 600 refreshes ÷ the seconds between consecutive `GTA2_PACE` lines in `play.log` (in the menus, 30 fps: one `GTA2_PERF` line every 4.0 s). Then cycles per frame = thread cycles ÷ (25 s × fps). A play run is valid only if the event count is in the order of 10 G cycles (a fraction of that means the game was not running the whole window) and `GTA2_PACE` shows the expected interval. Totals swing about 10% with the scene, so compare per-frame figures and each function's share within a thread, over several runs.
+
+### Heap allocations with Perfetto's heapprofd
+
+heapprofd (Android 10 and later) records every `malloc` and `free` with its call stack. Record the allocations made while playing, using the device's own `perfetto`:
+
+```bash
+cat > heap.cfg <<'EOF'
+duration_ms: 25000
+buffers { size_kb: 131072 }
+data_sources {
+  config {
+    name: "android.heapprofd"
+    heapprofd_config {
+      process_cmdline: "com.gta2.android"
+      sampling_interval_bytes: 1
+      shmem_size_bytes: 8388608
+      block_client: true
+    }
+  }
+}
+EOF
+adb shell perfetto --txt -c - -o /data/misc/perfetto-traces/heap.pftrace < heap.cfg
+adb pull /data/misc/perfetto-traces/heap.pftrace
+```
+
+`sampling_interval_bytes: 1` records every allocation rather than a sample, which is what finding a steady-state allocation needs. To name the library's frames, symbolise the trace with Perfetto's `traceconv` (`curl -LO https://get.perfetto.dev/traceconv && chmod +x traceconv`):
+
+```bash
+PERFETTO_BINARY_PATH=../app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a ./traceconv symbolize heap.pftrace > heap.symbols
+cat heap.pftrace heap.symbols > heap-symbolized.pftrace
+```
+
+Open `heap-symbolized.pftrace` in [ui.perfetto.dev](https://ui.perfetto.dev): the heap profile track on the app's process shows a flame graph of allocations by call stack ("Total malloc count" shows how often, not just how much).
 
 ## Dead-code checks
 

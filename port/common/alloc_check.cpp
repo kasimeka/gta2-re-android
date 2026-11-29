@@ -150,8 +150,8 @@ void* AllocateAligned(size_t size, std::align_val_t alignment)
 } // namespace
 
 // The replaceable forms upstream's crt_stubs.cpp leaves out (it defines plain new, new[], delete and delete[] through
-// malloc and free). Replaceable operators are exported despite -fvisibility=hidden, so libc++_shared.so's own
-// allocations (string growth, its forwarding operators) can resolve to these and upstream's, and be counted too.
+// malloc and free). The C++ runtime and Swappy are linked statically into this library, so their allocations
+// resolve to these and upstream's at link time and are counted too; nothing outside the library needs them exported.
 void* operator new(size_t size, const std::nothrow_t&) noexcept
 {
     return std::malloc(size == 0 ? 1 : size);

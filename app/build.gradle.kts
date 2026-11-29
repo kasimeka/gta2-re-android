@@ -16,6 +16,31 @@ val sound3d = feature("sound3d")
 val allocCheck = feature("allocCheck", default = false)
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
+val abis = listOf("arm64-v8a")
+
+// Swappy's static library and headers, unpacked from its AAR for CMake (GTA2_SWAPPY_DIR). Not through prefab:
+// prefab refuses swappy_static with c++_static because the AAR labels it as built against c++_shared.
+val swappy: Configuration by configurations.creating {
+    isCanBeConsumed = false
+    isTransitive = false
+}
+val swappyDir = layout.buildDirectory.dir("swappy")
+val swappyModule = "prefab/modules/swappy_static/"
+val unpackSwappy by tasks.registering(Sync::class) {
+    from({ zipTree(swappy.singleFile) }) {
+        include("${swappyModule}include/**")
+        abis.forEach { include("${swappyModule}libs/android.$it/libswappy_static.a") }
+        eachFile { path = path.removePrefix(swappyModule) }
+    }
+    includeEmptyDirs = false
+    into(swappyDir)
+}
+tasks.configureEach {
+    if (name.startsWith("configureCMake")) {
+        dependsOn(unpackSwappy)
+    }
+}
+
 val localProps = Properties().apply {
     val f = rootProject.file("local.properties")
     if (f.exists()) f.inputStream().use { load(it) }
@@ -35,7 +60,7 @@ android {
         versionName = "1.0.0"
 
         ndk {
-            abiFilters += listOf("arm64-v8a")
+            abiFilters += abis
         }
 
         buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
@@ -46,7 +71,8 @@ android {
         externalNativeBuild {
             cmake {
                 arguments += listOf(
-                    "-DANDROID_STL=c++_shared",
+                    "-DANDROID_STL=c++_static",
+                    "-DGTA2_SWAPPY_DIR=${swappyDir.get().asFile}",
                     "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
                     "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
                     "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
@@ -60,8 +86,6 @@ android {
 
     buildFeatures {
         buildConfig = true
-        // Native libraries from AARs (games-frame-pacing's Swappy) for CMake's find_package.
-        prefab = true
     }
 
     signingConfigs {
@@ -143,6 +167,6 @@ dependencies {
     // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
     implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     // Swappy: frames paced to the display, each with its presentation time (port/game/game_thread.cpp).
-    implementation("androidx.games:games-frame-pacing:2.1.3")
+    swappy("androidx.games:games-frame-pacing:2.1.3@aar")
     debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
 }
