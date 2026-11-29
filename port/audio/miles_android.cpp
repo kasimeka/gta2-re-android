@@ -146,6 +146,8 @@ void AILCALL AIL_mem_free_lock(void FAR* p)
 S32 AILCALL AIL_waveOutOpen(HDIGDRIVER FAR* drvr, LPHWAVEOUT FAR*, S32, LPWAVEFORMAT)
 {
     *drvr = reinterpret_cast<HDIGDRIVER>(&gDriver);
+    gta2_audio_set_master_volume(127);
+    gta2_audio_set_paused(0);
     return 0;
 }
 void AILCALL AIL_waveOutClose(HDIGDRIVER)
