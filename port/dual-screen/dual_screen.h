@@ -8,6 +8,7 @@ extern "C" {
 #endif
 
 void gta2_gl_set_dual_screen(int on);
+void gta2_gl_set_dual_screen_layout(float leftFrac, float rightFrac); // HUD panel heights as fractions of screen height
 void gta2_gl_set_viewport_hud_scale(float scale);
 void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd);
 void gta2_gl_set_surface_size(int width, int height);

@@ -34,6 +34,7 @@ object NativeEngine {
     external fun nativeSetInterpolation(on: Boolean)
     external fun nativeSetHudEdges(on: Boolean)
     external fun nativeSetDualScreen(on: Boolean)
+    external fun nativeSetDualScreenLayout(leftFrac: Float, rightFrac: Float)
     external fun nativeSetViewportHudScale(scale: Float)
     external fun nativeSetHudScale(scale: Float)
     external fun nativeSetMasterVolume(volume: Int)

@@ -263,8 +263,8 @@ class TouchControlsOverlay(
         val isPortrait = h > w
         val bottomY = h - unit * 1.15f
         if (isPortraitCompact()) {
-            // Portrait Thumb Layout: slim utility strip centered in the emerald strip (0.67..0.77)
-            val stripY = h * 0.72f
+            // Portrait Thumb Layout: slim utility strip centered in the emerald strip
+            val stripY = h * ((DualScreenLayout.VIEWPORT_FRAC + DualScreenLayout.COMPACT_TOP + DualScreenLayout.COMPACT_STRIP_BOTTOM) / 2f)
             val rStrip = rSmall * 0.78f
             setGameBtn("esc", w * 0.14f, stripY, rStrip)
             setGameBtn("cfg", w * 0.32f, stripY, rStrip)
@@ -348,21 +348,29 @@ class TouchControlsOverlay(
         val w = width.toFloat()
         val h = height.toFloat()
         if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
-            val midY = h * 0.50f
-            val stripTop = h * 0.67f
+            val midY = h * DualScreenLayout.VIEWPORT_FRAC
             val splitX = w * 0.42f
+            val steelFill = Color.argb(255, 46, 53, 69)
+            val steelHi = Color.argb(255, 135, 148, 175)
+            val steelLo = Color.argb(255, 18, 22, 30)
             // Top-left & top-right: solid backgrounds drawn in GL behind HUD; draw crisp 3D beveled borders here
-            drawGta2Panel(canvas, 0f, midY, splitX, stripTop, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
-            drawGta2Panel(canvas, splitX, midY, w, stripTop, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
             if (isPortraitCompact()) {
-                val stripBot = h * 0.77f
-                // Middle utility strip: solid brighter industrial emerald panel
-                drawGta2Panel(canvas, 0f, stripTop, w, stripBot, Color.argb(255, 34, 78, 58), Color.argb(255, 110, 185, 145), Color.argb(255, 14, 34, 24))
-                // Bottom thumb controls: solid brighter brushed steel-slate panel
-                drawGta2Panel(canvas, 0f, stripBot, w, h, Color.argb(255, 46, 53, 69), Color.argb(255, 135, 148, 175), Color.argb(255, 18, 22, 30))
+                val topBot = midY + h * DualScreenLayout.COMPACT_TOP
+                val stripBot = h * DualScreenLayout.COMPACT_STRIP_BOTTOM
+                drawGta2Panel(canvas, 0f, midY, splitX, topBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
+                drawGta2Panel(canvas, splitX, midY, w, topBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
+                // Slim utility strip: solid emerald panel
+                drawGta2Panel(canvas, 0f, topBot, w, stripBot, Color.argb(255, 34, 78, 58), Color.argb(255, 110, 185, 145), Color.argb(255, 14, 34, 24))
+                // Bottom thumb controls: solid brushed steel-slate panel
+                drawGta2Panel(canvas, 0f, stripBot, w, h, steelFill, steelHi, steelLo)
             } else {
-                // Classic portrait controls: single full bottom controls panel
-                drawGta2Panel(canvas, 0f, stripTop, w, h, Color.argb(255, 46, 53, 69), Color.argb(255, 135, 148, 175), Color.argb(255, 18, 22, 30))
+                // Classic: tall left quadrant reaching down toward the left stick, short right quadrant
+                val leftBot = midY + h * DualScreenLayout.CLASSIC_LEFT
+                val rightBot = midY + h * DualScreenLayout.CLASSIC_RIGHT
+                drawGta2Panel(canvas, 0f, midY, splitX, leftBot, Color.TRANSPARENT, Color.argb(255, 255, 120, 110), Color.argb(255, 40, 6, 10))
+                drawGta2Panel(canvas, splitX, midY, w, rightBot, Color.TRANSPARENT, Color.argb(255, 110, 160, 255), Color.argb(255, 6, 14, 40))
+                drawGta2Panel(canvas, 0f, leftBot, splitX, h, steelFill, steelHi, steelLo)
+                drawGta2Panel(canvas, splitX, rightBot, w, h, steelFill, steelHi, steelLo)
             }
         }
         val a = (overlayAlpha * 255).toInt()
@@ -556,4 +564,13 @@ class TouchControlsOverlay(
             onKey(InputMapper.DIK_RIGHT, 0x27, right, 0)
         }
     }
+}
+
+/** Shared fractions of screen height, mirrored by the native dual-screen HUD panels. */
+object DualScreenLayout {
+    const val VIEWPORT_FRAC = 0.50f
+    const val COMPACT_TOP = 0.22f
+    const val COMPACT_STRIP_BOTTOM = 0.775f
+    const val CLASSIC_LEFT = 0.30f
+    const val CLASSIC_RIGHT = 0.17f
 }

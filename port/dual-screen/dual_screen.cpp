@@ -8,6 +8,8 @@ namespace
 {
 int gEnabled = 0;
 float gViewportHudScale = 1.0f;
+float gLeftFrac = 0.22f;
+float gRightFrac = 0.22f;
 int gHudStartIdx = 0;
 int gHudEndIdx = 0;
 int gSurfaceW = 1280;
@@ -17,6 +19,12 @@ int gSurfaceH = 720;
 extern "C" void gta2_gl_set_dual_screen(int on)
 {
     gEnabled = on ? 1 : 0;
+}
+
+extern "C" void gta2_gl_set_dual_screen_layout(float leftFrac, float rightFrac)
+{
+    gLeftFrac = std::clamp(leftFrac, 0.05f, 0.45f);
+    gRightFrac = std::clamp(rightFrac, 0.05f, 0.45f);
 }
 
 extern "C" void gta2_gl_set_viewport_hud_scale(float scale)
@@ -65,14 +73,16 @@ void WorldViewUniform(int viewLoc, const Viewport& vp, float refW, float refH)
 void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH)
 {
     const float portraitScale = static_cast<float>(gSurfaceW) / refW;
-    const int hudPanelH = static_cast<int>(std::lround(gSurfaceH * 0.17f));
+    const int leftH = static_cast<int>(std::lround(gSurfaceH * gLeftFrac));
+    const int rightH = static_cast<int>(std::lround(gSurfaceH * gRightFrac));
+    const int hudPanelH = std::max(leftH, rightH);
     const int hudPanelY = std::max(0, vp.y - hudPanelH);
     const int splitX = static_cast<int>(std::lround(gSurfaceW * 0.42f));
     glEnable(GL_SCISSOR_TEST);
-    glScissor(0, hudPanelY, splitX, hudPanelH);
+    glScissor(0, std::max(0, vp.y - leftH), splitX, leftH);
     glClearColor(110.0f / 255.0f, 34.0f / 255.0f, 48.0f / 255.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
-    glScissor(splitX, hudPanelY, gSurfaceW - splitX, hudPanelH);
+    glScissor(splitX, std::max(0, vp.y - rightH), gSurfaceW - splitX, rightH);
     glClearColor(42.0f / 255.0f, 60.0f / 255.0f, 110.0f / 255.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     glScissor(0, hudPanelY, gSurfaceW, hudPanelH);
