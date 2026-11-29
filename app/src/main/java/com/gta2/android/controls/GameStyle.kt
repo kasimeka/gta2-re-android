@@ -98,9 +98,10 @@ class StyFile private constructor(
 /**
  * Text drawn with the game's bitmap fonts: nearest-neighbour when enlarged so the pixels stay crisp,
  * filtered when shrunk so strokes don't drop out. Each character comes from the first of [fonts] that
- * has it, scaled to the same cap height.
+ * has it, scaled to the same cap height, and is recoloured to one flat [fill] with a dark outline so
+ * mixed fonts look alike.
  */
-class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
+class GameFont(private val sty: StyFile, private val fonts: List<Int>, private val fill: Int) {
     private class Glyph(val bitmap: Bitmap, val scale: Float)
 
     private val glyphs = HashMap<Char, Glyph?>()
@@ -113,8 +114,19 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
         val primaryCap = capHeights[fonts.first()] ?: return@getOrPut null
         fonts.firstNotNullOfOrNull { font ->
             val cap = capHeights[font] ?: return@firstNotNullOfOrNull null
-            sty.glyph(font, ch)?.let { Glyph(it, primaryCap / cap) }
+            sty.glyph(font, ch)?.let { Glyph(flatten(it), primaryCap / cap) }
         }
+    }
+
+    // The letters' bright shades become the fill and their outline and shadow shades the outline.
+    private fun flatten(glyph: Bitmap): Bitmap {
+        val pixels = IntArray(glyph.width * glyph.height).also { glyph.getPixels(it, 0, glyph.width, 0, 0, glyph.width, glyph.height) }
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            if (p ushr 24 == 0) continue
+            pixels[i] = if (luma(p) > BRIGHT) fill else OUTLINE
+        }
+        return Bitmap.createBitmap(pixels, glyph.width, glyph.height, Bitmap.Config.ARGB_8888)
     }
 
     private fun advance(ch: Char, scale: Float): Float {
@@ -150,7 +162,19 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
 
     private companion object {
         const val LETTER_GAP = 1
+        const val BRIGHT = 80
+        const val OUTLINE = 0xFF080808.toInt()
     }
+}
+
+private fun luma(argb: Int): Int =
+    (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
+
+// The most frequent opaque colour of a sprite: its main shade, e.g. the HUD arrow's yellow.
+private fun mainColour(sprite: Bitmap?): Int? {
+    sprite ?: return null
+    val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
+    return pixels.filter { it ushr 24 != 0 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
 }
 
 /**
@@ -158,22 +182,24 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>) {
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
+    /** The yellow HUD arrow (pointing up), placed around the stick. */
+    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + YELLOW_ARROW)
+
     /**
-     * The game's big message font ("MISSION PASSED", "BUSTED"): bold condensed capitals with an orange
-     * gradient and dark outline. Symbols it lacks, such as '+', come from the white HUD font.
+     * The lettering of mission briefs, pickups and player stats, the game's most used text font, in the
+     * arrow's yellow so text and arrows match. Symbols it lacks, such as '+', come from the HUD's white font.
      */
-    val labelFont = GameFont(sty, listOf(MESSAGE_FONT, SYMBOL_FONT))
+    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), mainColour(arrow) ?: HUD_YELLOW)
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
 
-    /** The yellow HUD arrow (pointing up), placed around the stick. */
-    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + YELLOW_ARROW)
-
     companion object {
         private const val USER = 4
-        private const val MESSAGE_FONT = 0
+        // Hud::SetFontTypes_5D6B00: briefs, pickups and stats use font 1 (non-Japanese).
+        private const val TEXT_FONT = 1
         private const val SYMBOL_FONT = 6
+        private const val HUD_YELLOW = 0xFFFFF723.toInt()
         private const val RED_PILL = 134
         private const val YELLOW_ARROW = 5
 
