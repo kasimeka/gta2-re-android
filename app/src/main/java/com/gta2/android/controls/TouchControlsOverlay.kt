@@ -15,6 +15,7 @@ import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
 import com.gta2.android.dualscreen.PanelStyle
+import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
 
@@ -88,6 +89,9 @@ class TouchControlsOverlay(
         var cx: Float = 0f,
         var cy: Float = 0f,
         var r: Float = 0f,
+        // Half-size of a rectangular button; 0 means round (radius r).
+        var halfW: Float = 0f,
+        var halfH: Float = 0f,
         var pressed: Boolean = false
     )
 
@@ -264,12 +268,12 @@ class TouchControlsOverlay(
 
         fun setGameBtn(id: String, cx: Float, cy: Float, r: Float) {
             gameButtons.first { it.id == id }.apply {
-                this.cx = cx; this.cy = cy; this.r = r
+                this.cx = cx; this.cy = cy; this.r = r; halfW = 0f; halfH = 0f
             }
         }
         fun setMenuBtn(id: String, cx: Float, cy: Float, r: Float) {
             menuButtons.first { it.id == id }.apply {
-                this.cx = cx; this.cy = cy; this.r = r
+                this.cx = cx; this.cy = cy; this.r = r; halfW = 0f; halfH = 0f
             }
         }
 
@@ -304,12 +308,20 @@ class TouchControlsOverlay(
             // Utility strip sits directly on top of the thumb controls' panel
             val thumbsTop = minOf(stickCy - stickRadius, gameButtons.filter { it.id in COMPACT_THUMB_IDS }.minOf { it.cy - it.r })
             val rStrip = rSmall * 0.78f
-            val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - rStrip
+            val stripHalfH = rStrip * 1.15f
+            val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - stripHalfH
             setGameBtn("esc", w * 0.14f, stripY, rStrip)
             setGameBtn("cfg", w * 0.32f, stripY, rStrip)
             setGameBtn("horn", w * 0.50f, stripY, rStrip)
             setGameBtn("wprev", w * 0.68f, stripY, rStrip)
             setGameBtn("wnext", w * 0.86f, stripY, rStrip)
+            // Rectangles fit their labels better than circles in this narrow row.
+            for (b in gameButtons) {
+                if (b.id in COMPACT_STRIP_IDS) {
+                    b.halfW = w * 0.075f
+                    b.halfH = stripHalfH
+                }
+            }
         } else if (isPortrait) {
             // In portrait, stack OPT and ESC on the right above JUMP with comfortable spacing
             setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
@@ -366,7 +378,11 @@ class TouchControlsOverlay(
         strokePaint.strokeWidth = 3f
     }
 
-    private fun buttonBox(b: ActionButton) = Box.circle(b.cx, b.cy, b.r)
+    private fun buttonBox(b: ActionButton) =
+        if (b.halfW > 0f) Box(b.cx - b.halfW, b.cy - b.halfH, b.cx + b.halfW, b.cy + b.halfH) else Box.circle(b.cx, b.cy, b.r)
+
+    private fun hits(b: ActionButton, x: Float, y: Float): Boolean =
+        if (b.halfW > 0f) abs(x - b.cx) <= b.halfW * 1.15f && abs(y - b.cy) <= b.halfH * 1.25f else hypot(x - b.cx, y - b.cy) <= b.r * 1.25f
 
     // Panels wrap the controls they hold, so they follow the touch-controls scale.
     private fun dualScreenPanels(w: Float, h: Float): DualScreenPanels {
@@ -455,34 +471,48 @@ class TouchControlsOverlay(
     }
 
     private fun drawButton(canvas: Canvas, b: ActionButton, a: Int) {
+        val rect = b.halfW > 0f
+        val halfW = if (rect) b.halfW else b.r
+        val halfH = if (rect) b.halfH else b.r
+        val corner = halfH * 0.35f
         val face = gameStyle?.pressedFace
+        spriteDst.set(b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH)
         if (b.pressed && face != null) {
             spritePaint.alpha = a
-            spriteDst.set(b.cx - b.r, b.cy - b.r, b.cx + b.r, b.cy + b.r)
             canvas.drawBitmap(face, null, spriteDst, spritePaint)
         } else {
             fillPaint.color = if (b.pressed) Color.argb(a, 255, 180, 30) else Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
-            canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
+            if (rect) canvas.drawRoundRect(spriteDst, corner, corner, fillPaint) else canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
         }
-        drawBevelRing(canvas, b.cx, b.cy, b.r, a)
+        if (rect) drawBevelRect(canvas, b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH, a) else drawBevelRing(canvas, b.cx, b.cy, b.r, a)
 
         val label = displayLabel(b)
         val direction = MENU_ARROW_ANGLES[label]
         if (direction != null) {
-            drawArrow(canvas, b.cx, b.cy, direction, 0f, b.r * 0.9f, a, fallback = label)
+            drawArrow(canvas, b.cx, b.cy, direction, 0f, halfH * 0.9f, a, fallback = label)
             return
         }
         val font = gameStyle?.labelFont
         if (font != null) {
-            // Fit the label inside the circle: about 1.6 radii wide at most, 0.55 radii tall, and keep it
-            // more opaque than the button so it stays readable at low opacity settings.
-            val maxHeight = b.r * 0.55f
-            val height = min(maxHeight, maxHeight * b.r * 1.6f / font.width(label, maxHeight).coerceAtLeast(1f))
+            // Fit the label inside the button: about 80% of its width at most and 55% of its height, and
+            // keep it more opaque than the button so it stays readable at low opacity settings.
+            val maxHeight = halfH * if (rect) 1.0f else 0.55f
+            val maxWidth = halfW * if (rect) 1.7f else 1.6f
+            val height = min(maxHeight, maxHeight * maxWidth / font.width(label, maxHeight).coerceAtLeast(1f))
             font.drawCentred(canvas, label, b.cx, b.cy, height, (a * 1.4f).toInt().coerceAtMost(255))
         } else {
             textPaint.alpha = a
             canvas.drawText(label, b.cx, b.cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
         }
+    }
+
+    private fun drawBevelRect(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, a: Int) {
+        strokePaint.color = Color.argb(a, 225, 225, 240)
+        canvas.drawLine(left, bottom, left, top, strokePaint)
+        canvas.drawLine(left, top, right, top, strokePaint)
+        strokePaint.color = Color.argb(a, 70, 74, 92)
+        canvas.drawLine(right, top, right, bottom, strokePaint)
+        canvas.drawLine(right, bottom, left, bottom, strokePaint)
     }
 
     // Lit from the top left like the game's HUD bevels: light upper-left half, dark lower-right half.
@@ -529,7 +559,7 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = event.getX(idx)
                 val y = event.getY(idx)
-                val hitBtn = activeButtons().firstOrNull { hypot(x - it.cx, y - it.cy) <= it.r * 1.25f }
+                val hitBtn = activeButtons().firstOrNull { hits(it, x, y) }
                 if (hitBtn != null) {
                     if (hitBtn.isSettings) {
                         onOpenSettings()

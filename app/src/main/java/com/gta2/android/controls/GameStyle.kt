@@ -98,10 +98,9 @@ class StyFile private constructor(
 /**
  * Text drawn with the game's bitmap fonts: nearest-neighbour when enlarged so the pixels stay crisp,
  * filtered when shrunk so strokes don't drop out. Each character comes from the first of [fonts] that
- * has it, scaled to the same cap height, and is recoloured to one flat [fill] with a dark outline so
- * mixed fonts look alike.
+ * has it, scaled to the same cap height, and is recoloured with [ramp] so mixed fonts look alike.
  */
-class GameFont(private val sty: StyFile, private val fonts: List<Int>, private val fill: Int) {
+class GameFont(private val sty: StyFile, private val fonts: List<Int>, private val ramp: ColourRamp) {
     private class Glyph(val bitmap: Bitmap, val scale: Float)
 
     private val glyphs = HashMap<Char, Glyph?>()
@@ -114,19 +113,8 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>, private v
         val primaryCap = capHeights[fonts.first()] ?: return@getOrPut null
         fonts.firstNotNullOfOrNull { font ->
             val cap = capHeights[font] ?: return@firstNotNullOfOrNull null
-            sty.glyph(font, ch)?.let { Glyph(flatten(it), primaryCap / cap) }
+            sty.glyph(font, ch)?.let { Glyph(ramp.recolour(it), primaryCap / cap) }
         }
-    }
-
-    // The letters' bright shades become the fill and their outline and shadow shades the outline.
-    private fun flatten(glyph: Bitmap): Bitmap {
-        val pixels = IntArray(glyph.width * glyph.height).also { glyph.getPixels(it, 0, glyph.width, 0, 0, glyph.width, glyph.height) }
-        for (i in pixels.indices) {
-            val p = pixels[i]
-            if (p ushr 24 == 0) continue
-            pixels[i] = if (luma(p) > BRIGHT) fill else OUTLINE
-        }
-        return Bitmap.createBitmap(pixels, glyph.width, glyph.height, Bitmap.Config.ARGB_8888)
     }
 
     private fun advance(ch: Char, scale: Float): Float {
@@ -162,34 +150,63 @@ class GameFont(private val sty: StyFile, private val fonts: List<Int>, private v
 
     private companion object {
         const val LETTER_GAP = 1
-        const val BRIGHT = 80
-        const val OUTLINE = 0xFF080808.toInt()
+    }
+}
+
+/**
+ * A HUD colour scheme taken from one of the game's sprites: its darkest shade for outlines and the
+ * rest, dark to light, for fills. Recolouring maps a sprite's shades onto it by rank, so shading survives.
+ */
+class ColourRamp private constructor(private val outline: Int, private val fills: List<Int>) {
+    fun recolour(sprite: Bitmap): Bitmap {
+        val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
+        val brights = pixels.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
+        val mapping = brights.withIndex().associate { (i, c) ->
+            c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
+        }
+        for (i in pixels.indices) {
+            val p = pixels[i]
+            if (p ushr 24 != 0) pixels[i] = mapping[p] ?: outline
+        }
+        return Bitmap.createBitmap(pixels, sprite.width, sprite.height, Bitmap.Config.ARGB_8888)
+    }
+
+    companion object {
+        private const val DARK = 80
+
+        /** The ramp of [sprite]'s opaque shades, or null if it has fewer than two. */
+        fun of(sprite: Bitmap?): ColourRamp? {
+            sprite ?: return null
+            val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
+            val shades = pixels.filter { it ushr 24 != 0 }.distinct().sortedBy(::luma)
+            if (shades.size < 2) return null
+            return ColourRamp(shades.first(), shades.drop(1))
+        }
+
+        /** The green of the HUD's multiplier "x" (sprite values), for when the style file can't be read. */
+        val HUD_GREEN = ColourRamp(0xFF182210.toInt(), listOf(0xFF3B5908.toInt(), 0xFF516E12.toInt(), 0xFF718C2D.toInt()))
     }
 }
 
 internal fun luma(argb: Int): Int =
     (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
 
-// The most frequent opaque colour of a sprite: its main shade, e.g. the HUD arrow's yellow.
-internal fun mainColour(sprite: Bitmap?): Int? {
-    sprite ?: return null
-    val pixels = IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
-    return pixels.filter { it ushr 24 != 0 }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-}
-
 /**
  * The pieces of the in-game HUD the touch controls borrow, from the city style the game uses
  * (bil.sty). Indices were read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
-    /** The yellow HUD arrow (pointing up), placed around the stick. */
-    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + YELLOW_ARROW)
+    // The green of the HUD's score multiplier ("x5"), shared by labels and arrows.
+    private val green = ColourRamp.of(sty.sprite(sty.spriteBase(USER) + MULTIPLIER_X)) ?: ColourRamp.HUD_GREEN
+
+    /** The HUD arrow (pointing up) in the multiplier's green, placed around the stick. */
+    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let(green::recolour)
 
     /**
      * The lettering of mission briefs, pickups and player stats, the game's most used text font, in the
-     * arrow's yellow so text and arrows match. Symbols it lacks, such as '+', come from the HUD's white font.
+     * multiplier's green. Symbols it lacks, such as '+', come from the HUD's white font.
      */
-    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), mainColour(arrow) ?: HUD_YELLOW)
+    val labelFont = GameFont(sty, listOf(TEXT_FONT, SYMBOL_FONT), green)
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -199,9 +216,9 @@ class GameStyle private constructor(sty: StyFile) {
         // Hud::SetFontTypes_5D6B00: briefs, pickups and stats use font 1 (non-Japanese).
         private const val TEXT_FONT = 1
         private const val SYMBOL_FONT = 6
-        private const val HUD_YELLOW = 0xFFFFF723.toInt()
         private const val RED_PILL = 134
-        private const val YELLOW_ARROW = 5
+        private const val HUD_ARROW = 5
+        private const val MULTIPLIER_X = 17
 
         /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
         fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {
