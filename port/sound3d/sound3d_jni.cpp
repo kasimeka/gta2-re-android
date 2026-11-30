@@ -6,7 +6,7 @@ namespace
 {
 void SetSpatialized(JNIEnv*, jobject, jboolean on)
 {
-    gta2_audio_set_output_channels(on ? 6 : 2);
+    PortAudio::SetOutputLayout(on ? PortAudio::OutputLayout::Surround51 : PortAudio::OutputLayout::Stereo);
 }
 } // namespace
 

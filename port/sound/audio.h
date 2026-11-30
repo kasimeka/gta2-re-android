@@ -2,6 +2,8 @@
 // through a lock-free ring. Sample PCM is borrowed from the game's sound bank; stream PCM is decoded by the game
 // thread, a chunk at a time, into a fixed ring per stream voice.
 #pragma once
+#include "common/overloaded.h"
+
 #include <algorithm>
 #include <array>
 #include <compare>
@@ -12,18 +14,125 @@
 #include <utility>
 #include <variant>
 
-extern "C" {
-void gta2_audio_init();
-void gta2_audio_shutdown();
-void gta2_audio_set_paused(int paused);
-void gta2_audio_set_master_volume(int volume);
-// Output layout: 2 (stereo) or 6 (5.1: FL, FR, FC, LFE, BL, BR). Reopens the stream when it changes.
-void gta2_audio_set_output_channels(int channels);
-int gta2_audio_output_channels();
-}
-
 namespace PortAudio
 {
+inline constexpr size_t kMaxOutChannels = 6;
+
+enum class OutputLayout : uint8_t
+{
+    Stereo,
+    Surround51, // FL, FR, FC, LFE, BL, BR
+};
+
+constexpr size_t ChannelsOf(OutputLayout layout)
+{
+    switch (layout)
+    {
+    case OutputLayout::Stereo:
+        return 2;
+    case OutputLayout::Surround51:
+        return kMaxOutChannels;
+    }
+    std::unreachable();
+}
+
+// Miles volume: 0 (silent) .. 127 (full).
+class Volume
+{
+  public:
+    static constexpr int kSilent = 0;
+    static constexpr int kFull = 127;
+
+    // Values out of range clamp, as Miles does.
+    static constexpr Volume Of(int miles)
+    {
+        return Volume{static_cast<uint8_t>(std::clamp(miles, kSilent, kFull))};
+    }
+    static constexpr Volume Full()
+    {
+        return Volume{kFull};
+    }
+    [[nodiscard]] constexpr int Miles() const
+    {
+        return mLevel;
+    }
+    // 0..1
+    [[nodiscard]] constexpr float Gain() const
+    {
+        return static_cast<float>(mLevel) / kFull;
+    }
+
+  private:
+    explicit constexpr Volume(uint8_t level) : mLevel(level)
+    {
+    }
+    uint8_t mLevel;
+};
+
+// Miles pan: 0 (left) .. 64 (centre) .. 127 (right).
+class Pan
+{
+  public:
+    static constexpr int kLeft = 0;
+    static constexpr int kCentre = 64;
+    static constexpr int kRight = 127;
+
+    // Values out of range clamp, as Miles does.
+    static constexpr Pan Of(int miles)
+    {
+        return Pan{static_cast<uint8_t>(std::clamp(miles, kLeft, kRight))};
+    }
+    static constexpr Pan Centre()
+    {
+        return Pan{kCentre};
+    }
+    // 0 (left) .. 1 (right)
+    [[nodiscard]] constexpr float Position() const
+    {
+        return static_cast<float>(mPosition) / kRight;
+    }
+
+  private:
+    explicit constexpr Pan(uint8_t position) : mPosition(position)
+    {
+    }
+    uint8_t mPosition;
+};
+
+// Gain 0..1 per side.
+struct StereoGains
+{
+    float left;
+    float right;
+};
+// A sound placed around the listener (3D): its mono downmix reaches each output speaker (FL, FR, FC, LFE, BL, BR)
+// at these gains, volume included; only the first ChannelsOf(CurrentOutputLayout()) are heard.
+using SpeakerGains = std::array<float, kMaxOutChannels>;
+using Mix = std::variant<StereoGains, SpeakerGains>;
+
+// Full on the panned-to side, fading out on the other past the centre.
+constexpr StereoGains Panned(Volume volume, Pan pan)
+{
+    const float v = volume.Gain();
+    const float p = pan.Position();
+    return {v * std::min(1.0f, 2.0f * (1.0f - p)), v * std::min(1.0f, 2.0f * p)};
+}
+static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).left == 1.0f);
+static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).right == 0.0f);
+static_assert(Panned(Volume::Full(), Pan::Centre()).right == 1.0f);
+static_assert(Panned(Volume::Of(Volume::kSilent), Pan::Centre()).left == 0.0f);
+
+// The output stream. Init, Shutdown, Pause and Resume run on the game thread.
+void Init();
+void Shutdown();
+void Pause();
+// Restarts the output, reopening it when the device dropped it.
+void Resume();
+void SetMasterVolume(Volume volume);
+// Reopens the output when the layout changes; what was playing carries on.
+void SetOutputLayout(OutputLayout layout);
+[[nodiscard]] OutputLayout CurrentOutputLayout();
+
 // Everything below is called on the game thread.
 
 inline constexpr size_t kGameChannels = 16;
@@ -32,7 +141,6 @@ inline constexpr size_t kGame3dChannels = 16;
 inline constexpr size_t kMaxSampleVoices = kGameChannels + kGame3dChannels + 1;
 // cSampleManager's two streams: music or radio, and speech.
 inline constexpr size_t kMaxStreamVoices = 2;
-inline constexpr size_t kMaxOutChannels = 6;
 
 enum class SampleVoice : uint8_t
 {
@@ -40,20 +148,6 @@ enum class SampleVoice : uint8_t
 enum class StreamVoice : uint8_t
 {
 };
-
-// Volume 0..1 per side.
-struct Stereo
-{
-    float left;
-    float right;
-};
-// A sound placed around the listener (3D): its mono downmix reaches each output speaker (FL, FR, FC, LFE, BL, BR)
-// at these gains, volume included; only the first gta2_audio_output_channels() are heard.
-using SpeakerGains = std::array<float, kMaxOutChannels>;
-using Mix = std::variant<Stereo, SpeakerGains>;
-
-// Miles volume 0..127 and pan 0 (left) .. 64 (centre) .. 127 (right).
-Stereo Panned(int volume, int pan);
 
 // Sizes and offsets of PCM data.
 struct Bytes
@@ -166,13 +260,43 @@ struct Loop
 struct Forever
 {
 };
-using Plays = std::variant<Forever, uint32_t>;
+// At least once.
+class Times
+{
+  public:
+    explicit constexpr Times(uint32_t n) : mN(std::max(n, uint32_t{1}))
+    {
+    }
+    [[nodiscard]] constexpr uint32_t N() const
+    {
+        return mN;
+    }
+
+  private:
+    uint32_t mN;
+};
+using LoopCount = std::variant<Forever, Times>;
+
+// The passes left after the one just finished, or nullopt when that was the last.
+constexpr std::optional<LoopCount> NextPass(LoopCount count)
+{
+    return std::visit(Overloaded{
+                          [](Forever) -> std::optional<LoopCount> { return Forever{}; },
+                          [](Times t) -> std::optional<LoopCount> {
+                              return t.N() > 1 ? std::optional<LoopCount>{Times{t.N() - 1}} : std::nullopt;
+                          },
+                      },
+                      count);
+}
+static_assert(!NextPass(Times{1}));
+static_assert(std::get<Times>(*NextPass(Times{3})).N() == 2);
+static_assert(std::holds_alternative<Forever>(*NextPass(Forever{})));
 
 struct Sound
 {
     PcmView pcm;
     uint32_t rateHz;
-    Plays plays;
+    LoopCount plays;
     Loop loop;
 };
 
@@ -185,8 +309,8 @@ void StopSample(SampleVoice voice);
 // with its first chunk decoded; false (and a log line) when it can't be read or played. Allocates nothing.
 [[nodiscard]] bool OpenStream(StreamVoice voice, const char* path);
 void CloseStream(StreamVoice voice);
-void PlayStream(StreamVoice voice, Plays plays);
-void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, float volume);
+void PlayStream(StreamVoice voice, LoopCount plays);
+void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, Volume volume);
 // Waits for the mixing pass in progress (see Sync), then decodes from the new position (the end, if past it).
 void SeekStream(StreamVoice voice, Ms position);
 [[nodiscard]] bool StreamPlaying(StreamVoice voice);

@@ -10,7 +10,7 @@ bool Available()
     return false;
 }
 
-SpeakerGains Place(float, float, float, float, int, int)
+PortAudio::SpeakerGains Place(const Source&, PortAudio::Volume, PortAudio::OutputLayout)
 {
     return {};
 }

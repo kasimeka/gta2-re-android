@@ -6,7 +6,7 @@ namespace
 {
 void SetMasterVolume(JNIEnv*, jobject, jint volume)
 {
-    gta2_audio_set_master_volume(volume);
+    PortAudio::SetMasterVolume(PortAudio::Volume::Of(volume));
 }
 } // namespace
 

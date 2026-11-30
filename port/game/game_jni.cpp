@@ -138,7 +138,7 @@ int StartEngine(const std::string& gameDir)
     if (gEngineStarted)
     {
         PortControls::ResendControlMode();
-        gta2_audio_set_paused(0);
+        PortAudio::Resume();
         return 0;
     }
     if (chdir(gameDir.c_str()) != 0)
@@ -147,7 +147,7 @@ int StartEngine(const std::string& gameDir)
         return -1;
     }
 
-    gta2_audio_init();
+    PortAudio::Init();
     PortSettings::SeedRegistryDefaults();
     Gta2Port_StaticInit();
 
@@ -168,7 +168,7 @@ int StartEngine(const std::string& gameDir)
 
 void Shutdown()
 {
-    gta2_audio_shutdown();
+    PortAudio::Shutdown();
     gta2_gl_shutdown();
 }
 
@@ -232,7 +232,14 @@ void SetPaused(bool paused)
     gLastRefresh.reset(); // the time away is not a late refresh
     if (gEngineStarted)
     {
-        gta2_audio_set_paused(paused ? 1 : 0);
+        if (paused)
+        {
+            PortAudio::Pause();
+        }
+        else
+        {
+            PortAudio::Resume();
+        }
     }
 }
 

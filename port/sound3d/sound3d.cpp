@@ -3,26 +3,39 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <utility>
 
 namespace PortSound3d
 {
 namespace
 {
+using PortAudio::OutputLayout;
+using PortAudio::SpeakerGains;
+using PortAudio::Volume;
+
 constexpr float kPi = std::numbers::pi_v<float>;
 // Within this many blocks a sound is on the listener: spread over the front instead of swinging round as it passes.
 constexpr float kOnListener = 1.0f;
 // Behind the listener a stereo output has no rear speakers: a little quieter there tells it apart.
 constexpr float kStereoBehind = 0.8f;
+// The nearest a source's full-volume radius may be: keeps the falloff's division finite.
+constexpr float kMinNearDist = 0.01f;
 
-enum Speaker
+// Speakers in output channel order.
+enum class Speaker : uint8_t
 {
-    kFL,
-    kFR,
-    kFC,
-    kLFE,
-    kBL,
-    kBR
+    FL,
+    FR,
+    FC,
+    LFE,
+    BL,
+    BR,
 };
+
+float& GainOf(SpeakerGains& gains, Speaker speaker)
+{
+    return gains[std::to_underlying(speaker)];
+}
 
 // 5.1 speakers clockwise from straight ahead, at their standard angles (ITU-R BS.775), radians.
 struct RingSpeaker
@@ -31,18 +44,18 @@ struct RingSpeaker
     float angle;
 };
 constexpr std::array<RingSpeaker, 6> kRing = {{
-    {kFC, 0.0f},
-    {kFR, 30.0f * kPi / 180.0f},
-    {kBR, 110.0f * kPi / 180.0f},
-    {kBL, 250.0f * kPi / 180.0f},
-    {kFL, 330.0f * kPi / 180.0f},
-    {kFC, 2.0f * kPi},
+    {Speaker::FC, 0.0f},
+    {Speaker::FR, 30.0f * kPi / 180.0f},
+    {Speaker::BR, 110.0f * kPi / 180.0f},
+    {Speaker::BL, 250.0f * kPi / 180.0f},
+    {Speaker::FL, 330.0f * kPi / 180.0f},
+    {Speaker::FC, 2.0f * kPi},
 }};
 
 // Inverse distance falloff as DirectSound3D does it: full within minDist, held at its quietest beyond maxDist.
 float Falloff(float distance, float minDist, float maxDist)
 {
-    const float near = std::max(minDist, 0.01f);
+    const float near = std::max(minDist, kMinNearDist);
     return near / std::clamp(distance, near, std::max(maxDist, near));
 }
 
@@ -54,8 +67,8 @@ SpeakerGains Surround(float azimuth)
     const RingSpeaker& from = *(next == kRing.end() ? kRing.end() - 2 : next - 1);
     const float t = (azimuth - from.angle) / (to.angle - from.angle);
     SpeakerGains g{};
-    g[from.speaker] += std::cos(t * kPi / 2.0f);
-    g[to.speaker] += std::sin(t * kPi / 2.0f);
+    GainOf(g, from.speaker) += std::cos(t * kPi / 2.0f);
+    GainOf(g, to.speaker) += std::sin(t * kPi / 2.0f);
     return g;
 }
 
@@ -64,15 +77,21 @@ SpeakerGains Stereo(float azimuth)
     const float side = std::sin(azimuth); // -1 left .. 1 right
     const float behind = std::cos(azimuth) < 0.0f ? kStereoBehind : 1.0f;
     SpeakerGains g{};
-    g[kFL] = std::sqrt(0.5f * (1.0f - side)) * behind;
-    g[kFR] = std::sqrt(0.5f * (1.0f + side)) * behind;
+    GainOf(g, Speaker::FL) = std::sqrt(0.5f * (1.0f - side)) * behind;
+    GainOf(g, Speaker::FR) = std::sqrt(0.5f * (1.0f + side)) * behind;
     return g;
 }
 
-// Straight ahead and centred: what a sound on the listener blends towards.
-SpeakerGains Centre(int outputChannels)
+SpeakerGains PannedTo(float azimuth, OutputLayout layout)
 {
-    return outputChannels == 6 ? Surround(0.0f) : Stereo(0.0f);
+    switch (layout)
+    {
+    case OutputLayout::Stereo:
+        return Stereo(azimuth);
+    case OutputLayout::Surround51:
+        return Surround(azimuth);
+    }
+    std::unreachable();
 }
 } // namespace
 
@@ -81,14 +100,15 @@ bool Available()
     return true;
 }
 
-SpeakerGains Place(float right, float ahead, float minDist, float maxDist, int volume, int outputChannels)
+SpeakerGains Place(const Source& source, Volume volume, OutputLayout layout)
 {
-    const float distance = std::hypot(right, ahead);
-    const float azimuth = std::fmod(std::atan2(right, ahead) + 2.0f * kPi, 2.0f * kPi);
-    const SpeakerGains placed = outputChannels == 6 ? Surround(azimuth) : Stereo(azimuth);
-    const SpeakerGains centre = Centre(outputChannels);
+    const float distance = std::hypot(source.right, source.ahead);
+    const float azimuth = std::fmod(std::atan2(source.right, source.ahead) + 2.0f * kPi, 2.0f * kPi);
+    const SpeakerGains placed = PannedTo(azimuth, layout);
+    // Straight ahead and centred: what a sound on the listener blends towards.
+    const SpeakerGains centre = PannedTo(0.0f, layout);
     const float onListener = std::clamp(1.0f - distance / kOnListener, 0.0f, 1.0f);
-    const float level = std::clamp(volume, 0, 127) / 127.0f * Falloff(distance, minDist, maxDist);
+    const float level = volume.Gain() * Falloff(distance, source.minDist, source.maxDist);
     SpeakerGains out{};
     std::transform(placed.begin(), placed.end(), centre.begin(), out.begin(),
                    [&](float p, float c) { return level * (p + (c - p) * onListener); });

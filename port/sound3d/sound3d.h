@@ -4,17 +4,22 @@
 // headphones); the Kotlin side finds that out (com.gta2.android.sound3d).
 #pragma once
 
-#include <array>
+#include "sound/audio.h"
 
 namespace PortSound3d
 {
-// FL, FR, FC, LFE, BL, BR (stereo uses the first two).
-using SpeakerGains = std::array<float, 6>;
+// A sound at (right, ahead) of the listener, in blocks, as the game passes it (x, -y): full volume within minDist,
+// quieter as minDist / distance out to maxDist.
+struct Source
+{
+    float right = 0.0f;
+    float ahead = 0.0f;
+    float minDist = 1.0f;
+    float maxDist = 16.0f;
+};
 
 // Whether the game is offered a 3D provider (compiled in: sound3d.cpp; out: sound3d_off.cpp).
 bool Available();
 
-// A sound at (right, ahead) of the listener, in blocks, as the game passes it (x, -y); full volume within minDist,
-// quieter as minDist / distance out to maxDist; volume 0..127. outputChannels: 2 or 6.
-SpeakerGains Place(float right, float ahead, float minDist, float maxDist, int volume, int outputChannels);
+PortAudio::SpeakerGains Place(const Source& source, PortAudio::Volume volume, PortAudio::OutputLayout layout);
 } // namespace PortSound3d
