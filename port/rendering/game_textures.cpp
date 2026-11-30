@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 
 #include "rendering/rendering.h"
 #include "rendering/texture_pool.h"
@@ -64,6 +65,7 @@ constexpr size_t kKeptAlign = 16;
 alignas(kKeptAlign) std::array<uint8_t, kKeptBytes> gKept{};
 std::optional<ContextTextures> gGl;
 int gPendingCount = 0;
+std::array<uint32_t, kTextureClassCount> gCreatedSinceLog{};
 
 auto Now() -> PresentCount
 {
@@ -193,8 +195,14 @@ void FlushPending()
     }
 }
 
+auto TakeCreatedCounts() -> std::array<uint32_t, kTextureClassCount>
+{
+    return std::exchange(gCreatedSinceLog, {});
+}
+
 auto Create(TextureClass textureClass, TextureSize size, std::span<const uint8_t> rgba) -> Pool::Acquired
 {
+    ++gCreatedSinceLog.at(static_cast<size_t>(textureClass));
     GTA2_ASSERT(size.w > 0 && size.h > 0 && rgba.size() == size.Bytes(), "texture %ux%u given %zu bytes", size.w,
                 size.h, rgba.size());
     GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(textureClass)].maxBytes,

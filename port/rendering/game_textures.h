@@ -5,6 +5,7 @@
 #include <GLES3/gl3.h>
 #include <stdint.h>
 
+#include <array>
 #include <optional>
 #include <span>
 
@@ -63,6 +64,8 @@ void Release(TextureId id);
 bool Live(TextureId id);
 // Drawn by the frame being recorded: not evicted until two presents later.
 void MarkUsed(TextureId id);
+// Textures made per class since the last call (GTA2_PERF), then zeroed.
+std::array<uint32_t, kTextureClassCount> TakeCreatedCounts();
 // With a GL context: the GL name to draw with, a 1x1 white texture for untextured primitives and stale ids.
 GLuint GlName(std::optional<TextureId> id);
 } // namespace GameTextures

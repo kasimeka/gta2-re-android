@@ -10,6 +10,7 @@
 #include "rendering/gpu_timer.h"
 #include "rendering/light_grid.h"
 #include "rendering/rendering.h"
+#include "rendering/texture_traffic.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -458,12 +459,18 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     if (workMs > kSlowFrameMs || pendingTexCount > 0 || gPresentsSincePerfLog == 0)
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
+        const TextureTraffic::Counts traffic =
+            TextureTraffic::Measure(cmdList, std::span(verts, static_cast<size_t>(vertCount)));
+        const std::array<uint32_t, kTextureClassCount> made = GameTextures::TakeCreatedCounts();
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
                             "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
-                            "texUp=%d",
+                            "texUp=%d texSwitch=%u blendSwitch=%u textures=%u onePageCmds=%u repeatVerts=%u "
+                            "made=%u/%u/%u/%u",
                             cpuMs, times.acquiredMs - times.startMs, times.sceneMs - times.acquiredMs,
                             times.doneMs - times.sceneMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount,
-                            LightGrid::Count(), pendingTexCount);
+                            LightGrid::Count(), pendingTexCount, traffic.textureSwitches, traffic.blendSwitches,
+                            traffic.distinctTextures, traffic.onePageCommands, traffic.repeatingVertices, made[0],
+                            made[1], made[2], made[3]);
     }
 }
 
