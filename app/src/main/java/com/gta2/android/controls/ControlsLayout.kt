@@ -276,13 +276,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
     }
 }
 
-// The radio pair in the stick's top corners, previous on the left: clear of the disc and the strip above it.
+// The radio pair above the stick's top corners, previous on the left: clear of the disc and the strip above it, and
+// no wider than the steering slider, so it never widens the stick's panel.
 // A layout table: each number places or sizes the control it names, in control units or screen fractions.
 @Suppress("MagicNumber")
 private fun radioBesideStick(s: StickGeometry, m: Metrics, side: Side): Placement {
-    // Diagonally off the stick's ring by a clear gap, not touching it.
-    val corner = (s.radius + m.rRadio + m.unit * 0.35f) / sqrt(2f)
-    return circle(s.centre.x + side.sign * corner, s.centre.y - corner, m.rRadio)
+    // Off the stick's ring by a clear gap, not touching it: diagonally, or steeper when the slider is narrower.
+    val reach = s.radius + m.rRadio + m.unit * 0.35f
+    val dx = min(reach / sqrt(2f), s.halfW - m.rRadio)
+    val dy = sqrt(reach * reach - dx * dx)
+    return circle(s.centre.x + side.sign * dx, s.centre.y - dy, m.rRadio)
 }
 
 /** Which way from a centre: [sign] scales a horizontal offset. */
