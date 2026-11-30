@@ -1,6 +1,7 @@
 ---
 # Port code only: build/src, upstream headers and port/third_party are excluded. Exceptions are NOLINT comments at
-# the line, block or file they hold for, each with its reason; the two checks off here contradict the house style.
+# the line, block or file they hold for, each with its reason. Of the checks off here, two contradict the house style
+# and one misfires in every port translation unit.
 Checks: >
   -*,
   bugprone-*,
@@ -10,12 +11,15 @@ Checks: >
   performance-*,
   readability-*,
   -cppcoreguidelines-avoid-non-const-global-variables,
-  -cppcoreguidelines-pro-bounds-constant-array-index
+  -cppcoreguidelines-pro-bounds-constant-array-index,
+  -readability-duplicate-include
 # Why each is off:
 #   avoid-non-const-global-variables: the house style sizes every pool, queue and frame list once, statically, and
 #     keeps the shells' state in them (the game reaches it through C callbacks)
 #   pro-bounds-constant-array-index: its fix is gsl::at, a wrapper library the house style rules out; indices are
 #     asserted or come from typed ids
+#   duplicate-include: under -fms-extensions, which every port file is built with for the upstream headers,
+#     clang-tidy 21 flags includes that appear once; scripts/check.sh finds real duplicates by text instead
 CheckOptions:
   # port_prefix.h is force-included into every translation unit and provides these; bits/ and asm-generic/ are
   # bionic internals that their public headers already cover.
@@ -23,6 +27,7 @@ CheckOptions:
   # Maths names: coordinates, sizes, colour channels, time, indices and counts.
   readability-identifier-length.IgnoredVariableNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
   readability-identifier-length.IgnoredParameterNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
+  readability-identifier-length.IgnoredLoopCounterNames: '^([xyzwhuvrgbatijkn_]|d[xyz]|c[xy]|[xy][01])$'
   # GTA2_ASSERT's expansion is not the code's own boolean logic or branching.
   readability-simplify-boolean-expr.IgnoreMacros: true
   readability-function-cognitive-complexity.IgnoreMacros: true

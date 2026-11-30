@@ -70,6 +70,24 @@ ruff format --check
 git ls-files -z '*.sh' | xargs -0 shfmt -d
 nixfmt --check flake.nix
 
+# Stands in for clang-tidy's readability-duplicate-include, which .clang-tidy turns off; its NOLINT still exempts
+# a line.
+step "Duplicate includes in port/"
+# shellcheck disable=SC2016 # the $ fields are awk's, not the shell's
+duplicates=$(
+  git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' 'port/*.H' ':!port/third_party' \
+    | xargs -0 awk '
+      match($0, /^[ \t]*#[ \t]*include[ \t]*[<"][^>"]+[>"]/) && !/NOLINT\(readability-duplicate-include\)/ {
+        name = substr($0, RSTART, RLENGTH)
+        sub(/^[^<"]*/, "", name)
+        if (seen[FILENAME, name]++) print FILENAME ":" FNR ": " $0
+      }'
+)
+if [[ -n ${duplicates} ]]; then
+  printf '%s\n' "${duplicates}"
+  exit 1
+fi
+
 step "Python and shell (ruff, basedpyright, shellcheck)"
 ruff check
 basedpyright

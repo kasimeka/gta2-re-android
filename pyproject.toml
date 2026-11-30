@@ -13,12 +13,14 @@ include = ["scripts/*.py"]
 select = ["ALL"]
 ignore = [
   "D", # docstrings on every function would restate the names; comments explain the non-obvious
-  "CPY001", # no file in this repo carries a copyright header
+  "CPY001", # a copyright banner is decoration: no file in this repo carries one
   "COM812", # conflicts with ruff format's trailing commas
-  "T201", # the scripts are CLI tools: print is their output
-  "S603", # subprocess calls run git with argument lists, never a shell
-  "S607", # git is found on PATH by design (the dev shell provides it)
 ]
+
+[tool.ruff.lint.per-file-ignores]
+# CLI tools: print is their output.
+"scripts/fetch_upstream.py" = ["T201"]
+"scripts/patches.py" = ["T201"]
 
 [tool.basedpyright]
 include = ["scripts"]

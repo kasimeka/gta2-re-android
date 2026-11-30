@@ -112,7 +112,7 @@ def alias_plan(headers: Sequence[Path], compat: Sequence[Path]) -> tuple[Alias, 
 
 def run(cmd: Sequence[str | Path], cwd: Path | None = None) -> None:
     print(f"+ {' '.join(str(c) for c in cmd)}")
-    _ = subprocess.run(cmd, cwd=cwd, check=True)
+    _ = subprocess.run(cmd, cwd=cwd, check=True)  # noqa: S603 the script's own git argument lists, no shell
 
 
 def generate_case_aliases() -> None:
@@ -171,7 +171,12 @@ def main() -> None:
         case Mode.PINNED:
             run(["git", "clean", "-fdx"], cwd=BUILD_SRC)
         case Mode.UPGRADE:
-            new_sha = CommitSha(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BUILD_SRC, text=True).strip())
+            rev_parse = subprocess.check_output(
+                ["git", "rev-parse", "HEAD"],  # noqa: S607 git comes from the dev shell's PATH
+                cwd=BUILD_SRC,
+                text=True,
+            )
+            new_sha = CommitSha(rev_parse.strip())
             upstream = dataclasses.replace(upstream, commit=new_sha)
             _ = UPSTREAM_JSON.write_text(upstream.to_json())
             print(f"Upgraded upstream.json to {new_sha}")

@@ -91,6 +91,8 @@ android {
         versionName = "1.0.0"
 
         ndk {
+            // The native library is arm64-only on purpose; x86 ChromeOS is not a target.
+            //noinspection ChromeOsAbiSupport
             abiFilters += abis
         }
 
@@ -194,11 +196,10 @@ android {
         checkAllWarnings = true
         checkReleaseBuilds = true
         explainIssues = true
+        // Per-file exceptions for files that cannot carry a suppression comment.
+        lintConfig = file("lint.xml")
         disable +=
             setOf(
-                "ChromeOsAbiSupport", // the native library is arm64-only on purpose; x86 ChromeOS is not a target
-                "ConvertToWebp", // the one 4 KB launcher PNG would gain nothing as WebP
-                "IconLauncherShape", // the launcher icon is the game's own artwork, not a Material shape
                 "AndroidGradlePluginVersion", // versions pinned to the phone's dev setup
                 "GradleDependency", // versions pinned to the phone's dev setup
                 "NewerVersionAvailable", // versions pinned to the phone's dev setup

@@ -103,7 +103,7 @@ def git_apply(
     src_dir: Path, patch_path: Path, extra_args: tuple[str, ...], env: Mapping[str, str] | None = None
 ) -> None:
     cmd = ["git", "apply", "--whitespace=nowarn", *extra_args, str(patch_path.resolve())]
-    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env, check=False)
+    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env, check=False)  # noqa: S603 no shell
     if res.returncode != 0:
         _ = sys.stderr.write(f"FAILED: {' '.join(cmd)}\n{res.stderr}\n")
         sys.exit(res.returncode)
@@ -113,7 +113,12 @@ def check(src_dir: Path, patches_dir: Path, entries: tuple[PurePosixPath, ...]) 
     """Applies the series in order to a scratch index of the checked-out upstream commit; src_dir is not touched."""
     with tempfile.TemporaryDirectory() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
-        _ = subprocess.run(["git", "read-tree", "HEAD"], cwd=src_dir, env=env, check=True)
+        _ = subprocess.run(
+            ["git", "read-tree", "HEAD"],  # noqa: S607 git comes from the dev shell's PATH
+            cwd=src_dir,
+            env=env,
+            check=True,
+        )
         for e in entries:
             print(f"[check] {e}", flush=True)
             git_apply(src_dir, patches_dir / e, ("--cached",), env)

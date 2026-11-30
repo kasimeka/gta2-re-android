@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- The one 4 KB launcher PNG would gain nothing as WebP. -->
+    <issue id="ConvertToWebp">
+        <ignore path="src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+    </issue>
+    <!-- The launcher icon is the game's own artwork, not a Material shape. -->
+    <issue id="IconLauncherShape">
+        <ignore path="src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
+    </issue>
+</lint>
