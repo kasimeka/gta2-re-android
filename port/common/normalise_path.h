@@ -73,8 +73,10 @@ inline constexpr std::string_view kSavesDir = "player/";
 inline std::optional<MediaDir> gMediaDir;
 } // namespace normalise_path_detail
 
-// Writes the normalised path NUL-terminated into out and returns its length. Saves go under media.
-constexpr size_t NormalisePath(std::string_view path, const MediaDir& media, std::span<char, kMaxPath> out)
+// Writes the normalised path NUL-terminated into out and returns its length. Saves go under media, which only save
+// paths need: upstream global constructors open game files during library load, before the engine's start.
+constexpr size_t NormalisePath(std::string_view path, const std::optional<MediaDir>& media,
+                               std::span<char, kMaxPath> out)
 {
     using namespace normalise_path_detail;
     while (path.size() > 2 && StartsWithMapped(path, "./"))
@@ -83,7 +85,9 @@ constexpr size_t NormalisePath(std::string_view path, const MediaDir& media, std
     }
     const bool onCd = StartsWithMapped(path, kCdMusicDir);
     const bool isSave = StartsWithMapped(path, kSavesDir);
-    const std::string_view head = onCd ? kInstalledMusicDir : isSave ? media.Path() : std::string_view{};
+    GTA2_ASSERT(!isSave || media.has_value(), "save path %.*s before the engine's start", static_cast<int>(path.size()),
+                path.data());
+    const std::string_view head = onCd ? kInstalledMusicDir : isSave ? media->Path() : std::string_view{};
     const std::string_view tail = onCd ? path.substr(kCdMusicDir.size()) : path;
     const size_t length = head.size() + tail.size();
     GTA2_ASSERT(length < out.size(), "path of %zu chars past kMaxPath %zu", length, out.size());
@@ -96,10 +100,7 @@ constexpr size_t NormalisePath(std::string_view path, const MediaDir& media, std
 // NormalisePath with the media folder of the engine's start.
 inline size_t NormalisePath(std::string_view path, std::span<char, kMaxPath> out)
 {
-    const std::optional<MediaDir>& media = normalise_path_detail::gMediaDir;
-    GTA2_ASSERT(media.has_value(), "game path %.*s before the engine's start", static_cast<int>(path.size()),
-                path.data());
-    return NormalisePath(path, *media, out);
+    return NormalisePath(path, normalise_path_detail::gMediaDir, out);
 }
 
 // Once per process, before the game's thread exists (a later start must pass the same folder). UI thread.

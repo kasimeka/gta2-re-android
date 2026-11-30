@@ -50,8 +50,16 @@ namespace
 {
 using PathBuffer = std::array<char, kMaxPath>;
 
-// A failed Parse here would not compile: dereferencing an empty optional is not a constant expression.
-constexpr MediaDir kTestMedia = *MediaDir::Parse("/sdcard/Android/media/App//");
+constexpr std::optional<MediaDir> kTestMedia = MediaDir::Parse("/sdcard/Android/media/App//");
+static_assert(kTestMedia.has_value());
+
+constexpr auto NormalisesWithoutMedia(std::string_view path, std::string_view expected) -> bool
+{
+    PathBuffer out{};
+    const size_t length = NormalisePath(path, std::nullopt, out);
+    return std::string_view(out.data(), length) == expected;
+}
+static_assert(NormalisesWithoutMedia(R"(data\attract\attr1.rep)", "data/attract/attr1.rep"));
 
 constexpr auto NormalisesTo(std::string_view path, std::string_view expected) -> bool
 {
