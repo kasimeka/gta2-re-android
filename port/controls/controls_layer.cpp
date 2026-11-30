@@ -1,7 +1,7 @@
 // The touch controls over each frame (see controls_layer.h).
 #include "controls/controls_layer.h"
 #include "common/gl_program.h"
-#include "controls/controls.h"
+#include "rendering/frame_plan.h"
 #include "rendering/rendering.h"
 
 #include <GLES3/gl3.h>
@@ -9,6 +9,8 @@
 
 #include <array>
 #include <bit>
+#include <cstdint>
+#include <cstddef>
 #include <cstring>
 #include <mutex>
 #include <optional>
@@ -97,7 +99,7 @@ struct Held
 struct LayerSize
 {
     int width, height; // surface pixels, both > 0
-    bool operator==(const LayerSize&) const = default;
+    auto operator==(const LayerSize&) const -> bool = default;
 };
 
 // Pixels kept for the next GL context. Storage only grows.
@@ -141,11 +143,11 @@ std::mutex gHeldMu;
 Held gHeld;
 
 // Surface pixels (top-left origin) to the clip-space rectangle uRect wants.
-std::array<float, 4> ClipRect(float left, float top, float width, float height, int surfaceW, int surfaceH)
+auto ClipRect(float left, float top, float width, float height, int surfaceW, int surfaceH) -> std::array<float, 4>
 {
     const auto w = static_cast<float>(surfaceW);
     const auto h = static_cast<float>(surfaceH);
-    return {left / w * 2.0f - 1.0f, 1.0f - top / h * 2.0f, width / w * 2.0f, height / h * 2.0f};
+    return {(left / w * 2.0F) - 1.0F, 1.0F - (top / h * 2.0F), width / w * 2.0F, height / h * 2.0F};
 }
 
 struct PressedUniforms
@@ -156,7 +158,7 @@ struct PressedUniforms
 };
 
 // The held buttons' boxes and the pressed layer's rectangle, in the released layer's 0..1 coordinates.
-PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize released)
+auto PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize released) -> PressedUniforms
 {
     const auto w = static_cast<float>(released.width);
     const auto h = static_cast<float>(released.height);
@@ -165,7 +167,7 @@ PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize r
               static_cast<float>(layer.width) / w, static_cast<float>(layer.height) / h};
     for (int i = 0; i < layer.count; ++i)
     {
-        if ((mask >> i) & 1u)
+        if (((mask >> i) & 1U) != 0u)
         {
             const Box& b = layer.boxes[static_cast<size_t>(i)];
             const auto at = static_cast<size_t>(u.count) * 4;
@@ -179,10 +181,10 @@ PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize r
     return u;
 }
 
-std::array<float, 4> PremultipliedColour(uint32_t argb)
+auto PremultipliedColour(uint32_t argb) -> std::array<float, 4>
 {
-    const float a = static_cast<float>((argb >> 24) & 0xFF) / 255.0f;
-    const auto channel = [&](int shift) { return static_cast<float>((argb >> shift) & 0xFF) / 255.0f * a; };
+    const float a = static_cast<float>((argb >> 24) & 0xFF) / 255.0F;
+    const auto channel = [&](int shift) { return static_cast<float>((argb >> shift) & 0xFF) / 255.0F * a; };
     return {channel(16), channel(8), channel(0), a};
 }
 
@@ -205,7 +207,7 @@ void Upload(std::optional<LayerTexture>& texture, const Kept& kept)
     {
         GLuint name = 0;
         glGenTextures(1, &name);
-        texture = LayerTexture{name, size};
+        texture = LayerTexture{.name = name, .size = size};
     }
     else
     {
@@ -223,18 +225,18 @@ void Keep(Kept& kept, const void* rgba, int width, int height)
 {
     Check(rgba != nullptr && width > 0 && height > 0, "layer pixels missing or empty");
     const size_t bytes = static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
-    kept.size = LayerSize{width, height};
+    kept.size = LayerSize{.width = width, .height = height};
     kept.pixels.resize(bytes); // grows to the largest layer once, then reuses its storage
     std::memcpy(kept.pixels.data(), rgba, bytes);
 }
 
-Pipeline PipelineFor(GLuint program)
+auto PipelineFor(GLuint program) -> Pipeline
 {
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "uLayer"), 0);
     glUniform1i(glGetUniformLocation(program, "uPressed"), 1);
 
-    constexpr std::array<float, 8> kQuad = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
+    constexpr std::array<float, 8> kQuad = {0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 1.0F, 1.0F, 1.0F};
     GLuint vao = 0;
     GLuint vbo = 0;
     glGenVertexArrays(1, &vao);
@@ -245,21 +247,21 @@ Pipeline PipelineFor(GLuint program)
     glEnableVertexAttribArray(0);
     glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
 
-    return {program,
-            vao,
-            vbo,
-            glGetUniformLocation(program, "uRect"),
-            glGetUniformLocation(program, "uPressedRect"),
-            glGetUniformLocation(program, "uPressedCount"),
-            glGetUniformLocation(program, "uPressedBoxes"),
-            glGetUniformLocation(program, "uDisc"),
-            glGetUniformLocation(program, "uColour"),
-            glGetUniformLocation(program, "uEdge"),
-            std::nullopt,
-            std::nullopt};
+    return {.program = program,
+            .vao = vao,
+            .vbo = vbo,
+            .locRect = glGetUniformLocation(program, "uRect"),
+            .locPressedRect = glGetUniformLocation(program, "uPressedRect"),
+            .locPressedCount = glGetUniformLocation(program, "uPressedCount"),
+            .locPressedBoxes = glGetUniformLocation(program, "uPressedBoxes"),
+            .locDisc = glGetUniformLocation(program, "uDisc"),
+            .locColour = glGetUniformLocation(program, "uColour"),
+            .locEdge = glGetUniformLocation(program, "uEdge"),
+            .released = std::nullopt,
+            .pressed = std::nullopt};
 }
 
-Held HeldNow()
+auto HeldNow() -> Held
 {
     const std::lock_guard<std::mutex> lock(gHeldMu);
     return gHeld;
@@ -269,7 +271,7 @@ Held HeldNow()
 void PortRendering::Overlay::InitGl()
 {
     GTA2_ASSERT(!gGl, "controls layer given a GL context twice");
-    const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_BUTTONS", kMaxControlButtons}});
+    const std::string frag = GlProgram::WithDefines(kFragSrc, {{.name = "MAX_BUTTONS", .value = kMaxControlButtons}});
     gGl = GlProgram::Link(kVertSrc, frag.c_str()).transform(PipelineFor);
     if (!gGl)
     {
@@ -327,18 +329,18 @@ void PortRendering::Overlay::Draw(SurfaceSize surface)
             glUniform4fv(gl.locPressedBoxes, pressed.count, pressed.boxes.data());
         }
         const auto r =
-            ClipRect(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height), surfaceW, surfaceH);
+            ClipRect(0.0F, 0.0F, static_cast<float>(size.width), static_cast<float>(size.height), surfaceW, surfaceH);
         glUniform4f(gl.locRect, r[0], r[1], r[2], r[3]);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
     if (held.knob)
     {
         const Knob& k = *held.knob;
-        const auto r = ClipRect(k.cx - k.r, k.cy - k.r, 2.0f * k.r, 2.0f * k.r, surfaceW, surfaceH);
+        const auto r = ClipRect(k.cx - k.r, k.cy - k.r, 2.0F * k.r, 2.0F * k.r, surfaceW, surfaceH);
         const auto colour = PremultipliedColour(k.argb);
         glUniform1i(gl.locDisc, 1);
         glUniform4fv(gl.locColour, 1, colour.data());
-        glUniform1f(gl.locEdge, 1.0f / k.r);
+        glUniform1f(gl.locEdge, 1.0F / k.r);
         glUniform4f(gl.locRect, r[0], r[1], r[2], r[3]);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
@@ -363,11 +365,11 @@ void SetPressedLayer(const void* rgba, int left, int top, int width, int height,
     Check(gReleased.size && left >= 0 && top >= 0 && left + width <= gReleased.size->width &&
               top + height <= gReleased.size->height,
           "pressed layer outside the released layer");
-    PressedLayer layer{left, top, width, height, {}, count};
+    PressedLayer layer{.left = left, .top = top, .width = width, .height = height, .boxes = {}, .count = count};
     for (int i = 0; i < count; ++i)
     {
-        const float* b = boxes + static_cast<ptrdiff_t>(i) * 4;
-        layer.boxes[static_cast<size_t>(i)] = {b[0], b[1], b[2], b[3]};
+        const float* b = boxes + (static_cast<ptrdiff_t>(i) * 4);
+        layer.boxes[static_cast<size_t>(i)] = {.left = b[0], .top = b[1], .right = b[2], .bottom = b[3]};
     }
     gPressed = layer;
     Keep(gPressedPixels, rgba, width, height);
@@ -393,9 +395,9 @@ void SetPressed(uint32_t mask)
 
 void SetKnob(float cx, float cy, float r, uint32_t argb)
 {
-    Check(r > 0.0f, "knob radius not positive");
+    Check(r > 0.0F, "knob radius not positive");
     const std::lock_guard<std::mutex> lock(gHeldMu);
-    gHeld.knob = Knob{cx, cy, r, argb};
+    gHeld.knob = Knob{.cx = cx, .cy = cy, .r = r, .argb = argb};
 }
 
 void HideKnob()

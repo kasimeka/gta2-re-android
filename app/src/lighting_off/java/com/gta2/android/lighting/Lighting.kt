@@ -1,3 +1,6 @@
+// A stub keeps the slice's contract and ignores what it is given.
+@file:Suppress("UnusedParameter")
+
 package com.gta2.android.lighting
 
 /**

@@ -5,6 +5,7 @@ import android.view.Surface
 import com.gta2.android.common.NativeLibrary
 
 /** Engine lifecycle and the game's thread; bound by port/game/game_jni.cpp. */
+@Suppress("TooManyFunctions") // one function per native entry point
 internal object GameNative {
     init {
         NativeLibrary.load()

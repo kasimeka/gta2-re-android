@@ -1,6 +1,9 @@
 // Engine lifecycle: start, GL surface, one engine slice per frame, pause and shutdown.
 #include <android/log.h>
 #include <android/native_window_jni.h>
+#include <expected>
+#include <jni.h>
+#include <cstdint>
 #include <unistd.h>
 #include <windows.h>
 
@@ -9,6 +12,7 @@
 #include <variant>
 
 #include "Game.hpp"
+#include "rendering/view.h"
 #include "winmain.hpp"
 #include "common/jni_registry.h"
 #include "common/overloaded.h"
@@ -65,11 +69,11 @@ struct Exited
 };
 using Engine = std::variant<NotStarted, StartFailed, Running, Exited>;
 
-constexpr Engine WithActivity(const Engine& engine, Activity activity)
+constexpr auto WithActivity(const Engine& engine, Activity activity) -> Engine
 {
     return std::visit(Overloaded{
                           [&](NotStarted) -> Engine { return NotStarted{activity}; },
-                          [&](StartFailed s) -> Engine { return StartFailed{s.error, activity}; },
+                          [&](StartFailed s) -> Engine { return StartFailed{.error = s.error, .activity = activity}; },
                           [&](Running) -> Engine { return Running{activity}; },
                           [](Exited e) -> Engine { return e; },
                       },
@@ -77,10 +81,11 @@ constexpr Engine WithActivity(const Engine& engine, Activity activity)
 }
 
 // After a start was tried from NotStarted or StartFailed. Running and Exited never try to start (StartEngine).
-constexpr Engine AfterStart(const Engine& engine, const StartResult& started)
+constexpr auto AfterStart(const Engine& engine, const StartResult& started) -> Engine
 {
     const auto next = [&](Activity activity) -> Engine {
-        return started ? Engine{Running{activity}} : Engine{StartFailed{started.error(), activity}};
+        return started ? Engine{Running{activity}}
+                       : Engine{StartFailed{.error = started.error(), .activity = activity}};
     };
     return std::visit(Overloaded{
                           [&](NotStarted n) { return next(n.activity); },
@@ -91,7 +96,7 @@ constexpr Engine AfterStart(const Engine& engine, const StartResult& started)
                       engine);
 }
 
-constexpr Engine AfterLoop(const Engine& engine, LoopStatus status)
+constexpr auto AfterLoop(const Engine& engine, LoopStatus status) -> Engine
 {
     switch (status)
     {
@@ -104,12 +109,12 @@ constexpr Engine AfterLoop(const Engine& engine, LoopStatus status)
 }
 
 // The game's objects and sound exist.
-constexpr bool HasGame(const Engine& engine)
+constexpr auto HasGame(const Engine& engine) -> bool
 {
     return std::holds_alternative<Running>(engine) || std::holds_alternative<Exited>(engine);
 }
 
-constexpr bool IsRunningWith(const Engine& engine, Activity activity)
+constexpr auto IsRunningWith(const Engine& engine, Activity activity) -> bool
 {
     const auto* running = std::get_if<Running>(&engine);
     return running != nullptr && running->activity == activity;
@@ -118,9 +123,11 @@ constexpr bool IsRunningWith(const Engine& engine, Activity activity)
 static_assert(IsRunningWith(AfterStart(NotStarted{Activity::Paused}, StartResult{}), Activity::Paused));
 static_assert(!HasGame(AfterStart(NotStarted{Activity::Active}, std::unexpected(StartError::NoGameDir))));
 static_assert(IsRunningWith(WithActivity(Running{Activity::Paused}, Activity::Active), Activity::Active));
-static_assert(IsRunningWith(
-    AfterStart(WithActivity(StartFailed{StartError::NoGameDir, Activity::Active}, Activity::Paused), StartResult{}),
-    Activity::Paused));
+static_assert(IsRunningWith(AfterStart(WithActivity(StartFailed{.error = StartError::NoGameDir,
+                                                                .activity = Activity::Active},
+                                                    Activity::Paused),
+                                       StartResult{}),
+                            Activity::Paused));
 static_assert(std::holds_alternative<Exited>(WithActivity(AfterLoop(Running{Activity::Active}, LoopStatus::Ended),
                                                           Activity::Paused)));
 
@@ -132,15 +139,18 @@ struct SliceOutcome
     int slices;     // run so far this refresh
 };
 
-constexpr bool NeedsAnotherSlice(const SliceOutcome& o)
+constexpr auto NeedsAnotherSlice(const SliceOutcome& o) -> bool
 {
     return o.status == LoopStatus::Running && o.shown == GameScreen::Menus && !o.presented &&
            o.slices < kMaxFrontendSlices;
 }
 
-static_assert(NeedsAnotherSlice({LoopStatus::Running, GameScreen::Menus, false, kMaxFrontendSlices - 1}));
-static_assert(!NeedsAnotherSlice({LoopStatus::Running, GameScreen::Menus, false, kMaxFrontendSlices}));
-static_assert(!NeedsAnotherSlice({LoopStatus::Running, GameScreen::Play, false, 1}));
+static_assert(NeedsAnotherSlice(
+    {.status = LoopStatus::Running, .shown = GameScreen::Menus, .presented = false, .slices = kMaxFrontendSlices - 1}));
+static_assert(!NeedsAnotherSlice(
+    {.status = LoopStatus::Running, .shown = GameScreen::Menus, .presented = false, .slices = kMaxFrontendSlices}));
+static_assert(
+    !NeedsAnotherSlice({.status = LoopStatus::Running, .shown = GameScreen::Play, .presented = false, .slices = 1}));
 
 // When a played refresh started and ended.
 struct RefreshTimes
@@ -158,29 +168,29 @@ struct Hitch
     double outsideMs;
 };
 
-constexpr std::optional<Hitch> FindHitch(const RefreshTimes& last, const RefreshTimes& now)
+constexpr auto FindHitch(const RefreshTimes& last, const RefreshTimes& now) -> std::optional<Hitch>
 {
     const double gapMs = now.startMs - last.startMs;
     if (gapMs <= kHitchMs)
     {
         return std::nullopt;
     }
-    return Hitch{gapMs, now.endMs - now.startMs, now.startMs - last.endMs};
+    return Hitch{.gapMs = gapMs, .workMs = now.endMs - now.startMs, .outsideMs = now.startMs - last.endMs};
 }
 
-static_assert(!FindHitch({0.0, 5.0}, {kHitchMs, kHitchMs + 5.0}));
-static_assert(FindHitch({0.0, 5.0}, {30.0, 35.0})->outsideMs == 25.0);
+static_assert(!FindHitch({.startMs = 0.0, .endMs = 5.0}, {.startMs = kHitchMs, .endMs = kHitchMs + 5.0}));
+static_assert(FindHitch({.startMs = 0.0, .endMs = 5.0}, {.startMs = 30.0, .endMs = 35.0})->outsideMs == 25.0);
 
 Engine gEngine = NotStarted{Activity::Active};
 // The last played refresh; none after a pause, the menus or a start.
 std::optional<RefreshTimes> gLastRefresh;
 
-GameScreen ShownScreen()
+auto ShownScreen() -> GameScreen
 {
     return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
 }
 
-StartResult BootGame(const std::string& gameDir)
+auto BootGame(const std::string& gameDir) -> StartResult
 {
     if (chdir(gameDir.c_str()) != 0)
     {
@@ -205,37 +215,37 @@ StartResult BootGame(const std::string& gameDir)
 }
 
 // The natives hand each call over to the game's thread (game_thread.h).
-void Start(JNIEnv* env, jobject, jstring jGameDir, jobject activity)
+void Start(JNIEnv* env, jobject /*unused*/, jstring jGameDir, jobject activity)
 {
     GameThread::Start(env, activity, Jni::ToString(env, jGameDir));
 }
 
-void SurfaceCreated(JNIEnv* env, jobject, jobject surface)
+void SurfaceCreated(JNIEnv* env, jobject /*unused*/, jobject surface)
 {
     GameThread::SetWindow(ANativeWindow_fromSurface(env, surface));
 }
 
-void SurfaceChanged(JNIEnv*, jobject, jint w, jint h)
+void SurfaceChanged(JNIEnv* /*unused*/, jobject /*unused*/, jint w, jint h)
 {
     GameThread::Resize(w, h);
 }
 
-void SurfaceDestroyed(JNIEnv*, jobject)
+void SurfaceDestroyed(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     GameThread::ClearWindow();
 }
 
-void WakeForTasks(JNIEnv*, jobject)
+void WakeForTasks(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     GameThread::WakeForTasks();
 }
 
-void SetFrameCapUncapped(JNIEnv*, jobject)
+void SetFrameCapUncapped(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     GameThread::SetFrameCap(GameThread::Uncapped{});
 }
 
-void SetFrameCapFps(JNIEnv*, jobject, jint fps)
+void SetFrameCapFps(JNIEnv* /*unused*/, jobject /*unused*/, jint fps)
 {
     const std::optional<GameThread::Fps> cap = GameThread::Fps::Of(fps);
     GTA2_ASSERT(cap.has_value(), "frame cap not positive: %d", fps);
@@ -243,17 +253,17 @@ void SetFrameCapFps(JNIEnv*, jobject, jint fps)
 }
 
 // Posted to the game's thread (GameThread.post).
-void PauseNative(JNIEnv*, jobject)
+void PauseNative(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     PortGame::Pause();
 }
 
-void ResumeNative(JNIEnv*, jobject)
+void ResumeNative(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     PortGame::Resume();
 }
 
-void ShutdownNative(JNIEnv*, jobject)
+void ShutdownNative(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     GameThread::Stop();
 }
@@ -272,7 +282,7 @@ void OnResize(int width, int height)
     PortRendering::Resize(width, height);
 }
 
-std::expected<void, StartError> StartEngine(const std::string& gameDir)
+auto StartEngine(const std::string& gameDir) -> std::expected<void, StartError>
 {
     if (HasGame(gEngine))
     {
@@ -291,7 +301,7 @@ void Shutdown()
     PortRendering::ShutdownGl();
 }
 
-GameScreen Refresh(JNIEnv* env)
+auto Refresh(JNIEnv* env) -> GameScreen
 {
     if (!IsRunningWith(gEngine, Activity::Active))
     {
@@ -303,14 +313,17 @@ GameScreen Refresh(JNIEnv* env)
     const unsigned stepsBefore = gta2_interp_total_steps();
     PortControls::BeforeFrame();
     PortAudio::Pump();
-    if (gGame_0x40_67E008)
+    if (gGame_0x40_67E008 != nullptr)
     {
         PortRendering::SetFrameLayout(PortView::Width(), 0);
     }
     const uint32_t before = PortRendering::PresentCount();
     const auto runSlice = [&](int slices) {
         const LoopStatus status = Gta2Port_RunLoopSlice();
-        return SliceOutcome{status, ShownScreen(), PortRendering::PresentCount() != before, slices};
+        return SliceOutcome{.status = status,
+                            .shown = ShownScreen(),
+                            .presented = PortRendering::PresentCount() != before,
+                            .slices = slices};
     };
     SliceOutcome outcome = runSlice(1);
     while (NeedsAnotherSlice(outcome))
@@ -329,7 +342,7 @@ GameScreen Refresh(JNIEnv* env)
     }
     gEngine = AfterLoop(gEngine, outcome.status);
     const GameScreen shown = ShownScreen();
-    const RefreshTimes now{startMs, gta2_port_now_ms()};
+    const RefreshTimes now{.startMs = startMs, .endMs = gta2_port_now_ms()};
     if (shown == GameScreen::Play && gLastRefresh)
     {
         if (const std::optional<Hitch> hitch = FindHitch(*gLastRefresh, now))
@@ -342,7 +355,7 @@ GameScreen Refresh(JNIEnv* env)
     return shown;
 }
 
-bool IsStarted()
+auto IsStarted() -> bool
 {
     return HasGame(gEngine);
 }
@@ -371,7 +384,7 @@ void Resume()
     }
 }
 
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"start", "(Ljava/lang/String;Landroid/app/Activity;)V", reinterpret_cast<void*>(Start)},

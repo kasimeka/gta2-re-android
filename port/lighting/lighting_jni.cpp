@@ -1,15 +1,16 @@
 // Dynamic lighting and day/night toggles (com.gta2.android.lighting).
 #include "common/jni_registry.h"
 #include "lighting/lighting.hpp"
+#include <jni.h>
 
 namespace
 {
-void SetFancyLighting(JNIEnv*, jobject, jboolean on)
+void SetFancyLighting(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
 {
     PortLighting::SetFancyLightingEnabled(on != 0);
 }
 
-void SetDayNightCycle(JNIEnv*, jobject, jboolean on)
+void SetDayNightCycle(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
 {
     PortLighting::SetDayNightCycleEnabled(on != 0);
 }
@@ -17,7 +18,7 @@ void SetDayNightCycle(JNIEnv*, jobject, jboolean on)
 
 namespace PortLighting
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setFancyLighting", "(Z)V", reinterpret_cast<void*>(SetFancyLighting)},

@@ -1,94 +1,89 @@
 // Offline stubs for NetPlay and NetUi.
+#include <types.hpp>
 #include <windows.h>
 #include "NetUi.hpp"
 #include "NetPlay.hpp"
 
 NetPlay gNetPlay_7071E8;
 
-NetPlay::NetPlay()
-{
-}
-NetPlay::~NetPlay()
-{
-}
+NetPlay::NetPlay() = default;
+NetPlay::~NetPlay() = default;
 
-NetUi::NetUi()
-{
-}
-NetUi::~NetUi()
-{
-}
-s32 NetUi::cb_FillSessionList_519D30(NetUi*, Network_NameList*)
+NetUi::NetUi() = default;
+NetUi::~NetUi() = default;
+auto NetUi::cb_FillSessionList_519D30(NetUi* /*unused*/, Network_NameList* /*unused*/) -> s32
 {
     return 0;
 }
-s32 NetUi::ShowNetworkUiBlocking_519BD0(HINSTANCE)
+auto NetUi::ShowNetworkUiBlocking_519BD0(HINSTANCE /*unused*/) -> s32
 {
     return 0;
 }
-void NetUi::CopyGameSettings_51C7F0(NetworkGameSettings*)
+void NetUi::CopyGameSettings_51C7F0(NetworkGameSettings* /*unused*/)
 {
 }
-char_type* NetUi::GetMapName_51CA10()
-{
-    return nullptr;
-}
-char_type* NetUi::GetMapStyName_51CA50()
+auto NetUi::GetMapName_51CA10() -> char_type*
 {
     return nullptr;
 }
-char_type* NetUi::GetMapScrName_51CA90()
+auto NetUi::GetMapStyName_51CA50() -> char_type*
+{
+    return nullptr;
+}
+auto NetUi::GetMapScrName_51CA90() -> char_type*
 {
     return nullptr;
 }
 
-s32 NetPlay::InitializeConnection_51E5C0()
+auto NetPlay::InitializeConnection_51E5C0() -> s32
 {
     return 0;
 }
-bool NetPlay::WaitForPlayersSync_5213E0()
+auto NetPlay::WaitForPlayersSync_5213E0() -> bool
 {
     return true;
 }
-s32 NetPlay::DeletePlayerFromGroup_521000(u32)
+auto NetPlay::DeletePlayerFromGroup_521000(u32 /*unused*/) -> s32
 {
     return 0;
 }
 void NetPlay::Disconnect_520D10()
 {
 }
-s32 NetPlay::CountActivePlayers_521350()
+auto NetPlay::CountActivePlayers_521350() -> s32
 {
     return 1;
 }
-void NetPlay::GetPlayerName_521100(wchar_t* out, u32)
+void NetPlay::GetPlayerName_521100(wchar_t* out, u32 /*unused*/)
 {
-    if (out)
+    if (out != nullptr)
+    {
         out[0] = 0;
+    }
 }
-bool NetPlay::ReceiveGameMessage_521890(Network_Buffer*, s32*, u32*)
+auto NetPlay::ReceiveGameMessage_521890(Network_Buffer* /*unused*/, s32* /*unused*/, u32* /*unused*/) -> bool
 {
     return false;
 }
-s32 NetPlay::SendGiveUp_521DB0(s32)
+auto NetPlay::SendGiveUp_521DB0(s32 /*unused*/) -> s32
 {
     return 0;
 }
-s32 NetPlay::SendPlayerIsQuitting_521D20()
+auto NetPlay::SendPlayerIsQuitting_521D20() -> s32
 {
     return 0;
 }
-void NetPlay::SendToAll_521B20(Network_Buffer*)
+void NetPlay::SendToAll_521B20(Network_Buffer* /*unused*/)
 {
 }
-s32 NetPlay::SendToPlayer_521630(Network_Buffer*, s32, char_type)
+auto NetPlay::SendToPlayer_521630(Network_Buffer* /*unused*/, s32 /*unused*/, char_type /*unused*/) -> s32
 {
     return 0;
 }
-void NetPlay::SetExitGameCallBack_521330(s32, Game*)
+void NetPlay::SetExitGameCallBack_521330(s32 /*unused*/, Game* /*unused*/)
 {
 }
-s32 NetPlay::SetProtoAndConnection_51DAE0(GUID*, Network_Buffer*)
+auto NetPlay::SetProtoAndConnection_51DAE0(GUID* /*unused*/, Network_Buffer* /*unused*/) -> s32
 {
     return 0;
 }

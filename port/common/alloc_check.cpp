@@ -31,7 +31,7 @@ void CreateKeys()
     GTA2_ASSERT(pthread_key_create(&gKeys.frees, nullptr) == 0, "no pthread key for free counts");
 }
 
-const Keys& GetKeys()
+auto GetKeys() -> const Keys&
 {
     pthread_once(&gKeysOnce, CreateKeys);
     return gKeys;
@@ -39,7 +39,7 @@ const Keys& GetKeys()
 
 // A key's value is the count itself, held in the pointer: a thread starts at null, which is 0.
 static_assert(sizeof(uintptr_t) == sizeof(uint64_t), "a count must fit a key's pointer");
-uint64_t Read(pthread_key_t key)
+auto Read(pthread_key_t key) -> uint64_t
 {
     return reinterpret_cast<uintptr_t>(pthread_getspecific(key));
 }
@@ -65,10 +65,10 @@ void CountFree(const void* p)
 
 namespace AllocCheck
 {
-Counts ThisThread()
+auto ThisThread() -> Counts
 {
     const Keys& keys = GetKeys();
-    return {Read(keys.allocations), Read(keys.frees)};
+    return {.allocations = Read(keys.allocations), .frees = Read(keys.frees)};
 }
 
 void AssertNoneSince(Counts before, const char* where)
@@ -80,27 +80,27 @@ void AssertNoneSince(Counts before, const char* where)
 } // namespace AllocCheck
 
 extern "C" {
-void* __real_malloc(size_t size);
-void* __real_calloc(size_t count, size_t size);
-void* __real_realloc(void* p, size_t size);
+auto __real_malloc(size_t size) -> void*;
+auto __real_calloc(size_t count, size_t size) -> void*;
+auto __real_realloc(void* p, size_t size) -> void*;
 void __real_free(void* p);
-int __real_posix_memalign(void** out, size_t alignment, size_t size);
-void* __real_aligned_alloc(size_t alignment, size_t size);
-void* __real_memalign(size_t alignment, size_t size);
+auto __real_posix_memalign(void** out, size_t alignment, size_t size) -> int;
+auto __real_aligned_alloc(size_t alignment, size_t size) -> void*;
+auto __real_memalign(size_t alignment, size_t size) -> void*;
 
-void* __wrap_malloc(size_t size)
+auto __wrap_malloc(size_t size) -> void*
 {
     CountAllocation();
     return __real_malloc(size);
 }
 
-void* __wrap_calloc(size_t count, size_t size)
+auto __wrap_calloc(size_t count, size_t size) -> void*
 {
     CountAllocation();
     return __real_calloc(count, size);
 }
 
-void* __wrap_realloc(void* p, size_t size)
+auto __wrap_realloc(void* p, size_t size) -> void*
 {
     CountAllocation();
     return __real_realloc(p, size);
@@ -112,19 +112,19 @@ void __wrap_free(void* p)
     __real_free(p);
 }
 
-int __wrap_posix_memalign(void** out, size_t alignment, size_t size)
+auto __wrap_posix_memalign(void** out, size_t alignment, size_t size) -> int
 {
     CountAllocation();
     return __real_posix_memalign(out, alignment, size);
 }
 
-void* __wrap_aligned_alloc(size_t alignment, size_t size)
+auto __wrap_aligned_alloc(size_t alignment, size_t size) -> void*
 {
     CountAllocation();
     return __real_aligned_alloc(alignment, size);
 }
 
-void* __wrap_memalign(size_t alignment, size_t size)
+auto __wrap_memalign(size_t alignment, size_t size) -> void*
 {
     CountAllocation();
     return __real_memalign(alignment, size);
@@ -135,13 +135,13 @@ namespace
 {
 // Aligned operator new is only called for alignments above the default (16), so posix_memalign's minimum of a
 // pointer's size always holds. Null when out of memory.
-void* TryAllocateAligned(size_t size, std::align_val_t alignment)
+auto TryAllocateAligned(size_t size, std::align_val_t alignment) -> void*
 {
     void* p = nullptr;
     return posix_memalign(&p, static_cast<size_t>(alignment), size == 0 ? 1 : size) == 0 ? p : nullptr;
 }
 
-void* AllocateAligned(size_t size, std::align_val_t alignment)
+auto AllocateAligned(size_t size, std::align_val_t alignment) -> void*
 {
     void* p = TryAllocateAligned(size, alignment);
     GTA2_ASSERT(p != nullptr, "out of memory allocating %zu bytes aligned to %zu", size,
@@ -153,68 +153,68 @@ void* AllocateAligned(size_t size, std::align_val_t alignment)
 // The replaceable forms upstream's crt_stubs.cpp leaves out (it defines plain new, new[], delete and delete[] through
 // malloc and free). The C++ runtime and Swappy are linked statically into this library, so their allocations
 // resolve to these and upstream's at link time and are counted too; nothing outside the library needs them exported.
-void* operator new(size_t size, const std::nothrow_t&) noexcept
+auto operator new(size_t size, const std::nothrow_t& /*unused*/) noexcept -> void*
 {
     return std::malloc(size == 0 ? 1 : size);
 }
-void* operator new[](size_t size, const std::nothrow_t&) noexcept
+auto operator new[](size_t size, const std::nothrow_t& /*unused*/) noexcept -> void*
 {
     return std::malloc(size == 0 ? 1 : size);
 }
-void* operator new(size_t size, std::align_val_t alignment)
+auto operator new(size_t size, std::align_val_t alignment) -> void*
 {
     return AllocateAligned(size, alignment);
 }
-void* operator new[](size_t size, std::align_val_t alignment)
+auto operator new[](size_t size, std::align_val_t alignment) -> void*
 {
     return AllocateAligned(size, alignment);
 }
-void* operator new(size_t size, std::align_val_t alignment, const std::nothrow_t&) noexcept
+auto operator new(size_t size, std::align_val_t alignment, const std::nothrow_t& /*unused*/) noexcept -> void*
 {
     return TryAllocateAligned(size, alignment);
 }
-void* operator new[](size_t size, std::align_val_t alignment, const std::nothrow_t&) noexcept
+auto operator new[](size_t size, std::align_val_t alignment, const std::nothrow_t& /*unused*/) noexcept -> void*
 {
     return TryAllocateAligned(size, alignment);
 }
 
-void operator delete(void* p, size_t) noexcept
+void operator delete(void* p, size_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete[](void* p, size_t) noexcept
+void operator delete[](void* p, size_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete(void* p, const std::nothrow_t&) noexcept
+void operator delete(void* p, const std::nothrow_t& /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete[](void* p, const std::nothrow_t&) noexcept
+void operator delete[](void* p, const std::nothrow_t& /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete(void* p, std::align_val_t) noexcept
+void operator delete(void* p, std::align_val_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete[](void* p, std::align_val_t) noexcept
+void operator delete[](void* p, std::align_val_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete(void* p, size_t, std::align_val_t) noexcept
+void operator delete(void* p, size_t /*unused*/, std::align_val_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete[](void* p, size_t, std::align_val_t) noexcept
+void operator delete[](void* p, size_t /*unused*/, std::align_val_t /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete(void* p, std::align_val_t, const std::nothrow_t&) noexcept
+void operator delete(void* p, std::align_val_t /*unused*/, const std::nothrow_t& /*unused*/) noexcept
 {
     std::free(p);
 }
-void operator delete[](void* p, std::align_val_t, const std::nothrow_t&) noexcept
+void operator delete[](void* p, std::align_val_t /*unused*/, const std::nothrow_t& /*unused*/) noexcept
 {
     std::free(p);
 }

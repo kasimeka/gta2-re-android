@@ -2,18 +2,19 @@
 #include "common/jni_registry.h"
 #include "sound/sound.h"
 #include "sound3d/sound3d.h"
+#include <jni.h>
 
 namespace
 {
-void SetSpatialized(JNIEnv*, jobject, jboolean on)
+void SetSpatialized(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
 {
-    PortAudio::SetOutputLayout(on ? PortAudio::OutputLayout::Surround51 : PortAudio::OutputLayout::Stereo);
+    PortAudio::SetOutputLayout((on != 0u) ? PortAudio::OutputLayout::Surround51 : PortAudio::OutputLayout::Stereo);
 }
 } // namespace
 
 namespace PortSound3d
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setSpatialized", "(Z)V", reinterpret_cast<void*>(SetSpatialized)},

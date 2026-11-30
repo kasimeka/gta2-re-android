@@ -4,6 +4,7 @@
 // drawn over the frame (the touch controls, set by the host), GPU timing (gpu_timer).
 #include "rendering/gl_renderer.h"
 #include "rendering/frame.h"
+#include "rendering/frame_plan.h"
 #include "rendering/game_textures.h"
 #include "common/gl_program.h"
 #include "rendering/gpu_timer.h"
@@ -12,7 +13,8 @@
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
-#include <time.h>
+#include <cstdint>
+#include <ctime>
 
 #include <algorithm>
 #include <array>
@@ -20,11 +22,13 @@
 #include <cstddef>
 #include <optional>
 #include <span>
+#include <time.h>
+#include <string>
 #include <type_traits>
 #include <variant>
-#include <vector>
 
 #include "common/overloaded.h"
+#include "rendering/view.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
 
@@ -150,17 +154,17 @@ struct Scene
 constexpr unsigned kPerfLogEvery = 120;
 
 std::optional<Scene> gScene;
-float gGamma = 1.0f;
+float gGamma = 1.0F;
 SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
 unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 // Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
 float gViewRows = kRefH;
 
-double NowMs()
+auto NowMs() -> double
 {
     timespec ts{};
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) / 1e6;
+    return (static_cast<double>(ts.tv_sec) * 1000.0) + (static_cast<double>(ts.tv_nsec) / 1e6);
 }
 
 // Where a present's CPU time went (GTA2_PERF): until the first clear of the window (the driver takes a free buffer
@@ -179,7 +183,7 @@ void VertexAttrib(GLuint location, GLint size, GLenum type, GLboolean normalised
     glVertexAttribPointer(location, size, type, normalised, sizeof(FrameVertex), reinterpret_cast<void*>(offset));
 }
 
-VertexRing BuildVertexRing()
+auto BuildVertexRing() -> VertexRing
 {
     VertexRing ring{};
     glGenVertexArrays(static_cast<GLsizei>(kVertexRing), ring.vaos.data());
@@ -206,7 +210,7 @@ void UploadVertices(VertexRing& ring, const FrameVertex* verts, int vertCount)
     ring.slot = (ring.slot + 1) % kVertexRing;
     glBindVertexArray(ring.vaos[ring.slot]);
     glBindBuffer(GL_ARRAY_BUFFER, ring.vbos[ring.slot]);
-    if (vertCount <= 0 || !verts)
+    if (vertCount <= 0 || (verts == nullptr))
     {
         return;
     }
@@ -240,16 +244,16 @@ void ApplyBlend(GLint locBlend, Blend blend)
     }
 }
 
-float Channel(uint8_t c)
+auto Channel(uint8_t c) -> float
 {
-    return static_cast<float>(c) / 255.0f;
+    return static_cast<float>(c) / 255.0F;
 }
 
 // A clear command: its rect (reference space) scissored, or the whole viewport without one.
 void Clear(const FrameClear& c, const ClearSpace& space)
 {
     const GlRect& vp = space.viewport;
-    glClearColor(Channel(c.colour.r), Channel(c.colour.g), Channel(c.colour.b), 1.0f);
+    glClearColor(Channel(c.colour.r), Channel(c.colour.g), Channel(c.colour.b), 1.0F);
     if (!c.rect)
     {
         glClear(GL_COLOR_BUFFER_BIT);
@@ -311,7 +315,7 @@ void DrawPass(const Scene& scene, const FramePass& pass, std::span<const FrameCo
     ApplyScissor(pass.scissor);
     if (pass.clear)
     {
-        glClearColor(pass.clear->r, pass.clear->g, pass.clear->b, 1.0f);
+        glClearColor(pass.clear->r, pass.clear->g, pass.clear->b, 1.0F);
         glClear(GL_COLOR_BUFFER_BIT);
     }
     glViewport(pass.viewport.x, pass.viewport.y, pass.viewport.w, pass.viewport.h);
@@ -326,22 +330,23 @@ void DrawPass(const Scene& scene, const FramePass& pass, std::span<const FrameCo
     }
 }
 
-Scene SceneFor(GLuint program)
+auto SceneFor(GLuint program) -> Scene
 {
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "uTexture"), 0);
-    return {program,
-            glGetUniformLocation(program, "uView"),
-            glGetUniformLocation(program, "uBlend"),
-            glGetUniformLocation(program, "uGamma"),
-            LightGrid::BuildGl(program),
-            BuildVertexRing()};
+    return {.program = program,
+            .locView = glGetUniformLocation(program, "uView"),
+            .locBlend = glGetUniformLocation(program, "uBlend"),
+            .locGamma = glGetUniformLocation(program, "uGamma"),
+            .lights = LightGrid::BuildGl(program),
+            .ring = BuildVertexRing()};
 }
 
-std::optional<Scene> BuildScene()
+auto BuildScene() -> std::optional<Scene>
 {
-    const std::string frag = GlProgram::WithDefines(
-        kFragSrc, {{"MAX_LIGHTS", kMaxGlLights}, {"GRID_SLOTS", LightGrid::kSlots}, {"GRID_CELLS", LightGrid::kCells}});
+    const std::string frag = GlProgram::WithDefines(kFragSrc, {{.name = "MAX_LIGHTS", .value = kMaxGlLights},
+                                                               {.name = "GRID_SLOTS", .value = LightGrid::kSlots},
+                                                               {.name = "GRID_CELLS", .value = LightGrid::kCells}});
     return GlProgram::Link(kVertSrc, frag.c_str()).transform(SceneFor);
 }
 } // namespace
@@ -373,12 +378,12 @@ void PortRendering::ShutdownGl()
     Overlay::LoseGl();
 }
 
-SurfaceSize PortRendering::Surface()
+auto PortRendering::Surface() -> SurfaceSize
 {
     return gSurface;
 }
 
-float PortView::Rows()
+auto PortView::Rows() -> float
 {
     return gViewRows;
 }
@@ -386,7 +391,7 @@ float PortView::Rows()
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth,
                      std::optional<HudRange> hud)
 {
-    PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
+    PresentTimes times{.startMs = NowMs(), .acquiredMs = 0.0, .sceneMs = 0.0, .doneMs = 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
     if (!gScene)
     {
@@ -398,13 +403,16 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     GpuTimer::Begin();
     glDisable(GL_SCISSOR_TEST);
     glViewport(0, 0, gSurface.W(), gSurface.H());
-    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClearColor(0.0F, 0.0F, 0.0F, 1.0F);
     glClear(GL_COLOR_BUFFER_BIT);
     times.acquiredMs = NowMs();
 
     const std::span<const FrameCommand> cmdList(cmds, static_cast<size_t>(cmdCount));
-    const FramePlan plan =
-        FrameLayout::Plan({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
+    const FramePlan plan = FrameLayout::Plan({.surface = gSurface,
+                                              .refWidth = refWidth,
+                                              .hud = hud,
+                                              .cmds = cmdList,
+                                              .verts = std::span(verts, static_cast<size_t>(vertCount))});
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
     gViewRows = plan.ViewRows();
 
@@ -441,5 +449,5 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
 void gta2_gl_set_gamma(float gamma)
 {
-    gGamma = std::clamp(gamma, 0.3f, 3.0f);
+    gGamma = std::clamp(gamma, 0.3F, 3.0F);
 }

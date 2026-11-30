@@ -5,13 +5,16 @@
 // Kotlin sets a wider view (RenderingNative.setViewWidth); the screen
 // rectangle reported to the game is then that wide, still 480 high.
 // Presenting a frame hands the draw list to the renderer (rendering/frame.cpp).
-#include <stdlib.h>
-#include <string.h>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
+#include <types.hpp>
+#include <windows.h>
 
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
-#include "dma_video.hpp"
 #include "rendering/frame_list.h"
 #include "rendering/gl_renderer.h"
+#include "rendering/view.h"
 #include "rendering/view_settings.h"
 #include "Game.hpp"
 #include "winmain.hpp"
@@ -21,7 +24,7 @@ namespace
 SVideo* gVideo = nullptr;
 SVideoFunctions* gFuncs = nullptr;
 s32 gEnumIdx = 0;
-SVidVersion gVersion = {0x3FE7AE14, "GTA2 Android port video driver"};
+SVidVersion gVersion = {.mVersion = 0x3FE7AE14, .mVersionString = "GTA2 Android port video driver"};
 constexpr s32 kModeId = 1;
 // The one mode the game sees: the 640x480 reference box, 16-bit.
 constexpr s32 kModeWidth = RefWidth::kMin;
@@ -53,7 +56,7 @@ constexpr SDevice kDevice = {
 RefWidth gViewWidth = RefWidth::Classic();
 } // namespace
 
-RefWidth PortView::Width()
+auto PortView::Width() -> RefWidth
 {
     return gViewWidth;
 }
@@ -68,11 +71,11 @@ void PortView::SetWidth(int32_t requested)
         return;
     }
     gViewWidth = width;
-    if (gVideo && gVideo->field_48_rect_right)
+    if ((gVideo != nullptr) && (gVideo->field_48_rect_right != 0u))
     {
         gVideo->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
     }
-    if (gGame_0x40_67E008)
+    if (gGame_0x40_67E008 != nullptr)
     {
         gCachedScreenDimension_706C58 = 0; // the original only re-applies on a height change
         UpdateGameScreenSize_5D8E00();
@@ -81,18 +84,18 @@ void PortView::SetWidth(int32_t requested)
 
 extern "C" {
 
-SVidVersion* CC Vid_GetVersion()
+auto CC Vid_GetVersion() -> SVidVersion*
 {
     return &gVersion;
 }
 
-s32 CC Vid_InitDLL(HINSTANCE, SVideoFunctions* funcs)
+auto CC Vid_InitDLL(HINSTANCE /*unused*/, SVideoFunctions* funcs) -> s32
 {
     gFuncs = funcs;
     return 0;
 }
 
-SVideo* CC Vid_Init_SYS(HINSTANCE param1, u16 flags)
+auto CC Vid_Init_SYS(HINSTANCE param1, u16 flags) -> SVideo*
 {
     gVideo = static_cast<SVideo*>(calloc(1, sizeof(SVideo)));
     gVideo->field_0 = 1;
@@ -114,44 +117,44 @@ void CC Vid_ShutDown_SYS(SVideo* v)
     free(v);
 }
 
-s32 CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32)
+auto CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32 /*unused*/) -> s32
 {
-    return v && width == kModeWidth && height == kRefRows ? kModeId : 0;
+    return (v != nullptr) && width == kModeWidth && height == kRefRows ? kModeId : 0;
 }
 
-SDevice* CC Vid_FindDevice(SVideo*, s32)
+auto CC Vid_FindDevice(SVideo* /*unused*/, s32 /*unused*/) -> SDevice*
 {
     return const_cast<SDevice*>(&kDevice);
 }
 
-s32 CC Vid_SetDevice(SVideo*, s32)
+auto CC Vid_SetDevice(SVideo* /*unused*/, s32 /*unused*/) -> s32
 {
     return 0;
 }
 
-SDisplayMode* CC Vid_FindMode(SVideo* v, s32 modeId)
+auto CC Vid_FindMode(SVideo* v, s32 modeId) -> SDisplayMode*
 {
-    return v && modeId == kModeId ? const_cast<SDisplayMode*>(&kMode) : nullptr;
+    return (v != nullptr) && modeId == kModeId ? const_cast<SDisplayMode*>(&kMode) : nullptr;
 }
 
-s32 CC Vid_FindFirstMode(SVideo* v, s32)
+auto CC Vid_FindFirstMode(SVideo* v, s32 /*unused*/) -> s32
 {
     gEnumIdx = 0;
     return Vid_FindNextMode(v);
 }
 
-s32 CC Vid_FindNextMode(SVideo* v)
+auto CC Vid_FindNextMode(SVideo* v) -> s32
 {
-    if (!v || gEnumIdx >= 1)
+    if ((v == nullptr) || gEnumIdx >= 1)
     {
         return 0;
     }
     return ++gEnumIdx;
 }
 
-s32 CC Vid_SetMode(SVideo* v, HWND hwnd, s32)
+auto CC Vid_SetMode(SVideo* v, HWND hwnd, s32 /*unused*/) -> s32
 {
-    if (!v)
+    if (v == nullptr)
     {
         return 1;
     }
@@ -169,51 +172,51 @@ s32 CC Vid_SetMode(SVideo* v, HWND hwnd, s32)
     return 0;
 }
 
-void CC Vid_CloseScreen(SVideo*)
+void CC Vid_CloseScreen(SVideo* /*unused*/)
 {
 }
-void CC Vid_GrabSurface(SVideo*)
+void CC Vid_GrabSurface(SVideo* /*unused*/)
 {
 }
-void CC Vid_ReleaseSurface(SVideo*)
+void CC Vid_ReleaseSurface(SVideo* /*unused*/)
 {
 }
-s32 CC Vid_EnableWrites(SVideo*)
-{
-    return 0;
-}
-s32 CC Vid_DisableWrites(SVideo*)
+auto CC Vid_EnableWrites(SVideo* /*unused*/) -> s32
 {
     return 0;
 }
-s32 CC Vid_GetSurface(SVideo*)
+auto CC Vid_DisableWrites(SVideo* /*unused*/) -> s32
 {
     return 0;
 }
-s32 CC Vid_FreeSurface(SVideo*)
+auto CC Vid_GetSurface(SVideo* /*unused*/) -> s32
+{
+    return 0;
+}
+auto CC Vid_FreeSurface(SVideo* /*unused*/) -> s32
 {
     return 0;
 }
 
-void CC Vid_FlipBuffers(SVideo*)
+void CC Vid_FlipBuffers(SVideo* /*unused*/)
 {
     gta2_frame_present();
 }
 
-s32 CC Vid_ClearScreen(SVideo*, u8 r, u8 g, u8 b, s32 left, s32 top, s32 right, s32 bottom)
+auto CC Vid_ClearScreen(SVideo* /*unused*/, u8 r, u8 g, u8 b, s32 left, s32 top, s32 right, s32 bottom) -> s32
 {
     gta2_frame_clear(r, g, b, left, top, right, bottom);
     return 0;
 }
 
 // The game passes one value for all three channels (Frontend.cpp SetGamma_5D9910).
-s32 CC Vid_SetGamma(SVideo*, f32 r, f32, f32)
+auto CC Vid_SetGamma(SVideo* /*unused*/, f32 r, f32 /*unused*/, f32 /*unused*/) -> s32
 {
     gta2_gl_set_gamma(r);
     return 1;
 }
 
-s32 CC Vid_WindowProc(SVideo*, HWND, u32, WPARAM, LPARAM)
+auto CC Vid_WindowProc(SVideo* /*unused*/, HWND /*unused*/, u32 /*unused*/, WPARAM /*unused*/, LPARAM /*unused*/) -> s32
 {
     return 0;
 }

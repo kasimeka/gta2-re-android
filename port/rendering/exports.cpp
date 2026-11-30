@@ -5,54 +5,57 @@
 // signature mismatch fails the build instead of corrupting the call at run time.
 #include "rendering/rendering.h"
 
-#include <string.h>
+#include <3rdParty/GTA2Hax/d3ddll/d3ddll.hpp>
+#include <3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp>
+#include <cstring>
+#include <windows.h>
+#include <types.hpp>
 
-#include "dma_video.hpp"
 #include "gbh_graphics.hpp"
 
 extern "C" {
 void CC ConvertColourBank(BYTE*);
-s32 CC DrawLine(s32, s32, s32, s32, s32);
+auto CC DrawLine(s32, s32, s32, s32, s32) -> s32;
 void CC SetShadeTableA(s32, s32, s32, s32, s32);
-s32* CC MakeScreenTable(s32, s32, u32);
-s32 CC gbh_AddLight(SLight*);
+auto CC MakeScreenTable(s32, s32, u32) -> s32*;
+auto CC gbh_AddLight(SLight*) -> s32;
 void CC gbh_AssignPalette(STexture*, s32);
 void CC gbh_BeginLevel();
 void CC gbh_BeginScene();
-s32 CC gbh_BlitBuffer(s32, s32, s32, s32, s32, s32);
-s32 CC gbh_BlitImage(s32, s32, s32, s32, s32, s32, s32);
+auto CC gbh_BlitBuffer(s32, s32, s32, s32, s32, s32) -> s32;
+auto CC gbh_BlitImage(s32, s32, s32, s32, s32, s32, s32) -> s32;
 void CC gbh_CloseDLL();
 void CC gbh_CloseScreen(SVideo*);
-u32 CC gbh_Convert16BitGraphic(s32, u32, WORD*, s32);
-u32 CC gbh_ConvertColour(u8, u8, u8);
-s32 CC gbh_DrawFlatRect(Vert*, s32);
+auto CC gbh_Convert16BitGraphic(s32, u32, WORD*, s32) -> u32;
+auto CC gbh_ConvertColour(u8, u8, u8) -> u32;
+auto CC gbh_DrawFlatRect(Vert*, s32) -> s32;
 void CC gbh_DrawQuad(s32, STexture*, Vert*, s32);
 void CC gbh_DrawQuadClipped(s32, s32, s32, s32, s32);
-s32 CC gbh_DrawTile(u32, STexture*, Vert*, u8);
-s32 CC gbh_DrawTilePart(u32, STexture*, Vert*, s32);
+auto CC gbh_DrawTile(u32, STexture*, Vert*, u8) -> s32;
+auto CC gbh_DrawTilePart(u32, STexture*, Vert*, s32) -> s32;
 void CC gbh_DrawTriangle(s32, STexture*, Vert*, u8);
 void CC gbh_EndLevel();
 void CC gbh_EndScene();
-s32 CC gbh_FreeImageTable();
+auto CC gbh_FreeImageTable() -> s32;
 void CC gbh_FreePalette(s32);
 void CC gbh_FreeTexture(STexture*);
-u32* CC gbh_GetGlobals();
-s32 CC gbh_GetUsedCache(s32);
-s32 CC gbh_Init(s32);
-u32 CC gbh_InitDLL(SVideo*);
-s32 CC gbh_InitImageTable(s32);
-s32 CC gbh_LoadImage(SImage*);
-STexture* CC gbh_LockTexture(STexture*);
+auto CC gbh_GetGlobals() -> u32*;
+auto CC gbh_GetUsedCache(s32) -> s32;
+auto CC gbh_Init(s32) -> s32;
+auto CC gbh_InitDLL(SVideo*) -> u32;
+auto CC gbh_InitImageTable(s32) -> s32;
+auto CC gbh_LoadImage(SImage*) -> s32;
+auto CC gbh_LockTexture(STexture*) -> STexture*;
 void CC gbh_Plot(f32, f32, s32, s32);
-s32 CC gbh_PrintBitmap(s32, s32);
-u32 CC gbh_RegisterPalette(s32, DWORD*);
-STexture* CC gbh_RegisterTexture(s32, s32, BYTE*, s32, char_type);
+auto CC gbh_PrintBitmap(s32, s32) -> s32;
+auto CC gbh_RegisterPalette(s32, DWORD*) -> u32;
+auto CC gbh_RegisterTexture(s32, s32, BYTE*, s32, char_type) -> STexture*;
 void CC gbh_ResetLights();
 void CC gbh_SetAmbient(float);
-s32 CC gbh_SetCamera(float, float, float, float);
-s32 CC gbh_SetColourDepth();
+auto CC gbh_SetCamera(float, float, float, float) -> s32;
+auto CC gbh_SetColourDepth() -> s32;
 void CC gbh_SetWindow(float, float, float, float);
-STexture* CC gbh_UnlockTexture(STexture*);
+auto CC gbh_UnlockTexture(STexture*) -> STexture*;
 }
 
 namespace
@@ -142,7 +145,7 @@ FARPROC PortRendering::FindExport(const char* name)
 {
     for (const Export& e : kExports)
     {
-        if (!strcmp(e.name, name))
+        if (strcmp(e.name, name) == 0)
         {
             return e.fn;
         }

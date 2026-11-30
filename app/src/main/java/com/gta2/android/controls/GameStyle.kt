@@ -16,6 +16,7 @@ import kotlin.math.min
  * (https://gtamp.com/gta2/gta2-style-sty-graphics-file-format/).
  */
 class StyFile
+@Suppress("LongParameterList") // one field per STY chunk the controls read
 private constructor(
     private val palx: ShortArray,
     private val ppal: ByteBuffer,
@@ -29,36 +30,63 @@ private constructor(
     fun spriteBase(type: Int): Int = spriteBases[type]
 
     fun sprite(number: Int): Bitmap? {
-        if (number < 0 || number * 8 + 6 > sprx.limit()) return null
-        val ptr = sprx.getInt(number * 8)
-        val w = sprx.get(number * 8 + 4).toInt() and 0xFF
-        val h = sprx.get(number * 8 + 5).toInt() and 0xFF
-        if (w == 0 || h == 0) return null
-        if (ptr < 0 || ptr.toLong() + (h - 1) * 256L + w > sprg.size || number + spritePaletteBase !in palx.indices)
-            return null
-        val physical = palx[number + spritePaletteBase].toInt() and 0xFFFF
-        val pixels = IntArray(w * h) { i -> colour(physical, sprg[ptr + (i / w) * 256 + i % w].toInt() and 0xFF) }
-        return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+        val entry = number * SPRITE_ENTRY_BYTES
+        if (number < 0 || entry + SPRITE_ENTRY_USED > sprx.limit()) return null
+        val w = unsigned(sprx.get(entry + SPRITE_W))
+        val h = unsigned(sprx.get(entry + SPRITE_H))
+        val ptr = sprx.getInt(entry)
+        val inFile =
+            w > 0 &&
+                h > 0 &&
+                ptr >= 0 &&
+                ptr.toLong() + (h - 1) * SPRG_PAGE_WIDTH.toLong() + w <= sprg.size &&
+                number + spritePaletteBase in palx.indices
+        return if (inFile) {
+            val physical = palx[number + spritePaletteBase].toInt() and SHORT_MASK
+            val pixels =
+                IntArray(w * h) { i -> colour(physical, unsigned(sprg[ptr + (i / w) * SPRG_PAGE_WIDTH + i % w])) }
+            Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
+        } else {
+            null
+        }
     }
 
     /** The glyph sprite for [ch] in [font]; fonts start at '!' like the game's text code expects. */
     fun glyph(font: Int, ch: Char): Bitmap? =
         if (font !in fontBases.indices || ch < FIRST_CHAR) null
-        else sprite(spriteBase(5) + fontBases[font] + (ch - FIRST_CHAR))
+        else sprite(spriteBase(FONT_SPRITES) + fontBases[font] + (ch - FIRST_CHAR))
 
     // Physical palettes are 256 BGRA colours stored as a column in 64K pages of 64 palettes; colour 0 is transparent.
     private fun colour(physical: Int, index: Int): Int {
-        if (index == 0) return 0
-        val off = (physical / 64) * 65536 + (index * 64 + physical % 64) * 4
-        if (off + 3 >= ppal.limit()) return 0
-        val b = ppal.get(off).toInt() and 0xFF
-        val g = ppal.get(off + 1).toInt() and 0xFF
-        val r = ppal.get(off + 2).toInt() and 0xFF
-        return (0xFF shl 24) or (r shl 16) or (g shl 8) or b
+        val off =
+            (physical / PALETTES_PER_PAGE) * PALETTE_PAGE_BYTES +
+                (index * PALETTES_PER_PAGE + physical % PALETTES_PER_PAGE) * BGRA_BYTES
+        return if (index == 0 || off + BGRA_BYTES > ppal.limit()) {
+            0
+        } else {
+            argb(unsigned(ppal.get(off + 2)), unsigned(ppal.get(off + 1)), unsigned(ppal.get(off)))
+        }
     }
 
     companion object {
         private const val FIRST_CHAR = '!'
+        // SPRX entries: the sprite's offset in SPRG (4 bytes), its width and height (a byte each), 2 bytes unused.
+        private const val SPRITE_ENTRY_BYTES = 8
+        private const val SPRITE_W = 4
+        private const val SPRITE_H = 5
+        private const val SPRITE_ENTRY_USED = 6
+        // SPRG is laid out in pages 256 pixels wide.
+        private const val SPRG_PAGE_WIDTH = 256
+        private const val FONT_SPRITES = 5
+        private const val PALETTES_PER_PAGE = 64
+        private const val PALETTE_PAGE_BYTES = 65536
+        private const val BGRA_BYTES = 4
+        private const val CHUNK_NAME_BYTES = 4
+        private const val CHUNK_HEADER_BYTES = 8
+        private const val FILE_HEADER_BYTES = 6
+        private const val PALB_ENTRIES = 8
+        private const val SPRB_ENTRIES = 6
+        private const val FONB_BASES = 2
         private val NEEDED = setOf("PALX", "PPAL", "PALB", "SPRG", "SPRX", "SPRB", "FONB")
         // The released styles' largest chunks (tiles, sprite graphics) are a few megabytes.
         private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
@@ -67,23 +95,24 @@ private constructor(
             val chunks = RandomAccessFile(file, "r").use { readChunks(it) }
             fun chunk(name: String) = ByteBuffer.wrap(chunks.getValue(name)).order(ByteOrder.LITTLE_ENDIAN)
             val palx = chunk("PALX").asShortBuffer().let { buf -> ShortArray(buf.remaining()).also(buf::get) }
-            val palb = cumulative(chunk("PALB"), 0, 8)
-            val sprb = cumulative(chunk("SPRB"), 0, 6)
+            val palb = cumulative(chunk("PALB"), 0, PALB_ENTRIES)
+            val sprb = cumulative(chunk("SPRB"), 0, SPRB_ENTRIES)
             val fonb = chunk("FONB")
-            val fonts = cumulative(fonb, 2, fonb.getShort(0).toInt() and 0xFFFF)
+            val fonts = cumulative(fonb, FONB_BASES, fonb.getShort(0).toInt() and SHORT_MASK)
             StyFile(palx, chunk("PPAL"), palb[1], chunks.getValue("SPRG"), chunk("SPRX"), sprb, fonts)
         }
 
         // Header "GBST" + version, then named chunks; only the ones listed in NEEDED are read (tiles are skipped).
         private fun readChunks(raf: RandomAccessFile): Map<String, ByteArray> {
-            val header = ByteArray(6).also(raf::readFully)
-            require(String(header, 0, 4, Charsets.US_ASCII) == "GBST") { "not a GTA2 style file" }
+            val header = ByteArray(FILE_HEADER_BYTES).also(raf::readFully)
+            require(String(header, 0, CHUNK_NAME_BYTES, Charsets.US_ASCII) == "GBST") { "not a GTA2 style file" }
             val out = HashMap<String, ByteArray>()
-            val chunkHeader = ByteArray(8)
-            while (raf.filePointer + 8 <= raf.length()) {
+            val chunkHeader = ByteArray(CHUNK_HEADER_BYTES)
+            while (raf.filePointer + CHUNK_HEADER_BYTES <= raf.length()) {
                 raf.readFully(chunkHeader)
-                val name = String(chunkHeader, 0, 4, Charsets.US_ASCII)
-                val size = ByteBuffer.wrap(chunkHeader, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                val name = String(chunkHeader, 0, CHUNK_NAME_BYTES, Charsets.US_ASCII)
+                val size =
+                    ByteBuffer.wrap(chunkHeader, CHUNK_NAME_BYTES, CHUNK_NAME_BYTES).order(ByteOrder.LITTLE_ENDIAN).int
                 require(size >= 0 && size <= raf.length() - raf.filePointer) {
                     "chunk $name runs past the end of the file"
                 }
@@ -101,7 +130,9 @@ private constructor(
         // The file stores counts; bases are running totals starting at 0.
         private fun cumulative(buf: ByteBuffer, offset: Int, n: Int): IntArray {
             var total = 0
-            return IntArray(n) { i -> total.also { total += buf.getShort(offset + i * 2).toInt() and 0xFFFF } }
+            return IntArray(n) { i ->
+                total.also { total += buf.getShort(offset + i * Short.SIZE_BYTES).toInt() and SHORT_MASK }
+            }
         }
     }
 }
@@ -124,7 +155,7 @@ class GameFont(sty: StyFile, font: Int) {
 
     private fun glyph(ch: Char): Bitmap? = if (ch.code < GLYPHS) glyphs[ch.code] else null
 
-    private fun advance(ch: Char, scale: Float): Float = ((glyph(ch) ?: glyph('I'))?.width ?: 4) * scale
+    private fun advance(ch: Char, scale: Float): Float = ((glyph(ch) ?: glyph('I'))?.width ?: FALLBACK_ADVANCE) * scale
 
     // Width of [text] with capitals capHeight pixels tall, the font's own size.
     private fun naturalWidth(text: String): Float {
@@ -133,12 +164,13 @@ class GameFont(sty: StyFile, font: Int) {
         return width
     }
 
-    /**
-     * Draws [text] centred on ([cx], [cy]) as large as fits: capitals at most [maxHeight] pixels tall, the whole at
-     * most [maxWidth] wide.
-     */
-    fun drawFitted(canvas: Canvas, text: String, cx: Float, cy: Float, maxWidth: Float, maxHeight: Float, alpha: Int) {
+    /** Draws [text] centred in [bounds], as large as fits: capitals at most its height, the whole at most its width. */
+    fun drawFitted(canvas: Canvas, text: String, bounds: RectF, alpha: Int) {
         val cap = capHeight ?: return
+        val cx = bounds.centerX()
+        val cy = bounds.centerY()
+        val maxWidth = bounds.width()
+        val maxHeight = bounds.height()
         val natural = naturalWidth(text)
         val height = min(maxHeight, maxHeight * maxWidth / (natural * maxHeight / cap).coerceAtLeast(1f))
         val scale = height / cap
@@ -158,13 +190,27 @@ class GameFont(sty: StyFile, font: Int) {
 
 // The glyph table covers ASCII, which every touch-control label is written in.
 private const val GLYPHS = 128
+private const val FALLBACK_ADVANCE = 4
+
+private const val BYTE_MASK = 0xFF
+private const val SHORT_MASK = 0xFFFF
+private const val ALPHA_SHIFT = 24
+private const val RED_SHIFT = 16
+private const val GREEN_SHIFT = 8
+
+internal fun unsigned(b: Byte): Int = b.toInt() and BYTE_MASK
+
+internal fun isInked(argb: Int): Boolean = argb ushr ALPHA_SHIFT != 0
+
+internal fun argb(r: Int, g: Int, b: Int): Int =
+    (BYTE_MASK shl ALPHA_SHIFT) or (r shl RED_SHIFT) or (g shl GREEN_SHIFT) or b
 
 internal fun pixelsOf(sprite: Bitmap): IntArray =
     IntArray(sprite.width * sprite.height).also {
         sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height)
     }
 
-private fun hasInk(sprite: Bitmap): Boolean = pixelsOf(sprite).any { it ushr 24 != 0 }
+private fun hasInk(sprite: Bitmap): Boolean = pixelsOf(sprite).any(::isInked)
 
 // A '+' with the font's own stroke: the dash, and the dash turned a quarter about its centre. Where the two
 // overlap, the brighter pixel wins, so the fill runs through the crossing instead of the outline.
@@ -172,7 +218,7 @@ private fun plusFromDash(dash: Bitmap): Bitmap {
     val w = dash.width
     val h = dash.height
     val src = pixelsOf(dash)
-    val inked = src.indices.filter { src[it] ushr 24 != 0 }
+    val inked = src.indices.filter { isInked(src[it]) }
     val x0 = inked.minOf { it % w }
     val x1 = inked.maxOf { it % w }
     val y0 = inked.minOf { it / w }
@@ -184,13 +230,21 @@ private fun plusFromDash(dash: Bitmap): Bitmap {
         val ry = ((y0 + y1) - (2 * (i % w) - (x0 + x1))) / 2
         if (rx !in 0 until w || ry !in 0 until h) continue
         val o = ry * w + rx
-        if (out[o] ushr 24 == 0 || luma(src[i]) > luma(out[o])) out[o] = src[i]
+        if (!isInked(out[o]) || luma(src[i]) > luma(out[o])) out[o] = src[i]
     }
     return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
 }
 
+// Rec. 601 luma weights, in thousandths.
+private const val LUMA_R = 299
+private const val LUMA_G = 587
+private const val LUMA_B = 114
+private const val LUMA_SCALE = 1000
+
 internal fun luma(argb: Int): Int =
-    (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
+    (LUMA_R * ((argb shr RED_SHIFT) and BYTE_MASK) +
+        LUMA_G * ((argb shr GREEN_SHIFT) and BYTE_MASK) +
+        LUMA_B * (argb and BYTE_MASK)) / LUMA_SCALE
 
 /**
  * Gives a sprite the look of the text font: its bright shades mapped by rank onto [fills] (dark to light), everything
@@ -200,31 +254,38 @@ internal fun inFontColours(sprite: Bitmap, fills: List<Int>, outline: Int): Bitm
     val w = sprite.width + 2
     val h = sprite.height + 2
     val src = pixelsOf(sprite)
-    val brights = src.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
-    val mapping =
-        brights.withIndex().associate { (i, c) ->
-            c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
-        }
+    val mapping = fillsByRank(src, fills)
     val out = IntArray(w * h)
     for (y in 0 until sprite.height) {
         for (x in 0 until sprite.width) {
             val p = src[y * sprite.width + x]
-            if (p ushr 24 != 0) out[(y + 1) * w + x + 1] = mapping[p] ?: outline
+            if (isInked(p)) out[(y + 1) * w + x + 1] = mapping[p] ?: outline
         }
     }
     val inked = out.copyOf()
     for (i in out.indices) {
-        if (inked[i] != 0) continue
-        val x = i % w
-        val y = i / w
-        val touches =
-            (x > 0 && inked[i - 1] != 0) ||
-                (x < w - 1 && inked[i + 1] != 0) ||
-                (y > 0 && inked[i - w] != 0) ||
-                (y < h - 1 && inked[i + w] != 0)
-        if (touches) out[i] = outline
+        if (inked[i] == 0 && touchesInk(inked, i, w)) out[i] = outline
     }
     return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
+}
+
+// The bright shades of [src], dark to light, each mapped onto [fills] by its rank.
+private fun fillsByRank(src: IntArray, fills: List<Int>): Map<Int, Int> {
+    val brights = src.filter { isInked(it) && luma(it) > DARK }.distinct().sortedBy(::luma)
+    return brights.withIndex().associate { (i, c) ->
+        c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
+    }
+}
+
+// Whether pixel [i] of a [w]-wide image has an inked neighbour left, right, above or below.
+private fun touchesInk(inked: IntArray, i: Int, w: Int): Boolean {
+    val x = i % w
+    val y = i / w
+    val h = inked.size / w
+    return (x > 0 && inked[i - 1] != 0) ||
+        (x < w - 1 && inked[i + 1] != 0) ||
+        (y > 0 && inked[i - w] != 0) ||
+        (y < h - 1 && inked[i + w] != 0)
 }
 
 private const val DARK = 80
@@ -243,7 +304,7 @@ class GameStyle private constructor(sty: StyFile) {
     /** The HUD arrow (pointing up) in the text font's gold and outline, placed around the stick. */
     val arrow: Bitmap? =
         sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let { arrow ->
-            val glyph = sty.glyph(TEXT_FONT, 'A')?.let(::pixelsOf)?.filter { it ushr 24 != 0 }.orEmpty()
+            val glyph = sty.glyph(TEXT_FONT, 'A')?.let(::pixelsOf)?.filter(::isInked).orEmpty()
             val fills = glyph.filter { luma(it) > DARK }.distinct().sortedBy(::luma).ifEmpty { FALLBACK_GOLD }
             inFontColours(arrow, fills, glyph.minByOrNull(::luma) ?: FALLBACK_OUTLINE)
         }

@@ -1,16 +1,18 @@
 // Camera and the reference view width.
 #include "common/jni_registry.h"
 #include "rendering/rendering.h"
+#include "rendering/view.h"
 #include "rendering/view_settings.h"
+#include <jni.h>
 
 namespace
 {
-void SetViewWidth(JNIEnv*, jobject, jint width)
+void SetViewWidth(JNIEnv* /*unused*/, jobject /*unused*/, jint width)
 {
     PortView::SetWidth(width);
 }
 
-void SetCameraZoom(JNIEnv*, jobject, jfloat zoom)
+void SetCameraZoom(JNIEnv* /*unused*/, jobject /*unused*/, jfloat zoom)
 {
     PortView::SetZoom(CameraZoom::Nearest(zoom));
 }
@@ -18,7 +20,7 @@ void SetCameraZoom(JNIEnv*, jobject, jfloat zoom)
 
 namespace PortRendering
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setViewWidth", "(I)V", reinterpret_cast<void*>(SetViewWidth)},

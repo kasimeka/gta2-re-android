@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdint>
 #include <cstdio>
+#include <expected>
 #ifdef fopen
 #undef fopen
 #endif
@@ -35,9 +36,9 @@ struct EmbeddedFile
 
 // Where the official Rockstar Classics GTA2.exe keeps its InstallShield header and cabinets.
 constexpr std::array<EmbeddedFile, 3> kEmbeddedFiles{{
-    {"data1.hdr", 0xee96e, 71292},
-    {"data1.cab", 0x604aa, 582812},
-    {"data2.cab", 0x100016, 359762427},
+    {.name = "data1.hdr", .offset = 0xee96e, .length = 71292},
+    {.name = "data1.cab", .offset = 0x604aa, .length = 582812},
+    {.name = "data2.cab", .offset = 0x100016, .length = 359762427},
 }};
 constexpr std::string_view kFirstCabinet = "data1.cab";
 
@@ -55,14 +56,14 @@ void MakeDirs(const std::string& path)
     mkdir(path.c_str(), 0775);
 }
 
-bool CopySlice(FILE* src, long offset, size_t length, const std::string& dstPath)
+auto CopySlice(FILE* src, long offset, size_t length, const std::string& dstPath) -> bool
 {
     if (fseek(src, offset, SEEK_SET) != 0)
     {
         return false;
     }
     FILE* dst = fopen(dstPath.c_str(), "wb");
-    if (!dst)
+    if (dst == nullptr)
     {
         return false;
     }
@@ -79,24 +80,24 @@ bool CopySlice(FILE* src, long offset, size_t length, const std::string& dstPath
     return ok;
 }
 
-bool IsExecutablesGroup(const char* name)
+auto IsExecutablesGroup(const char* name) -> bool
 {
-    return name && (strcasecmp(name, "App Executables") == 0 || strcasecmp(name, "App_Executables") == 0);
+    return (name != nullptr) && (strcasecmp(name, "App Executables") == 0 || strcasecmp(name, "App_Executables") == 0);
 }
 
-std::string CabPath(const std::string& cabDir, std::string_view name)
+auto CabPath(const std::string& cabDir, std::string_view name) -> std::string
 {
     return cabDir + "/" + std::string(name);
 }
 } // namespace
 
-std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackInstaller(const char* exePath,
-                                                                                        const char* outDir)
+auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir)
+    -> std::expected<int, PortGameDataImport::UnpackError>
 {
     GTA2_ASSERT(exePath && outDir, "installer or output path missing");
 
     FILE* f = fopen(exePath, "rb");
-    if (!f)
+    if (f == nullptr)
     {
         LOGE("Failed to open installer: %s", exePath);
         return std::unexpected(UnpackError::InstallerUnreadable);
@@ -116,7 +117,7 @@ std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackIn
 
     const std::string firstCabinet = CabPath(cabDir, kFirstCabinet);
     Unshield* u = unshield_open(firstCabinet.c_str());
-    if (!u)
+    if (u == nullptr)
     {
         LOGE("unshield_open failed on %s", firstCabinet.c_str());
         return std::unexpected(UnpackError::ArchiveUnreadable);
@@ -128,7 +129,7 @@ std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackIn
     for (int g = 0; g < groupCount; ++g)
     {
         UnshieldFileGroup* grp = unshield_file_group_get(u, g);
-        if (!grp || !IsExecutablesGroup(grp->name))
+        if ((grp == nullptr) || !IsExecutablesGroup(grp->name))
         {
             continue;
         }
@@ -141,13 +142,13 @@ std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackIn
             const char* fname = unshield_file_name(u, i);
             const int dirIdx = unshield_file_directory(u, i);
             const char* dname = (dirIdx >= 0) ? unshield_directory_name(u, dirIdx) : "";
-            if (!fname || !fname[0])
+            if ((fname == nullptr) || (fname[0] == 0))
             {
                 continue;
             }
 
             std::string rel;
-            if (dname && dname[0])
+            if ((dname != nullptr) && (dname[0] != 0))
             {
                 rel = dname;
                 if (rel.back() != '\\' && rel.back() != '/')

@@ -1,5 +1,8 @@
 // Game options from the settings screen, written to the game's registry, and the in-game request to
 // open that screen.
+#include <Function.hpp>
+#include <jni.h>
+#include <types.hpp>
 #include <windows.h>
 
 #include <array>
@@ -67,26 +70,27 @@ constexpr std::size_t kGameOptionWrites = 9;
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
 // later reads (3D sound, volumes) take them from there.
-constexpr std::array<RegistryWrite, kGameOptionWrites> RegistryWrites(const GameOptions& o)
+constexpr auto RegistryWrites(const GameOptions& o) -> std::array<RegistryWrite, kGameOptionWrites>
 {
     return {{
-        {RegistryKey::Screen, "lighting", DWORD{o.duskLighting}},
-        {RegistryKey::Screen, "exploding_on", DWORD{o.explodingScores}},
-        {RegistryKey::Screen, "max_frame_rate", DWORD{o.maxFrameRate}},
-        {RegistryKey::Network, "show_player_names", DWORD{o.showPlayerNames}},
-        {RegistryKey::Option, "text_speed", DWORD{o.textSpeed}},
-        {RegistryKey::Screen, "gamma", static_cast<DWORD>(o.gamma)},
-        {RegistryKey::Sound, "SFXVol", DWORD{o.sfxVolume}},
-        {RegistryKey::Sound, "CDVol", DWORD{o.musicVolume}},
+        {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{o.duskLighting}},
+        {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{o.explodingScores}},
+        {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{o.maxFrameRate}},
+        {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{o.showPlayerNames}},
+        {.key = RegistryKey::Option, .name = "text_speed", .change = DWORD{o.textSpeed}},
+        {.key = RegistryKey::Screen, .name = "gamma", .change = static_cast<DWORD>(o.gamma)},
+        {.key = RegistryKey::Sound, .name = "SFXVol", .change = DWORD{o.sfxVolume}},
+        {.key = RegistryKey::Sound, .name = "CDVol", .change = DWORD{o.musicVolume}},
         // 3D sound is on when the value exists at all, whatever it holds.
-        {RegistryKey::Sound, "do_3d_sound", o.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
+        {.key = RegistryKey::Sound,
+         .name = "do_3d_sound",
+         .change = o.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
     }};
 }
 static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
 
-GameOptions ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate,
-                             jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
-                             jboolean sound3d)
+auto ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate, jboolean showPlayerNames,
+                      jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d) -> GameOptions
 {
     GTA2_ASSERT(textSpeed >= kMinTextSpeed && textSpeed <= kMaxTextSpeed, "text speed %d outside %d..%d", textSpeed,
                 kMinTextSpeed, kMaxTextSpeed);
@@ -129,19 +133,19 @@ void ApplyToRunningGame(const GameOptions& o)
     if (gApplied3dSound != o.sound3d)
     {
         gApplied3dSound = o.sound3d;
-        gRoot_sound_66B038.Set3DSound_40F160(o.sound3d);
+        gRoot_sound_66B038.Set3DSound_40F160(static_cast<char_type>(o.sound3d));
         bDo_3d_sound_67D6C2 = o.sound3d;
     }
     bShow_player_names_67D54C = o.showPlayerNames;
-    if (gHud_2B00_706620)
+    if (gHud_2B00_706620 != nullptr)
     {
         gHud_2B00_706620->field_13C4_text_speed = o.textSpeed;
     }
 }
 
-void ApplyGameOptions(JNIEnv*, jobject, jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate,
-                      jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
-                      jboolean sound3d)
+void ApplyGameOptions(JNIEnv* /*unused*/, jobject /*unused*/, jboolean duskLighting, jboolean explodingScores,
+                      jboolean maxFrameRate, jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume,
+                      jint musicVolume, jboolean sound3d)
 {
     const GameOptions options = ParseGameOptions(duskLighting, explodingScores, maxFrameRate, showPlayerNames,
                                                  textSpeed, gamma, sfxVolume, musicVolume, sound3d);
@@ -159,7 +163,7 @@ void ApplyGameOptions(JNIEnv*, jobject, jboolean duskLighting, jboolean explodin
 void PortSettings::OpenGameSettings()
 {
     JNIEnv* env = Jni::Env();
-    if (!env || !gSettingsClass || !gOnOpenGameSettings)
+    if ((env == nullptr) || (gSettingsClass == nullptr) || (gOnOpenGameSettings == nullptr))
     {
         return;
     }
@@ -191,11 +195,11 @@ void SeedRegistryDefaults()
 {
     for (const RegistryDefault& d : kRegistryDefaults)
     {
-        std::visit(WriteValue{PathOf(d.key), d.name}, d.value);
+        std::visit(WriteValue{.path = PathOf(d.key), .name = d.name}, d.value);
     }
 }
 
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"applyGameOptions", "(ZZZZIIIIZ)V", reinterpret_cast<void*>(ApplyGameOptions)},
@@ -206,7 +210,7 @@ bool RegisterNatives(JNIEnv* env)
     }
     gSettingsClass = Jni::GlobalClass(env, kClass);
     gOnOpenGameSettings =
-        gSettingsClass ? env->GetStaticMethodID(gSettingsClass, "onOpenGameSettings", "()V") : nullptr;
+        (gSettingsClass != nullptr) ? env->GetStaticMethodID(gSettingsClass, "onOpenGameSettings", "()V") : nullptr;
     return gOnOpenGameSettings != nullptr;
 }
 } // namespace PortSettings

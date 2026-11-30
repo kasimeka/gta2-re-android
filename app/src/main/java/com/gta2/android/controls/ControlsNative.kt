@@ -3,6 +3,7 @@ package com.gta2.android.controls
 import com.gta2.android.common.NativeLibrary
 
 /** Key and stick input; bound by port/controls/controls_jni.cpp, which also reports control-mode changes. */
+@Suppress("TooManyFunctions") // one function per native entry point
 internal object ControlsNative {
     init {
         NativeLibrary.load()
@@ -54,6 +55,7 @@ internal object ControlsNative {
      * and each button's box ([boxes]: left, top, right, bottom per button, [count] buttons); button i shows pressed
      * while bit i of [pressedMask] is set. GL thread, right after [setControlsLayer].
      */
+    @Suppress("LongParameterList") // JNI: the region, its boxes and the mask as plain values
     external fun setControlsPressedLayer(
         pixels: java.nio.ByteBuffer,
         left: Int,

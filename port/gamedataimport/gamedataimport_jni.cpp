@@ -3,12 +3,15 @@
 #include "gamedataimport/gamedataimport.h"
 #include "gamedataimport/unshield_unpack.h"
 
+#include <jni.h>
+#include <expected>
 #include <string>
 
 namespace
 {
 // The result crosses as a tag and one int: true with the file count in outcome[0], or false with the UnpackError id.
-jboolean UnpackInstallerNative(JNIEnv* env, jobject, jstring exePath, jstring outDir, jintArray outcome)
+auto UnpackInstallerNative(JNIEnv* env, jobject /*unused*/, jstring exePath, jstring outDir, jintArray outcome)
+    -> jboolean
 {
     GTA2_ASSERT(env->GetArrayLength(outcome) == 1, "unpack outcome must hold exactly one int");
     const std::string exe = Jni::ToString(env, exePath);
@@ -23,7 +26,7 @@ jboolean UnpackInstallerNative(JNIEnv* env, jobject, jstring exePath, jstring ou
 
 namespace PortGameDataImport
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"unpackInstaller", "(Ljava/lang/String;Ljava/lang/String;[I)Z",

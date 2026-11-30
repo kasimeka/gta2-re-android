@@ -5,21 +5,26 @@
 // File paths arrive Windows-style ("data\\Bil.sty"); the imported game files
 // are stored lowercased with '/' separators, and every path is normalised the
 // same way before it reaches the filesystem.
-#include <ctype.h>
-#include <errno.h>
+#include <cctype>
+#include <cerrno>
+#include <cwchar>
+#include <cstdlib>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
 #include <dirent.h>
 #include <fnmatch.h>
 #include <io.h>
-#include <stdint.h>
-#include <time.h>
+#include <cstdint>
+#include <ctime>
 
 #include <algorithm>
 #include <array>
-#include <map>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <time.h>
 #include <variant>
 #include <vector>
 
@@ -41,14 +46,14 @@ namespace
 {
 using PathBuffer = std::array<char, kMaxPath>;
 
-constexpr bool NormalisesTo(std::string_view path, std::string_view expected)
+constexpr auto NormalisesTo(std::string_view path, std::string_view expected) -> bool
 {
     PathBuffer out{};
     const size_t length = NormalisePath(path, out);
     return std::string_view(out.data(), length) == expected && out[length] == '\0';
 }
 static_assert(NormalisesTo("data\\Bil.STY", "data/bil.sty"));
-static_assert(NormalisesTo(".\\.\\data\\x", "data/x"));
+static_assert(NormalisesTo(R"(.\.\data\x)", "data/x"));
 static_assert(NormalisesTo("./", "./"));
 static_assert(NormalisesTo("C:\\GTAUDIO\\Bil.wav", "data/gtaudio/bil.wav"));
 static_assert(NormalisesTo("c:/gtaudi", "c:/gtaudi"));
@@ -90,7 +95,7 @@ enum class Argument : uint8_t
 // A conversion's argument for each Length, in Length's order; nullopt where the pair is invalid.
 using ByLength = std::array<std::optional<Argument>, kLengthCount>;
 
-constexpr std::optional<ByLength> ArgumentsFor(wchar_t conversion)
+constexpr auto ArgumentsFor(wchar_t conversion) -> std::optional<ByLength>
 {
     using enum Argument;
     switch (conversion)
@@ -121,7 +126,7 @@ constexpr std::optional<ByLength> ArgumentsFor(wchar_t conversion)
     }
 }
 
-constexpr std::optional<Argument> ArgumentFor(wchar_t conversion, Length length)
+constexpr auto ArgumentFor(wchar_t conversion, Length length) -> std::optional<Argument>
 {
     return ArgumentsFor(conversion).and_then([length](const ByLength& byLength) {
         return byLength[static_cast<size_t>(length)];
@@ -130,7 +135,7 @@ constexpr std::optional<Argument> ArgumentFor(wchar_t conversion, Length length)
 
 struct FromArgument
 {
-    bool operator==(const FromArgument&) const = default;
+    auto operator==(const FromArgument&) const -> bool = default;
 };
 using Count = std::variant<int, FromArgument>;
 
@@ -151,25 +156,25 @@ struct Parsed
     const wchar_t* next;
 };
 
-constexpr bool IsDigit(wchar_t c)
+constexpr auto IsDigit(wchar_t c) -> bool
 {
     return c >= L'0' && c <= L'9';
 }
 
-constexpr bool IsFlag(wchar_t c)
+constexpr auto IsFlag(wchar_t c) -> bool
 {
     return c == L'-' || c == L'+' || c == L' ' || c == L'#' || c == L'0';
 }
 
-constexpr Parsed<std::optional<Count>> ParseCount(const wchar_t* f)
+constexpr auto ParseCount(const wchar_t* f) -> Parsed<std::optional<Count>>
 {
     if (*f == L'*')
     {
-        return {FromArgument{}, f + 1};
+        return {.value = FromArgument{}, .next = f + 1};
     }
     if (!IsDigit(*f))
     {
-        return {std::nullopt, f};
+        return {.value = std::nullopt, .next = f};
     }
     int n = 0;
     for (; IsDigit(*f); ++f)
@@ -177,26 +182,27 @@ constexpr Parsed<std::optional<Count>> ParseCount(const wchar_t* f)
         n = n * 10 + (*f - L'0');
         GTA2_ASSERT(n <= kMaxFieldWidth, "wide printf field wider than kMaxFieldWidth %d", kMaxFieldWidth);
     }
-    return {n, f};
+    return {.value = n, .next = f};
 }
 
-constexpr Parsed<Length> ParseLength(const wchar_t* f)
+constexpr auto ParseLength(const wchar_t* f) -> Parsed<Length>
 {
     switch (*f)
     {
     case L'h':
-        return {Length::Short, f + 1};
+        return {.value = Length::Short, .next = f + 1};
     case L'l':
-        return f[1] == L'l' ? Parsed<Length>{Length::LongLong, f + 2} : Parsed<Length>{Length::Long, f + 1};
+        return f[1] == L'l' ? Parsed<Length>{.value = Length::LongLong, .next = f + 2}
+                            : Parsed<Length>{.value = Length::Long, .next = f + 1};
     case L'w':
-        return {Length::Long, f + 1};
+        return {.value = Length::Long, .next = f + 1};
     default:
-        return {Length::Default, f};
+        return {.value = Length::Default, .next = f};
     }
 }
 
 // f points just past the '%'.
-constexpr Parsed<Directive> ParseDirective(const wchar_t* f)
+constexpr auto ParseDirective(const wchar_t* f) -> Parsed<Directive>
 {
     std::array<char, kMaxFlags + 1> flags{};
     size_t flagCount = 0;
@@ -208,26 +214,28 @@ constexpr Parsed<Directive> ParseDirective(const wchar_t* f)
     const Parsed<std::optional<Count>> width = ParseCount(f);
     const bool hasPrecision = *width.next == L'.';
     const Parsed<std::optional<Count>> precision =
-        hasPrecision ? ParseCount(width.next + 1) : Parsed<std::optional<Count>>{std::nullopt, width.next};
+        hasPrecision ? ParseCount(width.next + 1)
+                     : Parsed<std::optional<Count>>{.value = std::nullopt, .next = width.next};
     const Parsed<Length> length = ParseLength(precision.next);
     const wchar_t conversion = *length.next;
     const std::optional<Argument> argument = ArgumentFor(conversion, length.value);
     GTA2_ASSERT(argument.has_value(), "unknown wide printf conversion %#x (length modifier %d)",
                 static_cast<unsigned>(conversion), static_cast<int>(length.value));
     return {
-        Directive{
-            .flags = flags,
-            .width = width.value.value_or(0),
-            .precision = hasPrecision ? std::optional(precision.value.value_or(0)) : std::nullopt,
-            .length = length.value,
-            .conversion = conversion,
-            .argument = *argument, // asserted above
-        },
-        length.next + 1,
+        .value =
+            Directive{
+                .flags = flags,
+                .width = width.value.value_or(0),
+                .precision = hasPrecision ? std::optional(precision.value.value_or(0)) : std::nullopt,
+                .length = length.value,
+                .conversion = conversion,
+                .argument = *argument, // asserted above
+            },
+        .next = length.next + 1,
     };
 }
 
-constexpr bool ParsesTo(const wchar_t* format, Count width, std::optional<Count> precision, Argument argument)
+constexpr auto ParsesTo(const wchar_t* format, Count width, std::optional<Count> precision, Argument argument) -> bool
 {
     const Parsed<Directive> parsed = ParseDirective(format);
     return parsed.value.width == width && parsed.value.precision == precision && parsed.value.argument == argument &&
@@ -245,10 +253,10 @@ static_assert(ParsesTo(L"lld!", 0, std::nullopt, Argument::LongLong));
 static_assert(ParsesTo(L"%!", 0, std::nullopt, Argument::Percent));
 
 // The snprintf spec for a numeric directive, with width (and precision, if given) passed as arguments.
-constexpr std::array<char, kMaxNarrowSpec> NarrowSpec(const Directive& d, bool withPrecision)
+constexpr auto NarrowSpec(const Directive& d, bool withPrecision) -> std::array<char, kMaxNarrowSpec>
 {
     std::array<char, kMaxNarrowSpec> spec{};
-    auto it = spec.begin();
+    auto* it = spec.begin();
     *it++ = '%';
     it = std::ranges::copy(std::string_view(d.flags.data()), it).out;
     *it++ = '*';
@@ -258,18 +266,18 @@ constexpr std::array<char, kMaxNarrowSpec> NarrowSpec(const Directive& d, bool w
     return spec;
 }
 
-constexpr wchar_t Widen(char c)
+constexpr auto Widen(char c) -> wchar_t
 {
     return static_cast<unsigned char>(c);
 }
 
-constexpr wchar_t Widen(wchar_t c)
+constexpr auto Widen(wchar_t c) -> wchar_t
 {
     return c;
 }
 
 template <typename Char>
-std::span<const Char> Prefix(const Char* text, std::optional<int> precision)
+auto Prefix(const Char* text, std::optional<int> precision) -> std::span<const Char>
 {
     const size_t limit = precision ? static_cast<size_t>(*precision) : SIZE_MAX;
     size_t n = 0;
@@ -302,7 +310,7 @@ class WideWriter
         }
     }
 
-    size_t Finish()
+    auto Finish() -> size_t
     {
         out_[length_] = 0;
         return length_;
@@ -318,7 +326,7 @@ template <typename Char>
 void PutPadded(WideWriter& out, std::span<const Char> text, const Directive& d, int width)
 {
     const bool left = width < 0 || std::string_view(d.flags.data()).contains('-');
-    const size_t field = static_cast<size_t>(std::abs(width));
+    const auto field = static_cast<size_t>(std::abs(width));
     const size_t padding = field > text.size() ? field - text.size() : 0;
     out.PutRepeated(L' ', left ? 0 : padding);
     for (const Char c : text)
@@ -343,17 +351,17 @@ void PutNumber(WideWriter& out, const Directive& d, int width, std::optional<int
     }
 }
 
-int ResolveCount(const Count& count, va_list& ap)
+auto ResolveCount(const Count& count, va_list& ap) -> int
 {
     const int* literal = std::get_if<int>(&count);
-    const int value = literal ? *literal : va_arg(ap, int);
+    const int value = (literal != nullptr) ? *literal : va_arg(ap, int);
     GTA2_ASSERT(value >= -kMaxFieldWidth && value <= kMaxFieldWidth,
                 "wide printf width or precision %d past kMaxFieldWidth %d", value, kMaxFieldWidth);
     return value;
 }
 
 // A negative precision from the arguments means none, as in printf.
-std::optional<int> ResolvePrecision(const std::optional<Count>& count, va_list& ap)
+auto ResolvePrecision(const std::optional<Count>& count, va_list& ap) -> std::optional<int>
 {
     if (!count)
     {
@@ -374,7 +382,7 @@ void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
         return;
     case Argument::WideChar:
     {
-        const wchar_t c = static_cast<wchar_t>(va_arg(ap, int));
+        const auto c = static_cast<wchar_t>(va_arg(ap, int));
         PutPadded(out, std::span(&c, 1), d, width);
         return;
     }
@@ -387,13 +395,13 @@ void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
     case Argument::WideString:
     {
         const wchar_t* s = va_arg(ap, const wchar_t*);
-        PutPadded(out, Prefix(s ? s : L"(null)", precision), d, width);
+        PutPadded(out, Prefix((s != nullptr) ? s : L"(null)", precision), d, width);
         return;
     }
     case Argument::NarrowString:
     {
         const char* s = va_arg(ap, const char*);
-        PutPadded(out, Prefix(s ? s : "(null)", precision), d, width);
+        PutPadded(out, Prefix((s != nullptr) ? s : "(null)", precision), d, width);
         return;
     }
     case Argument::Int:
@@ -418,29 +426,29 @@ void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
 
 extern "C" {
 
-size_t gta2_wcslen(const wchar_t* s)
+auto gta2_wcslen(const wchar_t* s) -> size_t
 {
     size_t n = 0;
-    while (s[n])
+    while (s[n] != 0u)
     {
         ++n;
     }
     return n;
 }
 
-wchar_t* gta2_wcscpy(wchar_t* d, const wchar_t* s)
+auto gta2_wcscpy(wchar_t* d, const wchar_t* s) -> wchar_t*
 {
     wchar_t* r = d;
-    while ((*d++ = *s++))
+    while ((*d++ = *s++) != 0u)
     {
     }
     return r;
 }
 
-wchar_t* gta2_wcsncpy(wchar_t* d, const wchar_t* s, size_t n)
+auto gta2_wcsncpy(wchar_t* d, const wchar_t* s, size_t n) -> wchar_t*
 {
     size_t i = 0;
-    for (; i < n && s[i]; ++i)
+    for (; i < n && (s[i] != 0u); ++i)
     {
         d[i] = s[i];
     }
@@ -451,9 +459,9 @@ wchar_t* gta2_wcsncpy(wchar_t* d, const wchar_t* s, size_t n)
     return d;
 }
 
-int gta2_wcscmp(const wchar_t* a, const wchar_t* b)
+auto gta2_wcscmp(const wchar_t* a, const wchar_t* b) -> int
 {
-    while (*a && *a == *b)
+    while ((*a != 0u) && *a == *b)
     {
         ++a;
         ++b;
@@ -461,12 +469,12 @@ int gta2_wcscmp(const wchar_t* a, const wchar_t* b)
     return static_cast<int>(static_cast<unsigned short>(*a)) - static_cast<int>(static_cast<unsigned short>(*b));
 }
 
-size_t gta2_wcstombs(char* d, const wchar_t* s, size_t n)
+auto gta2_wcstombs(char* d, const wchar_t* s, size_t n) -> size_t
 {
     size_t i = 0;
-    for (; s[i]; ++i)
+    for (; s[i] != 0u; ++i)
     {
-        if (d)
+        if (d != nullptr)
         {
             if (i >= n)
             {
@@ -475,19 +483,19 @@ size_t gta2_wcstombs(char* d, const wchar_t* s, size_t n)
             d[i] = s[i] < 0x100 ? static_cast<char>(s[i]) : '?';
         }
     }
-    if (d && i < n)
+    if ((d != nullptr) && i < n)
     {
         d[i] = 0;
     }
     return i;
 }
 
-size_t gta2_mbstowcs(wchar_t* d, const char* s, size_t n)
+auto gta2_mbstowcs(wchar_t* d, const char* s, size_t n) -> size_t
 {
     size_t i = 0;
-    for (; s[i]; ++i)
+    for (; s[i] != 0; ++i)
     {
-        if (d)
+        if (d != nullptr)
         {
             if (i >= n)
             {
@@ -496,19 +504,19 @@ size_t gta2_mbstowcs(wchar_t* d, const char* s, size_t n)
             d[i] = static_cast<unsigned char>(s[i]);
         }
     }
-    if (d && i < n)
+    if ((d != nullptr) && i < n)
     {
         d[i] = 0;
     }
     return i;
 }
 
-int gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list ap)
+auto gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list ap) -> int
 {
     WideWriter out({buf, capacity});
     va_list args;
     va_copy(args, ap);
-    for (const wchar_t* f = fmt; *f;)
+    for (const wchar_t* f = fmt; *f != 0u;)
     {
         if (*f != L'%')
         {
@@ -523,7 +531,7 @@ int gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va
     return static_cast<int>(out.Finish());
 }
 
-char* gta2_itoa(int value, char* buf, int radix)
+auto gta2_itoa(int value, char* buf, int radix) -> char*
 {
     GTA2_ASSERT(radix >= 2 && radix <= 36, "itoa radix %d outside 2..36", radix);
     if (radix == 10)
@@ -531,8 +539,8 @@ char* gta2_itoa(int value, char* buf, int radix)
         sprintf(buf, "%d", value);
         return buf;
     }
-    const unsigned base = static_cast<unsigned>(radix);
-    unsigned v = static_cast<unsigned>(value);
+    const auto base = static_cast<unsigned>(radix);
+    auto v = static_cast<unsigned>(value);
     char tmp[40];
     int n = 0;
     do
@@ -540,7 +548,7 @@ char* gta2_itoa(int value, char* buf, int radix)
         const unsigned d = v % base;
         tmp[n++] = static_cast<char>(d < 10 ? '0' + d : 'a' + d - 10);
         v /= base;
-    } while (v);
+    } while (v != 0u);
     for (int i = 0; i < n; ++i)
     {
         buf[i] = tmp[n - 1 - i];
@@ -549,12 +557,12 @@ char* gta2_itoa(int value, char* buf, int radix)
     return buf;
 }
 
-wchar_t* gta2_itow(int value, wchar_t* buf, int radix)
+auto gta2_itow(int value, wchar_t* buf, int radix) -> wchar_t*
 {
     char tmp[40];
     gta2_itoa(value, tmp, radix);
     int i = 0;
-    for (; tmp[i]; ++i)
+    for (; tmp[i] != 0; ++i)
     {
         buf[i] = static_cast<unsigned char>(tmp[i]);
     }
@@ -562,33 +570,33 @@ wchar_t* gta2_itow(int value, wchar_t* buf, int radix)
     return buf;
 }
 
-char* gta2_strupr(char* s)
+auto gta2_strupr(char* s) -> char*
 {
-    for (char* p = s; *p; ++p)
+    for (char* p = s; *p != 0; ++p)
     {
         *p = static_cast<char>(toupper(static_cast<unsigned char>(*p)));
     }
     return s;
 }
 
-FILE* gta2_fopen(const char* path, const char* mode)
+auto gta2_fopen(const char* path, const char* mode) -> FILE*
 {
     PathBuffer norm;
     NormalisePath(path, norm);
     FILE* f = fopen(norm.data(), mode);
-    if (!f)
+    if (f == nullptr)
     {
         fprintf(stderr, "fopen(\"%s\" -> \"%s\", \"%s\"): %s\n", path, norm.data(), mode, strerror(errno));
     }
     return f;
 }
 
-int gta2_fclose(FILE* f)
+auto gta2_fclose(FILE* f) -> int
 {
     return fclose(f);
 }
 
-int gta2_remove(const char* path)
+auto gta2_remove(const char* path) -> int
 {
     PathBuffer norm;
     NormalisePath(path, norm);
@@ -596,18 +604,18 @@ int gta2_remove(const char* path)
 }
 
 // Monotonic milliseconds, so the game never sees time jump or run backwards.
-double gta2_port_now_ms()
+auto gta2_port_now_ms() -> double
 {
     timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) * 1e-6;
+    return (static_cast<double>(ts.tv_sec) * 1000.0) + (static_cast<double>(ts.tv_nsec) * 1e-6);
 }
 
 } // extern "C"
 
 // Called by winmain.cpp; cppcheck mistakes it for unused because MSVC's _stat is also a struct.
 // cppcheck-suppress unusedFunction
-int _stat(const char* path, struct _stat* st)
+auto _stat(const char* path, struct _stat* st) -> int
 {
     PathBuffer norm;
     NormalisePath(path, norm);
@@ -639,7 +647,7 @@ void FillFindData(const FindState& fs, const std::string& name, _finddata_t* dat
 }
 } // namespace
 
-extern "C" intptr_t _findfirst(const char* pattern, struct _finddata_t* data)
+extern "C" auto _findfirst(const char* pattern, struct _finddata_t* data) -> intptr_t
 {
     PathBuffer buffer;
     const std::string_view norm(buffer.data(), NormalisePath(pattern, buffer));
@@ -651,9 +659,9 @@ extern "C" intptr_t _findfirst(const char* pattern, struct _finddata_t* data)
     {
         while (dirent* e = readdir(d))
         {
-            if (strcmp(e->d_name, ".") && strcmp(e->d_name, "..") && fnmatch(mask, e->d_name, 0) == 0)
+            if ((strcmp(e->d_name, ".") != 0) && (strcmp(e->d_name, "..") != 0) && fnmatch(mask, e->d_name, 0) == 0)
             {
-                fs->names.push_back(e->d_name);
+                fs->names.emplace_back(e->d_name);
             }
         }
         closedir(d);
@@ -667,10 +675,10 @@ extern "C" intptr_t _findfirst(const char* pattern, struct _finddata_t* data)
     return reinterpret_cast<intptr_t>(fs);
 }
 
-extern "C" int _findnext(intptr_t handle, struct _finddata_t* data)
+extern "C" auto _findnext(intptr_t handle, struct _finddata_t* data) -> int
 {
     auto* fs = reinterpret_cast<FindState*>(handle);
-    if (!fs || fs->next >= fs->names.size())
+    if ((fs == nullptr) || fs->next >= fs->names.size())
     {
         return -1;
     }
@@ -678,10 +686,12 @@ extern "C" int _findnext(intptr_t handle, struct _finddata_t* data)
     return 0;
 }
 
-extern "C" int _findclose(intptr_t handle)
+extern "C" auto _findclose(intptr_t handle) -> int
 {
     if (handle == -1 || handle == 0)
+    {
         return -1;
+    }
     delete reinterpret_cast<FindState*>(handle);
     return 0;
 }

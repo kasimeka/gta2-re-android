@@ -276,12 +276,12 @@ internal class GameDataImportScreen(
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 gravity = Gravity.CENTER
-                setPadding(64, 48, 64, 48)
+                setPadding(FIRST_RUN_PAD_X, FIRST_RUN_PAD_Y, FIRST_RUN_PAD_X, FIRST_RUN_PAD_Y)
                 addView(
                     TextView(context).apply {
                         text = context.getString(R.string.setup_title)
-                        textSize = 26f
-                        setTextColor(Color.rgb(255, 196, 40))
+                        textSize = TITLE_SP
+                        setTextColor(TITLE_GOLD)
                         gravity = Gravity.CENTER
                     }
                 )
@@ -367,7 +367,9 @@ internal class GameDataImportScreen(
                 stage(current)
             } catch (_: CancellationException) {
                 null
-            } catch (e: Exception) {
+            } catch (
+                // Any failure while staging is shown to the player; the import thread must not die of it.
+                @Suppress("TooGenericExceptionCaught") e: Exception) {
                 failed(e.message.orEmpty())
             } finally {
                 dirs.staging.deleteRecursively()
@@ -532,7 +534,7 @@ internal class GameDataImportScreen(
             when (val source = sourceDocument(rootId, children(treeUri, rootId))) {
                 null -> ImportState.NoData
                 else -> {
-                    val copied = copyTree(treeUri, source, File(dirs.staging, DATA_DIR_NAME), 0, 0, current)
+                    val copied = copyTree(TreeCopy(treeUri, current), source, File(dirs.staging, DATA_DIR_NAME), 0, 0)
                     finishStaged(current, ImportState.Incomplete(copied))
                 }
             }
@@ -557,15 +559,15 @@ internal class GameDataImportScreen(
     }
 
     /** Copies [docId]'s tree into [dest]; the files copied so far, counting on from [copiedBefore]. */
-    private fun copyTree(tree: Uri, docId: String, dest: File, depth: Int, copiedBefore: Int, current: ImportRun): Int {
+    private fun copyTree(copy: TreeCopy, docId: String, dest: File, depth: Int, copiedBefore: Int): Int {
         check(depth <= MAX_COPY_DEPTH) { "folders nested deeper than $MAX_COPY_DEPTH levels" }
         dest.mkdirs()
-        return children(tree, docId).fold(copiedBefore) { copied, row ->
-            current.ensureRunning()
+        return children(copy.tree, docId).fold(copiedBefore) { copied, row ->
+            copy.run.ensureRunning()
             if (row.isDirectory) {
-                copyTree(tree, row.id, File(dest, row.name), depth + 1, copied, current)
+                copyTree(copy, row.id, File(dest, row.name), depth + 1, copied)
             } else {
-                val document = DocumentsContract.buildDocumentUriUsingTree(tree, row.id)
+                val document = DocumentsContract.buildDocumentUriUsingTree(copy.tree, row.id)
                 host.contentResolver.openInputStream(document)?.use { input ->
                     File(dest, row.name).outputStream().use { input.copyTo(it, COPY_BUFFER_BYTES) }
                 }
@@ -574,3 +576,11 @@ internal class GameDataImportScreen(
         }
     }
 }
+
+/** A folder tree being copied in: the picked tree and the import run it belongs to. */
+private class TreeCopy(val tree: Uri, val run: ImportRun)
+
+private const val FIRST_RUN_PAD_X = 64
+private const val FIRST_RUN_PAD_Y = 48
+private const val TITLE_SP = 26f
+private val TITLE_GOLD = Color.rgb(255, 196, 40)

@@ -24,7 +24,7 @@ private const val PERCENT = 100f
 internal class ViewConfig(val refWidth: Int, val zoom: Float, val hudScale: Float)
 
 /** Everything the settings decide on the native side; [view] is null while there is no surface to fit. */
-internal class NativeConfig(
+internal data class NativeConfig(
     val interpolation: Boolean,
     val cameraHeight: CameraHeight,
     val dualScreen: Boolean,

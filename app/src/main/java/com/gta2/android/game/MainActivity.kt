@@ -282,18 +282,21 @@ class MainActivity : AppCompatActivity() {
             this,
             settings,
             initialTab = tab,
-            onChangeGameData = { GameDataSwapDialog.show(this, folderPicker, ::restartWithNewGameData) },
-            onDismiss = {
-                updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
-                GameThread.post {
-                    Controls.releaseAllKeys()
-                    GameNative.resume()
-                }
-            },
-        ) { updated ->
-            settings = updated.normalised(Feature.BUILT)
-            applySettings()
-        }
+            SettingsDialog.Actions(
+                onApply = { updated ->
+                    settings = updated.normalised(Feature.BUILT)
+                    applySettings()
+                },
+                onChangeGameData = { GameDataSwapDialog.show(this, folderPicker, ::restartWithNewGameData) },
+                onDismiss = {
+                    updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
+                    GameThread.post {
+                        Controls.releaseAllKeys()
+                        GameNative.resume()
+                    }
+                },
+            ),
+        )
     }
 
     /** Works out what the battery allows (the power slice) and applies its frame cap. */

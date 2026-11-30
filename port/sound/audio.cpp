@@ -1,5 +1,7 @@
 // Native Android AAudio mixer for GTA2 (SFX samples + PCM / IMA ADPCM WAV streams).
 #include "sound/audio.h"
+#include "sound/sound.h"
+#include "common/overloaded.h"
 #include "sound/wav.h"
 #include "common/alloc_check.h"
 #include "common/gta2_assert.h"
@@ -7,14 +9,22 @@
 
 #include <aaudio/AAudio.h>
 #include <android/log.h>
+#include <cstdint>
+#include <array>
+#include <cstddef>
+#include <expected>
 #include <fcntl.h>
+#include <optional>
+#include <span>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <algorithm>
 #include <atomic>
 #include <cstring>
 #include <thread>
 #include <utility>
+#include <variant>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_AUDIO", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_AUDIO", __VA_ARGS__)
@@ -153,7 +163,7 @@ std::atomic<uint64_t> gApplied{0};
 std::array<PublishedStream, kMaxStreamVoices> gPublished;
 std::array<StreamBuffer, kMaxStreamVoices> gStreamBuffers;
 
-std::atomic<float> gMasterVol{1.0f};
+std::atomic<float> gMasterVol{1.0F};
 AAudioStream* gOutStream = nullptr;
 // The open stream's rate, the device's own (asking for another puts a resampler and the slow path in between).
 std::atomic<int> gOutRate{48000};
@@ -174,21 +184,21 @@ struct StreamFile
 std::array<std::optional<StreamFile>, kMaxStreamVoices> gFiles;
 uint64_t gPushed = 0;
 
-size_t Index(SampleVoice v)
+auto Index(SampleVoice v) -> size_t
 {
     const size_t index = std::to_underlying(v);
     GTA2_ASSERT(index < kMaxSampleVoices, "sample voice %zu past kMaxSampleVoices", index);
     return index;
 }
 
-size_t Index(StreamVoice v)
+auto Index(StreamVoice v) -> size_t
 {
     const size_t index = std::to_underlying(v);
     GTA2_ASSERT(index < kMaxStreamVoices, "stream voice %zu past kMaxStreamVoices", index);
     return index;
 }
 
-constexpr float kPcm16Scale = 1.0f / 32768.0f;
+constexpr float kPcm16Scale = 1.0F / 32768.0F;
 
 // One PCM frame, a mono one heard on both sides.
 struct StereoFrame
@@ -205,7 +215,7 @@ struct MixFormat
 };
 
 template <Bits B>
-float SampleAt(const uint8_t* bytes, size_t i)
+auto SampleAt(const uint8_t* bytes, size_t i) -> float
 {
     if constexpr (B == Bits::Eight)
     {
@@ -214,7 +224,7 @@ float SampleAt(const uint8_t* bytes, size_t i)
     else
     {
         int16_t v = 0;
-        std::memcpy(&v, bytes + i * 2, 2); // bank offsets need not be even
+        std::memcpy(&v, bytes + (i * 2), 2); // bank offsets need not be even
         return v * kPcm16Scale;
     }
 }
@@ -226,16 +236,16 @@ struct SamplePcm
     std::span<const uint8_t> bytes;
     uint64_t end; // <= the PCM's length
 
-    [[nodiscard]] StereoFrame At(uint64_t frame) const
+    [[nodiscard]] auto At(uint64_t frame) const -> StereoFrame
     {
         if constexpr (L == Layout::Mono)
         {
             const float v = SampleAt<B>(bytes.data(), frame);
-            return {v, v};
+            return {.left = v, .right = v};
         }
         else
         {
-            return {SampleAt<B>(bytes.data(), frame * 2), SampleAt<B>(bytes.data(), frame * 2 + 1)};
+            return {SampleAt<B>(bytes.data(), frame * 2), SampleAt<B>(bytes.data(), (frame * 2) + 1)};
         }
     }
 };
@@ -247,17 +257,17 @@ struct StreamPcm
     std::span<const int16_t> ring;
     uint64_t end;
 
-    [[nodiscard]] StereoFrame At(uint64_t frame) const
+    [[nodiscard]] auto At(uint64_t frame) const -> StereoFrame
     {
         const size_t slot = (frame & (kMaxStreamFrames - 1)) * ChannelsOf(L);
         const float l = ring[slot] * kPcm16Scale;
         if constexpr (L == Layout::Mono)
         {
-            return {l, l};
+            return {.left = l, .right = l};
         }
         else
         {
-            return {l, ring[slot + 1] * kPcm16Scale};
+            return {.left = l, .right = ring[slot + 1] * kPcm16Scale};
         }
     }
 };
@@ -271,14 +281,14 @@ void AddFrame(std::span<float> out, StereoFrame frame, const StereoGains& gains)
 
 void AddFrame(std::span<float> out, StereoFrame frame, const SpeakerGains& gains)
 {
-    const float mono = 0.5f * (frame.left + frame.right);
-    std::ranges::transform(out, gains, out.begin(), [mono](float o, UnitGain g) { return o + mono * g.Value(); });
+    const float mono = 0.5F * (frame.left + frame.right);
+    std::ranges::transform(out, gains, out.begin(), [mono](float o, UnitGain g) { return o + (mono * g.Value()); });
 }
 
 // Adds the voice's frames from its cursor on into `out` (whole output frames) until `out` is full or the cursor
 // reaches the end of `pcm`; returns the output frames written. The cursor moves past the frames mixed.
 template <typename Pcm, typename Gains>
-size_t MixVoice(const Pcm& pcm, const Gains& gains, VoiceCursor& cursor, MixFormat format, std::span<float> out)
+auto MixVoice(const Pcm& pcm, const Gains& gains, VoiceCursor& cursor, MixFormat format, std::span<float> out) -> size_t
 {
     const size_t channels = ChannelsOf(format.layout);
     GTA2_ASSERT(out.size() % channels == 0, "mix span of %zu floats is not whole %zu-channel frames", out.size(),
@@ -400,9 +410,13 @@ void Apply(const Command& command)
 {
     std::visit(Overloaded{
                    [](const Cmd::StartSample& c) {
-                       gSampleTracks[Index(c.voice)] = SampleTrack{
-                           c.sound.pcm,       c.sound.plays, c.sound.loop, c.mix, VoiceCursor{0.0, c.sound.rateHz},
-                           Transport::Playing};
+                       gSampleTracks[Index(c.voice)] =
+                           SampleTrack{.pcm = c.sound.pcm,
+                                       .plays = c.sound.plays,
+                                       .loop = c.sound.loop,
+                                       .mix = c.mix,
+                                       .cursor = VoiceCursor{.frame = 0.0, .rateHz = c.sound.rateHz},
+                                       .transport = Transport::Playing};
                    },
                    [](const Cmd::TuneSample& c) {
                        if (std::optional<SampleTrack>& t = gSampleTracks[Index(c.voice)])
@@ -413,8 +427,11 @@ void Apply(const Command& command)
                    },
                    [](const Cmd::StopSample& c) { gSampleTracks[Index(c.voice)].reset(); },
                    [](const Cmd::LoadStream& c) {
-                       gStreamTracks[Index(c.voice)] = StreamTrack{c.layout, Unpanned(Volume::Full()),
-                                                                   VoiceCursor{0.0, c.rateHz}, Transport::Stopped};
+                       gStreamTracks[Index(c.voice)] =
+                           StreamTrack{.layout = c.layout,
+                                       .gains = Unpanned(Volume::Full()),
+                                       .cursor = VoiceCursor{.frame = 0.0, .rateHz = c.rateHz},
+                                       .transport = Transport::Stopped};
                    },
                    [](const Cmd::PlayStream& c) {
                        if (std::optional<StreamTrack>& t = gStreamTracks[Index(c.voice)])
@@ -436,7 +453,7 @@ void Apply(const Command& command)
 
 // The caller holds gMixer. Returns how many commands were applied; the caller stores gApplied once the voices
 // are published.
-uint64_t ApplyCommands()
+auto ApplyCommands() -> uint64_t
 {
     uint64_t applied = 0;
     for (; applied < kMaxAudioCommands; ++applied)
@@ -464,7 +481,8 @@ void PublishStreams(uint64_t applied)
 }
 
 // The audio thread: no allocation, no waiting.
-aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioData, int32_t numFrames)
+auto AudioCallback(AAudioStream* /*unused*/, void* /*unused*/, void* audioData, int32_t numFrames)
+    -> aaudio_data_callback_result_t
 {
     static std::array<float, size_t{kMixFrames} * kMaxOutChannels> mix;
     const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
@@ -476,13 +494,14 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
         return AAUDIO_CALLBACK_RESULT_CONTINUE;
     }
     const uint64_t applied = ApplyCommands();
-    const MixFormat format{gOutLayout, static_cast<double>(gOutRate.load(std::memory_order_relaxed))};
+    const MixFormat format{.layout = gOutLayout,
+                           .rateHz = static_cast<double>(gOutRate.load(std::memory_order_relaxed))};
     const float master = gMasterVol.load(std::memory_order_relaxed);
     for (int done = 0; done < numFrames;)
     {
         const int frames = std::min(numFrames - done, kMixFrames);
         const std::span<float> pass = std::span{mix}.first(static_cast<size_t>(frames) * nch);
-        std::ranges::fill(pass, 0.0f);
+        std::ranges::fill(pass, 0.0F);
         for (std::optional<SampleTrack>& t : gSampleTracks)
         {
             if (t && t->transport == Transport::Playing)
@@ -497,9 +516,9 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
                 MixStream(*t, gStreamBuffers[i], gPublished[i], format, pass);
             }
         }
-        int16_t* dst = out + static_cast<ptrdiff_t>(done) * static_cast<ptrdiff_t>(nch);
+        int16_t* dst = out + (static_cast<ptrdiff_t>(done) * static_cast<ptrdiff_t>(nch));
         std::ranges::transform(pass, dst, [master](float v) {
-            return static_cast<int16_t>(std::clamp(v * master, -1.0f, 1.0f) * 32767.0f);
+            return static_cast<int16_t>(std::clamp(v * master, -1.0F, 1.0F) * 32767.0F);
         });
         done += frames;
     }
@@ -527,7 +546,7 @@ void WithMixer(F&& f)
 
 // Stages the command for the audio thread, which sees it at the next Pump or Sync. Returns its sequence number: it
 // has been applied once gApplied reaches it.
-uint64_t Push(const Command& command)
+auto Push(const Command& command) -> uint64_t
 {
     if (!gCommands.TryStage(command))
     {
@@ -544,7 +563,7 @@ uint64_t Push(const Command& command)
     return ++gPushed;
 }
 
-StreamFile& Opened(StreamVoice voice)
+auto Opened(StreamVoice voice) -> StreamFile&
 {
     const size_t index = Index(voice);
     GTA2_ASSERT(gFiles[index].has_value(), "stream voice %zu is not open", index);
@@ -552,7 +571,7 @@ StreamFile& Opened(StreamVoice voice)
     return *f;
 }
 
-StreamState Current(StreamVoice voice)
+auto Current(StreamVoice voice) -> StreamState
 {
     const StreamFile& f = Opened(voice);
     if (gApplied.load(std::memory_order_acquire) < f.seq)
@@ -560,11 +579,11 @@ StreamState Current(StreamVoice voice)
         return f.expected;
     }
     const PublishedStream& p = gPublished[Index(voice)];
-    return {p.transport.load(std::memory_order_relaxed), p.frame.load(std::memory_order_relaxed)};
+    return {.transport = p.transport.load(std::memory_order_relaxed), .frame = p.frame.load(std::memory_order_relaxed)};
 }
 
 // The WAV's format, or nullopt (logged) when it can't be read or played. Game thread only.
-std::optional<Wav::Info> ReadInfo(int fd, const char* path)
+auto ReadInfo(int fd, const char* path) -> std::optional<Wav::Info>
 {
     static std::array<uint8_t, Wav::kMaxHeaderBytes> header;
     struct stat st{};
@@ -600,7 +619,7 @@ std::optional<Wav::Info> ReadInfo(int fd, const char* path)
 void WriteRing(std::span<int16_t> ring, uint64_t frame, std::span<const int16_t> samples, size_t channels)
 {
     const size_t start = (frame & (kMaxStreamFrames - 1)) * channels;
-    const size_t first = std::min(samples.size(), size_t{kMaxStreamFrames} * channels - start);
+    const size_t first = std::min(samples.size(), (size_t{kMaxStreamFrames} * channels) - start);
     std::copy_n(samples.begin(), first, ring.begin() + static_cast<ptrdiff_t>(start));
     std::ranges::copy(samples.subspan(first), ring.begin());
 }
@@ -665,12 +684,12 @@ void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix)
 {
     AssertLoop(sound.pcm, sound.loop);
     GTA2_ASSERT(sound.rateHz > 0, "sample started at 0 Hz");
-    Push(Cmd::StartSample{voice, sound, mix});
+    Push(Cmd::StartSample{.voice = voice, .sound = sound, .mix = mix});
 }
 
 void TuneSample(SampleVoice voice, std::optional<uint32_t> rateHz, const Mix& mix)
 {
-    Push(Cmd::TuneSample{voice, rateHz, mix});
+    Push(Cmd::TuneSample{.voice = voice, .rateHz = rateHz, .mix = mix});
 }
 
 void StopSample(SampleVoice voice)
@@ -678,7 +697,7 @@ void StopSample(SampleVoice voice)
     Push(Cmd::StopSample{voice});
 }
 
-bool OpenStream(StreamVoice voice, const char* path)
+auto OpenStream(StreamVoice voice, const char* path) -> bool
 {
     const size_t index = Index(voice);
     GTA2_ASSERT(!gFiles[index].has_value(), "stream voice %zu opened twice", index);
@@ -698,10 +717,16 @@ bool OpenStream(StreamVoice voice, const char* path)
     StreamBuffer& b = gStreamBuffers[index];
     b.written.store(0, std::memory_order_relaxed);
     b.complete.store(false, std::memory_order_relaxed);
-    StreamFile& f = gFiles[index].emplace(
-        StreamFile{fd, *info, Frames{0}, Frames{0}, LoopCount{Times{1}}, 0, StreamState{Transport::Stopped, 0}});
+    StreamFile& f =
+        gFiles[index].emplace(StreamFile{.fd = fd,
+                                         .info = *info,
+                                         .baseFrame = Frames{0},
+                                         .nextFrame = Frames{0},
+                                         .plays = LoopCount{Times{1}},
+                                         .seq = 0,
+                                         .expected = StreamState{.transport = Transport::Stopped, .frame = 0}});
     Decode(voice, f, kStreamLeadFrames);
-    f.seq = Push(Cmd::LoadStream{voice, info->layout, info->rateHz});
+    f.seq = Push(Cmd::LoadStream{.voice = voice, .layout = info->layout, .rateHz = info->rateHz});
     return true;
 }
 
@@ -726,12 +751,12 @@ void PlayStream(StreamVoice voice, LoopCount plays)
         b.complete.store(false, std::memory_order_relaxed);
     }
     f.seq = Push(Cmd::PlayStream{voice});
-    f.expected = {Transport::Playing, now.frame};
+    f.expected = {.transport = Transport::Playing, .frame = now.frame};
 }
 
 void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, Volume volume)
 {
-    Push(Cmd::TuneStream{voice, rateHz, Unpanned(volume)});
+    Push(Cmd::TuneStream{.voice = voice, .rateHz = rateHz, .gains = Unpanned(volume)});
 }
 
 void SeekStream(StreamVoice voice, Ms position)
@@ -756,18 +781,18 @@ void SeekStream(StreamVoice voice, Ms position)
     Decode(voice, f, kStreamLeadFrames);
 }
 
-bool StreamPlaying(StreamVoice voice)
+auto StreamPlaying(StreamVoice voice) -> bool
 {
     return Current(voice).transport == Transport::Playing;
 }
 
-Ms StreamLength(StreamVoice voice)
+auto StreamLength(StreamVoice voice) -> Ms
 {
     const StreamFile& f = Opened(voice);
     return MsAt(f.info.length, f.info.rateHz);
 }
 
-Ms StreamPosition(StreamVoice voice)
+auto StreamPosition(StreamVoice voice) -> Ms
 {
     const StreamFile& f = Opened(voice);
     const StreamState now = Current(voice);
@@ -812,11 +837,15 @@ void Pump()
 
 void Init()
 {
-    if (gOutStream)
+    if (gOutStream != nullptr)
+    {
         return;
+    }
     AAudioStreamBuilder* builder = nullptr;
-    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || !builder)
+    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || (builder == nullptr))
+    {
         return;
+    }
 
     const auto channels = static_cast<int32_t>(ChannelsOf(gOutLayout));
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
@@ -830,9 +859,9 @@ void Init()
     AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
     AAudioStreamBuilder_setDataCallback(builder, AudioCallback, nullptr);
 
-    aaudio_result_t res = AAudioStreamBuilder_openStream(builder, &gOutStream);
+    aaudio_result_t const res = AAudioStreamBuilder_openStream(builder, &gOutStream);
     AAudioStreamBuilder_delete(builder);
-    if (res == AAUDIO_OK && gOutStream)
+    if (res == AAUDIO_OK && (gOutStream != nullptr))
     {
         gOutRate.store(AAudioStream_getSampleRate(gOutStream), std::memory_order_relaxed);
         AAudioStream_requestStart(gOutStream);
@@ -848,7 +877,7 @@ void Init()
 
 void Shutdown()
 {
-    if (gOutStream)
+    if (gOutStream != nullptr)
     {
         AAudioStream_requestStop(gOutStream);
         AAudioStream_close(gOutStream);
@@ -858,7 +887,7 @@ void Shutdown()
 
 void Pause()
 {
-    if (gOutStream)
+    if (gOutStream != nullptr)
     {
         AAudioStream_requestPause(gOutStream);
     }
@@ -866,9 +895,9 @@ void Pause()
 
 void Resume()
 {
-    if (gOutStream)
+    if (gOutStream != nullptr)
     {
-        aaudio_stream_state_t st = AAudioStream_getState(gOutStream);
+        aaudio_stream_state_t const st = AAudioStream_getState(gOutStream);
         if (st == AAUDIO_STREAM_STATE_DISCONNECTED || st == AAUDIO_STREAM_STATE_CLOSED ||
             st == AAUDIO_STREAM_STATE_CLOSING || st == AAUDIO_STREAM_STATE_UNKNOWN)
         {
@@ -877,7 +906,7 @@ void Resume()
         }
         else
         {
-            aaudio_result_t r = AAudioStream_requestStart(gOutStream);
+            aaudio_result_t const r = AAudioStream_requestStart(gOutStream);
             if (r == AAUDIO_OK)
             {
                 return;
@@ -914,7 +943,7 @@ void SetOutputLayout(OutputLayout layout)
     }
 }
 
-OutputLayout CurrentOutputLayout()
+auto CurrentOutputLayout() -> OutputLayout
 {
     return gOutLayout;
 }

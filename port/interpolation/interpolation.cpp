@@ -15,6 +15,7 @@
 #include <ranges>
 #include <span>
 #include <type_traits>
+#include <types.hpp>
 
 namespace
 {
@@ -79,33 +80,36 @@ bool sEnabled = true;
 unsigned sStepsSinceDraw = 1;
 unsigned sTotalSteps = 0;
 
-Sprite* Sprites()
+auto Sprites() -> Sprite*
 {
-    return gSpritePool_703818 ? gSpritePool_703818->field_0_pool.field_4_pool : nullptr;
+    return (gSpritePool_703818 != nullptr) ? gSpritePool_703818->field_0_pool.field_4_pool : nullptr;
 }
 
-Camera* ViewCamera()
+auto ViewCamera() -> Camera*
 {
-    return gGame_0x40_67E008 && gGame_0x40_67E008->field_1C_draw_player
+    return (gGame_0x40_67E008 != nullptr) && (gGame_0x40_67E008->field_1C_draw_player != nullptr)
                ? &gGame_0x40_67E008->field_1C_draw_player->field_14C_view_camera
                : nullptr;
 }
 
-Pose PoseOf(const Sprite& s)
+auto PoseOf(const Sprite& s) -> Pose
 {
-    return {s.field_14_xy.x.mValue, s.field_14_xy.y.mValue, s.field_1C_zpos.mValue, s.field_0_rotation.rValue,
-            s.field_20_instance_id};
+    return {.x = s.field_14_xy.x.mValue,
+            .y = s.field_14_xy.y.mValue,
+            .z = s.field_1C_zpos.mValue,
+            .rot = s.field_0_rotation.rValue,
+            .id = s.field_20_instance_id};
 }
 
-s32 Lerp(s32 from, s32 to, float alpha)
+auto Lerp(s32 from, s32 to, float alpha) -> s32
 {
-    return static_cast<s32>(std::lround(from + static_cast<double>(to - from) * alpha));
+    return static_cast<s32>(std::lround(from + (static_cast<double>(to - from) * alpha)));
 }
 
 // The shortest way round, in [-720, 720).
-s32 TurnBetween(s32 from, s32 to)
+auto TurnBetween(s32 from, s32 to) -> s32
 {
-    return ((to - from) % kTurn + kTurn + kTurn / 2) % kTurn - kTurn / 2;
+    return (((to - from) % kTurn + kTurn + kTurn / 2) % kTurn) - (kTurn / 2);
 }
 
 void SetPose(Sprite& s, const Pose& p)
@@ -119,9 +123,9 @@ void SetPose(Sprite& s, const Pose& p)
 
 // Where a sprite is drawn alpha of the way from its place before the step to its place now; nothing for a sprite
 // that did not move, is new in its slot, or jumped.
-std::optional<Pose> Between(const Pose& before, const Pose& now, float alpha)
+auto Between(const Pose& before, const Pose& now, float alpha) -> std::optional<Pose>
 {
-    if (!now.id || now.id != before.id)
+    if ((now.id == 0) || now.id != before.id)
     {
         return std::nullopt;
     }
@@ -130,23 +134,26 @@ std::optional<Pose> Between(const Pose& before, const Pose& now, float alpha)
     const bool moved = now.x != before.x || now.y != before.y || now.z != before.z;
     const bool jumped = std::abs(now.x - before.x) > kMaxStepMove || std::abs(now.y - before.y) > kMaxStepMove ||
                         std::abs(now.z - before.z) > kMaxStepMove;
-    if ((!moved && !drawnTurn) || jumped)
+    if ((!moved && (drawnTurn == 0)) || jumped)
     {
         return std::nullopt;
     }
     const s32 rot = ((now.rot - drawnTurn + Lerp(0, drawnTurn, alpha)) % kTurn + kTurn) % kTurn;
-    return Pose{Lerp(before.x, now.x, alpha), Lerp(before.y, now.y, alpha), Lerp(before.z, now.z, alpha),
-                static_cast<s16>(rot), now.id};
+    return Pose{.x = Lerp(before.x, now.x, alpha),
+                .y = Lerp(before.y, now.y, alpha),
+                .z = Lerp(before.z, now.z, alpha),
+                .rot = static_cast<s16>(rot),
+                .id = now.id};
 }
 
-bool CameraStepped(const CameraPos& before, const CameraPos& now)
+auto CameraStepped(const CameraPos& before, const CameraPos& now) -> bool
 {
     return std::abs(now.field_0_x.mValue - before.field_0_x.mValue) <= kMaxCameraStepMove &&
            std::abs(now.field_4_y.mValue - before.field_4_y.mValue) <= kMaxCameraStepMove &&
            std::abs(now.field_8_z.mValue - before.field_8_z.mValue) <= kMaxCameraStepMove;
 }
 
-CameraPos LerpCamera(const CameraPos& before, const CameraPos& now, float alpha)
+auto LerpCamera(const CameraPos& before, const CameraPos& now, float alpha) -> CameraPos
 {
     CameraPos at = now;
     at.field_0_x.mValue = Lerp(before.field_0_x.mValue, now.field_0_x.mValue, alpha);
@@ -161,17 +168,17 @@ using PortInterp::Resync;
 constexpr PortInterp::StepMs kStep33 = *PortInterp::StepMs::Of(33);
 static_assert(!PortInterp::StepMs::Of(0));
 static_assert(Plan(1000, 1000, kStep33, Resync::IfFarBehind).steps == 1 &&
-              Plan(1000, 1000, kStep33, Resync::IfFarBehind).alpha == 0.0f);
+              Plan(1000, 1000, kStep33, Resync::IfFarBehind).alpha == 0.0F);
 static_assert(Plan(1050, 1000, kStep33, Resync::IfFarBehind).steps == 2 &&
               !Plan(1050, 1000, kStep33, Resync::IfFarBehind).restartAt);
 static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).steps == PortInterp::kMaxCatchUpSteps);
-static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).alpha == 1.0f);
-static_assert(Plan(1133, 1000, kStep33, Resync::IfFarBehind).restartAt == 1133u &&
+static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).alpha == 1.0F);
+static_assert(Plan(1133, 1000, kStep33, Resync::IfFarBehind).restartAt == 1133U &&
               Plan(1133, 1000, kStep33, Resync::IfFarBehind).steps == 1);
 static_assert(Plan(990, 1000, kStep33, Resync::IfFarBehind).steps == 0 &&
-              Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69f);
-static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990u);
-static_assert(Plan(5, 0xFFFFFFF0u, kStep33, Resync::IfFarBehind).steps == 1);
+              Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69F);
+static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990U);
+static_assert(Plan(5, 0xFFFFFFF0U, kStep33, Resync::IfFarBehind).steps == 1);
 } // namespace
 
 void gta2_interp_snapshot()
@@ -179,7 +186,7 @@ void gta2_interp_snapshot()
     sSnapshot.reset();
     Sprite* sprites = Sprites();
     Camera* camera = ViewCamera();
-    if (!sprites || !camera)
+    if ((sprites == nullptr) || (camera == nullptr))
     {
         return;
     }
@@ -187,12 +194,13 @@ void gta2_interp_snapshot()
     size_t liveCount = 0;
     for (size_t i = 0; i < kNumSprites; ++i)
     {
-        if (sBefore[i].id)
+        if (sBefore[i].id != 0)
         {
             sLive[liveCount++] = static_cast<SpriteSlot>(i);
         }
     }
-    sSnapshot = Snapshot{camera, camera->field_98_cur_pos, std::span(sLive).first(liveCount)};
+    sSnapshot =
+        Snapshot{.camera = camera, .cameraBefore = camera->field_98_cur_pos, .live = std::span(sLive).first(liveCount)};
 }
 
 void gta2_interp_clear()
@@ -205,7 +213,7 @@ void gta2_interp_apply(float alpha)
     sSavedCount = 0;
     sSavedCamera.reset();
     Sprite* sprites = Sprites();
-    if (!sSnapshot || !sprites || ViewCamera() != sSnapshot->camera)
+    if (!sSnapshot || (sprites == nullptr) || ViewCamera() != sSnapshot->camera)
     {
         return;
     }
@@ -214,7 +222,7 @@ void gta2_interp_apply(float alpha)
         const Pose now = PoseOf(sprites[i]);
         if (const std::optional<Pose> drawn = Between(sBefore[i], now, alpha))
         {
-            sSaved[sSavedCount++] = {&sprites[i], now};
+            sSaved[sSavedCount++] = {.sprite = &sprites[i], .pose = now};
             SetPose(sprites[i], *drawn);
         }
     }
@@ -243,9 +251,9 @@ void gta2_interp_restore()
     sSavedCount = 0;
 }
 
-unsigned gta2_interp_steps_before_draw()
+auto gta2_interp_steps_before_draw() -> unsigned
 {
-    return sEnabled ? sStepsSinceDraw : 1u;
+    return sEnabled ? sStepsSinceDraw : 1U;
 }
 
 void gta2_interp_count_step()
@@ -254,7 +262,7 @@ void gta2_interp_count_step()
     ++sTotalSteps;
 }
 
-unsigned gta2_interp_total_steps()
+auto gta2_interp_total_steps() -> unsigned
 {
     return sTotalSteps;
 }
@@ -264,7 +272,7 @@ void gta2_interp_count_draw()
     sStepsSinceDraw = 0;
 }
 
-bool PortInterp::Enabled()
+auto PortInterp::Enabled() -> bool
 {
     return sEnabled;
 }

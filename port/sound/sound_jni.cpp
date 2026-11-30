@@ -1,10 +1,11 @@
 // Master volume for the AAudio mixer.
 #include "common/jni_registry.h"
-#include "sound/audio.h"
+#include <jni.h>
+#include "sound/sound.h"
 
 namespace
 {
-void SetMasterVolume(JNIEnv*, jobject, jint volume)
+void SetMasterVolume(JNIEnv* /*unused*/, jobject /*unused*/, jint volume)
 {
     PortAudio::SetMasterVolume(PortAudio::Volume::Of(volume));
 }
@@ -12,7 +13,7 @@ void SetMasterVolume(JNIEnv*, jobject, jint volume)
 
 namespace PortSound
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setMasterVolume", "(I)V", reinterpret_cast<void*>(SetMasterVolume)},

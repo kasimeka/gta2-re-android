@@ -1,9 +1,14 @@
 // Shader programs (see gl_program.h).
 #include "common/gl_program.h"
 
+#include <GLES3/gl3.h>
 #include <android/log.h>
 
 #include <array>
+#include <string_view>
+#include <optional>
+#include <initializer_list>
+#include <string>
 
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GL", __VA_ARGS__)
 
@@ -11,14 +16,14 @@ namespace
 {
 constexpr std::string_view kVersionLine = "#version 300 es\n";
 
-std::optional<GLuint> Compile(GLenum type, const char* src)
+auto Compile(GLenum type, const char* src) -> std::optional<GLuint>
 {
     const GLuint s = glCreateShader(type);
     glShaderSource(s, 1, &src, nullptr);
     glCompileShader(s);
     GLint ok = 0;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (ok)
+    if (ok != 0)
     {
         return s;
     }
@@ -40,7 +45,7 @@ void Drop(std::optional<GLuint> shader)
 
 namespace GlProgram
 {
-std::string WithDefines(std::string_view src, std::initializer_list<Define> defines)
+auto WithDefines(std::string_view src, std::initializer_list<Define> defines) -> std::string
 {
     if (!src.starts_with(kVersionLine))
     {
@@ -59,7 +64,7 @@ std::string WithDefines(std::string_view src, std::initializer_list<Define> defi
     return out;
 }
 
-std::optional<GLuint> Link(const char* vert, const char* frag)
+auto Link(const char* vert, const char* frag) -> std::optional<GLuint>
 {
     const std::optional<GLuint> vs = Compile(GL_VERTEX_SHADER, vert);
     const std::optional<GLuint> fs = Compile(GL_FRAGMENT_SHADER, frag);
@@ -77,7 +82,7 @@ std::optional<GLuint> Link(const char* vert, const char* frag)
     Drop(fs);
     GLint ok = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (ok)
+    if (ok != 0)
     {
         return program;
     }

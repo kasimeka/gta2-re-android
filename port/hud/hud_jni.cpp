@@ -1,20 +1,22 @@
 // In-game HUD scale.
 #include <algorithm>
+#include <jni.h>
+#include <types.hpp>
 
 #include "Game.hpp"
 #include "common/jni_registry.h"
 #include "dualscreen/dual_screen.h"
 #include "hud/hud.h"
-#include "rendering/rendering.h"
+#include "rendering/view.h"
 
 namespace
 {
-constexpr float kMinHudScale = 0.5f;
-constexpr float kMaxHudScale = 3.0f;
+constexpr float kMinHudScale = 0.5F;
+constexpr float kMaxHudScale = 3.0F;
 
-float gScale = 1.0f;
+float gScale = 1.0F;
 
-void SetHudScale(JNIEnv*, jobject, jfloat scale)
+void SetHudScale(JNIEnv* /*unused*/, jobject /*unused*/, jfloat scale)
 {
     const float clamped = std::clamp(scale, kMinHudScale, kMaxHudScale);
     if (clamped != gScale)
@@ -23,7 +25,7 @@ void SetHudScale(JNIEnv*, jobject, jfloat scale)
         PortDualScreen::ResetHudContent();
     }
     gScale = clamped;
-    if (gGame_0x40_67E008)
+    if (gGame_0x40_67E008 != nullptr)
     {
         gGame_0x40_67E008->SetScreenSize_4B8E00(static_cast<u32>(PortView::Width().Pixels()), kRefRows);
     }
@@ -32,12 +34,12 @@ void SetHudScale(JNIEnv*, jobject, jfloat scale)
 
 namespace PortHud
 {
-float Scale()
+auto Scale() -> float
 {
     return gScale;
 }
 
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setHudScale", "(F)V", reinterpret_cast<void*>(SetHudScale)},

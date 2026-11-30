@@ -31,6 +31,8 @@ internal object DualScreen {
             right.bottom,
         )
 
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun layOutClassic(
         w: Float,
         h: Float,
@@ -41,6 +43,8 @@ internal object DualScreen {
         out: DualScreenPanels,
     ) = DualScreenLayout.classic(w, h, pad, stick, buttons, hud, out)
 
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun layOutCompact(
         w: Float,
         h: Float,
@@ -82,6 +86,7 @@ private object DualScreenNative {
 
     external fun setEnabled(on: Boolean)
 
+    @Suppress("LongParameterList") // JNI: two boxes as plain floats
     external fun setPanels(
         leftL: Float,
         leftT: Float,
@@ -120,6 +125,8 @@ private object DualScreenLayout {
     private const val UNKNOWN_HUD_FRAC = 0.12f
 
     /** Two columns: HUD quadrant over the stick panel on the left, over the buttons panel on the right. */
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun classic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box, hud: HudContent, out: DualScreenPanels) {
         val top = h * VIEWPORT_FRAC
         val split = ((stick.right + buttons.left) / 2f).coerceIn(w * MIN_SPLIT, w * MAX_SPLIT)
@@ -133,6 +140,8 @@ private object DualScreenLayout {
     }
 
     /** HUD quadrants, then the utility strip, then the thumb panel, stacked down to the screen bottom. */
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun compact(
         w: Float,
         h: Float,

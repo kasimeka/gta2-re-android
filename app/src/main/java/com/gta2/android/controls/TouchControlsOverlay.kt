@@ -9,12 +9,16 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import androidx.core.view.isVisible
 import com.gta2.android.common.Box
 import com.gta2.android.common.Orientation
+import com.gta2.android.common.highFloat
+import com.gta2.android.common.lowFloat
+import com.gta2.android.common.packFloats
 import com.gta2.android.dualscreen.DualScreen
 import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
@@ -70,7 +74,7 @@ class TouchControlsOverlay(
     private val strokePaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
             style = Paint.Style.STROKE
-            strokeWidth = 3f
+            strokeWidth = STROKE_PX
         }
     private val textPaint =
         Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -89,6 +93,7 @@ class TouchControlsOverlay(
 
     private val spritePaint = Paint().apply { isFilterBitmap = false }
     private val spriteDst = RectF()
+    private val labelBox = RectF()
     private val ringOval = RectF()
 
     // Laid out again only when the controls' layout or the HUD content changed.
@@ -206,22 +211,23 @@ class TouchControlsOverlay(
         canvas.drawRect(box.left, box.bottom - b, box.right, box.bottom, fillPaint)
         canvas.drawRect(box.right - b, box.top, box.right, box.bottom, fillPaint)
 
-        strokePaint.color = Color.argb(230, 8, 10, 14)
+        strokePaint.color = PANEL_OUTLINE
         strokePaint.strokeWidth = 2f
         canvas.drawRect(box.left + 1f, box.top + 1f, box.right - 1f, box.bottom - 1f, strokePaint)
-        strokePaint.strokeWidth = 3f
+        strokePaint.strokeWidth = STROKE_PX
     }
 
     /** [buttons]' boxes into [out]: left, top, right, bottom per button. */
     private fun writeButtonBoxes(layout: ControlsLayout, buttons: Array<ButtonId>, out: FloatArray) {
-        check(buttons.size * 4 <= out.size) { "${buttons.size} buttons, room for ${out.size / 4}" }
+        check(buttons.size * BOX_FLOATS <= out.size) { "${buttons.size} buttons, room for ${out.size / BOX_FLOATS}" }
         for (i in buttons.indices) {
             val p = layout[buttons[i]]
             val cy = p.centreY(stripShift)
-            out[i * 4] = p.cx - p.shape.extentX
-            out[i * 4 + 1] = cy - p.shape.extentY
-            out[i * 4 + 2] = p.cx + p.shape.extentX
-            out[i * 4 + 3] = cy + p.shape.extentY
+            val at = i * BOX_FLOATS
+            out[at] = p.cx - p.shape.extentX
+            out[at + BOX_TOP] = cy - p.shape.extentY
+            out[at + BOX_RIGHT] = p.cx + p.shape.extentX
+            out[at + BOX_BOTTOM] = cy + p.shape.extentY
         }
     }
 
@@ -283,7 +289,7 @@ class TouchControlsOverlay(
     private var pressed: Bitmap? = null
     private val releasedCanvas = Canvas()
     private val pressedCanvas = Canvas()
-    private val buttonBoxes = FloatArray(MAX_CONTROL_BUTTONS * 4)
+    private val buttonBoxes = FloatArray(MAX_CONTROL_BUTTONS * BOX_FLOATS)
     private var publishPending = false
     private val publishTask = Runnable {
         publishPending = false
@@ -317,12 +323,18 @@ class TouchControlsOverlay(
         if (width <= 0 || height <= 0) return
         // While both uploads wait for the game's thread, the uploads ask for this redraw again once one is taken.
         val upload = uploads.claim() ?: return
-        val w = width
-        val h = height
-        // The renderer takes new HUD quadrants with the look drawn around them, on its own thread.
+        keepPanels(upload, layout)
+        keepReleased(upload, layout)
+        keepPressed(upload, layout)
+        uploads.send(upload, toGameThread)
+        syncKnob()
+    }
+
+    // The renderer takes new HUD quadrants with the look drawn around them, on its own thread.
+    private fun keepPanels(upload: ControlsLayerUploads.LayerUpload, layout: ControlsLayout) {
         if (isVisible && showsDualScreenPanels()) {
             if (panelsStale) {
-                layOutPanels(layout, w.toFloat(), h.toFloat())
+                layOutPanels(layout, width.toFloat(), height.toFloat())
                 panelsStale = false
                 upload.keepHudPanels(panels.hudLeft, panels.hudRight)
             } else {
@@ -333,7 +345,11 @@ class TouchControlsOverlay(
             panelsStale = true
             upload.keepHudPanelsAsSent()
         }
+    }
 
+    private fun keepReleased(upload: ControlsLayerUploads.LayerUpload, layout: ControlsLayout) {
+        val w = width
+        val h = height
         val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
         base.eraseColor(Color.TRANSPARENT)
         if (isVisible) {
@@ -341,11 +357,13 @@ class TouchControlsOverlay(
             drawBase(releasedCanvas, layout, Look.RELEASED)
         }
         upload.keepReleased(base)
+    }
 
+    private fun keepPressed(upload: ControlsLayerUploads.LayerUpload, layout: ControlsLayout) {
         val buttons = if (isVisible) shown() else NO_BUTTONS
         writeButtonBoxes(layout, buttons, buttonBoxes)
         val region = upload.region
-        if (region.fill(buttonBoxes, buttons.size, BUTTON_OUTLINE_PX, w, h)) {
+        if (region.fill(buttonBoxes, buttons.size, BUTTON_OUTLINE_PX, width, height)) {
             publishedButtons = buttons
             val look = pressedBitmap(region.width, region.height)
             look.eraseColor(Color.TRANSPARENT)
@@ -360,14 +378,12 @@ class TouchControlsOverlay(
             sentPressedMask = 0
             upload.keepNoPressed()
         }
-        uploads.send(upload, toGameThread)
-        syncKnob()
     }
 
     /** A bitmap of [w] x [h], reusing the last one's memory when it is big enough. */
     private fun pressedBitmap(w: Int, h: Int): Bitmap {
         val kept = pressed
-        if (kept != null && kept.allocationByteCount >= w * h * 4) {
+        if (kept != null && kept.allocationByteCount >= w * h * ARGB_BYTES) {
             if (kept.width != w || kept.height != h) kept.reconfigure(w, h, Bitmap.Config.ARGB_8888)
             return kept
         }
@@ -412,7 +428,7 @@ class TouchControlsOverlay(
         }
     }
 
-    private fun alpha255(): Int = (oriented().opacity * 255).toInt()
+    private fun alpha255(): Int = (oriented().opacity * OPAQUE).toInt()
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
@@ -432,17 +448,9 @@ class TouchControlsOverlay(
                 setStickPaints(a)
                 canvas.drawCircle(c.x, c.y, s.radius, fillPaint)
                 drawBevelRing(canvas, c.x, c.y, s.radius, a)
+                val size = ArrowSize(s.radius * STICK_ARROW_DISTANCE, s.radius * STICK_ARROW_HEIGHT)
                 for (i in ArrowDirection.entries.indices) {
-                    drawArrow(
-                        canvas,
-                        c.x,
-                        c.y,
-                        ArrowDirection.entries[i],
-                        s.radius * 0.76f,
-                        s.radius * 0.3f,
-                        a,
-                        Fallback.NONE,
-                    )
+                    drawArrowSprite(canvas, c, ArrowDirection.entries[i], size, a)
                 }
             }
             StickKind.SLIDER -> {
@@ -452,17 +460,9 @@ class TouchControlsOverlay(
 
                 val arrowInset = s.halfW - s.halfH * 0.65f
                 val arrowAlpha = (a * 0.75f).toInt()
-                drawArrow(canvas, c.x, c.y, ArrowDirection.LEFT, arrowInset, s.halfH * 0.7f, arrowAlpha, Fallback.GLYPH)
-                drawArrow(
-                    canvas,
-                    c.x,
-                    c.y,
-                    ArrowDirection.RIGHT,
-                    arrowInset,
-                    s.halfH * 0.7f,
-                    arrowAlpha,
-                    Fallback.GLYPH,
-                )
+                val size = ArrowSize(arrowInset, s.halfH * SLIDER_ARROW_HEIGHT)
+                drawArrowOrGlyph(canvas, c, ArrowDirection.LEFT, size, arrowAlpha)
+                drawArrowOrGlyph(canvas, c, ArrowDirection.RIGHT, size, arrowAlpha)
             }
         }
 
@@ -472,8 +472,8 @@ class TouchControlsOverlay(
     }
 
     private fun setStickPaints(a: Int) {
-        fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
-        strokePaint.color = Color.argb(a, 220, 220, 240)
+        fillPaint.color = ColorUtils.setAlphaComponent(STICK_FILL, (a * STICK_FILL_ALPHA).toInt())
+        strokePaint.color = ColorUtils.setAlphaComponent(STICK_EDGE, a)
     }
 
     private fun drawButton(canvas: Canvas, layout: ControlsLayout, id: ButtonId, a: Int, look: Look) {
@@ -484,28 +484,39 @@ class TouchControlsOverlay(
         val halfW = shape.extentX
         val halfH = shape.extentY
         spriteDst.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
-        val face = gameStyle?.pressedFace
-        if (look == Look.PRESSED && face != null) {
+        val pressedFace = gameStyle?.pressedFace
+        if (look == Look.PRESSED && pressedFace != null) {
             spritePaint.alpha = a
-            canvas.drawBitmap(face, null, spriteDst, spritePaint)
+            canvas.drawBitmap(pressedFace, null, spriteDst, spritePaint)
         } else {
             fillPaint.color =
                 when (look) {
-                    Look.PRESSED -> Color.argb(a, 255, 180, 30)
-                    Look.RELEASED -> ((a * 0.55f).toInt() shl 24) or id.tint
+                    Look.PRESSED -> ColorUtils.setAlphaComponent(PRESSED_FILL, a)
+                    Look.RELEASED -> ColorUtils.setAlphaComponent(id.tint, (a * RELEASED_FILL_ALPHA).toInt())
                 }
             when (shape) {
                 is Shape.Circle -> canvas.drawCircle(cx, cy, shape.r, fillPaint)
-                is Shape.Rect -> canvas.drawRoundRect(spriteDst, halfH * 0.35f, halfH * 0.35f, fillPaint)
+                is Shape.Rect -> canvas.drawRoundRect(spriteDst, halfH * RECT_CORNER, halfH * RECT_CORNER, fillPaint)
             }
         }
         when (shape) {
             is Shape.Circle -> drawBevelRing(canvas, cx, cy, shape.r, a)
-            is Shape.Rect -> drawBevelRect(canvas, cx - halfW, cy - halfH, cx + halfW, cy + halfH, a)
+            is Shape.Rect -> drawBevelRect(canvas, spriteDst, a)
         }
 
-        when (val label = id.face) {
-            is ButtonFace.Arrow -> drawArrow(canvas, cx, cy, label.direction, 0f, halfH * 0.9f, a, Fallback.GLYPH)
+        drawFace(canvas, id.face, shape, Point(cx, cy), a)
+    }
+
+    // The button's arrow or label, centred on [centre].
+    private fun drawFace(canvas: Canvas, face: ButtonFace, shape: Shape, centre: Point, a: Int) {
+        val cx = centre.x
+        val cy = centre.y
+        val halfW = shape.extentX
+        val halfH = shape.extentY
+        when (val label = face) {
+            is ButtonFace.Arrow -> {
+                drawArrowOrGlyph(canvas, centre, label.direction, ArrowSize(0f, halfH * FACE_ARROW_HEIGHT), a)
+            }
             is ButtonFace.Label -> {
                 val text =
                     when (pad) {
@@ -527,7 +538,8 @@ class TouchControlsOverlay(
                             is Shape.Circle -> halfH * 0.8f
                             is Shape.Rect -> halfH * 1.3f
                         }
-                    font.drawFitted(canvas, text, cx, cy, maxWidth, maxHeight, (a * 1.4f).toInt().coerceAtMost(255))
+                    labelBox.set(cx - maxWidth / 2f, cy - maxHeight / 2f, cx + maxWidth / 2f, cy + maxHeight / 2f)
+                    font.drawFitted(canvas, text, labelBox, (a * LABEL_ALPHA_BOOST).toInt().coerceAtMost(OPAQUE))
                 } else {
                     textPaint.alpha = a
                     canvas.drawText(text, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
@@ -536,54 +548,52 @@ class TouchControlsOverlay(
         }
     }
 
-    private fun drawBevelRect(canvas: Canvas, left: Float, top: Float, right: Float, bottom: Float, a: Int) {
-        strokePaint.color = Color.argb(a, 225, 225, 240)
-        canvas.drawLine(left, bottom, left, top, strokePaint)
-        canvas.drawLine(left, top, right, top, strokePaint)
-        strokePaint.color = Color.argb(a, 70, 74, 92)
-        canvas.drawLine(right, top, right, bottom, strokePaint)
-        canvas.drawLine(right, bottom, left, bottom, strokePaint)
+    private fun drawBevelRect(canvas: Canvas, rect: RectF, a: Int) {
+        strokePaint.color = ColorUtils.setAlphaComponent(BEVEL_LIGHT, a)
+        canvas.drawLine(rect.left, rect.bottom, rect.left, rect.top, strokePaint)
+        canvas.drawLine(rect.left, rect.top, rect.right, rect.top, strokePaint)
+        strokePaint.color = ColorUtils.setAlphaComponent(BEVEL_DARK, a)
+        canvas.drawLine(rect.right, rect.top, rect.right, rect.bottom, strokePaint)
+        canvas.drawLine(rect.right, rect.bottom, rect.left, rect.bottom, strokePaint)
     }
 
     // Lit from the top left like the game's HUD bevels: light upper-left half, dark lower-right half.
     private fun drawBevelRing(canvas: Canvas, cx: Float, cy: Float, r: Float, a: Int) {
         ringOval.set(cx - r, cy - r, cx + r, cy + r)
-        strokePaint.color = Color.argb(a, 225, 225, 240)
-        canvas.drawArc(ringOval, 135f, 180f, false, strokePaint)
-        strokePaint.color = Color.argb(a, 70, 74, 92)
-        canvas.drawArc(ringOval, 315f, 180f, false, strokePaint)
+        strokePaint.color = ColorUtils.setAlphaComponent(BEVEL_LIGHT, a)
+        canvas.drawArc(ringOval, LIT_ARC_START, HALF_TURN, false, strokePaint)
+        strokePaint.color = ColorUtils.setAlphaComponent(BEVEL_DARK, a)
+        canvas.drawArc(ringOval, LIT_ARC_START + HALF_TURN, HALF_TURN, false, strokePaint)
     }
 
-    /** The HUD arrow sprite [distance] from the centre, pointing [direction]. */
-    private fun drawArrow(
+    /** The HUD arrow sprite [size]'s distance from [centre], pointing [direction]; false without the sprite. */
+    private fun drawArrowSprite(
         canvas: Canvas,
-        cx: Float,
-        cy: Float,
+        centre: Point,
         direction: ArrowDirection,
-        distance: Float,
-        height: Float,
+        size: ArrowSize,
         a: Int,
-        fallback: Fallback,
-    ) {
-        val angle = direction.degrees
-        val arrow = gameStyle?.arrow
-        if (arrow == null) {
-            when (fallback) {
-                Fallback.NONE -> Unit
-                Fallback.GLYPH -> {
-                    val rad = Math.toRadians(angle.toDouble())
-                    val x = cx + distance * kotlin.math.sin(rad).toFloat()
-                    val y = cy - distance * kotlin.math.cos(rad).toFloat()
-                    textPaint.alpha = a
-                    canvas.drawText(direction.glyph, x, y - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
-                }
-            }
-            return
-        }
+    ): Boolean {
+        val arrow = gameStyle?.arrow ?: return false
+        val cx = centre.x
+        val cy = centre.y
+        val distance = size.distance
+        val height = size.height
         val width = height * arrow.width / arrow.height
         spritePaint.alpha = a
         spriteDst.set(cx - width / 2f, cy - distance - height / 2f, cx + width / 2f, cy - distance + height / 2f)
-        canvas.withRotation(angle, cx, cy) { drawBitmap(arrow, null, spriteDst, spritePaint) }
+        canvas.withRotation(direction.degrees, cx, cy) { drawBitmap(arrow, null, spriteDst, spritePaint) }
+        return true
+    }
+
+    /** The arrow sprite, or without it the direction's glyph in its place. */
+    private fun drawArrowOrGlyph(canvas: Canvas, centre: Point, direction: ArrowDirection, size: ArrowSize, a: Int) {
+        if (drawArrowSprite(canvas, centre, direction, size, a)) return
+        val rad = Math.toRadians(direction.degrees.toDouble())
+        val x = centre.x + size.distance * kotlin.math.sin(rad).toFloat()
+        val y = centre.y - size.distance * kotlin.math.cos(rad).toFloat()
+        textPaint.alpha = a
+        canvas.drawText(direction.glyph, x, y - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
     }
 
     /** The overlay's one click: the settings button (also what accessibility services trigger). */
@@ -599,61 +609,62 @@ class TouchControlsOverlay(
         val pid = event.getPointerId(idx)
         check(pid in 0 until MAX_POINTERS) { "pointer id $pid, the overlay tracks 0 until $MAX_POINTERS" }
         val layout = layout ?: return true
-
         when (action) {
             MotionEvent.ACTION_DOWN,
-            MotionEvent.ACTION_POINTER_DOWN -> {
-                val x = event.getX(idx)
-                val y = event.getY(idx)
-                val id = buttonAt(shown(), layout, stripShift, x, y)
-                if (id != null) {
-                    when (val pressed = id.action) {
-                        ButtonAction.OpenSettings -> performClick()
-                        is ButtonAction.Key -> holdButton(id, pressed.key, pid)
-                    }
-                    return true
-                }
-                if (stick is StickTouch.Idle && stickKind() != StickKind.NONE && layout.stickZone.contains(x, y)) {
-                    stick = heldBy[pid]
-                    stickAt = Point(x, y)
-                    aimStick()
-                    syncKnob()
-                    return true
-                }
-            }
-
-            MotionEvent.ACTION_MOVE -> {
-                val s = stick
-                if (s is StickTouch.Held && stickKind() != StickKind.NONE) {
-                    val pIdx = event.findPointerIndex(s.pointer)
-                    if (pIdx >= 0) {
-                        stickAt = Point(event.getX(pIdx), event.getY(pIdx))
-                        aimStick()
-                        syncKnob() // only the knob moved: the overlay itself is not redrawn
-                    }
-                }
-            }
-
+            MotionEvent.ACTION_POINTER_DOWN ->
+                if (onDown(layout, Point(event.getX(idx), event.getY(idx)), pid)) performClick()
+            MotionEvent.ACTION_MOVE -> onMove(event)
             MotionEvent.ACTION_UP,
-            MotionEvent.ACTION_POINTER_UP,
+            MotionEvent.ACTION_POINTER_UP -> onUp(pid)
             MotionEvent.ACTION_CANCEL -> {
-                val s = stick
-                if (action == MotionEvent.ACTION_CANCEL || (s is StickTouch.Held && s.pointer == pid)) {
-                    releaseStick()
-                }
-                val id = buttonPointers[pid]
-                if (id != null) {
-                    buttonPointers[pid] = null
-                    held -= id
-                    ControlsNative.keyUp(keyOf(id))
-                    syncPressed()
-                }
-                if (action == MotionEvent.ACTION_CANCEL) {
-                    releaseAll()
-                }
+                onUp(pid)
+                releaseAll()
             }
         }
         return true
+    }
+
+    // A button under the pointer takes it; otherwise the stick does, inside its zone while it is free. True when the
+    // settings button was tapped: a click.
+    private fun onDown(layout: ControlsLayout, at: Point, pid: Int): Boolean {
+        val id = buttonAt(shown(), layout, stripShift, at.x, at.y)
+        if (id != null) {
+            when (val pressed = id.action) {
+                ButtonAction.OpenSettings -> return true
+                is ButtonAction.Key -> holdButton(id, pressed.key, pid)
+            }
+        } else if (stick is StickTouch.Idle && stickKind() != StickKind.NONE && layout.stickZone.contains(at.x, at.y)) {
+            stick = heldBy[pid]
+            stickAt = at
+            aimStick()
+            syncKnob()
+        }
+        return false
+    }
+
+    private fun onMove(event: MotionEvent) {
+        val s = stick as? StickTouch.Held ?: return
+        if (stickKind() == StickKind.NONE) return
+        val pIdx = event.findPointerIndex(s.pointer)
+        if (pIdx >= 0) {
+            stickAt = Point(event.getX(pIdx), event.getY(pIdx))
+            aimStick()
+            syncKnob() // only the knob moved: the overlay itself is not redrawn
+        }
+    }
+
+    private fun onUp(pid: Int) {
+        val s = stick
+        if (s is StickTouch.Held && s.pointer == pid) {
+            releaseStick()
+        }
+        val id = buttonPointers[pid]
+        if (id != null) {
+            buttonPointers[pid] = null
+            held -= id
+            ControlsNative.keyUp(keyOf(id))
+            syncPressed()
+        }
     }
 
     private fun holdButton(id: ButtonId, key: GameKey, pid: Int) {
@@ -717,12 +728,6 @@ private enum class Look {
     PRESSED,
 }
 
-/** What an arrow shows without the game's arrow sprite. */
-private enum class Fallback {
-    NONE,
-    GLYPH,
-}
-
 /** A dual-screen panel's colours, toned toward grey and darkened so they sit quietly next to the game at night. */
 private enum class PanelLook(val fill: Int, val highlight: Int, val shadow: Int) {
     // HUD quadrant fills are cleared in GL.
@@ -745,8 +750,8 @@ private enum class PanelLook(val fill: Int, val highlight: Int, val shadow: Int)
 // Not private: the enum's entries call it, and lint refuses synthetic accessors.
 internal fun muted(r: Int, g: Int, b: Int): Int {
     val luma = 0.299f * r + 0.587f * g + 0.114f * b
-    fun channel(c: Int) = ((luma + (c - luma) * PANEL_SATURATION) * PANEL_BRIGHTNESS).toInt().coerceIn(0, 255)
-    return Color.argb(255, channel(r), channel(g), channel(b))
+    fun channel(c: Int) = ((luma + (c - luma) * PANEL_SATURATION) * PANEL_BRIGHTNESS).toInt().coerceIn(0, OPAQUE)
+    return Color.rgb(channel(r), channel(g), channel(b))
 }
 
 private val NO_BUTTONS = emptyArray<ButtonId>()
@@ -760,3 +765,38 @@ private const val BUTTON_OUTLINE_PX = 2f
 private const val LABEL_UNITS = 0.40f
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
+
+/** An arrow's distance from its centre and its height, in one Long so drawing passes it without allocating. */
+@JvmInline
+private value class ArrowSize private constructor(private val bits: Long) {
+    constructor(distance: Float, height: Float) : this(packFloats(distance, height))
+
+    val distance: Float
+        get() = highFloat(bits)
+
+    val height: Float
+        get() = lowFloat(bits)
+}
+
+private const val STROKE_PX = 3f
+private const val ARGB_BYTES = 4
+private const val OPAQUE = 255
+private val PANEL_OUTLINE = Color.argb(230, 8, 10, 14)
+private val STICK_FILL = Color.rgb(20, 20, 28)
+private const val STICK_FILL_ALPHA = 0.35f
+private val STICK_EDGE = Color.rgb(220, 220, 240)
+private val PRESSED_FILL = Color.rgb(255, 180, 30)
+private const val RELEASED_FILL_ALPHA = 0.55f
+private val BEVEL_LIGHT = Color.rgb(225, 225, 240)
+private val BEVEL_DARK = Color.rgb(70, 74, 92)
+// The lit half of a ring starts at the lower left and runs over the top.
+private const val LIT_ARC_START = 135f
+private const val HALF_TURN = 180f
+// Sizes as fractions of the stick's radius, the slider's or button's half height.
+private const val STICK_ARROW_DISTANCE = 0.76f
+private const val STICK_ARROW_HEIGHT = 0.3f
+private const val SLIDER_ARROW_HEIGHT = 0.7f
+private const val FACE_ARROW_HEIGHT = 0.9f
+private const val RECT_CORNER = 0.35f
+// Labels stay more opaque than their buttons, readable at low opacity settings.
+private const val LABEL_ALPHA_BOOST = 1.4f

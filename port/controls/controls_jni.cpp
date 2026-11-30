@@ -6,6 +6,9 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
+#include <jni.h>
 #include <numbers>
 #include <optional>
 #include <type_traits>
@@ -84,18 +87,18 @@ struct DirectionCodes
     Vk vk;
 };
 constexpr std::array<DirectionCodes, kDirections> kDirectionCodes = {{
-    {Dik{0xCB}, Vk{0x25}}, // Left
-    {Dik{0xCD}, Vk{0x27}}, // Right
-    {Dik{0xC8}, Vk{0x26}}, // Up
-    {Dik{0xD0}, Vk{0x28}}, // Down
+    {.dik = Dik{0xCB}, .vk = Vk{0x25}}, // Left
+    {.dik = Dik{0xCD}, .vk = Vk{0x27}}, // Right
+    {.dik = Dik{0xC8}, .vk = Vk{0x26}}, // Up
+    {.dik = Dik{0xD0}, .vk = Vk{0x28}}, // Down
 }};
 
-constexpr DirectionCodes CodesOf(Direction d)
+constexpr auto CodesOf(Direction d) -> DirectionCodes
 {
     return kDirectionCodes[static_cast<size_t>(d)];
 }
 
-constexpr std::optional<Direction> DirectionOf(Dik dik)
+constexpr auto DirectionOf(Dik dik) -> std::optional<Direction>
 {
     switch (dik.code)
     {
@@ -112,7 +115,7 @@ constexpr std::optional<Direction> DirectionOf(Dik dik)
     }
 }
 
-constexpr bool DirectionTableAgrees()
+constexpr auto DirectionTableAgrees() -> bool
 {
     for (const Direction d : {Direction::Left, Direction::Right, Direction::Up, Direction::Down})
     {
@@ -136,12 +139,12 @@ struct DirectionKey
 };
 std::array<DirectionKey, kDirections> gDirections{};
 
-DirectionKey& StateOf(Direction d)
+auto StateOf(Direction d) -> DirectionKey&
 {
     return gDirections[static_cast<size_t>(d)];
 }
 
-constexpr bool HeldBy(const DirectionKey& k)
+constexpr auto HeldBy(const DirectionKey& k) -> bool
 {
     return k.synth || k.pressed;
 }
@@ -154,7 +157,10 @@ void Sync(Direction d)
     {
         k.sent = HeldBy(k);
         const DirectionCodes codes = CodesOf(d);
-        Keyboard::Apply({codes.dik, codes.vk, k.sent ? KeyAction::Down : KeyAction::Up, std::nullopt});
+        Keyboard::Apply({.dik = codes.dik,
+                         .vk = codes.vk,
+                         .action = k.sent ? KeyAction::Down : KeyAction::Up,
+                         .typed = std::nullopt});
     }
 }
 
@@ -167,13 +173,13 @@ constexpr int kQuarterTurn = kFullTurn / 4;
 class Heading
 {
   public:
-    static constexpr Heading Wrap(int angle)
+    static constexpr auto Wrap(int angle) -> Heading
     {
         const int wrapped = angle % kFullTurn;
         return Heading{wrapped < 0 ? wrapped + kFullTurn : wrapped};
     }
 
-    constexpr int Value() const
+    [[nodiscard]] constexpr auto Value() const -> int
     {
         return value;
     }
@@ -188,7 +194,7 @@ class Heading
 static_assert(Heading::Wrap(-1).Value() == kFullTurn - 1 && Heading::Wrap(kFullTurn).Value() == 0);
 
 // The turn from one heading to another, -kHalfTurn..kHalfTurn; positive is counter-clockwise.
-constexpr int WrapSigned(Heading from, Heading to)
+constexpr auto WrapSigned(Heading from, Heading to) -> int
 {
     const int diff = to.Value() - from.Value();
     return diff > kHalfTurn ? diff - kFullTurn : diff < -kHalfTurn ? diff + kFullTurn : diff;
@@ -197,9 +203,9 @@ static_assert(WrapSigned(Heading::Wrap(10), Heading::Wrap(-10)) == -20 &&
               WrapSigned(Heading::Wrap(0), Heading::Wrap(kHalfTurn)) == kHalfTurn);
 
 // Knob travel, as a share of the stick's radius, below which the stick counts as let go.
-constexpr float kStickDeadzone = 0.20f;
+constexpr float kStickDeadzone = 0.20F;
 // Horizontal knob travel before a car or menu steers.
-constexpr float kSteerDeadzone = 0.25f;
+constexpr float kSteerDeadzone = 0.25F;
 // About 10 degrees: closer than this to the stick's angle, on foot, the player stops turning.
 constexpr int kTurnDeadzone = 40;
 // On foot, the player walks forward while facing within this of the stick's angle.
@@ -225,24 +231,24 @@ struct StickKeys
 
 // On foot (`facing` is the player's heading) the stick turns the player toward its angle and walks forward, unless
 // the overlay's REV holds reverse; in a car or a menu it only steers, and GO and REV handle throttle.
-StickKeys DecideStickKeys(std::optional<StickPosition> stick, std::optional<Heading> facing, Reverse reverse)
+auto DecideStickKeys(std::optional<StickPosition> stick, std::optional<Heading> facing, Reverse reverse) -> StickKeys
 {
     if (!stick || hypotf(stick->x, stick->y) < kStickDeadzone)
     {
-        return {Steer::None, false};
+        return {.steer = Steer::None, .forward = false};
     }
     if (!facing)
     {
         const Steer steer = stick->x < -kSteerDeadzone  ? Steer::Left
                             : stick->x > kSteerDeadzone ? Steer::Right
                                                         : Steer::None;
-        return {steer, false};
+        return {.steer = steer, .forward = false};
     }
     const float rad = atan2f(stick->x, stick->y);
     const Heading target = Heading::Wrap(static_cast<int>(roundf(rad * (kHalfTurn / std::numbers::pi_v<float>))));
     const int diff = WrapSigned(*facing, target);
     const Steer steer = diff > kTurnDeadzone ? Steer::Left : diff < -kTurnDeadzone ? Steer::Right : Steer::None;
-    return {steer, reverse == Reverse::Released && diff > -kWalkCone && diff < kWalkCone};
+    return {.steer = steer, .forward = reverse == Reverse::Released && diff > -kWalkCone && diff < kWalkCone};
 }
 
 // Where the local player is, as far as the controls care.
@@ -253,7 +259,7 @@ enum class Player : uint8_t
     InCar,
 };
 
-constexpr ControlMode ControlModeFor(std::optional<FrontendState::FrontendState> frontend, Player player)
+constexpr auto ControlModeFor(std::optional<FrontendState::FrontendState> frontend, Player player) -> ControlMode
 {
     if (frontend == FrontendState::User_Typing_New_Player_Name_3 || frontend == FrontendState::User_Typing_Password_5)
     {
@@ -279,28 +285,28 @@ jmethodID gOnControlModeChanged = nullptr;
 // None until the first report and after ResendControlMode.
 std::optional<ControlMode> gLastSentMode;
 
-Ped* LocalPlayerPed()
+auto LocalPlayerPed() -> Ped*
 {
-    if (!gGame_0x40_67E008 || !gGame_0x40_67E008->field_38_local_player)
+    if ((gGame_0x40_67E008 == nullptr) || (gGame_0x40_67E008->field_38_local_player == nullptr))
     {
         return nullptr;
     }
     return gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped;
 }
 
-Player PlayerNow()
+auto PlayerNow() -> Player
 {
-    if (!gGame_0x40_67E008)
+    if (gGame_0x40_67E008 == nullptr)
     {
         return Player::NoGame;
     }
     const Ped* ped = LocalPlayerPed();
-    return (ped && ped->field_16C_car != nullptr) ? Player::InCar : Player::OnFoot;
+    return ((ped != nullptr) && ped->field_16C_car != nullptr) ? Player::InCar : Player::OnFoot;
 }
 
-std::optional<FrontendState::FrontendState> FrontendNow()
+auto FrontendNow() -> std::optional<FrontendState::FrontendState>
 {
-    if (!gFrontend_67DC84)
+    if (gFrontend_67DC84 == nullptr)
     {
         return std::nullopt;
     }
@@ -308,11 +314,11 @@ std::optional<FrontendState::FrontendState> FrontendNow()
 }
 
 // The player's heading while on foot with a sprite; none in a car or with no player.
-std::optional<Heading> OnFootFacing()
+auto OnFootFacing() -> std::optional<Heading>
 {
     const Ped* ped = LocalPlayerPed();
-    if (!ped || ped->field_16C_car != nullptr || !ped->field_168_game_object ||
-        !ped->field_168_game_object->field_80_sprite_ptr)
+    if ((ped == nullptr) || ped->field_16C_car != nullptr || (ped->field_168_game_object == nullptr) ||
+        (ped->field_168_game_object->field_80_sprite_ptr == nullptr))
     {
         return std::nullopt;
     }
@@ -333,7 +339,7 @@ void SetSynthDirs(StickKeys keys)
     }
 }
 
-Reverse ReverseNow()
+auto ReverseNow() -> Reverse
 {
     return StateOf(Direction::Down).pressed ? Reverse::Held : Reverse::Released;
 }
@@ -414,46 +420,48 @@ void Queue(const InputEvent& event)
 }
 
 // Kotlin's key codes (InputMapper, TextKeys) are byte-sized DIK and VK codes and ASCII characters; 0 means none.
-KeyEvent ParseKey(jint scancode, jint vk, jboolean down, jint ch)
+auto ParseKey(jint scancode, jint vk, jboolean down, jint ch) -> KeyEvent
 {
     GTA2_ASSERT(scancode > 0 && scancode <= 0xFF, "scan code %d is not a DIK code", scancode);
     GTA2_ASSERT(vk >= 0 && vk <= 0xFF, "virtual key %d is not a VK code", vk);
     GTA2_ASSERT(ch >= 0 && ch <= 0xFFFF, "character %d is not UTF-16", ch);
-    return {Dik{static_cast<uint8_t>(scancode)}, Vk{static_cast<uint8_t>(vk)}, down ? KeyAction::Down : KeyAction::Up,
-            ch ? std::optional<char16_t>(static_cast<char16_t>(ch)) : std::nullopt};
+    return {.dik = Dik{static_cast<uint8_t>(scancode)},
+            .vk = Vk{static_cast<uint8_t>(vk)},
+            .action = (down != 0u) ? KeyAction::Down : KeyAction::Up,
+            .typed = (ch != 0) ? std::optional<char16_t>(static_cast<char16_t>(ch)) : std::nullopt};
 }
 
-void SetKey(JNIEnv*, jobject, jint scancode, jint vk, jboolean down, jint ch)
+void SetKey(JNIEnv* /*unused*/, jobject /*unused*/, jint scancode, jint vk, jboolean down, jint ch)
 {
     Queue(ParseKey(scancode, vk, down, ch));
 }
 
-void SetStick(JNIEnv*, jobject, jfloat dx, jfloat dy, jboolean active)
+void SetStick(JNIEnv* /*unused*/, jobject /*unused*/, jfloat dx, jfloat dy, jboolean active)
 {
-    Queue(StickSample{active ? std::optional<StickPosition>(StickPosition{dx, dy}) : std::nullopt});
+    Queue(StickSample{(active != 0u) ? std::optional<StickPosition>(StickPosition{.x = dx, .y = dy}) : std::nullopt});
 }
 
 // Game thread (Kotlin posts it with GameThread.post).
-void ReleaseAllKeysNative(JNIEnv*, jobject)
+void ReleaseAllKeysNative(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     ReleaseAll();
 }
 
 // The touch controls' look, drawn by the renderer over the game (controls_layer.h). GL thread.
-void SetControlsLayer(JNIEnv* env, jobject, jobject directBuffer, jint width, jint height)
+void SetControlsLayer(JNIEnv* env, jobject /*unused*/, jobject directBuffer, jint width, jint height)
 {
     ControlsLayer::SetReleased(env->GetDirectBufferAddress(directBuffer), width, height);
 }
 
-void SetControlsPressedLayer(JNIEnv* env, jobject, jobject directBuffer, jint left, jint top, jint width, jint height,
-                             jfloatArray boxes, jint count, jint pressedMask)
+void SetControlsPressedLayer(JNIEnv* env, jobject /*unused*/, jobject directBuffer, jint left, jint top, jint width,
+                             jint height, jfloatArray boxes, jint count, jint pressedMask)
 {
     GTA2_ASSERT(count > 0 && count <= kMaxControlButtons, "button count %d outside 1..kMaxControlButtons", count);
     const jint floats = count * 4;
     GTA2_ASSERT(env->GetArrayLength(boxes) >= floats, "button boxes hold fewer than %d floats", floats);
     std::array<jfloat, 4 * kMaxControlButtons> kept{};
     env->GetFloatArrayRegion(boxes, 0, floats, kept.data());
-    if (env->ExceptionCheck())
+    if (env->ExceptionCheck() != 0u)
     {
         return; // the pending exception surfaces in Kotlin when this returns
     }
@@ -461,23 +469,23 @@ void SetControlsPressedLayer(JNIEnv* env, jobject, jobject directBuffer, jint le
                                    count, static_cast<uint32_t>(pressedMask));
 }
 
-void ClearControlsPressedLayer(JNIEnv*, jobject)
+void ClearControlsPressedLayer(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     ControlsLayer::ClearPressedLayer();
 }
 
 // What is held: any thread, on every touch.
-void SetControlsPressed(JNIEnv*, jobject, jint mask)
+void SetControlsPressed(JNIEnv* /*unused*/, jobject /*unused*/, jint mask)
 {
     ControlsLayer::SetPressed(static_cast<uint32_t>(mask));
 }
 
-void SetControlsKnob(JNIEnv*, jobject, jfloat cx, jfloat cy, jfloat r, jint argb)
+void SetControlsKnob(JNIEnv* /*unused*/, jobject /*unused*/, jfloat cx, jfloat cy, jfloat r, jint argb)
 {
     ControlsLayer::SetKnob(cx, cy, r, static_cast<uint32_t>(argb));
 }
 
-void HideControlsKnob(JNIEnv*, jobject)
+void HideControlsKnob(JNIEnv* /*unused*/, jobject /*unused*/)
 {
     ControlsLayer::HideKnob();
 }
@@ -499,14 +507,14 @@ void ReleaseAllKeys()
 void AfterFrame(JNIEnv* env)
 {
     const ControlMode mode = ControlModeFor(FrontendNow(), PlayerNow());
-    if (!gControlsClass || !gOnControlModeChanged || mode == gLastSentMode)
+    if ((gControlsClass == nullptr) || (gOnControlModeChanged == nullptr) || mode == gLastSentMode)
     {
         return;
     }
     gLastSentMode = mode;
     const jint id = static_cast<jint>(mode);
     env->CallStaticVoidMethod(gControlsClass, gOnControlModeChanged, id);
-    if (env->ExceptionCheck())
+    if (env->ExceptionCheck() != 0u)
     {
         env->ExceptionDescribe();
         GTA2_ASSERT(false, "ControlsNative.onControlModeChanged(%d) threw", id);
@@ -518,7 +526,7 @@ void ResendControlMode()
     gLastSentMode.reset();
 }
 
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setKey", "(IIZI)V", reinterpret_cast<void*>(SetKey)},
@@ -538,7 +546,7 @@ bool RegisterNatives(JNIEnv* env)
     }
     gControlsClass = Jni::GlobalClass(env, kClass);
     gOnControlModeChanged =
-        gControlsClass ? env->GetStaticMethodID(gControlsClass, "onControlModeChanged", "(I)V") : nullptr;
+        (gControlsClass != nullptr) ? env->GetStaticMethodID(gControlsClass, "onControlModeChanged", "(I)V") : nullptr;
     return gOnControlModeChanged != nullptr;
 }
 } // namespace PortControls

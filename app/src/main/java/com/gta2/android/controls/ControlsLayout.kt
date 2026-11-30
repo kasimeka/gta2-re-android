@@ -1,6 +1,9 @@
 package com.gta2.android.controls
 
 import com.gta2.android.common.Orientation
+import com.gta2.android.common.highFloat
+import com.gta2.android.common.lowFloat
+import com.gta2.android.common.packFloats
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
@@ -47,13 +50,13 @@ internal class OverlayConfig(
 /** A point in view pixels, both coordinates in one Long so touch code passes it around without allocating. */
 @JvmInline
 internal value class Point private constructor(private val bits: Long) {
-    constructor(x: Float, y: Float) : this((x.toRawBits().toLong() shl 32) or (y.toRawBits().toLong() and 0xFFFF_FFFFL))
+    constructor(x: Float, y: Float) : this(packFloats(x, y))
 
     val x: Float
-        get() = Float.fromBits((bits ushr 32).toInt())
+        get() = highFloat(bits)
 
     val y: Float
-        get() = Float.fromBits(bits.toInt())
+        get() = lowFloat(bits)
 }
 
 internal sealed interface Shape {
@@ -199,6 +202,8 @@ private fun circle(cx: Float, cy: Float, r: Float) = Placement(cx, cy, Shape.Cir
 private fun top(p: Placement): Float = p.cy - p.shape.extentY
 
 // The stick sits up and inward from the bottom-left corner.
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber")
 private fun classicStick(m: Metrics): StickGeometry {
     val centre = Point(m.unit * 3.15f, m.h - m.unit * 2.85f)
     return StickGeometry(centre, m.unit * 1.85f, m.unit * 2.15f, m.unit * 1.05f, centre)
@@ -206,11 +211,15 @@ private fun classicStick(m: Metrics): StickGeometry {
 
 // A 2D thumb stick centred in the bottom panel (0.77..1.00 of the height). The steering slider keeps the classic
 // track, and slides around this centre.
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber")
 private fun compactStick(m: Metrics): StickGeometry {
     val classic = classicStick(m)
     return StickGeometry(Point(m.w * 0.30f, m.h * 0.885f), m.unit * 1.95f, classic.halfW, classic.halfH, classic.track)
 }
 
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber")
 private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
     val u = m.unit
     val dCx = u * 3.1f
@@ -258,12 +267,17 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
 }
 
 // A tight arc of three big action buttons inside the bottom panel.
-private fun compactFire(m: Metrics) = circle(m.w * 0.77f, m.h * 0.92f, m.rBig * 1.05f)
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber") private fun compactFire(m: Metrics) = circle(m.w * 0.77f, m.h * 0.92f, m.rBig * 1.05f)
 
-private fun compactCar(m: Metrics) = circle(m.w * 0.63f, m.h * 0.84f, m.rMed * 0.96f)
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber") private fun compactCar(m: Metrics) = circle(m.w * 0.63f, m.h * 0.84f, m.rMed * 0.96f)
 
-private fun compactJump(m: Metrics) = circle(m.w * 0.85f, m.h * 0.835f, m.rMed * 0.96f)
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber") private fun compactJump(m: Metrics) = circle(m.w * 0.85f, m.h * 0.835f, m.rMed * 0.96f)
 
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber")
 private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement =
     when (id) {
         ButtonId.FIRE -> compactFire(m)
@@ -291,13 +305,16 @@ private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement
 // else, so they follow the touch-controls scale.
 private fun stripSlot(slot: Int, m: Metrics, stripY: Float): Placement {
     val halfH = m.rSmall * STRIP_SIZE
-    return Placement(m.w * (slot + 0.5f) / STRIP_SLOTS, stripY, Shape.Rect(halfH * 1.5f, halfH), Row.STRIP)
+    return Placement(m.w * (slot + HALF) / STRIP_SLOTS, stripY, Shape.Rect(halfH * STRIP_SLOT_ASPECT, halfH), Row.STRIP)
 }
 
 /** The padding around controls inside their dual-screen panels, in units. */
 internal const val PANEL_PAD_UNITS = 0.55f
 
 private const val MIN_OPACITY = 0.15f
+private const val HALF = 0.5f
+// A strip slot's width over its height.
+private const val STRIP_SLOT_ASPECT = 1.5f
 private const val MAX_OPACITY = 1.0f
 private const val MIN_SCALE = 0.40f
 private const val MAX_SCALE = 1.30f

@@ -1,0 +1,35 @@
+---
+# Port code only: build/src, upstream headers and port/third_party are excluded. Exceptions are NOLINT comments at
+# the line, block or file they hold for, each with its reason; the two checks off here contradict the house style.
+Checks: >
+  -*,
+  bugprone-*,
+  cppcoreguidelines-*,
+  misc-*,
+  modernize-*,
+  performance-*,
+  readability-*,
+  -cppcoreguidelines-avoid-non-const-global-variables,
+  -cppcoreguidelines-pro-bounds-constant-array-index
+# Why each is off:
+#   avoid-non-const-global-variables: the house style sizes every pool, queue and frame list once, statically, and
+#     keeps the shells' state in them (the game reaches it through C callbacks)
+#   pro-bounds-constant-array-index: its fix is gsl::at, a wrapper library the house style rules out; indices are
+#     asserted or come from typed ids
+CheckOptions:
+  # port_prefix.h is force-included into every translation unit and provides these; bits/ and asm-generic/ are
+  # bionic internals that their public headers already cover.
+  misc-include-cleaner.IgnoreHeaders: 'stdarg\.h;stddef\.h;stdio\.h;stdlib\.h;string\.h;strings\.h;wchar\.h;sys/stat\.h;cstdio;cstdlib;cstring;cwchar;common/gta2_assert\.h;port_prefix\.h;bits/.*;asm-generic/.*;asm/.*;linux/.*'
+  # Maths names: coordinates, sizes, colour channels, time, indices and counts.
+  readability-identifier-length.IgnoredVariableNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
+  readability-identifier-length.IgnoredParameterNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
+  # GTA2_ASSERT's expansion is not the code's own boolean logic or branching.
+  readability-simplify-boolean-expr.IgnoreMacros: true
+  readability-function-cognitive-complexity.IgnoreMacros: true
+  # Plain aggregates with helper functions are the value types here; the check is for classes mixing hidden and open
+  # state.
+  misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
+WarningsAsErrors: '*'
+HeaderFilterRegex: '.*/port/.*'
+ExcludeHeaderFilterRegex: '.*/port/third_party/.*'
+FormatStyle: file

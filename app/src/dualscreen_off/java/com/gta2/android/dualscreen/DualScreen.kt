@@ -1,3 +1,6 @@
+// A stub keeps the slice's contract and ignores what it is given.
+@file:Suppress("UnusedParameter")
+
 package com.gta2.android.dualscreen
 
 import android.view.View
@@ -18,6 +21,8 @@ internal object DualScreen {
 
     fun setHudPanels(left: Box, right: Box) = Unit
 
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun layOutClassic(
         w: Float,
         h: Float,
@@ -28,6 +33,8 @@ internal object DualScreen {
         out: DualScreenPanels,
     ): Unit = error("dual-screen is compiled out")
 
+    // Fills the caller's preallocated panels in place, so a layout allocates nothing; its inputs stay flat.
+    @Suppress("LongParameterList")
     fun layOutCompact(
         w: Float,
         h: Float,

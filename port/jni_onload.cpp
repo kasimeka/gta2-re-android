@@ -14,13 +14,14 @@
 #include "settings/settings.h"
 #include "sound/sound.h"
 #include "sound3d/sound3d.h"
+#include <jni.h>
 
-extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
+extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* vm, void* /*unused*/) -> jint
 {
     Jni::Init(vm);
     Win32Shim::SetExportLookup(PortRendering::FindExport);
     JNIEnv* env = Jni::Env();
-    if (!env)
+    if (env == nullptr)
     {
         return JNI_ERR;
     }

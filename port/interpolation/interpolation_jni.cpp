@@ -1,10 +1,11 @@
 // Interpolation on or off.
 #include "common/jni_registry.h"
 #include "interpolation/interpolation.h"
+#include <jni.h>
 
 namespace
 {
-void SetInterpolation(JNIEnv*, jobject, jboolean on)
+void SetInterpolation(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
 {
     PortInterp::SetEnabled(on != 0);
 }
@@ -12,7 +13,7 @@ void SetInterpolation(JNIEnv*, jobject, jboolean on)
 
 namespace PortInterp
 {
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setInterpolation", "(Z)V", reinterpret_cast<void*>(SetInterpolation)},

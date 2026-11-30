@@ -13,8 +13,7 @@ internal object GameThread {
 
     private val tasks = arrayOfNulls<Runnable>(MAX_PENDING_TASKS)
 
-    // Counts of tasks ever posted and ever taken; each index is the count masked. Their release/acquire orders the
-    // slots.
+    // Counts of tasks ever posted and taken; a slot's index is the count masked. Release/acquire orders the slots.
     private val posted = AtomicInteger(0)
     private val taken = AtomicInteger(0)
 

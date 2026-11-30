@@ -1,6 +1,7 @@
 // The camera height Kotlin selects (com.gta2.android.birdseyecamera), read by the 08-birds-eye-camera patch.
 #include "birdseyecamera/birds_eye_camera.h"
 
+#include <jni.h>
 #include <optional>
 
 #include "common/jni_registry.h"
@@ -11,7 +12,7 @@ namespace
 {
 CameraHeight gHeight = CameraHeight::Rising;
 
-constexpr std::optional<CameraHeight> HeightOf(jint id)
+constexpr auto HeightOf(jint id) -> std::optional<CameraHeight>
 {
     switch (id)
     {
@@ -25,7 +26,7 @@ constexpr std::optional<CameraHeight> HeightOf(jint id)
 }
 static_assert(HeightOf(1) == CameraHeight::BirdsEye && !HeightOf(2));
 
-void SetCameraHeight(JNIEnv*, jobject, jint id)
+void SetCameraHeight(JNIEnv* /*unused*/, jobject /*unused*/, jint id)
 {
     const std::optional<CameraHeight> height = HeightOf(id);
     GTA2_ASSERT(height.has_value(), "unknown camera height id %d", id);
@@ -33,12 +34,12 @@ void SetCameraHeight(JNIEnv*, jobject, jint id)
 }
 } // namespace
 
-CameraHeight PortBirdsEyeCamera::Height()
+auto PortBirdsEyeCamera::Height() -> CameraHeight
 {
     return gHeight;
 }
 
-bool PortBirdsEyeCamera::RegisterNatives(JNIEnv* env)
+auto PortBirdsEyeCamera::RegisterNatives(JNIEnv* env) -> bool
 {
     static const JNINativeMethod kMethods[] = {
         {"setCameraHeight", "(I)V", reinterpret_cast<void*>(SetCameraHeight)},

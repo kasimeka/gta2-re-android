@@ -9,23 +9,30 @@
 //
 // Semantics (flags, palette layout, lighting, tile UV rotation) follow the
 // documented behaviour of the original driver interface.
+#include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
-#include <math.h>
-#include <stdlib.h>
-#include <string.h>
+#include <3rdParty/GTA2Hax/d3ddll/d3ddll.hpp>
+#include <3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp>
+#include <cmath>
+#include <cstdint>
+#include <cstdlib>
+#include <cstring>
 
 #include <algorithm>
 #include <array>
 #include <limits>
 #include <optional>
 #include <span>
+#include <types.hpp>
 #include <utility>
+#include <windows.h>
 
 #include "gbh_graphics.hpp"
 #include "rendering/content_table.h"
 #include "rendering/frame_list.h"
 #include "rendering/game_textures.h"
 #include "rendering/scene_lights.h"
+#include "rendering/texture_pool.h"
 
 namespace
 {
@@ -33,7 +40,7 @@ namespace
 struct DrawFlags
 {
     u32 bits;
-    constexpr bool Has(u32 flag) const
+    [[nodiscard]] constexpr auto Has(u32 flag) const -> bool
     {
         return (bits & flag) != 0;
     }
@@ -61,8 +68,8 @@ struct Palette
 {
     const DWORD* original;
     // The id, then the colours twice.
-    std::array<u16, kPaletteIdWords + 2 * kPaletteColours> block;
-    u16* Data565()
+    std::array<u16, kPaletteIdWords + (2 * kPaletteColours)> block;
+    auto Data565() -> u16*
     {
         return block.data() + kPaletteIdWords;
     }
@@ -71,15 +78,17 @@ static_assert(kPaletteIdWords * sizeof(u16) == sizeof(u32));
 // Indexed by the game's palette id; empty while not registered. All zero until used, so it stays in .bss.
 std::array<std::optional<Palette>, kMaxPalettes> gPalettes{};
 
-u16 ToRGB565(u32 rgb)
+auto ToRGB565(u32 rgb) -> u16
 {
-    const u32 r = (rgb >> 16) & 0xFF, g = (rgb >> 8) & 0xFF, b = rgb & 0xFF;
+    const u32 r = (rgb >> 16) & 0xFF;
+    const u32 g = (rgb >> 8) & 0xFF;
+    const u32 b = rgb & 0xFF;
     return static_cast<u16>(((r * 31 / 255) << 11) | ((g * 63 / 255) << 5) | (b * 31 / 255));
 }
 
-std::optional<u32> PaletteIdOf(const u16* data565)
+auto PaletteIdOf(const u16* data565) -> std::optional<u32>
 {
-    if (!data565)
+    if (data565 == nullptr)
     {
         return std::nullopt;
     }
@@ -90,12 +99,12 @@ std::optional<u32> PaletteIdOf(const u16* data565)
 }
 
 // The game's palette ids are s32; only 0..kMaxPalettes-1 name a slot.
-std::optional<u32> PaletteSlot(s32 id)
+auto PaletteSlot(s32 id) -> std::optional<u32>
 {
     return id >= 0 && id < kMaxPalettes ? std::optional(static_cast<u32>(id)) : std::nullopt;
 }
 
-const Palette* RegisteredPalette(std::optional<u32> palId)
+auto RegisteredPalette(std::optional<u32> palId) -> const Palette*
 {
     if (!palId)
     {
@@ -136,14 +145,14 @@ std::array<std::optional<ContentKey>, GameTextures::Pool::kSlots> gKeyBySlot{};
 
 // STexture::field_1C_ptr carries a TextureId; null when the texture has none.
 static_assert(sizeof(void*) == sizeof(uint64_t));
-std::optional<TextureId> TextureIdOf(const STexture& t)
+auto TextureIdOf(const STexture& t) -> std::optional<TextureId>
 {
     const auto bits = reinterpret_cast<uintptr_t>(t.field_1C_ptr);
     if (bits == 0)
     {
         return std::nullopt;
     }
-    return TextureId{static_cast<uint32_t>(bits), static_cast<uint32_t>(bits >> 32)};
+    return TextureId{.slot = static_cast<uint32_t>(bits), .generation = static_cast<uint32_t>(bits >> 32)};
 }
 
 void SetTextureId(STexture& t, TextureId id)
@@ -154,45 +163,46 @@ void SetTextureId(STexture& t, TextureId id)
 
 namespace ContentChecks
 {
-constexpr bool FindsAfterEraseInProbeChain()
+constexpr auto FindsAfterEraseInProbeChain() -> bool
 {
     ContentTable<8> table;
     // 1, 9 and 17 share home 1; 2 lands behind them.
-    table.Insert({1}, {1, 1});
-    table.Insert({9}, {2, 1});
-    table.Insert({17}, {3, 1});
-    table.Insert({2}, {4, 1});
+    table.Insert({1}, {.slot = 1, .generation = 1});
+    table.Insert({9}, {.slot = 2, .generation = 1});
+    table.Insert({17}, {.slot = 3, .generation = 1});
+    table.Insert({2}, {.slot = 4, .generation = 1});
     table.Erase({9});
     table.Erase({1});
-    return !table.Find({1}) && !table.Find({9}) && table.Find({17}) == TextureId{3, 1} &&
-           table.Find({2}) == TextureId{4, 1} && table.Count() == 2;
+    return !table.Find({1}) && !table.Find({9}) && table.Find({17}) == TextureId{.slot = 3, .generation = 1} &&
+           table.Find({2}) == TextureId{.slot = 4, .generation = 1} && table.Count() == 2;
 }
 static_assert(FindsAfterEraseInProbeChain());
 
-constexpr bool WrapsAroundTheEnd()
+constexpr auto WrapsAroundTheEnd() -> bool
 {
     ContentTable<8> table;
-    table.Insert({7}, {1, 1});
-    table.Insert({15}, {2, 1});
-    table.Insert({0}, {3, 1});
+    table.Insert({7}, {.slot = 1, .generation = 1});
+    table.Insert({15}, {.slot = 2, .generation = 1});
+    table.Insert({0}, {.slot = 3, .generation = 1});
     table.Erase({7});
-    return table.Find({15}) == TextureId{2, 1} && table.Find({0}) == TextureId{3, 1} && !table.Find({7});
+    return table.Find({15}) == TextureId{.slot = 2, .generation = 1} &&
+           table.Find({0}) == TextureId{.slot = 3, .generation = 1} && !table.Find({7});
 }
 static_assert(WrapsAroundTheEnd());
 } // namespace ContentChecks
 
-ContentKey ContentKeyOf(const u8* pix, int w, int h, std::optional<u32> palId)
+auto ContentKeyOf(const u8* pix, int w, int h, std::optional<u32> palId) -> ContentKey
 {
-    uint64_t hash = 1469598103934665603ull;
+    uint64_t hash = 1469598103934665603ULL;
     auto mix = [&](uint64_t v) {
         hash ^= v;
-        hash *= 1099511628211ull;
+        hash *= 1099511628211ULL;
     };
     mix(static_cast<uint64_t>(w) << 32 | static_cast<uint32_t>(h));
-    mix(palId.value_or(0xFFFFFFFFu));
+    mix(palId.value_or(0xFFFFFFFFU));
     for (int y = 0; y < h; ++y)
     {
-        const u8* row = pix + static_cast<size_t>(y) * kPagePitch;
+        const u8* row = pix + (static_cast<size_t>(y) * kPagePitch);
         for (int x = 0; x < w; ++x)
         {
             mix(row[x]);
@@ -201,12 +211,13 @@ ContentKey ContentKeyOf(const u8* pix, int w, int h, std::optional<u32> palId)
     return {hash};
 }
 
-std::optional<TextureId> UploadPaletted(STexture* t)
+auto UploadPaletted(STexture* t) -> std::optional<TextureId>
 {
-    const int w = t->field_E_width, h = t->field_10_height;
+    const int w = t->field_E_width;
+    const int h = t->field_10_height;
     const u8* pix = t->field_14_original_pixel_data_ptr;
     const std::optional<u32> palId = PaletteIdOf(t->field_18_pPaltData);
-    if (!pix || w <= 0 || h <= 0 || w > kPagePitch)
+    if ((pix == nullptr) || w <= 0 || h <= 0 || w > kPagePitch)
     {
         return std::nullopt;
     }
@@ -218,18 +229,18 @@ std::optional<TextureId> UploadPaletted(STexture* t)
         return cached;
     }
 
-    const TextureSize size{static_cast<u16>(w), static_cast<u16>(h)};
+    const TextureSize size{.w = static_cast<u16>(w), .h = static_cast<u16>(h)};
     const std::optional<TextureClass> cls = GameTextures::PalettedClassFor(size);
     GTA2_ASSERT(cls.has_value(), "paletted texture %dx%d larger than a page", w, h);
     const Palette* palette = RegisteredPalette(palId);
-    const DWORD* pal = palette ? palette->original : nullptr;
+    const DWORD* pal = (palette != nullptr) ? palette->original : nullptr;
     for (int y = 0; y < h; ++y)
     {
-        const u8* row = pix + static_cast<size_t>(y) * kPagePitch;
+        const u8* row = pix + (static_cast<size_t>(y) * kPagePitch);
         for (int x = 0; x < w; ++x)
         {
             const u8 idx = row[x];
-            const u32 rgb = pal ? pal[idx * kPaletteStride] : (idx * 0x010101u);
+            const u32 rgb = (pal != nullptr) ? pal[idx * kPaletteStride] : (idx * 0x010101U);
             u8* o = &gConvert[(static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4];
             o[0] = (rgb >> 16) & 0xFF;
             o[1] = (rgb >> 8) & 0xFF;
@@ -253,18 +264,20 @@ std::optional<TextureId> UploadPaletted(STexture* t)
 }
 
 // 16-bit RGB555 TGA images (front-end backgrounds), stored bottom-up.
-TextureId UploadImage(STexture* t, const u8* src)
+auto UploadImage(STexture* t, const u8* src) -> TextureId
 {
-    const int w = t->field_E_width, h = t->field_10_height;
-    const TextureSize size{static_cast<u16>(w), static_cast<u16>(h)};
+    const int w = t->field_E_width;
+    const int h = t->field_10_height;
+    const TextureSize size{.w = static_cast<u16>(w), .h = static_cast<u16>(h)};
     GTA2_ASSERT(w > 0 && h > 0 && size.Bytes() <= gConvert.size(), "image %dx%d larger than the screen", w, h);
-    const size_t width = size.w, height = size.h;
+    const size_t width = size.w;
+    const size_t height = size.h;
     for (size_t y = 0; y < height; ++y)
     {
         for (size_t x = 0; x < width; ++x)
         {
             u16 p;
-            memcpy(&p, src + (y * width + x) * 2, 2);
+            memcpy(&p, src + ((y * width + x) * 2), 2);
             u8* o = &gConvert[((height - 1 - y) * width + x) * 4];
             o[0] = static_cast<u8>(((p >> 10) & 31) * 255 / 31);
             o[1] = static_cast<u8>(((p >> 5) & 31) * 255 / 31);
@@ -288,7 +301,7 @@ u32 gFreshTextureRecords = 0; // records [0, this) have been handed out at least
 // A texture's id is its record's index: unique among live textures.
 static_assert(kMaxTextureRecords - 1 <= std::numeric_limits<decltype(STexture::field_0_id)>::max());
 
-STexture* NewTexture(s32 w, s32 h, BYTE* data)
+auto NewTexture(s32 w, s32 h, BYTE* data) -> STexture*
 {
     GTA2_ASSERT(gFreeTextureRecordCount > 0 || gFreshTextureRecords < kMaxTextureRecords,
                 "more than kMaxTextureRecords (%u) textures", kMaxTextureRecords);
@@ -317,14 +330,14 @@ enum class Pass
     World,
     Hud,
 };
-constexpr float kHudAmbient = 0.999f;
+constexpr float kHudAmbient = 0.999F;
 
 using SceneLights::Light;
 using SceneLights::WorldRect;
 
 Pass gPass = Pass::World;
-SceneLights::Rgb gAmbient{1.0f, 1.0f, 1.0f};
-float gLightScale = 1.0f;
+SceneLights::Rgb gAmbient{.r = 1.0F, .g = 1.0F, .b = 1.0F};
+float gLightScale = 1.0F;
 // The camera's view of the world (gbh_SetCamera); empty until it has an area.
 std::optional<WorldRect> gView;
 
@@ -342,7 +355,7 @@ std::array<Light, kMaxSceneLights> gLights{};
 u32 gLightCount = 0;
 
 // The light's index in the scene; none when the scene is full.
-std::optional<u32> AddSceneLight(const Light& light)
+auto AddSceneLight(const Light& light) -> std::optional<u32>
 {
     if (gLightCount >= kMaxSceneLights)
     {
@@ -353,19 +366,20 @@ std::optional<u32> AddSceneLight(const Light& light)
 }
 
 // A game light as the scene's; none for the types never drawn.
-constexpr std::optional<Light> GameLight(const SLight& l)
+constexpr auto GameLight(const SLight& l) -> std::optional<Light>
 {
     if ((l.field_0 & kLightTypeMask) != kLightTypeDrawn)
     {
         return std::nullopt;
     }
-    return Light{l.field_4_x,
-                 l.field_8_y,
-                 l.field_C_z,
-                 SceneLights::RadiusFromSteps((l.field_0 >> kLightRadiusShift) & SceneLights::kMaxRadiusSteps),
-                 SceneLights::ColourAt(l.field_10_colour, l.field_0 & kLightLevelMask),
-                 SceneLights::Point{},
-                 std::nullopt};
+    return Light{.x = l.field_4_x,
+                 .y = l.field_8_y,
+                 .z = l.field_C_z,
+                 .radius =
+                     SceneLights::RadiusFromSteps((l.field_0 >> kLightRadiusShift) & SceneLights::kMaxRadiusSteps),
+                 .colour = SceneLights::ColourAt(l.field_10_colour, l.field_0 & kLightLevelMask),
+                 .shape = SceneLights::Point{},
+                 .ceiling = std::nullopt};
 }
 
 // The frame's lights, at most kMaxGlLights: per-pixel cost grows with them.
@@ -376,7 +390,7 @@ struct SelectedLights
 };
 
 // The lights reaching the view, nearest its centre first when there are too many; with no view, every light.
-constexpr SelectedLights SelectLights(std::span<const Light> lights, std::optional<WorldRect> view)
+constexpr auto SelectLights(std::span<const Light> lights, std::optional<WorldRect> view) -> SelectedLights
 {
     GTA2_ASSERT(lights.size() <= kMaxSceneLights, "%zu lights past kMaxSceneLights", lights.size());
     struct Candidate
@@ -386,8 +400,8 @@ constexpr SelectedLights SelectLights(std::span<const Light> lights, std::option
     };
     std::array<Candidate, kMaxSceneLights> candidates{};
     size_t total = 0;
-    const float cx = view ? 0.5f * (view->minX + view->maxX) : 0.0f;
-    const float cy = view ? 0.5f * (view->minY + view->maxY) : 0.0f;
+    const float cx = view ? 0.5F * (view->minX + view->maxX) : 0.0F;
+    const float cy = view ? 0.5F * (view->minY + view->maxY) : 0.0F;
     for (u32 i = 0; i < lights.size(); ++i)
     {
         const Light& l = lights[i];
@@ -396,8 +410,9 @@ constexpr SelectedLights SelectLights(std::span<const Light> lights, std::option
             continue;
         }
         // Nearest to view centre first: stable ordering, so lights do not pop in/out frame to frame.
-        const float dx = l.x - cx, dy = l.y - cy;
-        candidates[total++] = {-(dx * dx + dy * dy), i};
+        const float dx = l.x - cx;
+        const float dy = l.y - cy;
+        candidates[total++] = {.score = -((dx * dx) + (dy * dy)), .index = i};
     }
     const size_t n = std::min<size_t>(total, kMaxGlLights);
     if (total > n)
@@ -405,7 +420,7 @@ constexpr SelectedLights SelectLights(std::span<const Light> lights, std::option
         std::partial_sort(candidates.begin(), candidates.begin() + n, candidates.begin() + total,
                           [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
     }
-    SelectedLights out{{}, n};
+    SelectedLights out{.lights = {}, .count = n};
     for (size_t k = 0; k < n; ++k)
     {
         out.lights[k] = lights[candidates[k].index];
@@ -415,27 +430,33 @@ constexpr SelectedLights SelectLights(std::span<const Light> lights, std::option
 
 namespace LightChecks
 {
-constexpr Light At(float x, float y)
+constexpr auto At(float x, float y) -> Light
 {
-    return {x, y, 0, 1, {1, 1, 1}, SceneLights::Point{}, std::nullopt};
+    return {.x = x,
+            .y = y,
+            .z = 0,
+            .radius = 1,
+            .colour = {.r = 1, .g = 1, .b = 1},
+            .shape = SceneLights::Point{},
+            .ceiling = std::nullopt};
 }
 
-constexpr bool DropsLightsOutsideTheView()
+constexpr auto DropsLightsOutsideTheView() -> bool
 {
     const std::array<Light, 2> lights{At(5, 5), At(30, 5)};
-    const SelectedLights s = SelectLights(lights, WorldRect{0, 0, 10, 10});
+    const SelectedLights s = SelectLights(lights, WorldRect{.minX = 0, .minY = 0, .maxX = 10, .maxY = 10});
     return s.count == 1 && s.lights[0] == lights[0] && SelectLights(lights, std::nullopt).count == 2;
 }
 static_assert(DropsLightsOutsideTheView());
 
-constexpr bool KeepsTheNearestWhenTooMany()
+constexpr auto KeepsTheNearestWhenTooMany() -> bool
 {
     std::array<Light, kMaxGlLights + 1> lights{};
     for (size_t i = 0; i < lights.size(); ++i)
     {
         lights[i] = At(static_cast<float>(lights.size() - i), 0);
     }
-    const SelectedLights s = SelectLights(lights, WorldRect{-100, -100, 100, 100});
+    const SelectedLights s = SelectLights(lights, WorldRect{.minX = -100, .minY = -100, .maxX = 100, .maxY = 100});
     return s.count == kMaxGlLights &&
            std::ranges::none_of(std::span(s.lights).first(s.count), [&](const Light& l) { return l == lights[0]; });
 }
@@ -451,7 +472,7 @@ static_assert(kLitWorldOffset >= kMaxDrawCorners && kLitWorldOffset + kMaxDrawCo
 // A draw is a triangle, or a quad drawn as two.
 constexpr size_t kMaxDrawVertices = 3 * (kMaxDrawCorners - 2);
 
-std::span<const Vert> DrawVerts(DrawFlags flags, const Vert* v, size_t corners)
+auto DrawVerts(DrawFlags flags, const Vert* v, size_t corners) -> std::span<const Vert>
 {
     return {v, flags.Has(kLighting) ? kLitVertBlock : corners};
 }
@@ -463,7 +484,7 @@ enum class Surface
     Tile,
 };
 
-constexpr LitKind LitKindOf(Pass pass, DrawFlags flags, Surface surface)
+constexpr auto LitKindOf(Pass pass, DrawFlags flags, Surface surface) -> LitKind
 {
     if (pass == Pass::Hud || !flags.Has(kLighting))
     {
@@ -479,7 +500,7 @@ constexpr LitKind LitKindOf(Pass pass, DrawFlags flags, Surface surface)
     std::unreachable();
 }
 
-constexpr Blend BlendOf(DrawFlags flags)
+constexpr auto BlendOf(DrawFlags flags) -> Blend
 {
     return flags.Has(kAdditive) ? Blend::Additive : flags.Has(kAlphaBlend) ? Blend::Alpha : Blend::Opaque;
 }
@@ -490,16 +511,16 @@ struct TexSize
 };
 
 // The game's ARGB as the frame vertex's R,G,B,A bytes.
-constexpr u32 RgbaOf(u32 argb)
+constexpr auto RgbaOf(u32 argb) -> u32
 {
-    return ((argb >> 16) & 0xFF) | (argb & 0xFF00) | ((argb & 0xFF) << 16) | (argb & 0xFF000000u);
+    return ((argb >> 16) & 0xFF) | (argb & 0xFF00) | ((argb & 0xFF) << 16) | (argb & 0xFF000000U);
 }
 
 // An opaque grey from the low byte of the draw's colour.
-constexpr u32 GreyOf(u32 colour)
+constexpr auto GreyOf(u32 colour) -> u32
 {
     const u32 g = colour & 0xFF;
-    return 0xFF000000u | (g << 16) | (g << 8) | g;
+    return 0xFF000000U | (g << 16) | (g << 8) | g;
 }
 
 // Fit-to-texture corners as fractions of the texture's size.
@@ -507,27 +528,29 @@ constexpr std::array<std::array<float, 2>, kMaxDrawCorners> kFitCorners{{{0, 0},
 constexpr std::array<std::array<size_t, 3>, 2> kFan{{{0, 1, 2}, {0, 2, 3}}};
 
 // Corner i as a frame vertex. Fit-to-texture draws place every corner from the first, the texture's size apart.
-constexpr FrameVertex PlanCorner(DrawFlags flags, TexSize tex, std::span<const Vert> v, size_t i, u32 colour,
-                                 LitKind lit)
+constexpr auto PlanCorner(DrawFlags flags, TexSize tex, std::span<const Vert> v, size_t i, u32 colour, LitKind lit)
+    -> FrameVertex
 {
     const Vert& s = v[i];
     const bool fit = flags.Has(kFitToTexture);
-    const float fu = kFitCorners[i][0] * tex.w, fv = kFitCorners[i][1] * tex.h;
+    const float fu = kFitCorners[i][0] * tex.w;
+    const float fv = kFitCorners[i][1] * tex.h;
     const float z = fit ? v[0].z : s.z;
-    const float u = fit ? fu : s.u, vv = fit ? fv : s.v;
+    const float u = fit ? fu : s.u;
+    const float vv = fit ? fv : s.v;
     const u32 diff = flags.Has(kUseVertexDiffuse) ? s.diff : GreyOf(colour);
     // Inside the block: i < kMaxDrawCorners, and lit draws carry kLitVertBlock Verts (asserted by Draw).
     const Vert* world = lit == LitKind::Unlit ? nullptr : &v[i + kLitWorldOffset];
-    return {(fit ? v[0].x + fu : s.x) - 0.5f,
-            (fit ? v[0].y + fv : s.y) - 0.5f,
-            z,
-            u / tex.w,
-            vv / tex.h,
-            RgbaOf(diff),
-            world ? world->x : 0.0f,
-            world ? world->y : 0.0f,
-            world ? world->z : 0.0f,
-            lit};
+    return {.x = (fit ? v[0].x + fu : s.x) - 0.5F,
+            .y = (fit ? v[0].y + fv : s.y) - 0.5F,
+            .w = z,
+            .u = u / tex.w,
+            .v = vv / tex.h,
+            .rgba = RgbaOf(diff),
+            .wx = (world != nullptr) ? world->x : 0.0F,
+            .wy = (world != nullptr) ? world->y : 0.0F,
+            .wz = (world != nullptr) ? world->z : 0.0F,
+            .lit = lit};
 }
 
 // A draw's triangles and blend, from the game's vertices (left as they are).
@@ -538,20 +561,20 @@ struct DrawPlan
     Blend blend;
 };
 
-constexpr DrawPlan PlanDraw(DrawFlags flags, TexSize tex, std::span<const Vert> v, size_t corners, u32 colour,
-                            LitKind lit)
+constexpr auto PlanDraw(DrawFlags flags, TexSize tex, std::span<const Vert> v, size_t corners, u32 colour, LitKind lit)
+    -> DrawPlan
 {
     std::array<FrameVertex, kMaxDrawCorners> at{};
     for (size_t i = 0; i < corners; ++i)
     {
         at[i] = PlanCorner(flags, tex, v, i, colour, lit);
     }
-    DrawPlan plan{{}, 3 * (corners - 2), BlendOf(flags)};
+    DrawPlan plan{.verts = {}, .count = 3 * (corners - 2), .blend = BlendOf(flags)};
     for (size_t t = 0; t < corners - 2; ++t)
     {
         for (size_t c = 0; c < 3; ++c)
         {
-            plan.verts[3 * t + c] = at[kFan[t][c]];
+            plan.verts[(3 * t) + c] = at[kFan[t][c]];
         }
     }
     return plan;
@@ -560,32 +583,33 @@ constexpr DrawPlan PlanDraw(DrawFlags flags, TexSize tex, std::span<const Vert> 
 namespace DrawChecks
 {
 constexpr std::array<Vert, kLitVertBlock> kQuad{{
-    {10, 20, 2, 0, 0xFF102030u, 0, 0, 0},
-    {30, 20, 2, 0, 0xFF102030u, 0, 32, 0},
-    {30, 40, 2, 0, 0xFF102030u, 0, 32, 32},
-    {10, 40, 2, 0, 0xFF102030u, 0, 0, 32},
-    {1, 2, 3, 0, 0, 0, 0, 0},
-    {4, 5, 6, 0, 0, 0, 0, 0},
-    {7, 8, 9, 0, 0, 0, 0, 0},
-    {10, 11, 12, 0, 0, 0, 0, 0},
+    {.x = 10, .y = 20, .z = 2, .w = 0, .diff = 0xFF102030U, .spec = 0, .u = 0, .v = 0},
+    {.x = 30, .y = 20, .z = 2, .w = 0, .diff = 0xFF102030U, .spec = 0, .u = 32, .v = 0},
+    {.x = 30, .y = 40, .z = 2, .w = 0, .diff = 0xFF102030U, .spec = 0, .u = 32, .v = 32},
+    {.x = 10, .y = 40, .z = 2, .w = 0, .diff = 0xFF102030U, .spec = 0, .u = 0, .v = 32},
+    {.x = 1, .y = 2, .z = 3, .w = 0, .diff = 0, .spec = 0, .u = 0, .v = 0},
+    {.x = 4, .y = 5, .z = 6, .w = 0, .diff = 0, .spec = 0, .u = 0, .v = 0},
+    {.x = 7, .y = 8, .z = 9, .w = 0, .diff = 0, .spec = 0, .u = 0, .v = 0},
+    {.x = 10, .y = 11, .z = 12, .w = 0, .diff = 0, .spec = 0, .u = 0, .v = 0},
 }};
 
-constexpr bool PlansAQuadAsTwoTriangles()
+constexpr auto PlansAQuadAsTwoTriangles() -> bool
 {
-    const DrawPlan p = PlanDraw({kLighting | kAlphaBlend}, {64, 64}, kQuad, 4, 0x80, LitKind::Tile);
+    const DrawPlan p = PlanDraw({kLighting | kAlphaBlend}, {.w = 64, .h = 64}, kQuad, 4, 0x80, LitKind::Tile);
     const FrameVertex& last = p.verts[5];
-    return p.count == 6 && p.blend == Blend::Alpha && last.x == 9.5f && last.y == 39.5f && last.w == 2 && last.u == 0 &&
-           last.v == 0.5f && last.rgba == 0xFF808080u && last.wx == 10 && last.wz == 12 && last.lit == LitKind::Tile &&
-           p.verts[2].u == 0.5f && p.verts[2].v == 0.5f;
+    return p.count == 6 && p.blend == Blend::Alpha && last.x == 9.5F && last.y == 39.5F && last.w == 2 && last.u == 0 &&
+           last.v == 0.5F && last.rgba == 0xFF808080U && last.wx == 10 && last.wz == 12 && last.lit == LitKind::Tile &&
+           p.verts[2].u == 0.5F && p.verts[2].v == 0.5F;
 }
 static_assert(PlansAQuadAsTwoTriangles());
 
-constexpr bool FitsToTextureWithVertexColour()
+constexpr auto FitsToTextureWithVertexColour() -> bool
 {
-    const DrawPlan p = PlanDraw({kFitToTexture | kUseVertexDiffuse | kAdditive}, {16, 8}, kQuad, 3, 0, LitKind::Unlit);
+    const DrawPlan p =
+        PlanDraw({kFitToTexture | kUseVertexDiffuse | kAdditive}, {.w = 16, .h = 8}, kQuad, 3, 0, LitKind::Unlit);
     const FrameVertex& c = p.verts[2];
-    return p.count == 3 && p.blend == Blend::Additive && c.x == 25.5f && c.y == 27.5f && c.u == 1 && c.v == 1 &&
-           c.rgba == 0xFF302010u && c.wx == 0 && c.lit == LitKind::Unlit;
+    return p.count == 3 && p.blend == Blend::Additive && c.x == 25.5F && c.y == 27.5F && c.u == 1 && c.v == 1 &&
+           c.rgba == 0xFF302010U && c.wx == 0 && c.lit == LitKind::Unlit;
 }
 static_assert(FitsToTextureWithVertexColour());
 } // namespace DrawChecks
@@ -594,7 +618,7 @@ static_assert(FitsToTextureWithVertexColour());
 using CornerOrder = std::array<u8, 4>;
 
 // a, then b.
-constexpr CornerOrder Then(CornerOrder a, CornerOrder b)
+constexpr auto Then(CornerOrder a, CornerOrder b) -> CornerOrder
 {
     return {a[b[0]], a[b[1]], a[b[2]], a[b[3]]};
 }
@@ -611,11 +635,11 @@ static_assert((kTileFlipVertical | kTileFlipHorizontal | kTileQuarterTurns) >> k
 constexpr u32 kTileQuarterTurnShift = 5;
 static_assert(kTileQuarterTurns >> kTileQuarterTurnShift == kQuarterTurns.size() - 1);
 
-constexpr CornerOrder TileOrderFor(u32 flags)
+constexpr auto TileOrderFor(u32 flags) -> CornerOrder
 {
     const CornerOrder turned = kQuarterTurns[(flags & kTileQuarterTurns) >> kTileQuarterTurnShift];
-    const CornerOrder flippedV = Then(turned, (flags & kTileFlipVertical) ? kFlipVertical : kSameCorners);
-    return Then(flippedV, (flags & kTileFlipHorizontal) ? kFlipHorizontal : kSameCorners);
+    const CornerOrder flippedV = Then(turned, ((flags & kTileFlipVertical) != 0u) ? kFlipVertical : kSameCorners);
+    return Then(flippedV, ((flags & kTileFlipHorizontal) != 0u) ? kFlipHorizontal : kSameCorners);
 }
 
 constexpr std::array<CornerOrder, kTileOrderCount> kTileOrders = [] {
@@ -635,33 +659,38 @@ static_assert(kTileOrders[0x20 >> kTileOrderShift] == CornerOrder{3, 0, 1, 2});
 struct TileUV
 {
     float u, v;
-    constexpr bool operator==(const TileUV&) const = default;
+    constexpr auto operator==(const TileUV&) const -> bool = default;
 };
 using TileUVs = std::array<TileUV, 4>;
 
 // Without given UVs a tile covers its 64x64 texture, half a texel in.
-constexpr float kTileUVLow = 0.5f;
-constexpr float kTileUVHigh = 63.4999f;
-constexpr TileUVs kDefaultTileUVs{
-    {{kTileUVLow, kTileUVLow}, {kTileUVHigh, kTileUVLow}, {kTileUVHigh, kTileUVHigh}, {kTileUVLow, kTileUVHigh}}};
+constexpr float kTileUVLow = 0.5F;
+constexpr float kTileUVHigh = 63.4999F;
+constexpr TileUVs kDefaultTileUVs{{{.u = kTileUVLow, .v = kTileUVLow},
+                                   {.u = kTileUVHigh, .v = kTileUVLow},
+                                   {.u = kTileUVHigh, .v = kTileUVHigh},
+                                   {.u = kTileUVLow, .v = kTileUVHigh}}};
 
-constexpr TileUVs MapTileUVs(u32 flags, const TileUVs& given)
+constexpr auto MapTileUVs(u32 flags, const TileUVs& given) -> TileUVs
 {
-    const TileUVs& from = (flags & kTileUVGiven) ? given : kDefaultTileUVs;
+    const TileUVs& from = ((flags & kTileUVGiven) != 0u) ? given : kDefaultTileUVs;
     const CornerOrder order = kTileOrders[(flags >> kTileOrderShift) % kTileOrderCount];
     return {from[order[0]], from[order[1]], from[order[2]], from[order[3]]};
 }
 static_assert(MapTileUVs(0x60, kDefaultTileUVs)[0] == kDefaultTileUVs[1]);
-static_assert(MapTileUVs(kTileUVGiven | 0x08, {{{1, 2}, {3, 4}, {5, 6}, {7, 8}}})[0] == TileUV{3, 4});
+static_assert(MapTileUVs(kTileUVGiven | 0x08,
+                         {{{.u = 1, .v = 2}, {.u = 3, .v = 4}, {.u = 5, .v = 6}, {.u = 7, .v = 8}}})[0] ==
+              TileUV{.u = 3, .v = 4});
 
 // The tile's Verts with their UVs mapped; the game's own are left as they are.
-constexpr std::array<Vert, kLitVertBlock> MappedTile(u32 flags, std::span<const Vert> given)
+constexpr auto MappedTile(u32 flags, std::span<const Vert> given) -> std::array<Vert, kLitVertBlock>
 {
     std::array<Vert, kLitVertBlock> out{};
     std::ranges::copy(given, out.begin());
-    const TileUVs uvs = MapTileUVs(
-        flags,
-        {{{given[0].u, given[0].v}, {given[1].u, given[1].v}, {given[2].u, given[2].v}, {given[3].u, given[3].v}}});
+    const TileUVs uvs = MapTileUVs(flags, {{{.u = given[0].u, .v = given[0].v},
+                                            {.u = given[1].u, .v = given[1].v},
+                                            {.u = given[2].u, .v = given[2].v},
+                                            {.u = given[3].u, .v = given[3].v}}});
     for (size_t i = 0; i < uvs.size(); ++i)
     {
         out[i].u = uvs[i].u;
@@ -673,7 +702,7 @@ constexpr std::array<Vert, kLitVertBlock> MappedTile(u32 flags, std::span<const 
 void Draw(DrawFlags flags, STexture* tex, std::span<const Vert> v, size_t corners, u32 colour,
           Surface surface = Surface::Sprite)
 {
-    if (corners < 3 || corners > kMaxDrawCorners || !tex || v[0].z <= 0.0f)
+    if (corners < 3 || corners > kMaxDrawCorners || (tex == nullptr) || v[0].z <= 0.0F)
     {
         return;
     }
@@ -681,11 +710,11 @@ void Draw(DrawFlags flags, STexture* tex, std::span<const Vert> v, size_t corner
     GTA2_ASSERT(lit == LitKind::Unlit || v.size() == kLitVertBlock, "lit draw without its world positions (%zu Verts)",
                 v.size());
     std::optional<TextureId> texId = TextureIdOf(*tex);
-    if ((!texId || !GameTextures::Live(*texId)) && tex->field_14_original_pixel_data_ptr)
+    if ((!texId || !GameTextures::Live(*texId)) && (tex->field_14_original_pixel_data_ptr != nullptr))
     {
         texId = UploadPaletted(tex);
     }
-    const TexSize size{static_cast<float>(tex->field_E_width), static_cast<float>(tex->field_10_height)};
+    const TexSize size{.w = static_cast<float>(tex->field_E_width), .h = static_cast<float>(tex->field_10_height)};
     const DrawPlan plan = PlanDraw(flags, size, v, corners, colour, lit);
     gta2_frame_push_triangles(texId, plan.blend, std::span(plan.verts).first(plan.count));
 }
@@ -710,17 +739,17 @@ std::array<s32, kScreenTableRows> gScreenTable{};
 // (gbh_graphics.hpp); exports.cpp checks that at compile time.
 extern "C" {
 
-void CC ConvertColourBank(BYTE*)
+void CC ConvertColourBank(BYTE* /*unused*/)
 {
 }
-s32 CC DrawLine(s32, s32 a2, s32, s32 a4, s32)
+auto CC DrawLine(s32 /*unused*/, s32 a2, s32 /*unused*/, s32 a4, s32 /*unused*/) -> s32
 {
     return abs(a4 - a2);
 }
-void CC SetShadeTableA(s32, s32, s32, s32, s32)
+void CC SetShadeTableA(s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/)
 {
 }
-s32* CC MakeScreenTable(s32 value, s32 step, u32 count)
+auto CC MakeScreenTable(s32 value, s32 step, u32 count) -> s32*
 {
     s32* p = gScreenTable.data();
     for (u32 i = 0; i < std::min(count, kScreenTableRows); ++i)
@@ -731,41 +760,43 @@ s32* CC MakeScreenTable(s32 value, s32 step, u32 count)
     return p;
 }
 
-u32 CC gbh_InitDLL(SVideo*)
+auto CC gbh_InitDLL(SVideo* /*unused*/) -> u32
 {
     static constexpr std::array<u32, 12> kCacheDefaults{10, 62, 62, 88, 1, 0, 110, 126, 126, 40, 10, 0};
     static_assert(kCacheDefaultsAt + kCacheDefaults.size() <= kGlobalCount);
     std::ranges::copy(kCacheDefaults, gGlobals.begin() + kCacheDefaultsAt);
     return 1;
 }
-s32 CC gbh_Init(s32)
+auto CC gbh_Init(s32 /*unused*/) -> s32
 {
     return 0;
 }
 void CC gbh_CloseDLL()
 {
 }
-void CC gbh_CloseScreen(SVideo*)
+void CC gbh_CloseScreen(SVideo* /*unused*/)
 {
 }
-u32* CC gbh_GetGlobals()
+auto CC gbh_GetGlobals() -> u32*
 {
     return gGlobals.data();
 }
-s32 CC gbh_GetUsedCache(s32)
+auto CC gbh_GetUsedCache(s32 /*unused*/) -> s32
 {
     return 0;
 }
-s32 CC gbh_SetColourDepth()
+auto CC gbh_SetColourDepth() -> s32
 {
     return 1;
 }
-s32 CC gbh_SetCamera(float minX, float minY, float maxX, float maxY)
+auto CC gbh_SetCamera(float minX, float minY, float maxX, float maxY) -> s32
 {
-    gView = maxX > minX && maxY > minY ? std::optional{WorldRect{minX, minY, maxX, maxY}} : std::nullopt;
+    gView = maxX > minX && maxY > minY
+                ? std::optional{WorldRect{.minX = minX, .minY = minY, .maxX = maxX, .maxY = maxY}}
+                : std::nullopt;
     return 0;
 }
-void CC gbh_SetWindow(float, float, float, float)
+void CC gbh_SetWindow(float /*unused*/, float /*unused*/, float /*unused*/, float /*unused*/)
 {
 }
 void CC gbh_SetAmbient(float a)
@@ -777,14 +808,14 @@ void CC gbh_SetAmbient(float a)
         return;
     }
     gPass = Pass::World;
-    gAmbient = {a, a, a};
-    gLightScale = 1.0f;
+    gAmbient = {.r = a, .g = a, .b = a};
+    gLightScale = 1.0F;
 }
 void CC gbh_ResetLights()
 {
     gLightCount = 0;
 }
-s32 CC gbh_AddLight(SLight* l)
+auto CC gbh_AddLight(SLight* l) -> s32
 {
     const std::optional<u32> index = GameLight(*l).and_then(AddSceneLight);
     return index ? static_cast<s32>(*index) * kOriginalLightRecordBytes : -1;
@@ -811,7 +842,7 @@ void CC gbh_EndLevel()
 {
 }
 
-u32 CC gbh_RegisterPalette(s32 id, DWORD* data)
+auto CC gbh_RegisterPalette(s32 id, DWORD* data) -> u32
 {
     const std::optional<u32> slot = PaletteSlot(id);
     if (!slot)
@@ -848,7 +879,7 @@ void CC gbh_FreePalette(s32 id)
     }
 }
 
-STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, char_type)
+auto CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, char_type /*unused*/) -> STexture*
 {
     STexture* t = NewTexture(width, height, data);
     if (const std::optional<u32> slot = PaletteSlot(palId))
@@ -869,19 +900,19 @@ void CC gbh_AssignPalette(STexture* t, s32 palId)
     }
     t->field_18_pPaltData = gPalettes[*slot] ? gPalettes[*slot]->Data565() : nullptr;
     t->field_12_bPalIsValid = static_cast<u8>(gPalettes[*slot].has_value());
-    if (!(t->field_13_flags & 1))
+    if ((t->field_13_flags & 1) == 0)
     {
         t->field_1C_ptr = nullptr;
     }
 }
-STexture* CC gbh_LockTexture(STexture* t)
+auto CC gbh_LockTexture(STexture* t) -> STexture*
 {
     t->field_8_locked_pixels_ptr = t->field_14_original_pixel_data_ptr;
     t->field_13_flags |= 1;
     t->field_6_pal_size = 256;
     return t;
 }
-STexture* CC gbh_UnlockTexture(STexture* t)
+auto CC gbh_UnlockTexture(STexture* t) -> STexture*
 {
     t->field_6_pal_size = 0;
     t->field_8_locked_pixels_ptr = nullptr;
@@ -895,14 +926,14 @@ void CC gbh_FreeTexture(STexture* t)
     FreeTextureRecord(t);
 }
 
-s32 CC gbh_InitImageTable(s32 size)
+auto CC gbh_InitImageTable(s32 size) -> s32
 {
     GTA2_ASSERT(size >= 0 && static_cast<u32>(size) <= GameTextures::kMaxImages, "image table of %d past kMaxImages",
                 size);
     gImageCount = static_cast<u32>(size);
     return 0;
 }
-s32 CC gbh_FreeImageTable()
+auto CC gbh_FreeImageTable() -> s32
 {
     for (std::optional<Image>& image : std::span(gImages).first(gImageCount))
     {
@@ -917,9 +948,9 @@ s32 CC gbh_FreeImageTable()
     return 0;
 }
 // SImage is a TGA header followed by the image id and 16-bit pixels.
-s32 CC gbh_LoadImage(SImage* img)
+auto CC gbh_LoadImage(SImage* img) -> s32
 {
-    if (!img || img->field_1 || img->field_2 != 2 || img->field_10 != 16)
+    if ((img == nullptr) || (img->field_1 != 0u) || img->field_2 != 2 || img->field_10 != 16)
     {
         return -2;
     }
@@ -929,13 +960,13 @@ s32 CC gbh_LoadImage(SImage* img)
         {
             STexture* t = NewTexture(img->field_C_width, img->field_E_height, nullptr);
             const u8* src = reinterpret_cast<const u8*>(&img->field_12) + img->field_0;
-            gImages[i] = Image{t, UploadImage(t, src)};
+            gImages[i] = Image{.tex = t, .id = UploadImage(t, src)};
             return static_cast<s32>(i);
         }
     }
     return -1;
 }
-s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x, s32 y)
+auto CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x, s32 y) -> s32
 {
     if (index < 0 || static_cast<u32>(index) >= gImageCount)
     {
@@ -947,13 +978,15 @@ s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x,
         return -1;
     }
     Vert v[8] = {};
-    const float w = static_cast<float>(right - left), h = static_cast<float>(bottom - top);
-    const float xs[4] = {0, w, w, 0}, ys[4] = {0, 0, h, h};
+    const float w = static_cast<float>(right - left);
+    const float h = static_cast<float>(bottom - top);
+    const float xs[4] = {0, w, w, 0};
+    const float ys[4] = {0, 0, h, h};
     for (int i = 0; i < 4; ++i)
     {
         v[i].x = static_cast<float>(x) + xs[i];
         v[i].y = static_cast<float>(y) + ys[i];
-        v[i].z = v[i].w = 1.0f;
+        v[i].z = v[i].w = 1.0F;
         v[i].u = static_cast<float>(left) + xs[i];
         v[i].v = static_cast<float>(top) + ys[i];
         v[i].diff = 0xFFFFFFFF;
@@ -972,41 +1005,42 @@ void CC gbh_DrawTriangle(s32 flags, STexture* t, Vert* v, u8 colour)
     const DrawFlags f{static_cast<u32>(flags)};
     Draw(f, t, DrawVerts(f, v, 3), 3, colour);
 }
-s32 CC gbh_DrawTilePart(u32 flags, STexture* t, Vert* v, s32 colour)
+auto CC gbh_DrawTilePart(u32 flags, STexture* t, Vert* v, s32 colour) -> s32
 {
     DrawTile({flags}, t, v, static_cast<u32>(colour));
     return 0;
 }
-s32 CC gbh_DrawTile(u32 flags, STexture* t, Vert* v, u8 colour)
+auto CC gbh_DrawTile(u32 flags, STexture* t, Vert* v, u8 colour) -> s32
 {
     DrawTile({flags}, t, v, colour);
     return 0;
 }
 
 // Present in the interface but not used by the game in practice.
-s32 CC gbh_BlitBuffer(s32, s32, s32, s32, s32, s32)
+auto CC gbh_BlitBuffer(s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/)
+    -> s32
 {
     return 0;
 }
-void CC gbh_DrawQuadClipped(s32, s32, s32, s32, s32)
+void CC gbh_DrawQuadClipped(s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/, s32 /*unused*/)
 {
 }
-s32 CC gbh_DrawFlatRect(Vert*, s32)
-{
-    return 0;
-}
-void CC gbh_Plot(f32, f32, s32, s32)
-{
-}
-s32 CC gbh_PrintBitmap(s32, s32)
+auto CC gbh_DrawFlatRect(Vert* /*unused*/, s32 /*unused*/) -> s32
 {
     return 0;
 }
-u32 CC gbh_Convert16BitGraphic(s32, u32, WORD*, s32)
+void CC gbh_Plot(f32 /*unused*/, f32 /*unused*/, s32 /*unused*/, s32 /*unused*/)
+{
+}
+auto CC gbh_PrintBitmap(s32 /*unused*/, s32 /*unused*/) -> s32
 {
     return 0;
 }
-u32 CC gbh_ConvertColour(u8 r, u8 g, u8 b)
+auto CC gbh_Convert16BitGraphic(s32 /*unused*/, u32 /*unused*/, WORD* /*unused*/, s32 /*unused*/) -> u32
+{
+    return 0;
+}
+auto CC gbh_ConvertColour(u8 r, u8 g, u8 b) -> u32
 {
     return (static_cast<u32>(r) << 16) | (static_cast<u32>(g) << 8) | b;
 }

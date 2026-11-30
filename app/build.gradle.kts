@@ -13,8 +13,7 @@ val dualScreen = feature("dualScreen")
 val wideSpawn = feature("wideSpawn")
 val birdsEyeCamera = feature("birdsEyeCamera")
 val sound3d = feature("sound3d")
-// Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Asserts and the
-// allocation check").
+// Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
 val allocCheck = feature("allocCheck", default = false)
 
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
@@ -40,9 +39,35 @@ val unpackSwappy by
         into(swappyDir)
     }
 
+// detekt (the dev shell's, configured by detekt.yml) over every Kotlin source, feature stubs and build scripts
+// included; any finding fails `check` and `lintRelease`.
+val detektSources = listOf("app/src", "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle")
+val detekt =
+    tasks.register<Exec>("detekt") {
+        group = "verification"
+        val report = layout.buildDirectory.file("reports/detekt.txt")
+        inputs.files(detektSources.map { rootProject.file(it) }, rootProject.file("detekt.yml"))
+        outputs.file(report)
+        workingDir = rootDir
+        commandLine(
+            "detekt",
+            "--all-rules",
+            "--build-upon-default-config",
+            "--config",
+            "detekt.yml",
+            "--input",
+            detektSources.joinToString(","),
+            "--report",
+            "txt:${report.get().asFile}",
+        )
+    }
+
 tasks.configureEach {
     if (name.startsWith("configureCMake")) {
         dependsOn(unpackSwappy)
+    }
+    if (name == "check" || name == "lintRelease") {
+        dependsOn(detekt)
     }
 }
 

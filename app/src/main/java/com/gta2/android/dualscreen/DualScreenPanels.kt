@@ -1,6 +1,9 @@
 package com.gta2.android.dualscreen
 
 import com.gta2.android.common.Box
+import com.gta2.android.common.highFloat
+import com.gta2.android.common.lowFloat
+import com.gta2.android.common.packFloats
 import kotlin.math.max
 
 enum class PanelStyle {
@@ -55,13 +58,13 @@ value class HudContent(val bits: Long) {
     constructor(
         left: HudBottom,
         right: HudBottom,
-    ) : this((left.px.toRawBits().toLong() shl 32) or (right.px.toRawBits().toLong() and 0xFFFF_FFFFL))
+    ) : this(packFloats(left.px, right.px))
 
     val left: HudBottom
-        get() = HudBottom(Float.fromBits((bits ushr 32).toInt()))
+        get() = HudBottom(highFloat(bits))
 
     val right: HudBottom
-        get() = HudBottom(Float.fromBits(bits.toInt()))
+        get() = HudBottom(lowFloat(bits))
 
     companion object {
         val UNKNOWN = HudContent(HudBottom.NONE, HudBottom.NONE)

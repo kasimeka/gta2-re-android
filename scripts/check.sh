@@ -31,8 +31,24 @@ step() {
   printf '\n==> %s\n' "${current}"
 }
 
-tool() {
-  nix shell --inputs-from . "nixpkgs#$1" --command "$@"
+# The compile_commands.json directory of the newest native build.
+last_db() {
+  python3 -c '
+import pathlib
+dbs = pathlib.Path("app/.cxx/RelWithDebInfo").glob("*/arm64-v8a/compile_commands.json")
+print(max(dbs, key=lambda p: p.stat().st_mtime).parent)'
+}
+
+# clang-tidy over the port sources the newest build compiled.
+tidy_last_build() {
+  local db
+  db=$(last_db)
+  python3 -c '
+import json, sys
+for entry in json.load(open(sys.argv[1] + "/compile_commands.json")):
+    if "/port/" in entry["file"] and "/third_party/" not in entry["file"]:
+        print(entry["file"], end="\0")' "${db}" \
+    | xargs -0 -P 8 -n 4 clang-tidy -p "${db}" --quiet
 }
 
 build() {
@@ -45,34 +61,32 @@ build() {
 step "Patch series applies to build/src"
 python3 scripts/patches.py check build/src patches
 
-step "Kotlin dead code (detekt Unused* rules)"
-cat >"${work}/detekt.yml" <<'EOF'
-comments: {active: false}
-complexity: {active: false}
-coroutines: {active: false}
-empty-blocks: {active: false}
-exceptions: {active: false}
-naming: {active: false}
-performance: {active: false}
-potential-bugs: {active: false}
-style:
-  active: true
-  UnusedImports: {active: true}
-  UnusedParameter: {active: true}
-  UnusedPrivateClass: {active: true}
-  UnusedPrivateMember: {active: true}
-  UnusedPrivateProperty: {active: true}
-EOF
-detekt --input app/src --excludes '**/*_off/**' --config "${work}/detekt.yml"
+step "Formatting (clang-format, ktfmt, ruff, shfmt, nixfmt)"
+git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' 'port/*.H' ':!port/third_party' \
+  | xargs -0 clang-format --dry-run --Werror
+git ls-files -z '*.kt' '*.kts' \
+  | xargs -0 ktfmt --kotlinlang-style --enable-editorconfig --dry-run --set-exit-if-changed --quiet
+ruff format --check
+git ls-files -z '*.sh' | xargs -0 shfmt -d
+nixfmt --check flake.nix
 
-# Report only: unusedFunction also lists functions called through namespaces or registered as pointers. Upstream
-# and vendored code are not ours to prune.
-step "C++ dead code report for port/ (cppcheck unusedFunction)"
+step "Python and shell (ruff, basedpyright, shellcheck)"
+ruff check
+basedpyright
+git ls-files -z '*.sh' | xargs -0 shellcheck --enable=all
+
+step "Kotlin (detekt, every rule)"
+gradle detekt
+
+# missingIncludeSystem and checkersReport are notes about cppcheck's own run, not findings. Upstream is analysed too,
+# so unusedFunction sees its calls into the port, but only port/ is reported.
+step "C++ static analysis of port/ (cppcheck)"
 mkdir -p build/cppcheck
-cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ --quiet \
-  '--suppress=unusedFunction:build/src/*' '--suppress=unusedFunction:port/third_party/*' \
-  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
-  -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
+cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
+  -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
+  '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' \
+  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_SOUND_3D=1 \
+  -DGTA2_ALLOC_CHECK=0 -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 
 step "Unused dependencies (dependency-analysis)"
@@ -93,7 +107,7 @@ name = "com.google.android.material:material"
 version = "1.14.0"
 license.override = ["Apache-2.0"]
 EOF
-tool osv-scanner scan source --config "${work}/osv-scanner.toml" --licenses="${allowed_licences}" \
+osv-scanner scan source --config "${work}/osv-scanner.toml" --licenses="${allowed_licences}" \
   --lockfile "${work}/gradle.lockfile"
 
 for off in "${features[@]}"; do
@@ -101,6 +115,13 @@ for off in "${features[@]}"; do
 done
 all_off=("${features[@]/#/-Pgta2.}")
 build "all features off" "${all_off[@]/%/=false}"
+step "C++ lint of the compiled-out stubs (clang-tidy)"
+tidy_last_build
 
 # Last, so app/build holds the default (profiled) build.
 build "default"
+step "C++ lint of port/ (clang-tidy)"
+tidy_last_build
+# Built only in the allocation-check variant.
+db=$(last_db)
+clang-tidy -p "${db}" --quiet --extra-arg=-UGTA2_ALLOC_CHECK --extra-arg=-DGTA2_ALLOC_CHECK=1 port/common/alloc_check.cpp

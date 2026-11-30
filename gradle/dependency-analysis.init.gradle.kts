@@ -1,5 +1,4 @@
-// Unused-dependency check (scripts/check.sh): `gradle --init-script gradle/dependency-analysis.init.gradle.kts
-// buildHealth`.
+// Unused-dependency check: `buildHealth` with this as `--init-script`, run by scripts/check.sh.
 // Applied from outside the build so the app never depends on it; its artifacts are still in verification-metadata.xml.
 beforeProject {
     if (this == rootProject) {

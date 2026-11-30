@@ -3,8 +3,12 @@
 // One window, one message queue fed by the controls slice, an in-memory registry
 // (seeded at engine start by the settings slice), and LoadLibrary/GetProcAddress
 // that hand out the port's renderer (gbh_*) and video (Vid_*) functions.
+#include <cctype>
+#include <cstdint>
+#include <cstring>
+#include <cstdio>
+#include <cstdarg>
 #include <windows.h>
-#include <dinput.h>
 #include <android/log.h>
 #include <array>
 #include <map>
@@ -20,9 +24,8 @@ struct WindowClass
 {
     WNDPROC proc = nullptr;
 };
-// Built on first use, like Registry(): upstream global constructors may reach the shim before this file's globals
-// exist.
-std::map<std::string, WindowClass>& Classes()
+// Built on first use, like Registry(): upstream global constructors may run before this file's globals exist.
+auto Classes() -> std::map<std::string, WindowClass>&
 {
     static std::map<std::string, WindowClass> classes;
     return classes;
@@ -39,9 +42,9 @@ bool gShown = false;
 FixedRing<MSG, kMaxMessages> gQueue;
 Win32Shim::ExportLookup gExportLookup = nullptr;
 
-std::string Lower(const char* s)
+auto Lower(const char* s) -> std::string
 {
-    std::string r = s ? s : "";
+    std::string r = (s != nullptr) ? s : "";
     for (char& c : r)
     {
         c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
@@ -49,9 +52,9 @@ std::string Lower(const char* s)
     return r;
 }
 
-LRESULT Send(UINT msg, WPARAM wp, LPARAM lp)
+auto Send(UINT msg, WPARAM wp, LPARAM lp) -> LRESULT
 {
-    return gWndProc && gWindowAlive ? gWndProc(kMainWindow, msg, wp, lp) : 0;
+    return (gWndProc != nullptr) && gWindowAlive ? gWndProc(kMainWindow, msg, wp, lp) : 0;
 }
 
 struct RegValue
@@ -60,12 +63,12 @@ struct RegValue
     std::vector<BYTE> data;
 };
 // Built on first use: upstream global constructors (cSampleManager) call the registry before this file's globals exist.
-std::map<std::string, std::map<std::string, RegValue>>& Registry()
+auto Registry() -> std::map<std::string, std::map<std::string, RegValue>>&
 {
     static std::map<std::string, std::map<std::string, RegValue>> registry;
     return registry;
 }
-std::map<uintptr_t, std::string>& OpenKeys()
+auto OpenKeys() -> std::map<uintptr_t, std::string>&
 {
     static std::map<uintptr_t, std::string> openKeys;
     return openKeys;
@@ -76,9 +79,9 @@ uintptr_t gNextKey = 0x100;
 constexpr uintptr_t kFirstRootKey = 0x80000000;
 constexpr std::array<const char*, 4> kRootNames = {"hkcr", "hkcu", "hklm", "hku"};
 
-std::string RootName(HKEY root)
+auto RootName(HKEY root) -> std::string
 {
-    const uintptr_t handle = reinterpret_cast<uintptr_t>(root);
+    const auto handle = reinterpret_cast<uintptr_t>(root);
     if (handle >= kFirstRootKey && handle - kFirstRootKey < kRootNames.size())
     {
         return kRootNames[handle - kFirstRootKey];
@@ -87,7 +90,7 @@ std::string RootName(HKEY root)
     return it != OpenKeys().end() ? it->second : std::string();
 }
 
-std::string KeyPath(HKEY root, const char* sub)
+auto KeyPath(HKEY root, const char* sub) -> std::string
 {
     std::string path = RootName(root);
     std::string s = Lower(sub);
@@ -105,7 +108,7 @@ std::string KeyPath(HKEY root, const char* sub)
     return path;
 }
 
-HKEY NewHandle(const std::string& path)
+auto NewHandle(const std::string& path) -> HKEY
 {
     const uintptr_t h = gNextKey++;
     OpenKeys()[h] = path;
@@ -152,69 +155,70 @@ void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
                 kMaxMessages);
 }
 
-DWORD timeGetTime(void)
+auto timeGetTime(void) -> DWORD
 {
     return static_cast<DWORD>(gta2_port_now_ms());
 }
-DWORD GetTickCount(void)
+auto GetTickCount(void) -> DWORD
 {
     return timeGetTime();
 }
-void Sleep(DWORD)
+void Sleep(DWORD /*unused*/)
 {
     // The engine runs one loop slice per GL frame and must not block; callers only use Sleep to yield.
 }
-BOOL QueryPerformanceCounter(LARGE_INTEGER* c)
+auto QueryPerformanceCounter(LARGE_INTEGER* c) -> BOOL
 {
     c->QuadPart = static_cast<LONGLONG>(gta2_port_now_ms() * 1000.0);
     return TRUE;
 }
-BOOL QueryPerformanceFrequency(LARGE_INTEGER* f)
+auto QueryPerformanceFrequency(LARGE_INTEGER* f) -> BOOL
 {
     f->QuadPart = 1000000;
     return TRUE;
 }
-DWORD GetLastError(void)
+auto GetLastError(void) -> DWORD
 {
     return 0;
 }
-void SetLastError(DWORD)
+void SetLastError(DWORD /*unused*/)
 {
 }
 void OutputDebugStringA(LPCSTR s)
 {
     fprintf(stderr, "%s", s);
 }
-int MessageBoxA(HWND, LPCSTR text, LPCSTR caption, UINT)
+auto MessageBoxA(HWND /*unused*/, LPCSTR text, LPCSTR caption, UINT /*unused*/) -> int
 {
-    fprintf(stderr, "[MessageBox] %s: %s\n", caption ? caption : "", text ? text : "");
-    __android_log_print(ANDROID_LOG_INFO, "GTA2", "MsgBox: %s - %s", caption ? caption : "", text ? text : "");
+    fprintf(stderr, "[MessageBox] %s: %s\n", (caption != nullptr) ? caption : "", (text != nullptr) ? text : "");
+    __android_log_print(ANDROID_LOG_INFO, "GTA2", "MsgBox: %s - %s", (caption != nullptr) ? caption : "",
+                        (text != nullptr) ? text : "");
     return IDOK;
 }
-HRESULT CoInitialize(LPVOID)
+auto CoInitialize(LPVOID /*unused*/) -> HRESULT
 {
     return S_OK;
 }
 void CoUninitialize(void)
 {
 }
-HANDLE CreateMutexA(LPSECURITY_ATTRIBUTES, BOOL, LPCSTR)
+auto CreateMutexA(LPSECURITY_ATTRIBUTES /*unused*/, BOOL /*unused*/, LPCSTR /*unused*/) -> HANDLE
 {
     return reinterpret_cast<HANDLE>(0x2000);
 }
-HANDLE OpenMutexA(DWORD, BOOL, LPCSTR)
+auto OpenMutexA(DWORD /*unused*/, BOOL /*unused*/, LPCSTR /*unused*/) -> HANDLE
 {
     return nullptr; // no other instance is running
 }
-BOOL ReleaseMutex(HANDLE)
+auto ReleaseMutex(HANDLE /*unused*/) -> BOOL
 {
     return TRUE;
 }
-BOOL CloseHandle(HANDLE)
+auto CloseHandle(HANDLE /*unused*/) -> BOOL
 {
     return TRUE;
 }
-BOOL GetComputerNameA(LPSTR buf, LPDWORD size)
+auto GetComputerNameA(LPSTR buf, LPDWORD size) -> BOOL
 {
     const char name[] = "ANDROID";
     if (*size < sizeof(name))
@@ -225,17 +229,18 @@ BOOL GetComputerNameA(LPSTR buf, LPDWORD size)
     *size = sizeof(name) - 1;
     return TRUE;
 }
-BOOL GetKeyboardLayoutNameA(LPSTR buf)
+auto GetKeyboardLayoutNameA(LPSTR buf) -> BOOL
 {
     strcpy(buf, "00000409"); // US English
     return TRUE;
 }
-HINSTANCE ShellExecuteA(HWND, LPCSTR, LPCSTR file, LPCSTR, LPCSTR, INT)
+auto ShellExecuteA(HWND /*unused*/, LPCSTR /*unused*/, LPCSTR file, LPCSTR /*unused*/, LPCSTR /*unused*/,
+                   INT /*unused*/) -> HINSTANCE
 {
-    fprintf(stderr, "ShellExecute(%s) is not available on Android\n", file ? file : "");
+    fprintf(stderr, "ShellExecute(%s) is not available on Android\n", (file != nullptr) ? file : "");
     return reinterpret_cast<HINSTANCE>(2); // <= 32 means failure
 }
-int wsprintfA(LPSTR buf, LPCSTR fmt, ...)
+auto wsprintfA(LPSTR buf, LPCSTR fmt, ...) -> int
 {
     va_list ap;
     va_start(ap, fmt);
@@ -243,12 +248,12 @@ int wsprintfA(LPSTR buf, LPCSTR fmt, ...)
     va_end(ap);
     return n;
 }
-int wvsprintfA(LPSTR buf, LPCSTR fmt, va_list ap)
+auto wvsprintfA(LPSTR buf, LPCSTR fmt, va_list ap) -> int
 {
     return vsprintf(buf, fmt, ap);
 }
 
-HMODULE LoadLibraryA(LPCSTR name)
+auto LoadLibraryA(LPCSTR name) -> HMODULE
 {
     const std::string n = Lower(name);
     if (n == "d3ddll.dll" || n == "dmavideo.dll")
@@ -258,7 +263,7 @@ HMODULE LoadLibraryA(LPCSTR name)
     fprintf(stderr, "LoadLibrary(%s): not available\n", name);
     return nullptr;
 }
-BOOL FreeLibrary(HMODULE)
+auto FreeLibrary(HMODULE /*unused*/) -> BOOL
 {
     return TRUE;
 }
@@ -266,26 +271,28 @@ FARPROC GetProcAddress(HMODULE module, LPCSTR name)
 {
     GTA2_ASSERT(gExportLookup != nullptr, "GetProcAddress(%s) before the host set the export lookup", name);
     FARPROC p = gExportLookup(name);
-    if (!p)
+    if (p == nullptr)
     {
         fprintf(stderr, "GetProcAddress(%p, %s): not exported by the port\n", static_cast<const void*>(module), name);
     }
     return p;
 }
 
-ATOM RegisterClassA(const WNDCLASSA* wc)
+auto RegisterClassA(const WNDCLASSA* wc) -> ATOM
 {
     Classes()[Lower(wc->lpszClassName)].proc = wc->lpfnWndProc;
     return 1;
 }
-HWND CreateWindowExA(DWORD, LPCSTR cls, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID)
+auto CreateWindowExA(DWORD /*unused*/, LPCSTR cls, LPCSTR /*unused*/, DWORD /*unused*/, int /*unused*/, int /*unused*/,
+                     int /*unused*/, int /*unused*/, HWND /*unused*/, HMENU /*unused*/, HINSTANCE /*unused*/,
+                     LPVOID /*unused*/) -> HWND
 {
     gWndProc = Classes()[Lower(cls)].proc;
     gWindowAlive = true;
     Send(WM_CREATE, 0, 0);
     return kMainWindow;
 }
-BOOL DestroyWindow(HWND)
+auto DestroyWindow(HWND /*unused*/) -> BOOL
 {
     if (gWindowAlive)
     {
@@ -294,7 +301,7 @@ BOOL DestroyWindow(HWND)
     }
     return TRUE;
 }
-BOOL ShowWindow(HWND, int cmd)
+auto ShowWindow(HWND /*unused*/, int cmd) -> BOOL
 {
     if (cmd == SW_HIDE || cmd == SW_MINIMIZE || cmd == SW_SHOWMINNOACTIVE || cmd == SW_SHOWMINIMIZED)
     {
@@ -315,34 +322,35 @@ BOOL ShowWindow(HWND, int cmd)
     }
     return TRUE;
 }
-BOOL UpdateWindow(HWND)
+auto UpdateWindow(HWND /*unused*/) -> BOOL
 {
     return TRUE;
 }
-BOOL SetForegroundWindow(HWND)
+auto SetForegroundWindow(HWND /*unused*/) -> BOOL
 {
     return TRUE;
 }
-HWND FindWindowExA(HWND, HWND, LPCSTR, LPCSTR)
+auto FindWindowExA(HWND /*unused*/, HWND /*unused*/, LPCSTR /*unused*/, LPCSTR /*unused*/) -> HWND
 {
     return nullptr;
 }
-BOOL SetWindowPos(HWND, HWND, int, int, int, int, UINT)
+auto SetWindowPos(HWND /*unused*/, HWND /*unused*/, int /*unused*/, int /*unused*/, int /*unused*/, int /*unused*/,
+                  UINT /*unused*/) -> BOOL
 {
     return TRUE;
 }
-BOOL GetWindowRect(HWND, LPRECT r)
+auto GetWindowRect(HWND /*unused*/, LPRECT r) -> BOOL
 {
     r->left = r->top = 0;
     r->right = 640;
     r->bottom = 480;
     return TRUE;
 }
-BOOL GetClientRect(HWND, LPRECT r)
+auto GetClientRect(HWND /*unused*/, LPRECT r) -> BOOL
 {
     return GetWindowRect(nullptr, r);
 }
-LONG SetWindowLongA(HWND, int index, LONG value)
+auto SetWindowLongA(HWND /*unused*/, int index, LONG value) -> LONG
 {
     GTA2_ASSERT(index >= kWindowLongMin && index < kWindowLongEnd, "SetWindowLongA index %d outside %d..%d", index,
                 kWindowLongMin, kWindowLongEnd - 1);
@@ -351,7 +359,7 @@ LONG SetWindowLongA(HWND, int index, LONG value)
     gWindowLongs[slot] = value;
     return old;
 }
-LRESULT DefWindowProcA(HWND, UINT msg, WPARAM, LPARAM)
+auto DefWindowProcA(HWND /*unused*/, UINT msg, WPARAM /*unused*/, LPARAM /*unused*/) -> LRESULT
 {
     if (msg == WM_CLOSE)
     {
@@ -359,7 +367,7 @@ LRESULT DefWindowProcA(HWND, UINT msg, WPARAM, LPARAM)
     }
     return 0;
 }
-BOOL PeekMessageA(LPMSG msg, HWND, UINT, UINT, UINT remove)
+auto PeekMessageA(LPMSG msg, HWND /*unused*/, UINT /*unused*/, UINT /*unused*/, UINT remove) -> BOOL
 {
     if (gQueue.Empty())
     {
@@ -372,15 +380,15 @@ BOOL PeekMessageA(LPMSG msg, HWND, UINT, UINT, UINT remove)
     }
     return TRUE;
 }
-BOOL TranslateMessage(const MSG*)
+auto TranslateMessage(const MSG* /*unused*/) -> BOOL
 {
     return TRUE; // the controls slice posts WM_CHAR itself
 }
-LRESULT DispatchMessageA(const MSG* msg)
+auto DispatchMessageA(const MSG* msg) -> LRESULT
 {
     return Send(msg->message, msg->wParam, msg->lParam);
 }
-BOOL PostMessageA(HWND, UINT msg, WPARAM wp, LPARAM lp)
+auto PostMessageA(HWND /*unused*/, UINT msg, WPARAM wp, LPARAM lp) -> BOOL
 {
     gta2_port_post_message(msg, wp, lp);
     return TRUE;
@@ -389,32 +397,32 @@ void PostQuitMessage(int code)
 {
     gta2_port_post_message(WM_QUIT, static_cast<WPARAM>(code), 0);
 }
-int ShowCursor(BOOL show)
+auto ShowCursor(BOOL show) -> int
 {
-    gCursorCount += show ? 1 : -1;
+    gCursorCount += (show != 0) ? 1 : -1;
     return gCursorCount;
 }
-HCURSOR LoadCursorA(HINSTANCE, LPCSTR)
+auto LoadCursorA(HINSTANCE /*unused*/, LPCSTR /*unused*/) -> HCURSOR
 {
     return reinterpret_cast<HCURSOR>(0x4000);
 }
-HICON LoadIconA(HINSTANCE, LPCSTR)
+auto LoadIconA(HINSTANCE /*unused*/, LPCSTR /*unused*/) -> HICON
 {
     return reinterpret_cast<HICON>(0x4001);
 }
-int GetSystemMetrics(int index)
+auto GetSystemMetrics(int index) -> int
 {
     return index == SM_CXSCREEN ? 1920 : index == SM_CYSCREEN ? 1080 : 0;
 }
-HDC GetDC(HWND)
+auto GetDC(HWND /*unused*/) -> HDC
 {
     return reinterpret_cast<HDC>(0x5000);
 }
-int ReleaseDC(HWND, HDC)
+auto ReleaseDC(HWND /*unused*/, HDC /*unused*/) -> int
 {
     return 1;
 }
-int GetDeviceCaps(HDC, int index)
+auto GetDeviceCaps(HDC /*unused*/, int index) -> int
 {
     switch (index)
     {
@@ -428,38 +436,39 @@ int GetDeviceCaps(HDC, int index)
     return 0;
 }
 
-LONG RegOpenKeyExA(HKEY root, LPCSTR sub, DWORD, REGSAM, PHKEY out)
+auto RegOpenKeyExA(HKEY root, LPCSTR sub, DWORD /*unused*/, REGSAM /*unused*/, PHKEY out) -> LONG
 {
     const std::string path = KeyPath(root, sub);
-    if (!Registry().count(path))
+    if (Registry().contains(path) == 0u)
     {
         return ERROR_FILE_NOT_FOUND;
     }
     *out = NewHandle(path);
     return ERROR_SUCCESS;
 }
-LONG RegOpenKeyA(HKEY root, LPCSTR sub, PHKEY out)
+auto RegOpenKeyA(HKEY root, LPCSTR sub, PHKEY out) -> LONG
 {
     return RegOpenKeyExA(root, sub, 0, KEY_ALL_ACCESS, out);
 }
-LONG RegCreateKeyExA(HKEY root, LPCSTR sub, DWORD, LPSTR, DWORD, REGSAM, LPSECURITY_ATTRIBUTES, PHKEY out, LPDWORD disp)
+auto RegCreateKeyExA(HKEY root, LPCSTR sub, DWORD /*unused*/, LPSTR /*unused*/, DWORD /*unused*/, REGSAM /*unused*/,
+                     LPSECURITY_ATTRIBUTES /*unused*/, PHKEY out, LPDWORD disp) -> LONG
 {
     const std::string path = KeyPath(root, sub);
-    const bool existed = Registry().count(path) != 0;
+    const bool existed = Registry().contains(path);
     Registry()[path];
     *out = NewHandle(path);
-    if (disp)
+    if (disp != nullptr)
     {
         *disp = existed ? REG_OPENED_EXISTING_KEY : REG_CREATED_NEW_KEY;
     }
     return ERROR_SUCCESS;
 }
-LONG RegCloseKey(HKEY key)
+auto RegCloseKey(HKEY key) -> LONG
 {
     OpenKeys().erase(reinterpret_cast<uintptr_t>(key));
     return ERROR_SUCCESS;
 }
-LONG RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD, LPDWORD type, LPBYTE data, LPDWORD size)
+auto RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD /*unused*/, LPDWORD type, LPBYTE data, LPDWORD size) -> LONG
 {
     auto k = Registry().find(RootName(key));
     if (k == Registry().end())
@@ -471,16 +480,16 @@ LONG RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD, LPDWORD type, LPBYTE data,
     {
         return ERROR_FILE_NOT_FOUND;
     }
-    if (type)
+    if (type != nullptr)
     {
         *type = v->second.type;
     }
-    const DWORD needed = static_cast<DWORD>(v->second.data.size());
-    if (data)
+    const auto needed = static_cast<DWORD>(v->second.data.size());
+    if (data != nullptr)
     {
-        if (!size || *size < needed)
+        if ((size == nullptr) || *size < needed)
         {
-            if (size)
+            if (size != nullptr)
             {
                 *size = needed;
             }
@@ -488,49 +497,54 @@ LONG RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD, LPDWORD type, LPBYTE data,
         }
         memcpy(data, v->second.data.data(), needed);
     }
-    if (size)
+    if (size != nullptr)
     {
         *size = needed;
     }
     return ERROR_SUCCESS;
 }
-LONG RegSetValueExA(HKEY key, LPCSTR name, DWORD, DWORD type, const BYTE* data, DWORD size)
+auto RegSetValueExA(HKEY key, LPCSTR name, DWORD /*unused*/, DWORD type, const BYTE* data, DWORD size) -> LONG
 {
     RegValue& v = Registry()[RootName(key)][Lower(name)];
     v.type = type;
     v.data.assign(data, data + size);
     return ERROR_SUCCESS;
 }
-LONG RegDeleteValueA(HKEY key, LPCSTR name)
+auto RegDeleteValueA(HKEY key, LPCSTR name) -> LONG
 {
     auto k = Registry().find(RootName(key));
-    if (k == Registry().end() || !k->second.erase(Lower(name)))
+    if (k == Registry().end() || (k->second.erase(Lower(name)) == 0u))
     {
         return ERROR_FILE_NOT_FOUND;
     }
     return ERROR_SUCCESS;
 }
 
-HRESULT CoCreateInstance(REFCLSID, void*, DWORD, REFIID, LPVOID* ppv)
+auto CoCreateInstance(REFCLSID, void* /*unused*/, DWORD /*unused*/, REFIID, LPVOID* ppv) -> HRESULT
 {
-    if (ppv)
+    if (ppv != nullptr)
+    {
         *ppv = nullptr;
+    }
     return -1;
 }
 
-UINT GetDriveTypeA(LPCSTR)
+auto GetDriveTypeA(LPCSTR /*unused*/) -> UINT
 {
     return 3; // DRIVE_FIXED
 }
 
-int WideCharToMultiByte(UINT, DWORD, LPCWSTR src, int srcLen, LPSTR dst, int dstLen, LPCSTR, LPBOOL)
+auto WideCharToMultiByte(UINT /*unused*/, DWORD /*unused*/, LPCWSTR src, int srcLen, LPSTR dst, int dstLen,
+                         LPCSTR /*unused*/, LPBOOL /*unused*/) -> int
 {
-    if (!src)
+    if (src == nullptr)
+    {
         return 0;
+    }
     int n = 0;
     while ((srcLen < 0 ? src[n] != 0 : n < srcLen))
     {
-        if (dst && dstLen > 0 && n < dstLen)
+        if ((dst != nullptr) && dstLen > 0 && n < dstLen)
         {
             dst[n] = static_cast<char>(src[n] & 0x7F);
         }
@@ -538,14 +552,16 @@ int WideCharToMultiByte(UINT, DWORD, LPCWSTR src, int srcLen, LPSTR dst, int dst
     }
     if (srcLen < 0)
     {
-        if (dst && dstLen > 0 && n < dstLen)
+        if ((dst != nullptr) && dstLen > 0 && n < dstLen)
+        {
             dst[n] = 0;
+        }
         ++n;
     }
     return n;
 }
 
-LPSTR lstrcatA(LPSTR dst, LPCSTR src)
+auto lstrcatA(LPSTR dst, LPCSTR src) -> LPSTR
 {
     return strcat(dst, src);
 }

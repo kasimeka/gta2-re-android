@@ -1,10 +1,11 @@
 #include "lighting.hpp"
 #include "lighting/day_night.h"
-#include "rendering/rendering.h"
+#include "rendering/scene_lights.h"
 #include "rng.hpp"
 
 #include <algorithm>
 #include <optional>
+#include <types.hpp>
 #include <utility>
 
 namespace PortLighting
@@ -17,27 +18,27 @@ bool sDayNightCycle = true;
 constexpr u32 kTicksPerMinute = 60000 / 33;
 constexpr u32 kDayMinutes = 12;
 
-f32 SmoothStep(f32 from, f32 to, f32 x)
+auto SmoothStep(f32 from, f32 to, f32 x) -> f32
 {
-    const f32 t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
-    return t * t * (3.0f - 2.0f * t);
+    const f32 t = std::clamp((x - from) / (to - from), 0.0F, 1.0F);
+    return t * t * (3.0F - 2.0F * t);
 }
 
 // The level's ambient as the cycle's night and the dusk's light: taken only inside (kMin, kMax), else Default().
 class NightAmbient
 {
   public:
-    static constexpr f32 kMin = 0.05f;
-    static constexpr f32 kMax = 0.7f;
-    static constexpr std::optional<NightAmbient> Parse(f32 ambient)
+    static constexpr f32 kMin = 0.05F;
+    static constexpr f32 kMax = 0.7F;
+    static constexpr auto Parse(f32 ambient) -> std::optional<NightAmbient>
     {
         return ambient > kMin && ambient < kMax ? std::optional{NightAmbient{ambient}} : std::nullopt;
     }
-    static constexpr NightAmbient Default()
+    static constexpr auto Default() -> NightAmbient
     {
-        return NightAmbient{0.25f};
+        return NightAmbient{0.25F};
     }
-    constexpr f32 Level() const
+    [[nodiscard]] constexpr auto Level() const -> f32
     {
         return mLevel;
     }
@@ -55,39 +56,40 @@ struct AmbientState
     f32 lights;
 };
 
-f32 DaylightAtTick(u32 tick)
+auto DaylightAtTick(u32 tick) -> f32
 {
     const u32 dayTicks = kDayMinutes * kTicksPerMinute;
     const u32 wrapped = tick % dayTicks;
-    const f32 hour = 24.0f * static_cast<f32>(wrapped) / static_cast<f32>(dayTicks);
-    return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
+    const f32 hour = 24.0F * static_cast<f32>(wrapped) / static_cast<f32>(dayTicks);
+    return SmoothStep(5.0F, 7.0F, hour) - SmoothStep(18.0F, 20.0F, hour);
 }
 
-AmbientState AmbientFor(NightAmbient nightAmbient, Clock clock)
+auto AmbientFor(NightAmbient nightAmbient, Clock clock) -> AmbientState
 {
     const f32 nightAmb = nightAmbient.Level();
     switch (clock.timeOfDay)
     {
     case TimeOfDay::AlwaysDusk:
-        return {{nightAmb, nightAmb, nightAmb}, 1.0f};
+        return {.rgb = {.r = nightAmb, .g = nightAmb, .b = nightAmb}, .lights = 1.0F};
     case TimeOfDay::AlwaysNoon:
-        return {{1.0f, 1.0f, 1.0f}, 0.0f};
+        return {.rgb = {.r = 1.0F, .g = 1.0F, .b = 1.0F}, .lights = 0.0F};
     case TimeOfDay::Cycle:
     {
         const f32 day = DaylightAtTick(clock.tick);
-        const f32 night = 1.0f - day;
-        const f32 warm = 4.0f * day * night;
-        const f32 level = nightAmb * night + day;
-        return {{level * (1.0f + 0.10f * warm - 0.05f * night), level * (1.0f - 0.01f * warm - 0.02f * night),
-                 level * (1.0f - 0.12f * warm + 0.06f * night)},
-                night};
+        const f32 night = 1.0F - day;
+        const f32 warm = 4.0F * day * night;
+        const f32 level = (nightAmb * night) + day;
+        return {.rgb = {.r = level * (1.0F + 0.10F * warm - 0.05F * night),
+                        .g = level * (1.0F - 0.01F * warm - 0.02F * night),
+                        .b = level * (1.0F - 0.12F * warm + 0.06F * night)},
+                .lights = night};
     }
     }
     std::unreachable();
 }
 
 // Cycling needs the setting and a game to take the tick from.
-constexpr TimeOfDay TimeOfDayFor(bool cycleEnabled, bool hasTick, bool duskLighting)
+constexpr auto TimeOfDayFor(bool cycleEnabled, bool hasTick, bool duskLighting) -> TimeOfDay
 {
     if (cycleEnabled && hasTick)
     {
@@ -96,7 +98,7 @@ constexpr TimeOfDay TimeOfDayFor(bool cycleEnabled, bool hasTick, bool duskLight
     return duskLighting ? TimeOfDay::AlwaysDusk : TimeOfDay::AlwaysNoon;
 }
 
-constexpr FrameLighting FrameLightingFor(bool fancyLighting, bool cycleEnabled, bool duskLighting)
+constexpr auto FrameLightingFor(bool fancyLighting, bool cycleEnabled, bool duskLighting) -> FrameLighting
 {
     if (duskLighting || fancyLighting)
     {
@@ -111,7 +113,7 @@ void SetFancyLightingEnabled(bool enabled)
     sFancyLighting = enabled;
 }
 
-bool IsFancyLightingEnabled()
+auto IsFancyLightingEnabled() -> bool
 {
     return sFancyLighting;
 }
@@ -121,27 +123,27 @@ void SetDayNightCycleEnabled(bool enabled)
     sDayNightCycle = enabled;
 }
 
-FrameLighting LightingForFrame(bool duskLighting)
+auto LightingForFrame(bool duskLighting) -> FrameLighting
 {
     return FrameLightingFor(sFancyLighting, sDayNightCycle, duskLighting);
 }
 
-Clock ReadClock(bool duskLighting)
+auto ReadClock(bool duskLighting) -> Clock
 {
     rng* const pRng = gpRng_67AB34;
-    const u32 tick = pRng ? static_cast<u32>(pRng->get_cur_rng_41CFE0()) : 0u;
-    return {TimeOfDayFor(sDayNightCycle, pRng != nullptr, duskLighting), tick};
+    const u32 tick = (pRng != nullptr) ? static_cast<u32>(pRng->get_cur_rng_41CFE0()) : 0U;
+    return {.timeOfDay = TimeOfDayFor(sDayNightCycle, pRng != nullptr, duskLighting), .tick = tick};
 }
 
-float NightAmount(Clock clock)
+auto NightAmount(Clock clock) -> float
 {
     switch (clock.timeOfDay)
     {
     case TimeOfDay::Cycle:
-        return 1.0f - DaylightAtTick(clock.tick);
+        return 1.0F - DaylightAtTick(clock.tick);
     case TimeOfDay::AlwaysDusk:
     case TimeOfDay::AlwaysNoon:
-        return 0.0f;
+        return 0.0F;
     }
     std::unreachable();
 }

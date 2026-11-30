@@ -27,7 +27,7 @@ A feature that's compiled out also disappears from the settings screen.
 
 ## Requirements
 
-Use the Nix dev shell. It pins JDK 21, Gradle 9, the Android SDK (platform 37, build-tools 36.0.0, CMake 3.22.1), and NDK 29.0.14206865, plus `cppcheck` and `detekt` for dead-code checks:
+Use the Nix dev shell. It pins JDK 21, Gradle 9, the Android SDK (platform 37, build-tools 36.0.0, CMake 3.22.1), and NDK 29.0.14206865, plus the linters and formatters listed under "Checks":
 
 ```bash
 nix develop
@@ -73,18 +73,33 @@ For memory, record a heap profile with Perfetto's heapprofd and open it in [ui.p
 To check that gameplay and audio never allocate memory, build with `-Pgta2.allocCheck=true`. That build stops the
 game and logs the reason if they do.
 
-## Dead-code checks
+## Checks
+
+The linters and formatters are configured in the repository and come with the dev shell. Format before committing:
 
 ```bash
-# Kotlin: unused imports, private members and parameters
-detekt --input app/src --excludes "**/*_off/**" --build-upon-default-config
-
-# C++: functions nothing calls, across the port and the patched game
-mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
-  -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
-  port build/src/Source
+git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' ':!port/third_party' | xargs -0 clang-format -i
+git ls-files -z '*.kt' '*.kts' | xargs -0 ktfmt --kotlinlang-style --enable-editorconfig
+ruff format
+shfmt -w scripts
+nixfmt flake.nix
 ```
+
+Lint:
+
+```bash
+gradle detekt                       # Kotlin; also part of `gradle check` and `gradle lintRelease`
+ruff check && basedpyright          # Python scripts
+shellcheck --enable=all scripts/*.sh
+
+# C++, after a build: <hash> is the folder Gradle created under app/.cxx/RelWithDebInfo/
+clang-tidy -p app/.cxx/RelWithDebInfo/<hash>/arm64-v8a port/sound/audio.cpp
+```
+
+`scripts/check.sh` runs all of these over the whole port, plus `cppcheck` and the formatters in check mode.
+
+Formatting-only commits are listed in `.git-blame-ignore-revs`; to have `git blame` skip them, run
+`git config blame.ignoreRevsFile .git-blame-ignore-revs` once.
 
 ## Upgrading Upstream
 

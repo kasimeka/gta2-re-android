@@ -2,17 +2,21 @@
 #include "rendering/light_grid.h"
 #include "rendering/gl_renderer.h"
 
+#include <GLES3/gl3.h>
 #include <android/log.h>
 
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <cstdint>
 #include <numeric>
 #include <span>
 #include <utility>
 #include <variant>
 
 #include "common/overloaded.h"
+#include "rendering/scene_lights.h"
 
 namespace
 {
@@ -23,9 +27,9 @@ constexpr size_t kGridBytes = size_t{LightGrid::kCells} * LightGrid::kCells * Li
 // Per cell (laid out along x, then y), kSlots light numbers + 1; 0 ends a cell's list.
 struct LightCells
 {
-    float originX = 0.0f;
-    float originY = 0.0f;
-    float cellsPerBlock = 1.0f;
+    float originX = 0.0F;
+    float originY = 0.0F;
+    float cellsPerBlock = 1.0F;
     int cellsX = 0;
     std::array<uint8_t, kGridBytes> slots{};
     // Light-in-cell entries left out because their cell already listed kSlots lights.
@@ -42,7 +46,7 @@ struct LightUniforms
 
 static_assert(kMaxGlLights < 255, "light numbers + 1 must fit a grid slot's byte");
 
-LightCells BuildLightCells(std::span<const Light> lights)
+auto BuildLightCells(std::span<const Light> lights) -> LightCells
 {
     LightCells g;
     if (lights.empty())
@@ -50,16 +54,16 @@ LightCells BuildLightCells(std::span<const Light> lights)
         return g;
     }
     const auto extent = [&](auto pick) {
-        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9f, -1e9f}, [&](auto acc, const Light& l) {
+        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9F, -1e9F}, [&](auto acc, const Light& l) {
             return std::pair{std::min(acc.first, pick(l) - l.radius), std::max(acc.second, pick(l) + l.radius)};
         });
     };
     const auto [minX, maxX] = extent([](const Light& l) { return l.x; });
     const auto [minY, maxY] = extent([](const Light& l) { return l.y; });
-    const float cellSize = std::max(1.0f, std::max(maxX - minX, maxY - minY) / LightGrid::kCells);
+    const float cellSize = std::max(1.0F, std::max(maxX - minX, maxY - minY) / LightGrid::kCells);
     g.originX = minX;
     g.originY = minY;
-    g.cellsPerBlock = 1.0f / cellSize;
+    g.cellsPerBlock = 1.0F / cellSize;
     g.cellsX = std::min(LightGrid::kCells, static_cast<int>(std::ceil((maxX - minX) / cellSize)) + 1);
     const int cellsY = std::min(LightGrid::kCells, static_cast<int>(std::ceil((maxY - minY) / cellSize)) + 1);
     const auto cellOf = [&](float v, float origin, int cells) {
@@ -95,17 +99,20 @@ struct BeamUniform
     float dx, dy, width, beam;
 };
 
-constexpr BeamUniform BeamUniformOf(const SceneLights::Shape& shape)
+constexpr auto BeamUniformOf(const SceneLights::Shape& shape) -> BeamUniform
 {
-    return std::visit(Overloaded{[](SceneLights::Point) { return BeamUniform{0.0f, 0.0f, 0.0f, 0.0f}; },
-                                 [](const SceneLights::Beam& b) { return BeamUniform{b.dx, b.dy, b.width, 1.0f}; }},
-                      shape);
+    return std::visit(
+        Overloaded{[](SceneLights::Point) { return BeamUniform{.dx = 0.0F, .dy = 0.0F, .width = 0.0F, .beam = 0.0F}; },
+                   [](const SceneLights::Beam& b) {
+                       return BeamUniform{.dx = b.dx, .dy = b.dy, .width = b.width, .beam = 1.0F};
+                   }},
+        shape);
 }
 
 // Above any map height: the shader's ceiling fade stays 1.
-constexpr float kNoCeiling = 1e6f;
+constexpr float kNoCeiling = 1e6F;
 
-LightUniforms PackLightUniforms(std::span<const Light> lights)
+auto PackLightUniforms(std::span<const Light> lights) -> LightUniforms
 {
     LightUniforms u;
     for (size_t i = 0; i < lights.size(); ++i)
@@ -122,8 +129,8 @@ LightUniforms PackLightUniforms(std::span<const Light> lights)
 }
 
 // Set by the game once a frame, drawn by the scene.
-SceneLights::Rgb gAmbient{1.0f, 1.0f, 1.0f};
-float gLightScale = 1.0f;
+SceneLights::Rgb gAmbient{.r = 1.0F, .g = 1.0F, .b = 1.0F};
+float gLightScale = 1.0F;
 std::array<Light, kMaxGlLights> gLights{};
 int gLightCount = 0;
 LightUniforms gUniforms;
@@ -146,7 +153,7 @@ void UploadCells(GLuint cellsTex)
 
 namespace LightGrid
 {
-Gl BuildGl(GLuint program)
+auto BuildGl(GLuint program) -> Gl
 {
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "uLightCells"), 2);
@@ -159,14 +166,14 @@ Gl BuildGl(GLuint program)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     UploadCells(cellsTex);
-    return {cellsTex,
-            glGetUniformLocation(program, "uAmbient"),
-            glGetUniformLocation(program, "uLightScale"),
-            glGetUniformLocation(program, "uLightCount"),
-            glGetUniformLocation(program, "uLightPosRad"),
-            glGetUniformLocation(program, "uLightColDx"),
-            glGetUniformLocation(program, "uLightDyWBeamCeil"),
-            glGetUniformLocation(program, "uLightGrid")};
+    return {.cellsTex = cellsTex,
+            .ambient = glGetUniformLocation(program, "uAmbient"),
+            .lightScale = glGetUniformLocation(program, "uLightScale"),
+            .lightCount = glGetUniformLocation(program, "uLightCount"),
+            .posRad = glGetUniformLocation(program, "uLightPosRad"),
+            .colDx = glGetUniformLocation(program, "uLightColDx"),
+            .dyWBeamCeil = glGetUniformLocation(program, "uLightDyWBeamCeil"),
+            .grid = glGetUniformLocation(program, "uLightGrid")};
 }
 
 void Apply(const Gl& gl)
@@ -188,7 +195,7 @@ void Apply(const Gl& gl)
     glUniform4fv(gl.dyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
 }
 
-int Count()
+auto Count() -> int
 {
     return gLightCount;
 }
@@ -209,8 +216,7 @@ void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<
     const std::span<const Light> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
     gUniforms = PackLightUniforms(frameLights);
     const LightCells cells = BuildLightCells(frameLights);
-    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; logged as crowding
-    // starts.
+    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; crowding is logged.
     if (cells.dropped > 0 && gCells.dropped == 0)
     {
         __android_log_print(ANDROID_LOG_WARN, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",

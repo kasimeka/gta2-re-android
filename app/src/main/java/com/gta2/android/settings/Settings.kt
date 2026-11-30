@@ -3,7 +3,7 @@ package com.gta2.android.settings
 import com.gta2.android.common.NativeLibrary
 
 /** The options the game itself keeps in its registry. */
-internal class GameOptions(
+internal data class GameOptions(
     val duskLighting: Boolean,
     val explodingScores: Boolean,
     val maxFrameRate: Boolean,
@@ -42,6 +42,7 @@ private object SettingsNative {
     }
 
     /** Numbers within [SettingLimits]; native asserts the ranges. */
+    @Suppress("LongParameterList") // JNI: one plain value per game option
     external fun applyGameOptions(
         duskLighting: Boolean,
         explodingScores: Boolean,

@@ -1,12 +1,18 @@
 // Draw-list storage and presentation (see frame.h).
+#include "rendering/frame.h"
 #include "rendering/frame_list.h"
+#include "rendering/frame_plan.h"
 #include "rendering/game_textures.h"
 #include "rendering/gl_renderer.h"
 #include "rendering/rendering.h"
+#include "rendering/view.h"
+#include "rendering/texture_pool.h"
 
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <span>
 #include <variant>
 
 namespace
@@ -21,22 +27,22 @@ struct FixedList
     std::array<T, N> items;
     size_t count = 0;
 
-    T& Append(const T& value, const char* list)
+    auto Append(const T& value, const char* list) -> T&
     {
         GTA2_ASSERT(count < N, "frame %s full (%zu)", list, N);
         T& slot = items[count++];
         slot = value;
         return slot;
     }
-    T* Last()
+    auto Last() -> T*
     {
         return count > 0 ? &items[count - 1] : nullptr;
     }
-    const T* data() const
+    [[nodiscard]] auto data() const -> const T*
     {
         return items.data();
     }
-    int size() const
+    [[nodiscard]] auto size() const -> int
     {
         return static_cast<int>(count);
     }
@@ -66,12 +72,12 @@ std::array<RefWidth, 2> gWidths{RefWidth::Classic(), RefWidth::Classic()};
 size_t gRecording = 0;
 uint32_t gPresents = 0;
 
-FrameLists& Recording()
+auto Recording() -> FrameLists&
 {
     return gLists[gRecording];
 }
 
-FrameLists& Shown()
+auto Shown() -> FrameLists&
 {
     return gLists[gRecording ^ 1];
 }
@@ -79,7 +85,7 @@ FrameLists& Shown()
 // Gameplay frames are as wide as the selected view (widescreen); everything
 // else (menus, loading screens, movies) is laid out in the 640x480 box and
 // shown pillarboxed. The layout is set before each game refresh (game_jni).
-float gHudOffsetX = 0.0f;
+float gHudOffsetX = 0.0F;
 
 // Textures a frame draws stay until it has been replaced on screen (GameTextures::MarkUsed).
 void MarkUsed(std::optional<TextureId> texture)
@@ -94,23 +100,24 @@ void Present(size_t which)
 {
     const FrameLists& f = gLists[which];
     const std::optional<HudRange> hud =
-        f.hud.cmdStart.transform([&](size_t start) { return HudRange{start, f.hud.cmdEnd}; });
+        f.hud.cmdStart.transform([&](size_t start) { return HudRange{.start = start, .end = f.hud.cmdEnd}; });
     gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which], hud);
 }
 
 // The batch new vertices with this texture and blend join: the last command when it matches, else a new one.
-FrameTriangles& Batch(FrameLists& f, std::optional<TextureId> texture, Blend blend)
+auto Batch(FrameLists& f, std::optional<TextureId> texture, Blend blend) -> FrameTriangles&
 {
     if (FrameCommand* last = f.cmds.Last())
     {
-        if (FrameTriangles* t = std::get_if<FrameTriangles>(last); t && t->texture == texture && t->blend == blend)
+        if (auto* t = std::get_if<FrameTriangles>(last); (t != nullptr) && t->texture == texture && t->blend == blend)
         {
             return *t;
         }
     }
     MarkUsed(texture);
-    FrameCommand& added =
-        f.cmds.Append(FrameTriangles{texture, blend, static_cast<uint32_t>(f.verts.count), 0}, "commands");
+    FrameCommand& added = f.cmds.Append(
+        FrameTriangles{.texture = texture, .blend = blend, .first = static_cast<uint32_t>(f.verts.count), .count = 0},
+        "commands");
     return std::get<FrameTriangles>(added);
 }
 } // namespace
@@ -130,7 +137,8 @@ void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, st
 
 void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top, int32_t right, int32_t bottom)
 {
-    Recording().cmds.Append(FrameClear{{r, g, b}, ClearRect::Of(left, top, right, bottom)}, "commands");
+    Recording().cmds.Append(
+        FrameClear{.colour = {.r = r, .g = g, .b = b}, .rect = ClearRect::Of(left, top, right, bottom)}, "commands");
 }
 
 void gta2_frame_mark_hud_start()
@@ -161,7 +169,7 @@ void gta2_frame_present()
     next.cmds.count = 0;
     next.hud = {};
     gWidths[gRecording] = RefWidth::Classic();
-    gHudOffsetX = 0.0f;
+    gHudOffsetX = 0.0F;
     ++gPresents;
 }
 
@@ -179,7 +187,7 @@ void PortRendering::SetFrameLayout(RefWidth width, int32_t hudOffsetX)
     gHudOffsetX = static_cast<float>(hudOffsetX);
 }
 
-uint32_t PortRendering::PresentCount()
+auto PortRendering::PresentCount() -> uint32_t
 {
     return gPresents;
 }

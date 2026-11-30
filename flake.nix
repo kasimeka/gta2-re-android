@@ -47,6 +47,13 @@
           ndkRoot = "${sdkRoot}/ndk/29.0.14206865";
           # The NDK ships its host tools for x86_64 only (Rosetta on Apple silicon).
           ndkHost = if pkgs.stdenv.hostPlatform.isDarwin then "darwin" else "linux";
+          ndkBin = "${ndkRoot}/toolchains/llvm/prebuilt/${ndkHost}-x86_64/bin";
+          # The NDK's own clang-tidy and clang-format, the same LLVM as the compiler that builds the port. A package
+          # of their own, so they come before the stdenv's clang tools on PATH.
+          ndkClangTools = pkgs.runCommand "ndk-clang-tools" { } ''
+            mkdir -p $out/bin
+            ln -s ${ndkBin}/clang-tidy ${ndkBin}/clang-format $out/bin/
+          '';
         in
         {
           default = pkgs.mkShell {
@@ -58,11 +65,20 @@
               pkgs.gradle_9
               pkgs.ninja
               pkgs.git
-              # Dead-code checks: cppcheck (unusedFunction over port/ + build/src), detekt (Kotlin Unused* rules)
+              # Linters and formatters (README, "Checks")
+              ndkClangTools
               pkgs.cppcheck
               pkgs.detekt
-              # Profiling (README, "Profiling"): runs the NDK's simpleperf scripts
+              pkgs.ktfmt
+              pkgs.ruff
+              pkgs.basedpyright
+              pkgs.shellcheck
+              pkgs.shfmt
+              pkgs.nixfmt
+              pkgs.osv-scanner
+              # The scripts and the NDK's simpleperf scripts; perfetto for heap and trace profiles
               pkgs.python3
+              pkgs.perfetto
             ];
 
             JAVA_HOME = "${jdk}";
@@ -73,7 +89,7 @@
             shellHook = ''
               # Profiling tools from the NDK: simpleperf and its scripts, llvm-symbolizer, llvm-readelf. Appended, so
               # the NDK's clang and ld never shadow the shell's own.
-              export PATH="$PATH:${ndkRoot}/simpleperf/bin/${ndkHost}/x86_64:${ndkRoot}/simpleperf:${ndkRoot}/toolchains/llvm/prebuilt/${ndkHost}-x86_64/bin"
+              export PATH="$PATH:${ndkRoot}/simpleperf/bin/${ndkHost}/x86_64:${ndkRoot}/simpleperf:${ndkBin}"
 
               if [ ! -f local.properties ]; then
                 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties

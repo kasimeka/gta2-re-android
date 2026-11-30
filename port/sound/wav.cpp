@@ -1,10 +1,14 @@
 #include "sound/wav.h"
 #include "common/gta2_assert.h"
+#include "sound/audio.h"
 
 #include <algorithm>
 #include <array>
+#include <cstdint>
 #include <cstring>
+#include <expected>
 #include <optional>
+#include <span>
 #include <utility>
 
 namespace PortAudio::Wav
@@ -14,17 +18,17 @@ namespace
 // Chunks walked in a header before giving up on finding fmt and data.
 constexpr int kMaxChunks = 64;
 
-constexpr uint32_t U16At(std::span<const uint8_t> bytes, size_t at)
+constexpr auto U16At(std::span<const uint8_t> bytes, size_t at) -> uint32_t
 {
     return bytes[at] | uint32_t{bytes[at + 1]} << 8;
 }
 
-constexpr uint32_t U32At(std::span<const uint8_t> bytes, size_t at)
+constexpr auto U32At(std::span<const uint8_t> bytes, size_t at) -> uint32_t
 {
     return U16At(bytes, at) | U16At(bytes, at + 2) << 16;
 }
 
-constexpr bool TagAt(std::span<const uint8_t> bytes, size_t at, const char (&tag)[5])
+constexpr auto TagAt(std::span<const uint8_t> bytes, size_t at, const char (&tag)[5]) -> bool
 {
     return std::ranges::equal(bytes.subspan(at, 4), std::span{tag}.first(4), {}, {},
                               [](char c) { return static_cast<uint8_t>(c); });
@@ -39,9 +43,13 @@ struct Fmt
     uint32_t bitsPerSample;
 };
 
-constexpr Fmt FmtAt(std::span<const uint8_t> body)
+constexpr auto FmtAt(std::span<const uint8_t> body) -> Fmt
 {
-    return {U16At(body, 0), U16At(body, 2), U32At(body, 4), U16At(body, 12), U16At(body, 14)};
+    return {.audioFormat = U16At(body, 0),
+            .channels = U16At(body, 2),
+            .rateHz = U32At(body, 4),
+            .blockAlign = U16At(body, 12),
+            .bitsPerSample = U16At(body, 14)};
 }
 
 struct DataChunk
@@ -51,21 +59,21 @@ struct DataChunk
     Extent extent;
 };
 
-constexpr uint32_t ImaBlockFrames(uint32_t blockAlign, Layout layout)
+constexpr auto ImaBlockFrames(uint32_t blockAlign, Layout layout) -> uint32_t
 {
     switch (layout)
     {
     case Layout::Mono:
-        return 1 + (blockAlign - 4) * 2; // a header frame, then two per byte
+        return 1 + ((blockAlign - 4) * 2); // a header frame, then two per byte
     case Layout::Stereo:
-        return 1 + (blockAlign - 8) / 8 * 8; // a header frame, then eight per 8-byte group (4 left, 4 right)
+        return 1 + ((blockAlign - 8) / 8 * 8); // a header frame, then eight per 8-byte group (4 left, 4 right)
     }
     std::unreachable();
 }
 static_assert(ImaBlockFrames(kMaxUnitBytes, Layout::Mono) <= kMaxUnitSamples);
 static_assert(ImaBlockFrames(kMaxUnitBytes, Layout::Stereo) * 2 <= kMaxUnitSamples);
 
-constexpr std::expected<Info, Error> InfoOf(const Fmt& fmt, DataChunk data)
+constexpr auto InfoOf(const Fmt& fmt, DataChunk data) -> std::expected<Info, Error>
 {
     if (fmt.channels != 1 && fmt.channels != 2)
     {
@@ -82,7 +90,14 @@ constexpr std::expected<Info, Error> InfoOf(const Fmt& fmt, DataChunk data)
         {
             return std::unexpected(Error::Empty);
         }
-        return Info{encoding, layout, fmt.rateHz, data.offset, length, unitFrames, unitBytes, data.extent};
+        return Info{.encoding = encoding,
+                    .layout = layout,
+                    .rateHz = fmt.rateHz,
+                    .dataOffset = data.offset,
+                    .length = length,
+                    .unitFrames = unitFrames,
+                    .unitBytes = unitBytes,
+                    .dataExtent = data.extent};
     };
     if (fmt.audioFormat == 1 && (fmt.bitsPerSample == 8 || fmt.bitsPerSample == 16))
     {
@@ -105,7 +120,7 @@ constexpr std::expected<Info, Error> InfoOf(const Fmt& fmt, DataChunk data)
     return std::unexpected(Error::Encoding);
 }
 
-constexpr std::expected<Info, Error> ParseHeader(std::span<const uint8_t> header, Bytes fileSize)
+constexpr auto ParseHeader(std::span<const uint8_t> header, Bytes fileSize) -> std::expected<Info, Error>
 {
     if (header.size() < 12 || !TagAt(header, 0, "RIFF") || !TagAt(header, 8, "WAVE"))
     {
@@ -152,8 +167,9 @@ constexpr std::expected<Info, Error> ParseHeader(std::span<const uint8_t> header
         else if (TagAt(header, at, "data"))
         {
             // Many tools write a data size past the file's end: the bytes present play.
-            data = DataChunk{Bytes{static_cast<uint32_t>(body)}, Bytes{present},
-                             truncated ? Extent::Truncated : Extent::AsDeclared};
+            data = DataChunk{.offset = Bytes{static_cast<uint32_t>(body)},
+                             .size = Bytes{present},
+                             .extent = truncated ? Extent::Truncated : Extent::AsDeclared};
         }
         else if (truncated && !data)
         {
@@ -175,7 +191,7 @@ struct TestHeader
 };
 
 // A canonical 44-byte header (RIFF, fmt, data), followed in the file by dataBytes.
-constexpr std::array<uint8_t, 44> HeaderFor(const TestHeader& t)
+constexpr auto HeaderFor(const TestHeader& t) -> std::array<uint8_t, 44>
 {
     std::array<uint8_t, 44> h{};
     const auto put = [&h](size_t at, uint32_t v, size_t n) {
@@ -200,7 +216,7 @@ constexpr std::array<uint8_t, 44> HeaderFor(const TestHeader& t)
     return h;
 }
 
-constexpr std::expected<Info, Error> ParseTest(const TestHeader& t, uint32_t fileBytes)
+constexpr auto ParseTest(const TestHeader& t, uint32_t fileBytes) -> std::expected<Info, Error>
 {
     const std::array<uint8_t, 44> h = HeaderFor(t);
     return ParseHeader(h, Bytes{fileBytes});
@@ -214,29 +230,48 @@ constexpr std::array<uint8_t, 32> kDataThenJunk = {'R', 'I', 'F', 'F', 24,  0,  
                                                    'E', 'd', 'a', 't', 'a', 4,   0,    0, 0,   1,   2,
                                                    3,   4,   'L', 'I', 'S', 'T', 0xE8, 3, 0,   0};
 
-constexpr std::expected<Info, Error> ParseChunks(std::span<const uint8_t> file)
+constexpr auto ParseChunks(std::span<const uint8_t> file) -> std::expected<Info, Error>
 {
     return ParseHeader(file, Bytes{static_cast<uint32_t>(file.size())});
 }
 
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 1044)->length == Frames{500});
-static_assert(ParseTest({1, 2, 8, 2, 1001}, 1044 + 1)->length == Frames{500});
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 1044)->dataOffset == Bytes{44});
-static_assert(ParseTest({0x11, 2, 4, 2048, 4096}, 44 + 4096)->length == Frames{2 * 2041});
-static_assert(ParseTest({1, 6, 16, 12, 1200}, 1244).error() == Error::Channels);
-static_assert(ParseTest({1, 0, 16, 2, 1000}, 1044).error() == Error::Channels);
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 1044)->dataExtent == Extent::AsDeclared);
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 1000)->length == Frames{478});
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 1000)->dataExtent == Extent::Truncated);
-static_assert(ParseTest({0x11, 2, 4, 2048, 4096}, 44 + 3000)->length == Frames{2041});
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 44).error() == Error::Empty);
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 30).error() == Error::ChunkPastEnd);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1044)
+                  ->length == Frames{500});
+static_assert(ParseTest({.audioFormat = 1, .channels = 2, .bits = 8, .blockAlign = 2, .dataBytes = 1001}, 1044 + 1)
+                  ->length == Frames{500});
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1044)
+                  ->dataOffset == Bytes{44});
+static_assert(ParseTest({.audioFormat = 0x11, .channels = 2, .bits = 4, .blockAlign = 2048, .dataBytes = 4096},
+                        44 + 4096)
+                  ->length == Frames{2 * 2041});
+static_assert(ParseTest({.audioFormat = 1, .channels = 6, .bits = 16, .blockAlign = 12, .dataBytes = 1200}, 1244)
+                  .error() == Error::Channels);
+static_assert(ParseTest({.audioFormat = 1, .channels = 0, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1044)
+                  .error() == Error::Channels);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1044)
+                  ->dataExtent == Extent::AsDeclared);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1000)
+                  ->length == Frames{478});
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 1000)
+                  ->dataExtent == Extent::Truncated);
+static_assert(ParseTest({.audioFormat = 0x11, .channels = 2, .bits = 4, .blockAlign = 2048, .dataBytes = 4096},
+                        44 + 3000)
+                  ->length == Frames{2041});
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 44)
+                  .error() == Error::Empty);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 30)
+                  .error() == Error::ChunkPastEnd);
 static_assert(ParseChunks(kJunkThenData).error() == Error::ChunkPastEnd);
 static_assert(ParseChunks(kDataThenJunk).error() == Error::NoFmt);
-static_assert(ParseTest({1, 1, 24, 3, 999}, 1043).error() == Error::Encoding);
-static_assert(ParseTest({0x11, 1, 4, 8192, 8192}, 44 + 8192).error() == Error::BlockAlign);
-static_assert(ParseTest({1, 1, 16, 2, 0}, 44).error() == Error::Empty);
-static_assert(ParseTest({1, 1, 16, 2, 1000}, 36).error() == Error::NoData);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 24, .blockAlign = 3, .dataBytes = 999}, 1043)
+                  .error() == Error::Encoding);
+static_assert(ParseTest({.audioFormat = 0x11, .channels = 1, .bits = 4, .blockAlign = 8192, .dataBytes = 8192},
+                        44 + 8192)
+                  .error() == Error::BlockAlign);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 0}, 44).error() ==
+              Error::Empty);
+static_assert(ParseTest({.audioFormat = 1, .channels = 1, .bits = 16, .blockAlign = 2, .dataBytes = 1000}, 36)
+                  .error() == Error::NoData);
 
 constexpr std::array<int, 16> kImaIndexTable = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 constexpr std::array<int, 89> kImaStepTable = {
@@ -253,23 +288,29 @@ struct ImaChannel
     int stepIdx; // 0..88
 };
 
-inline int16_t ImaStep(uint8_t nibble, ImaChannel& c)
+inline auto ImaStep(uint8_t nibble, ImaChannel& c) -> int16_t
 {
     const int step = kImaStepTable[static_cast<size_t>(c.stepIdx)];
     int diff = step >> 3;
-    if (nibble & 1)
+    if ((nibble & 1) != 0)
+    {
         diff += step >> 2;
-    if (nibble & 2)
+    }
+    if ((nibble & 2) != 0)
+    {
         diff += step >> 1;
-    if (nibble & 4)
+    }
+    if ((nibble & 4) != 0)
+    {
         diff += step;
+    }
     c.predictor = std::clamp((nibble & 8) != 0 ? c.predictor - diff : c.predictor + diff, -32768, 32767);
     c.stepIdx = std::clamp(c.stepIdx + kImaIndexTable[nibble & 0xF], 0, 88);
     return static_cast<int16_t>(c.predictor);
 }
 
 // Decodes one IMA ADPCM block (at least 4 bytes per channel) into out, interleaved; returns the samples written.
-size_t DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int16_t, kMaxUnitSamples> out)
+auto DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int16_t, kMaxUnitSamples> out) -> size_t
 {
     const size_t channels = ChannelsOf(layout);
     std::array<ImaChannel, 2> state{};
@@ -277,7 +318,7 @@ size_t DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<i
     for (size_t c = 0; c < channels; ++c)
     {
         const auto p = static_cast<int16_t>(U16At(block, c * 4));
-        state[c] = {p, std::clamp<int>(block[c * 4 + 2], 0, 88)};
+        state[c] = {.predictor = p, .stepIdx = std::clamp<int>(block[(c * 4) + 2], 0, 88)};
         out[n++] = p;
     }
     const std::span<const uint8_t> body = block.subspan(channels * 4);
@@ -298,10 +339,10 @@ size_t DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<i
             {
                 const uint8_t left = body[g + i];
                 const uint8_t right = body[g + 4 + i];
-                out[n + i * 4] = ImaStep(left & 0xF, state[0]);
-                out[n + i * 4 + 2] = ImaStep(left >> 4, state[0]);
-                out[n + i * 4 + 1] = ImaStep(right & 0xF, state[1]);
-                out[n + i * 4 + 3] = ImaStep(right >> 4, state[1]);
+                out[n + (i * 4)] = ImaStep(left & 0xF, state[0]);
+                out[n + (i * 4) + 2] = ImaStep(left >> 4, state[0]);
+                out[n + (i * 4) + 1] = ImaStep(right & 0xF, state[1]);
+                out[n + (i * 4) + 3] = ImaStep(right >> 4, state[1]);
             }
             n += 16;
         }
@@ -311,7 +352,7 @@ size_t DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<i
 }
 } // namespace
 
-const char* Describe(Error error)
+auto Describe(Error error) -> const char*
 {
     switch (error)
     {
@@ -343,12 +384,12 @@ const char* Describe(Error error)
     std::unreachable();
 }
 
-std::expected<Info, Error> Parse(std::span<const uint8_t> header, Bytes fileSize)
+auto Parse(std::span<const uint8_t> header, Bytes fileSize) -> std::expected<Info, Error>
 {
     return ParseHeader(header, fileSize);
 }
 
-Unit UnitAt(const Info& info, Frames frame)
+auto UnitAt(const Info& info, Frames frame) -> Unit
 {
     GTA2_ASSERT(frame < info.length, "frame %u past a WAV of %u frames", frame.n, info.length.n);
     const uint32_t index = frame.n / info.unitFrames.n;
@@ -356,10 +397,13 @@ Unit UnitAt(const Info& info, Frames frame)
     const Frames length = std::min(info.unitFrames, Frames{info.length.n - first.n});
     const Bytes size =
         info.encoding == Encoding::ImaAdpcm ? info.unitBytes : BytesOf(length, info.unitBytes.n / info.unitFrames.n);
-    return {Bytes{info.dataOffset.n + index * info.unitBytes.n}, size, first, length};
+    return {.offset = Bytes{info.dataOffset.n + (index * info.unitBytes.n)},
+            .size = size,
+            .first = first,
+            .length = length};
 }
 
-size_t Decode(const Info& info, std::span<const uint8_t> unit, std::span<int16_t, kMaxUnitSamples> out)
+auto Decode(const Info& info, std::span<const uint8_t> unit, std::span<int16_t, kMaxUnitSamples> out) -> size_t
 {
     GTA2_ASSERT(unit.size() <= kMaxUnitBytes, "WAV unit of %zu bytes past kMaxUnitBytes", unit.size());
     switch (info.encoding)

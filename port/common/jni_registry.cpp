@@ -1,6 +1,8 @@
 #include "common/jni_registry.h"
 
 #include <android/log.h>
+#include <jni.h>
+#include <string>
 
 #include "common/gta2_assert.h"
 
@@ -17,25 +19,25 @@ void Init(JavaVM* vm)
     gVm = vm;
 }
 
-JavaVM* Vm()
+auto Vm() -> JavaVM*
 {
     return gVm;
 }
 
-JNIEnv* Env()
+auto Env() -> JNIEnv*
 {
     JNIEnv* env = nullptr;
-    if (!gVm || gVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
+    if ((gVm == nullptr) || gVm->GetEnv(reinterpret_cast<void**>(&env), JNI_VERSION_1_6) != JNI_OK)
     {
         return nullptr;
     }
     return env;
 }
 
-bool RegisterNatives(JNIEnv* env, const char* className, const JNINativeMethod* methods, int count)
+auto RegisterNatives(JNIEnv* env, const char* className, const JNINativeMethod* methods, int count) -> bool
 {
     jclass cls = env->FindClass(className);
-    if (!cls)
+    if (cls == nullptr)
     {
         env->ExceptionClear();
         __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", "class not found: %s", className);
@@ -51,24 +53,24 @@ bool RegisterNatives(JNIEnv* env, const char* className, const JNINativeMethod* 
     return ok;
 }
 
-jclass GlobalClass(JNIEnv* env, const char* className)
+auto GlobalClass(JNIEnv* env, const char* className) -> jclass
 {
     jclass local = env->FindClass(className);
-    if (!local)
+    if (local == nullptr)
     {
         env->ExceptionClear();
         return nullptr;
     }
-    jclass global = static_cast<jclass>(env->NewGlobalRef(local));
+    auto global = static_cast<jclass>(env->NewGlobalRef(local));
     env->DeleteLocalRef(local);
     return global;
 }
 
-std::string ToString(JNIEnv* env, jstring value)
+auto ToString(JNIEnv* env, jstring value) -> std::string
 {
-    const char* chars = value ? env->GetStringUTFChars(value, nullptr) : nullptr;
-    std::string out = chars ? chars : "";
-    if (chars)
+    const char* chars = (value != nullptr) ? env->GetStringUTFChars(value, nullptr) : nullptr;
+    std::string out = (chars != nullptr) ? chars : "";
+    if (chars != nullptr)
     {
         env->ReleaseStringUTFChars(value, chars);
     }

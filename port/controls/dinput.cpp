@@ -4,6 +4,9 @@
 // for touch, keyboard and gamepad input on the game's thread; devices expose both
 // immediate state (GetDeviceState) and the buffered event queue (GetDeviceData)
 // the game uses. The game opens a mouse too, but Android never feeds it.
+#include <cstring>
+#include <cstddef>
+#include <cstdint>
 #include <windows.h>
 #include <dinput.h>
 #include <android/log.h>
@@ -35,7 +38,7 @@ const GUID gta2_diprop_guids[8] = {};
 
 namespace
 {
-bool SameGuid(const GUID& a, const GUID& b)
+auto SameGuid(const GUID& a, const GUID& b) -> bool
 {
     return memcmp(&a, &b, sizeof(GUID)) == 0;
 }
@@ -82,52 +85,52 @@ class PortDevice final : public IDirectInputDevice2A
     }
 
     // The game asks a device only for IID_IDirectInputDevice2A (InputRecorder_67F8B0.cpp), which this class is.
-    HRESULT QueryInterface(REFIID, void** out) override
+    auto QueryInterface(REFIID, void** out) -> HRESULT override
     {
         AddRef();
         *out = this;
         return S_OK;
     }
-    ULONG AddRef() override
+    auto AddRef() -> ULONG override
     {
         return ++mRefs;
     }
-    ULONG Release() override
+    auto Release() -> ULONG override
     {
         const ULONG r = --mRefs;
-        if (!r)
+        if (r == 0u)
         {
             delete this;
         }
         return r;
     }
-    HRESULT GetCapabilities(LPVOID) override
+    auto GetCapabilities(LPVOID /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT EnumObjects(LPVOID, LPVOID, DWORD) override
+    auto EnumObjects(LPVOID /*unused*/, LPVOID /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT GetProperty(REFGUID, LPDIPROPHEADER) override
+    auto GetProperty(REFGUID, LPDIPROPHEADER /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT SetProperty(REFGUID, LPCDIPROPHEADER) override
+    auto SetProperty(REFGUID, LPCDIPROPHEADER /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT Acquire() override
+    auto Acquire() -> HRESULT override
     {
         mAcquired = true;
         return DI_OK;
     }
-    HRESULT Unacquire() override
+    auto Unacquire() -> HRESULT override
     {
         mAcquired = false;
         return DI_OK;
     }
-    HRESULT GetDeviceState(DWORD size, LPVOID data) override
+    auto GetDeviceState(DWORD size, LPVOID data) -> HRESULT override
     {
         if (!mAcquired)
         {
@@ -148,7 +151,7 @@ class PortDevice final : public IDirectInputDevice2A
         }
         return DI_OK;
     }
-    HRESULT GetDeviceData(DWORD objSize, LPDIDEVICEOBJECTDATA out, LPDWORD inOut, DWORD flags) override
+    auto GetDeviceData(DWORD objSize, LPDIDEVICEOBJECTDATA out, LPDWORD inOut, DWORD flags) -> HRESULT override
     {
         if (!mAcquired)
         {
@@ -160,15 +163,15 @@ class PortDevice final : public IDirectInputDevice2A
             return DI_OK;
         }
         const DWORD n = static_cast<DWORD>(std::min<size_t>(*inOut, gKeyEvents.Size()));
-        if (out)
+        if (out != nullptr)
         {
             for (DWORD i = 0; i < n; ++i)
             {
-                memcpy(reinterpret_cast<BYTE*>(out) + i * objSize, &gKeyEvents[i], sizeof(DIDEVICEOBJECTDATA));
+                memcpy(reinterpret_cast<BYTE*>(out) + (i * objSize), &gKeyEvents[i], sizeof(DIDEVICEOBJECTDATA));
             }
         }
         *inOut = n;
-        if (flags & DIGDD_PEEK)
+        if ((flags & DIGDD_PEEK) != 0u)
         {
             return gKeyEventsOverflowed ? DI_BUFFEROVERFLOW : DI_OK;
         }
@@ -176,23 +179,23 @@ class PortDevice final : public IDirectInputDevice2A
         const bool overflowed = std::exchange(gKeyEventsOverflowed, false);
         return overflowed ? DI_BUFFEROVERFLOW : DI_OK;
     }
-    HRESULT SetDataFormat(LPCDIDATAFORMAT) override
+    auto SetDataFormat(LPCDIDATAFORMAT /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT SetEventNotification(HANDLE) override
+    auto SetEventNotification(HANDLE /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT SetCooperativeLevel(HWND, DWORD) override
+    auto SetCooperativeLevel(HWND /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT GetObjectInfo(LPVOID, DWORD, DWORD) override
+    auto GetObjectInfo(LPVOID /*unused*/, DWORD /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT GetDeviceInfo(LPDIDEVICEINSTANCEA info) override
+    auto GetDeviceInfo(LPDIDEVICEINSTANCEA info) -> HRESULT override
     {
         memset(info, 0, sizeof(*info));
         info->dwSize = sizeof(*info);
@@ -201,47 +204,47 @@ class PortDevice final : public IDirectInputDevice2A
         strcpy(info->tszProductName, info->tszInstanceName);
         return DI_OK;
     }
-    HRESULT RunControlPanel(HWND, DWORD) override
+    auto RunControlPanel(HWND /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT Initialize(HINSTANCE, DWORD, REFGUID) override
+    auto Initialize(HINSTANCE /*unused*/, DWORD /*unused*/, REFGUID) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT CreateEffect(REFGUID, LPVOID, LPVOID*, LPUNKNOWN) override
+    auto CreateEffect(REFGUID, LPVOID /*unused*/, LPVOID* /*unused*/, LPUNKNOWN /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT EnumEffects(LPVOID, LPVOID, DWORD) override
+    auto EnumEffects(LPVOID /*unused*/, LPVOID /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT GetEffectInfo(LPVOID, REFGUID) override
+    auto GetEffectInfo(LPVOID /*unused*/, REFGUID) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT GetForceFeedbackState(LPDWORD) override
+    auto GetForceFeedbackState(LPDWORD /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT SendForceFeedbackCommand(DWORD) override
+    auto SendForceFeedbackCommand(DWORD /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT EnumCreatedEffectObjects(LPVOID, LPVOID, DWORD) override
+    auto EnumCreatedEffectObjects(LPVOID /*unused*/, LPVOID /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT Escape(LPVOID) override
+    auto Escape(LPVOID /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
-    HRESULT Poll() override
+    auto Poll() -> HRESULT override
     {
         return DI_NOEFFECT;
     }
-    HRESULT SendDeviceData(DWORD, LPVOID, LPDWORD, DWORD) override
+    auto SendDeviceData(DWORD /*unused*/, LPVOID /*unused*/, LPDWORD /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DIERR_UNSUPPORTED;
     }
@@ -256,20 +259,20 @@ class PortDirectInput final : public IDirectInputA
 {
   public:
     // The game never asks DirectInput itself for another interface.
-    HRESULT QueryInterface(REFIID, void** out) override
+    auto QueryInterface(REFIID, void** out) -> HRESULT override
     {
         *out = this;
         return S_OK;
     }
-    ULONG AddRef() override
+    auto AddRef() -> ULONG override
     {
         return 1;
     }
-    ULONG Release() override
+    auto Release() -> ULONG override
     {
         return 1;
     }
-    HRESULT CreateDevice(REFGUID guid, IDirectInputDeviceA** out, LPUNKNOWN) override
+    auto CreateDevice(REFGUID guid, IDirectInputDeviceA** out, LPUNKNOWN /*unused*/) -> HRESULT override
     {
         if (SameGuid(guid, GUID_SysKeyboard))
         {
@@ -284,19 +287,20 @@ class PortDirectInput final : public IDirectInputA
         *out = nullptr;
         return DIERR_DEVICENOTREG;
     }
-    HRESULT EnumDevices(DWORD, LPDIENUMDEVICESCALLBACKA, LPVOID, DWORD) override
+    auto EnumDevices(DWORD /*unused*/, LPDIENUMDEVICESCALLBACKA /*unused*/, LPVOID /*unused*/, DWORD /*unused*/)
+        -> HRESULT override
     {
         return DI_OK; // no game controllers yet
     }
-    HRESULT GetDeviceStatus(REFGUID) override
+    auto GetDeviceStatus(REFGUID) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT RunControlPanel(HWND, DWORD) override
+    auto RunControlPanel(HWND /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
-    HRESULT Initialize(HINSTANCE, DWORD) override
+    auto Initialize(HINSTANCE /*unused*/, DWORD /*unused*/) -> HRESULT override
     {
         return DI_OK;
     }
@@ -306,7 +310,7 @@ PortDirectInput gDirectInput;
 
 extern "C" {
 
-HRESULT DirectInputCreateA(HINSTANCE, DWORD, LPDIRECTINPUTA* out, LPUNKNOWN)
+auto DirectInputCreateA(HINSTANCE /*unused*/, DWORD /*unused*/, LPDIRECTINPUTA* out, LPUNKNOWN /*unused*/) -> HRESULT
 {
     *out = &gDirectInput;
     return DI_OK;
@@ -330,7 +334,7 @@ void Apply(const KeyEvent& event)
     {
         gLatched[event.dik.code] = kKeyDown;
     }
-    const LPARAM lp = 1 | (static_cast<LPARAM>(event.dik.code) << 16) | (down ? 0 : (3u << 30));
+    const LPARAM lp = 1 | (static_cast<LPARAM>(event.dik.code) << 16) | (down ? 0 : (3U << 30));
     gta2_port_post_message(down ? WM_KEYDOWN : WM_KEYUP, event.vk.code, lp);
     if (down && event.typed)
     {
@@ -342,7 +346,7 @@ void ReleaseAll()
 {
     for (size_t sc = 1; sc < kNumScanCodes; ++sc)
     {
-        if (gKeys[sc])
+        if (gKeys[sc] != 0u)
         {
             gKeys[sc] = 0;
             PushKeyEvent(Dik{static_cast<uint8_t>(sc)}, 0);

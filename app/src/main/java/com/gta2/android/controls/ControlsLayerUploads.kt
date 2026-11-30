@@ -66,8 +66,7 @@ internal class ControlsLayerUploads(
 
         private val hudPanels = HudPanels()
 
-        // [hudPanels] when the look was laid out for new dual-screen HUD quadrants; null leaves the renderer's as they
-        // are.
+        // [hudPanels] when the look was laid out for new dual-screen HUD quadrants; null leaves the renderer's alone.
         private var relaidHudPanels: HudPanels? = null
 
         /** The look with every button released, over the whole surface. */

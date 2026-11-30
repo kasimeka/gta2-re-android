@@ -1,6 +1,5 @@
 // The game's thread (see game_thread.h).
 #include "game/game_thread.h"
-#include "common/alloc_check.h"
 #include "common/gta2_assert.h"
 #include "common/jni_registry.h"
 #include "common/overloaded.h"
@@ -9,14 +8,17 @@
 #include "game/win_main.h"
 
 #include <EGL/egl.h>
+#include <EGL/eglplatform.h>
 #include <android/log.h>
+#include <android/native_window.h>
+#include <string>
+#include <jni.h>
 #include <swappy/swappyGL.h>
 #include <swappy/swappyGL_extra.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
-#include <cinttypes>
 #include <condition_variable>
 #include <cstdint>
 #include <cstdio>
@@ -25,7 +27,9 @@
 #include <mutex>
 #include <optional>
 #include <span>
+#include <swappy/swappy_common.h>
 #include <thread>
+#include <variant>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GAME", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GAME", __VA_ARGS__)
@@ -48,14 +52,6 @@ constexpr int kMaxRefreshRates = 16;
 // still allocate; every later refresh in play must allocate nothing.
 constexpr uint64_t kAllocWarmupRefreshes = 240;
 #endif
-
-void Check(bool ok, const char* what)
-{
-    if (!ok)
-    {
-        __android_log_assert(what, "GTA2_GAME", "game thread: %s", what);
-    }
-}
 
 // What the UI thread hands over.
 struct SetWindowEvent
@@ -104,14 +100,14 @@ std::atomic<int64_t> gPresentNs{0};
 std::atomic<bool> gHavePresent{false};
 
 // Swappy names the argument desiredPresentationTimeMillis, but 2.1 passes nanoseconds.
-void OnStartFrame(void*, int, int64_t desiredPresentationTimeNs)
+void OnStartFrame(void* /*unused*/, int /*unused*/, int64_t desiredPresentationTimeNs)
 {
     gPresentNs.store(desiredPresentationTimeNs, std::memory_order_relaxed);
     gHavePresent.store(true, std::memory_order_release);
 }
 
 // None until Swappy reported a frame.
-std::optional<double> PresentMs()
+auto PresentMs() -> std::optional<double>
 {
     if (!gHavePresent.load(std::memory_order_acquire))
     {
@@ -126,14 +122,14 @@ void Post(const Event& e)
 {
     {
         const std::lock_guard<std::mutex> lock(gMu);
-        Check(gInbox.eventCount < kMaxEvents, "window events overflowed kMaxEvents");
+        GTA2_ASSERT(gInbox.eventCount < kMaxEvents, "window events overflowed kMaxEvents");
         gInbox.events[gInbox.eventCount++] = e;
     }
     gWake.notify_one();
 }
 
 // The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
-constexpr uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
+constexpr auto SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs) -> uint64_t
 {
     return std::visit(Overloaded{
                           [&](GameThread::Uncapped) { return shortestRefreshNs; },
@@ -152,7 +148,7 @@ class RefreshPeriods
         : ns_(ns), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
     {
     }
-    constexpr std::span<const uint64_t> All() const
+    [[nodiscard]] constexpr auto All() const -> std::span<const uint64_t>
     {
         return std::span{ns_}.first(count_);
     }
@@ -162,14 +158,14 @@ class RefreshPeriods
     size_t count_;
 };
 
-constexpr std::optional<uint64_t> Shortest(const RefreshPeriods& periods)
+constexpr auto Shortest(const RefreshPeriods& periods) -> std::optional<uint64_t>
 {
     const std::span<const uint64_t> all = periods.All();
     return all.empty() ? std::nullopt : std::optional{*std::ranges::min_element(all)};
 }
 
 // When the frame being drawn will be shown, in ms: Swappy's presentation time when it is believable, else now.
-constexpr uint32_t FrameTimeMs(double nowMs, std::optional<double> presentMs)
+constexpr auto FrameTimeMs(double nowMs, std::optional<double> presentMs) -> uint32_t
 {
     const bool believable = presentMs && *presentMs >= nowMs && *presentMs - nowMs <= kMaxAheadMs;
     return static_cast<uint32_t>(believable ? *presentMs : nowMs);
@@ -233,11 +229,11 @@ struct Egl
     EGLint visual = 0;                // the config's window format
 };
 
-std::optional<Egl> InitEgl()
+auto InitEgl() -> std::optional<Egl>
 {
     Egl egl;
     egl.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (egl.display == EGL_NO_DISPLAY || !eglInitialize(egl.display, nullptr, nullptr))
+    if (egl.display == EGL_NO_DISPLAY || (eglInitialize(egl.display, nullptr, nullptr) == 0u))
     {
         LOGE("eglInitialize failed: 0x%x", eglGetError());
         return std::nullopt;
@@ -257,7 +253,7 @@ std::optional<Egl> InitEgl()
                                                  0,
                                                  EGL_NONE};
     EGLint count = 0;
-    if (!eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) || count < 1)
+    if ((eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) == 0u) || count < 1)
     {
         LOGE("eglChooseConfig found nothing: 0x%x", eglGetError());
         return std::nullopt;
@@ -271,7 +267,7 @@ std::optional<Egl> InitEgl()
         return std::nullopt;
     }
     const char* ext = eglQueryString(egl.display, EGL_EXTENSIONS);
-    if (!ext || !std::strstr(ext, "EGL_KHR_surfaceless_context"))
+    if ((ext == nullptr) || (std::strstr(ext, "EGL_KHR_surfaceless_context") == nullptr))
     {
         constexpr std::array<EGLint, 5> kPbuffer = {EGL_WIDTH, 1, EGL_HEIGHT, 1, EGL_NONE};
         egl.idle = eglCreatePbufferSurface(egl.display, egl.config, kPbuffer.data());
@@ -279,7 +275,7 @@ std::optional<Egl> InitEgl()
     return egl;
 }
 
-bool MakeIdle(const Egl& egl)
+auto MakeIdle(const Egl& egl) -> bool
 {
     return eglMakeCurrent(egl.display, egl.idle, egl.idle, egl.context) == EGL_TRUE;
 }
@@ -302,11 +298,11 @@ struct Target
     EGLSurface surface;
 };
 
-std::optional<Target> Attach(const Egl& egl, ANativeWindow* window)
+auto Attach(const Egl& egl, ANativeWindow* window) -> std::optional<Target>
 {
     ANativeWindow_setBuffersGeometry(window, 0, 0, egl.visual);
     const EGLSurface surface = eglCreateWindowSurface(egl.display, egl.config, window, nullptr);
-    if (surface == EGL_NO_SURFACE || !eglMakeCurrent(egl.display, surface, surface, egl.context))
+    if (surface == EGL_NO_SURFACE || (eglMakeCurrent(egl.display, surface, surface, egl.context) == 0u))
     {
         LOGE("window surface failed: 0x%x", eglGetError());
         if (surface != EGL_NO_SURFACE)
@@ -317,7 +313,7 @@ std::optional<Target> Attach(const Egl& egl, ANativeWindow* window)
         return std::nullopt;
     }
     SwappyGL_setWindow(window);
-    return Target{window, surface};
+    return Target{.window = window, .surface = surface};
 }
 
 void Detach(const Egl& egl, const Target& t)
@@ -330,7 +326,7 @@ void Detach(const Egl& egl, const Target& t)
 void CallStatic(JNIEnv* env, jmethodID method, jint arg)
 {
     env->CallStaticVoidMethod(gGameNative, method, arg);
-    if (env->ExceptionCheck())
+    if (env->ExceptionCheck() != 0u)
     {
         env->ExceptionDescribe();
         env->ExceptionClear();
@@ -340,21 +336,21 @@ void CallStatic(JNIEnv* env, jmethodID method, jint arg)
 void RunTasks(JNIEnv* env)
 {
     env->CallStaticVoidMethod(gGameNative, gRunTasks);
-    if (env->ExceptionCheck())
+    if (env->ExceptionCheck() != 0u)
     {
         env->ExceptionDescribe();
         env->ExceptionClear();
     }
 }
 
-RefreshPeriods QueryRefreshPeriods()
+auto QueryRefreshPeriods() -> RefreshPeriods
 {
     RefreshPeriods::Array ns{};
     const int reported = SwappyGL_getSupportedRefreshPeriodsNS(ns.data(), kMaxRefreshRates);
     return RefreshPeriods{ns, reported};
 }
 
-uint64_t ShortestRefreshNs(const RefreshPeriods& periods)
+auto ShortestRefreshNs(const RefreshPeriods& periods) -> uint64_t
 {
     if (const std::optional<uint64_t> shortest = Shortest(periods))
     {
@@ -379,7 +375,7 @@ void LogPace(double refreshStartMs, const RefreshPeriods& periods)
     const std::span<const uint64_t> all = periods.All();
     for (size_t i = 0; i < all.size() && used < rates.size(); ++i)
     {
-        const int w = std::snprintf(rates.data() + used, rates.size() - used, "%s%.2f", i ? "," : "",
+        const int w = std::snprintf(rates.data() + used, rates.size() - used, "%s%.2f", (i != 0u) ? "," : "",
                                     static_cast<double>(all[i]) / 1e6);
         used += static_cast<size_t>(std::max(w, 0));
     }
@@ -392,10 +388,10 @@ void Run()
 {
     JNIEnv* env = nullptr;
     JavaVMAttachArgs args{JNI_VERSION_1_6, "GTA2Game", nullptr};
-    Check(Jni::Vm()->AttachCurrentThread(&env, &args) == JNI_OK, "attaching to the JVM failed");
+    GTA2_ASSERT(Jni::Vm()->AttachCurrentThread(&env, &args) == JNI_OK, "attaching to the JVM failed");
 
     std::optional<Egl> egl = InitEgl();
-    Check(egl.has_value() && MakeIdle(*egl), "no GL context");
+    GTA2_ASSERT(egl.has_value() && MakeIdle(*egl), "no GL context");
     PortGame::OnGlContext();
 
     std::optional<Target> target;
@@ -515,11 +511,11 @@ void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
         return;
     }
     gGameNative = Jni::GlobalClass(env, kGameNative);
-    Check(gGameNative != nullptr, "GameNative class missing");
+    GTA2_ASSERT(gGameNative != nullptr, "GameNative class missing");
     gRunTasks = env->GetStaticMethodID(gGameNative, "runTasks", "()V");
     gOnEngineStarted = env->GetStaticMethodID(gGameNative, "onEngineStarted", "(I)V");
     gOnScreenShown = env->GetStaticMethodID(gGameNative, "onScreenShown", "(I)V");
-    Check(gRunTasks && gOnEngineStarted && gOnScreenShown, "GameNative callbacks missing");
+    GTA2_ASSERT(gRunTasks && gOnEngineStarted && gOnScreenShown, "GameNative callbacks missing");
     if (SwappyGL_init(env, activity))
     {
         SwappyGL_injectTracer(&kTracer);
@@ -534,13 +530,13 @@ void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
 
 void SetWindow(ANativeWindow* window)
 {
-    Check(window != nullptr, "no window");
+    GTA2_ASSERT(window != nullptr, "no window");
     Post(SetWindowEvent{window});
 }
 
 void Resize(int width, int height)
 {
-    Post(ResizeEvent{width, height});
+    Post(ResizeEvent{.width = width, .height = height});
 }
 
 void ClearWindow()
@@ -590,7 +586,7 @@ void Stop()
 }
 } // namespace GameThread
 
-uint32_t gta2_port_frame_time_ms()
+auto gta2_port_frame_time_ms() -> uint32_t
 {
     return FrameTimeMs(gta2_port_now_ms(), PresentMs());
 }

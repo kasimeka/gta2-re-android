@@ -6,6 +6,7 @@
 
 #include <array>
 #include <cstring>
+#include <optional>
 
 namespace
 {
@@ -24,12 +25,12 @@ namespace GpuTimer
 void InitGl()
 {
     const auto* ext = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
-    gGetQueryU64 = ext && strstr(ext, "GL_EXT_disjoint_timer_query")
+    gGetQueryU64 = (ext != nullptr) && (strstr(ext, "GL_EXT_disjoint_timer_query") != nullptr)
                        ? reinterpret_cast<GetQueryObjectU64>(eglGetProcAddress("glGetQueryObjectui64vEXT"))
                        : nullptr;
     gFrame = 0;
     gLastMs.reset();
-    if (gGetQueryU64)
+    if (gGetQueryU64 != nullptr)
     {
         glGenQueries(static_cast<GLsizei>(gQueries.size()), gQueries.data());
     }
@@ -37,7 +38,7 @@ void InitGl()
 
 void Begin()
 {
-    if (!gGetQueryU64)
+    if (gGetQueryU64 == nullptr)
     {
         return;
     }
@@ -48,7 +49,7 @@ void Begin()
         glGetQueryObjectuiv(q, GL_QUERY_RESULT_AVAILABLE, &available);
         GLint disjoint = 0;
         glGetIntegerv(kGpuDisjoint, &disjoint);
-        if (available && !disjoint)
+        if ((available != 0u) && (disjoint == 0))
         {
             GLuint64 ns = 0;
             gGetQueryU64(q, GL_QUERY_RESULT, &ns);
@@ -60,14 +61,14 @@ void Begin()
 
 void End()
 {
-    if (gGetQueryU64)
+    if (gGetQueryU64 != nullptr)
     {
         glEndQuery(kTimeElapsed);
         ++gFrame;
     }
 }
 
-std::optional<double> LastMs()
+auto LastMs() -> std::optional<double>
 {
     return gLastMs;
 }
