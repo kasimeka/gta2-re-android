@@ -29,6 +29,7 @@ import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.TopInset
 import com.gta2.android.gamedataimport.GameDataImportScreen
+import com.gta2.android.gamedataimport.activityImportHost
 import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
@@ -81,7 +82,10 @@ class MainActivity : AppCompatActivity() {
     @Volatile
     internal var screenCap: FrameCap = FrameCap.Uncapped
     private val importScreen: GameDataImportScreen by lazy {
-        GameDataImportScreen(this, rootLayout, pickFolder = { pickFolderLauncher.launch(null) }, onGameDataReady = ::launchGame)
+        GameDataImportScreen(
+            rootLayout,
+            activityImportHost(this, onPickFolder = { pickFolderLauncher.launch(null) }, onReady = ::launchGame)
+        )
     }
 
     private val pickFolderLauncher = registerForActivityResult(
