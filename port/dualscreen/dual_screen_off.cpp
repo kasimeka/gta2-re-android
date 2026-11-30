@@ -53,7 +53,7 @@ float WorldViewRows(const Viewport&, float)
 void WorldViewUniform(int, const Viewport&, float, float) {}
 void BeginHudPass(int, const Viewport&, float, float) {}
 void BeginViewportHudPass(int, const Viewport&, float, float) {}
-void MeasureHudContent(const FrameCommand*, int, const FrameVertex*, const Viewport&, float, float) {}
+void MeasureHudContent(std::span<const FrameCommand>, std::span<const FrameVertex>, const Viewport&, float, float) {}
 int HudStartIdx()
 {
     return 0;

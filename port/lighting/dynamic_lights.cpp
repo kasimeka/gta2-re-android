@@ -25,6 +25,9 @@ constexpr u32 kElectric = 0xFF80B0FFu;
 // a little in from its sides.
 constexpr f32 kBumper = 0.45f;
 constexpr f32 kLampSide = 0.15f;
+// SLight packs the radius into 8 bits (bits 8-15) in 1/32 tile steps (gbh_AddLight unpacks it).
+constexpr f32 kRadiusSteps = 32.0f;
+constexpr f32 kMaxRadius = 255.0f / kRadiusSteps;
 
 void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx = 0.0f, f32 dy = 0.0f, f32 width = 0.0f)
 {
@@ -32,8 +35,9 @@ void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx
     {
         return;
     }
+    GTA2_ASSERT(radius >= 0.0f && radius <= kMaxRadius, "light radius %f past kMaxRadius", static_cast<double>(radius));
     SLight light;
-    light.field_0 = 0x10000u | (static_cast<u32>(radius * 32.0f) << 8) | static_cast<u32>(intensity > 255 ? 255 : intensity);
+    light.field_0 = 0x10000u | (static_cast<u32>(radius * kRadiusSteps) << 8) | static_cast<u32>(intensity > 255 ? 255 : intensity);
     light.field_4_x = x;
     light.field_8_y = y;
     light.field_C_z = z;

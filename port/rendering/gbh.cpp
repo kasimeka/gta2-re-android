@@ -54,21 +54,26 @@ u16 ToRGB565(u32 rgb)
     return static_cast<u16>(((r * 31 / 255) << 11) | ((g * 63 / 255) << 5) | (b * 31 / 255));
 }
 
-int PaletteIdOf(const u16* data565)
+std::optional<u32> PaletteIdOf(const u16* data565)
 {
     if (!data565)
     {
-        return -1;
+        return std::nullopt;
     }
     u32 id;
     memcpy(&id, data565 - 2, 4);
     GTA2_ASSERT(id < kMaxPalettes, "palette id %u past kMaxPalettes", id);
-    return static_cast<int>(id);
+    return id;
 }
 
-const Palette* RegisteredPalette(int palId)
+const Palette* RegisteredPalette(std::optional<u32> palId)
 {
-    return palId >= 0 && gPalettes[palId] ? &*gPalettes[palId] : nullptr;
+    if (!palId)
+    {
+        return nullptr;
+    }
+    GTA2_ASSERT(*palId < kMaxPalettes, "palette id %u past kMaxPalettes", *palId);
+    return gPalettes[*palId] ? &*gPalettes[*palId] : nullptr;
 }
 
 // The game's image table holds at most GameTextures::kMaxImages (Frontend's gTableSize_61FF20).
@@ -147,7 +152,7 @@ constexpr bool WrapsAroundTheEnd()
 static_assert(WrapsAroundTheEnd());
 } // namespace ContentChecks
 
-ContentKey ContentKeyOf(const u8* pix, int w, int h, int palId)
+ContentKey ContentKeyOf(const u8* pix, int w, int h, std::optional<u32> palId)
 {
     uint64_t hash = 1469598103934665603ull;
     auto mix = [&](uint64_t v) {
@@ -155,7 +160,7 @@ ContentKey ContentKeyOf(const u8* pix, int w, int h, int palId)
         hash *= 1099511628211ull;
     };
     mix(static_cast<uint64_t>(w) << 32 | static_cast<uint32_t>(h));
-    mix(static_cast<uint32_t>(palId));
+    mix(palId.value_or(0xFFFFFFFFu));
     for (int y = 0; y < h; ++y)
     {
         const u8* row = pix + static_cast<size_t>(y) * kPagePitch;
@@ -171,7 +176,7 @@ std::optional<TextureId> UploadPaletted(STexture* t)
 {
     const int w = t->field_E_width, h = t->field_10_height;
     const u8* pix = t->field_14_original_pixel_data_ptr;
-    const int palId = PaletteIdOf(t->field_18_pPaltData);
+    const std::optional<u32> palId = PaletteIdOf(t->field_18_pPaltData);
     if (!pix || w <= 0 || h <= 0 || w > kPagePitch)
     {
         return std::nullopt;
@@ -297,10 +302,22 @@ u32 gLightCount = 0;
 bool gLastLightAdded = false;
 
 
-// Lit vertices carry their world position and a kind in w: 1 = map tile, 2 = sprite (see the light shader).
-void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour, bool isTile = false)
+// A lit draw passes a block of 8 Verts: the 3 or 4 screen corners, then from kLitWorldOffset each corner's world
+// position (the game's gTileVerts_7036D0 and the map renderer's tile vertices).
+constexpr size_t kLitVertBlock = 8;
+constexpr size_t kLitWorldOffset = 4;
+constexpr size_t kMaxDrawCorners = 4;
+static_assert(kLitWorldOffset >= kMaxDrawCorners && kLitWorldOffset + kMaxDrawCorners <= kLitVertBlock);
+
+std::span<Vert> DrawVerts(u32 flags, Vert* v, int count)
 {
-    if (count < 3 || count > 4 || !tex || v[0].z <= 0.0f)
+    return {v, (flags & kLighting) ? kLitVertBlock : static_cast<size_t>(count)};
+}
+
+// Lit vertices carry their world position and a kind in w: 1 = map tile, 2 = sprite (see the light shader).
+void Draw(u32 flags, STexture* tex, std::span<Vert> v, int count, u32 baseColour, bool isTile = false)
+{
+    if (count < 3 || count > static_cast<int>(kMaxDrawCorners) || !tex || v[0].z <= 0.0f)
     {
         return;
     }
@@ -331,6 +348,7 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour, bool isT
         }
     }
     const bool lit = !gDrawingHud && ((flags & kLighting) != 0);
+    GTA2_ASSERT(!lit || v.size() == kLitVertBlock, "lit draw without its world positions (%zu Verts)", v.size());
     std::optional<TextureId> texId = TextureIdOf(*tex);
     if ((!texId || !GameTextures::Live(*texId)) && tex->field_14_original_pixel_data_ptr)
     {
@@ -342,12 +360,13 @@ void Draw(u32 flags, STexture* tex, Vert* v, int count, u32 baseColour, bool isT
     {
         for (int c = 0; c < 3; ++c)
         {
-            const int idx = kFan[t][c];
+            const auto idx = static_cast<size_t>(kFan[t][c]);
             const Vert& s = v[idx];
             const u32 d = s.diff;
-            const float wx = lit ? v[idx + 4].x : 0.0f;
-            const float wy = lit ? v[idx + 4].y : 0.0f;
-            const float wz = lit ? v[idx + 4].z : 0.0f;
+            // Inside the block: idx < kMaxDrawCorners and lit draws were asserted to carry kLitVertBlock Verts.
+            const float wx = lit ? v[idx + kLitWorldOffset].x : 0.0f;
+            const float wy = lit ? v[idx + kLitWorldOffset].y : 0.0f;
+            const float wz = lit ? v[idx + kLitWorldOffset].z : 0.0f;
             FrameVertex fv = {s.x - 0.5f, s.y - 0.5f, s.w, s.u / tw, s.v / th,
                               ((d >> 16) & 0xFF) | (d & 0xFF00) | ((d & 0xFF) << 16) | (d & 0xFF000000u),
                               wx, wy, wz, lit ? (isTile ? 1.0f : 2.0f) : 0.0f};
@@ -404,7 +423,7 @@ void DrawTile(u32 flags, STexture* tex, Vert* p, u32 colour)
     {
         assign({3, 2, 1, 0});
     }
-    Draw(drawFlags, tex, p, 4, colour, true);
+    Draw(drawFlags, tex, DrawVerts(drawFlags, p, 4), 4, colour, true);
 }
 
 u32 gGlobals[64];
@@ -585,14 +604,10 @@ void SyncGlLighting()
     gta2_gl_set_lighting(gAmbientR / 255.0f, gAmbientG / 255.0f, gAmbientB / 255.0f, gLightScale, out, n);
 }
 
-extern "C" void gta2_gbh_sync_lighting()
-{
-    SyncGlLighting();
-}
-
 void CC gbh_BeginScene()
 {
 }
+// The scene is complete here and its lights stay as they are until the next scene: one sync per frame.
 void CC gbh_EndScene()
 {
     SyncGlLighting();
@@ -751,11 +766,11 @@ s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x,
 
 void CC gbh_DrawQuad(s32 flags, STexture* t, Vert* v, s32 colour)
 {
-    Draw(static_cast<u32>(flags), t, v, 4, static_cast<u32>(colour));
+    Draw(static_cast<u32>(flags), t, DrawVerts(static_cast<u32>(flags), v, 4), 4, static_cast<u32>(colour));
 }
 void CC gbh_DrawTriangle(s32 flags, STexture* t, Vert* v, u8 colour)
 {
-    Draw(static_cast<u32>(flags), t, v, 3, colour);
+    Draw(static_cast<u32>(flags), t, DrawVerts(static_cast<u32>(flags), v, 3), 3, colour);
 }
 s32 CC gbh_DrawTilePart(u32 flags, STexture* t, Vert* v, s32 colour)
 {

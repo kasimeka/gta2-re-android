@@ -2,11 +2,14 @@
 #include "rendering/light_grid.h"
 #include "rendering/gl_renderer.h"
 
+#include <android/log.h>
+
 #include <algorithm>
 #include <array>
 #include <cmath>
 #include <cstring>
 #include <numeric>
+#include <span>
 #include <utility>
 
 namespace
@@ -21,21 +24,31 @@ struct LightCells
     float cellsPerBlock = 1.0f;
     int cellsX = 0;
     std::array<uint8_t, kGridBytes> slots{};
+    // Light-in-cell entries left out because their cell already listed kSlots lights.
+    int dropped = 0;
+};
+
+// The shader's three vec4 arrays per light, in the layout glUniform4fv takes.
+struct LightUniforms
+{
+    std::array<float, kMaxGlLights * 4> posRad{};
+    std::array<float, kMaxGlLights * 4> colDx{};
+    std::array<float, kMaxGlLights * 4> dyWbc{};
 };
 
 static_assert(kMaxGlLights < 255, "light numbers + 1 must fit a grid slot's byte");
 
 // ---- core ----
 
-LightCells BuildLightCells(const GLLight* lights, int count)
+LightCells BuildLightCells(std::span<const GLLight> lights)
 {
     LightCells g;
-    if (count <= 0)
+    if (lights.empty())
     {
         return g;
     }
     const auto extent = [&](auto pick) {
-        return std::accumulate(lights, lights + count, std::pair{1e9f, -1e9f}, [&](auto acc, const GLLight& l) {
+        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9f, -1e9f}, [&](auto acc, const GLLight& l) {
             return std::pair{std::min(acc.first, pick(l) - l.radius), std::max(acc.second, pick(l) + l.radius)};
         });
     };
@@ -50,7 +63,7 @@ LightCells BuildLightCells(const GLLight* lights, int count)
     const auto cellOf = [&](float v, float origin, int cells) {
         return std::clamp(static_cast<int>(std::floor((v - origin) / cellSize)), 0, cells - 1);
     };
-    for (int i = 0; i < count; ++i)
+    for (size_t i = 0; i < lights.size(); ++i)
     {
         const GLLight& l = lights[i];
         for (int cy = cellOf(l.y - l.radius, minY, cellsY); cy <= cellOf(l.y + l.radius, minY, cellsY); ++cy)
@@ -63,10 +76,28 @@ LightCells BuildLightCells(const GLLight* lights, int count)
                 {
                     *free = static_cast<uint8_t>(i + 1);
                 }
+                else
+                {
+                    ++g.dropped;
+                }
             }
         }
     }
     return g;
+}
+
+LightUniforms PackLightUniforms(std::span<const GLLight> lights)
+{
+    LightUniforms u;
+    for (size_t i = 0; i < lights.size(); ++i)
+    {
+        const GLLight& l = lights[i];
+        const size_t at = i * 4;
+        u.posRad[at] = l.x, u.posRad[at + 1] = l.y, u.posRad[at + 2] = l.z, u.posRad[at + 3] = l.radius;
+        u.colDx[at] = l.r, u.colDx[at + 1] = l.g, u.colDx[at + 2] = l.b, u.colDx[at + 3] = l.dx;
+        u.dyWbc[at] = l.dy, u.dyWbc[at + 1] = l.width, u.dyWbc[at + 2] = l.beam, u.dyWbc[at + 3] = l.ceiling;
+    }
+    return u;
 }
 
 // ---- state: set by the game once a frame, drawn by the scene ----
@@ -74,6 +105,7 @@ LightCells BuildLightCells(const GLLight* lights, int count)
 float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScale = 1.0f;
 std::array<GLLight, kMaxGlLights> gLights{};
 int gLightCount = 0;
+LightUniforms gUniforms;
 LightCells gCells;
 bool gCellsDirty = true;
 
@@ -140,20 +172,9 @@ void Apply()
     {
         return;
     }
-    std::array<float, kMaxGlLights * 4> posRad{};
-    std::array<float, kMaxGlLights * 4> colDx{};
-    std::array<float, kMaxGlLights * 4> dyWbc{};
-    for (size_t i = 0; i < static_cast<size_t>(gLightCount); ++i)
-    {
-        const GLLight& l = gLights[i];
-        const size_t at = i * 4;
-        posRad[at] = l.x, posRad[at + 1] = l.y, posRad[at + 2] = l.z, posRad[at + 3] = l.radius;
-        colDx[at] = l.r, colDx[at + 1] = l.g, colDx[at + 2] = l.b, colDx[at + 3] = l.dx;
-        dyWbc[at] = l.dy, dyWbc[at + 1] = l.width, dyWbc[at + 2] = l.beam, dyWbc[at + 3] = l.ceiling;
-    }
-    glUniform4fv(gLocPosRad, gLightCount, posRad.data());
-    glUniform4fv(gLocColDx, gLightCount, colDx.data());
-    glUniform4fv(gLocDyWBeamCeil, gLightCount, dyWbc.data());
+    glUniform4fv(gLocPosRad, gLightCount, gUniforms.posRad.data());
+    glUniform4fv(gLocColDx, gLightCount, gUniforms.colDx.data());
+    glUniform4fv(gLocDyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
 }
 
 int Count()
@@ -168,15 +189,23 @@ extern "C" void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float l
     gAmbG = ambG;
     gAmbB = ambB;
     gLightScale = lightScale;
-    const int n = std::clamp(count, 0, static_cast<int>(kMaxGlLights));
+    GTA2_ASSERT(count >= 0 && count <= kMaxGlLights, "%d lights past kMaxGlLights", count);
     // The same lights as last frame (lamps that stay put, nothing moving): the same grid, nothing to rebuild.
-    if (n == gLightCount && std::memcmp(lights, gLights.data(), sizeof(GLLight) * static_cast<size_t>(n)) == 0)
+    if (count == gLightCount && std::memcmp(lights, gLights.data(), sizeof(GLLight) * static_cast<size_t>(count)) == 0)
     {
         return;
     }
-    gLightCount = n;
+    gLightCount = count;
     std::copy_n(lights, gLightCount, gLights.begin());
-    const LightCells cells = BuildLightCells(gLights.data(), gLightCount);
+    const std::span<const GLLight> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
+    gUniforms = PackLightUniforms(frameLights);
+    const LightCells cells = BuildLightCells(frameLights);
+    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; logged as crowding starts.
+    if (cells.dropped > 0 && gCells.dropped == 0)
+    {
+        __android_log_print(ANDROID_LOG_WARN, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",
+                            cells.dropped, LightGrid::kSlots);
+    }
     if (cells.slots != gCells.slots)
     {
         gCellsDirty = true;

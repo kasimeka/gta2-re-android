@@ -34,6 +34,8 @@ int gta2_gl_dual_screen_active();
 
 #include "rendering/frame.h"
 
+#include <span>
+
 namespace PortDualScreen
 {
 struct Viewport
@@ -54,7 +56,8 @@ void BeginHudPass(int viewLoc, const Viewport& vp, float refW, float refH);
 // After the lower HUD: scissored viewport-HUD pass (subtitles, zone names...).
 void BeginViewportHudPass(int viewLoc, const Viewport& vp, float refW, float refH);
 // Records how far down the lower HUD's draws reach on each side; call before drawing the frame.
-void MeasureHudContent(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, const Viewport& vp, float refW, float refH);
+void MeasureHudContent(std::span<const FrameCommand> cmds, std::span<const FrameVertex> verts, const Viewport& vp, float refW,
+                       float refH);
 int HudStartIdx();
 int HudEndIdx();
 } // namespace PortDualScreen

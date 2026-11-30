@@ -18,6 +18,7 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <span>
 #include <vector>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
@@ -338,7 +339,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     {
         const PortDualScreen::Viewport dvp = PortDualScreen::WorldViewport();
         vp = {dvp.x, dvp.y, dvp.w, dvp.h};
-        PortDualScreen::MeasureHudContent(cmds, cmdCount, verts, {vp.x, vp.y, vp.w, vp.h}, refW, kRefH);
+        PortDualScreen::MeasureHudContent(std::span(cmds, static_cast<size_t>(cmdCount)),
+                                          std::span(verts, static_cast<size_t>(vertCount)), {vp.x, vp.y, vp.w, vp.h},
+                                          refW, kRefH);
     }
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
     gGta2PortViewRows = dualActive ? PortDualScreen::WorldViewRows({vp.x, vp.y, vp.w, vp.h}, refW) : kRefH;

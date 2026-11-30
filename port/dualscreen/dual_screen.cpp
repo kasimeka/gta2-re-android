@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 #include <algorithm>
 #include <cmath>
+#include <span>
 
 namespace
 {
@@ -192,29 +193,29 @@ Viewport HudViewport(const Viewport& vp, float refW, float refH)
     return {padX, hudY, std::max(1, gSurfaceW - 2 * padX), hudH};
 }
 
-void MeasureHudContent(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, const Viewport& vp, float refW, float refH)
+void MeasureHudContent(std::span<const FrameCommand> cmds, std::span<const FrameVertex> verts, const Viewport& vp, float refW,
+                       float refH)
 {
-    if (!verts)
-    {
-        return;
-    }
     const Viewport hud = HudViewport(vp, refW, refH);
     const PanelRect left = gHasPanels ? gHudLeft : DefaultLeft();
     const float splitRef = (left.right - hud.x) * refW / hud.w;
-    const int end = gHudEndIdx > 0 ? std::min(gHudEndIdx, cmdCount) : cmdCount;
+    const auto start = static_cast<size_t>(gHudStartIdx);
+    const size_t end = gHudEndIdx > 0 ? std::min(static_cast<size_t>(gHudEndIdx), cmds.size()) : cmds.size();
+    GTA2_ASSERT(start <= end, "HUD commands start at %zu past their end %zu", start, end);
     float maxLeft = -1.0f;
     float maxRight = -1.0f;
-    for (int i = gHudStartIdx; i < end; ++i)
+    for (const FrameCommand& c : cmds.subspan(start, end - start))
     {
-        const FrameCommand& c = cmds[i];
         if (c.kind != 0)
         {
             continue;
         }
-        for (uint32_t v = c.first; v < c.first + c.count; ++v)
+        GTA2_ASSERT(c.first <= verts.size() && c.count <= verts.size() - c.first,
+                    "HUD command's vertices %u+%u past the frame's %zu", c.first, c.count, verts.size());
+        for (const FrameVertex& v : verts.subspan(c.first, c.count))
         {
-            float& side = verts[v].x < splitRef ? maxLeft : maxRight;
-            side = std::max(side, verts[v].y);
+            float& side = v.x < splitRef ? maxLeft : maxRight;
+            side = std::max(side, v.y);
         }
     }
     if (maxRight >= 0.0f)

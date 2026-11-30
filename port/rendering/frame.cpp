@@ -130,8 +130,6 @@ void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top
                             "frame commands full");
 }
 
-extern "C" void gta2_gbh_sync_lighting();
-
 void gta2_frame_mark_hud_start()
 {
     FrameLists& f = Recording();
@@ -152,7 +150,6 @@ void gta2_frame_mark_hud_end()
 
 void gta2_frame_present()
 {
-    gta2_gbh_sync_lighting();
     Present(gRecording);
     gRecording ^= 1;
     FrameLists& next = Recording();

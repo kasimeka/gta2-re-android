@@ -1,15 +1,22 @@
 diff --git a/Source/TextureCache.cpp b/Source/TextureCache.cpp
-index c03bf94..bd9959d 100644
+index c03bf94..d2b4a94 100644
 --- a/Source/TextureCache.cpp
 +++ b/Source/TextureCache.cpp
-@@ -184,6 +184,7 @@ void TextureCache::ReadTextures_5B92E0()
+@@ -182,7 +182,14 @@ void TextureCache::ReadTextures_5B92E0()
+     {
+         field_1001_bFreeTileTextures = true;
          STexture** p = field_0_tile_textures;
++#if GTA2_PORT
++        // A style's TILE chunk holds 62 pages of 16 tiles; the table has room for 64, and reading on overruns the chunk.
++        constexpr u16 kStyleTiles = 992;
++        static_assert(kStyleTiles <= GTA2_COUNTOF(field_0_tile_textures));
++        for (u16 i = 0; i < kStyleTiles; i++, p++)
++#else
          for (u16 i = 0; i < GTA2_COUNTOF(field_0_tile_textures); i++, p++)
++#endif
          {
-+            if (i >= 992) return;
              // 64 256x256 pages of 64x64 8 bit tiles
              *p = pgbh_RegisterTexture(64, 64, gGtx_0x106C_703DD4->get_tile_4C2EB0(i), gGtx_0x106C_703DD4->get_phys_pal_5AA6F0(i), 0);
-         }
 diff --git a/Source/gbh_graphics.hpp b/Source/gbh_graphics.hpp
 index 68dc157..cba19a2 100644
 --- a/Source/gbh_graphics.hpp
