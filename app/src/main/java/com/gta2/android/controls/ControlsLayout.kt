@@ -251,9 +251,9 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.HORN -> circle(m.rx - u * 4.05f, m.by + u * 0.25f, m.rSmall)
         ButtonId.WEAPON_PREV -> circle(m.rx - u * 3.1f, m.by - u * 3.05f, m.rSmall)
         ButtonId.WEAPON_NEXT -> circle(m.rx - u * 1.55f, m.by - u * 3.35f, m.rSmall)
-        // Portrait nests the small buttons like a honeycomb, each in the notch between two below it with the same gap:
-        // ESC between W- and W+, PAUSE between W+ and OPT, so the dual-screen controls panel stays short; landscape puts
-        // them side by side at the bottom centre, clear of city names and corner HUDs.
+        // Portrait nests the small buttons like a honeycomb, each in the notch between two below it with the same gap
+        // (ESC between W- and W+, PAUSE between W+ and OPT), so the dual-screen controls panel stays short; landscape
+        // puts them side by side at the bottom centre, clear of city names and corner HUDs.
         ButtonId.ESCAPE ->
             when (m.orientation) {
                 Orientation.PORTRAIT -> circle(m.jumpX - u * 2.68f, m.jumpY - u * 2.09f, small)
@@ -269,26 +269,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
-        // The radio pair, smaller still: portrait FM+ in the notch between ESC and PAUSE, FM- outside between W- and
-        // ESC; landscape left of the bottom row (HORN crowds its right at large scales).
-        ButtonId.RADIO_NEXT ->
-            when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 2.08f, m.jumpY - u * 3.05f, m.rRadio)
-                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 3.05f, m.bottomY, m.rRadio)
-            }
-        ButtonId.RADIO_PREV ->
-            when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 3.8f, m.jumpY - u * 1.98f, m.rRadio)
-                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 4.5f, m.bottomY, m.rRadio)
-            }
+        // The radio pair, smaller still, beside the stick in every layout.
+        ButtonId.RADIO_NEXT -> radioBesideStick(classicStick(m), m, Side.RIGHT)
+        ButtonId.RADIO_PREV -> radioBesideStick(classicStick(m), m, Side.LEFT)
     }
 }
 
 // The radio pair in the stick's top corners, previous on the left: clear of the disc and the strip above it.
 // A layout table: each number places or sizes the control it names, in control units or screen fractions.
 @Suppress("MagicNumber")
-private fun compactRadio(m: Metrics, side: Side): Placement {
-    val s = compactStick(m)
+private fun radioBesideStick(s: StickGeometry, m: Metrics, side: Side): Placement {
     // Diagonally off the stick's ring by a clear gap, not touching it.
     val corner = (s.radius + m.rRadio + m.unit * 0.35f) / sqrt(2f)
     return circle(s.centre.x + side.sign * corner, s.centre.y - corner, m.rRadio)
@@ -324,8 +314,8 @@ private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement
         ButtonId.HORN -> stripSlot(3, m, stripY)
         ButtonId.WEAPON_PREV -> stripSlot(4, m, stripY)
         ButtonId.WEAPON_NEXT -> stripSlot(5, m, stripY)
-        ButtonId.RADIO_NEXT -> compactRadio(m, Side.RIGHT)
-        ButtonId.RADIO_PREV -> compactRadio(m, Side.LEFT)
+        ButtonId.RADIO_NEXT -> radioBesideStick(compactStick(m), m, Side.RIGHT)
+        ButtonId.RADIO_PREV -> radioBesideStick(compactStick(m), m, Side.LEFT)
         ButtonId.MENU_UP,
         ButtonId.MENU_DOWN,
         ButtonId.MENU_LEFT,
