@@ -3,8 +3,7 @@
 #pragma once
 #include <stdint.h>
 
-struct FrameCommand;
-struct FrameVertex;
+#include "rendering/frame.h"
 
 // Lights the shader takes per frame. The three vec4 uniform arrays use 3 * this of the fragment shader's
 // uniform vectors (GLES3 guarantees 224), so it stays well below 70.
@@ -28,7 +27,7 @@ void gta2_gl_init();
 void gta2_gl_resize(int width, int height);
 void gta2_gl_shutdown();
 void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, const GLLight* lights, int count);
-void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth);
+void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth);
 // The game's gamma (registry "gamma" / 10): 1 leaves colours as they are, higher brightens the mid-tones.
 void gta2_gl_set_gamma(float gamma);
 

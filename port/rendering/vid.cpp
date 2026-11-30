@@ -8,10 +8,13 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
+
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "dma_video.hpp"
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
+#include "rendering/view.h"
 #include "Game.hpp"
 #include "winmain.hpp"
 
@@ -24,49 +27,53 @@ SDevice gDevice = {};
 s32 gEnumIdx = 0;
 SVidVersion gVersion = {0x3FE7AE14, "GTA2 Android port video driver"};
 constexpr s32 kModeId = 1;
-s32 gViewWidth = 640;
+// The one mode the game sees: the 640x480 reference box, 16-bit.
+constexpr s32 kModeWidth = RefWidth::kMin;
+constexpr s32 kModeBits = 16;
+RefWidth gViewWidth = RefWidth::Classic();
+// 1 = the original view; 2 sees twice as far.
+constexpr float kMinCameraZoom = 0.5f;
+constexpr float kMaxCameraZoom = 4.0f;
 } // namespace
 
 // Read by the game's camera (02-opengl frame-interpolation-and-camera patch): how much further out than the original
 // the camera sees, as a multiple of its zoom (the Camera zoom setting).
 extern "C" f32 gGta2PortCameraHeightBias = 1.0f;
 
+RefWidth PortView::Width()
+{
+    return gViewWidth;
+}
+
 extern "C" {
 
-// Reference width of gameplay frames: 640 (4:3) up to 1280 (8:3), even. Can
-// change at any time (window resize, full screen): the screen rectangle is
-// updated and a running game re-applies its screen size, as the original does
-// after a mode change. Called between frames.
-int gta2_port_set_view_width(int width)
+// Reference width of gameplay frames. Can change at any time (window resize,
+// full screen): the screen rectangle is updated and a running game re-applies
+// its screen size, as the original does after a mode change. Called between
+// frames; returns the width taken.
+int gta2_port_set_view_width(int requested)
 {
-    width = width < 640 ? 640 : width > 1280 ? 1280 : width;
-    width &= ~1;
+    const RefWidth width = RefWidth::Nearest(requested);
     if (width == gViewWidth)
     {
-        return gViewWidth;
+        return gViewWidth.Pixels();
     }
     gViewWidth = width;
     if (gVideo && gVideo->field_48_rect_right)
     {
-        gVideo->field_48_rect_right = gViewWidth;
+        gVideo->field_48_rect_right = gViewWidth.Pixels();
     }
     if (gGame_0x40_67E008)
     {
         gCachedScreenDimension_706C58 = 0; // the original only re-applies on a height change
         UpdateGameScreenSize_5D8E00();
     }
-    return gViewWidth;
+    return gViewWidth.Pixels();
 }
 
-int gta2_port_get_view_width()
-{
-    return gViewWidth;
-}
-
-// 1 = the original view; 2 sees twice as far. Clamped to 0.5..4.
 void gta2_port_set_camera_zoom(float zoom)
 {
-    gGta2PortCameraHeightBias = zoom < 0.5f ? 0.5f : zoom > 4.0f ? 4.0f : zoom;
+    gGta2PortCameraHeightBias = std::clamp(zoom, kMinCameraZoom, kMaxCameraZoom);
 }
 
 // Read by the game's camera (08-birds-eye-camera patch): hold the zoomed-out height instead of rising with speed.
@@ -98,10 +105,10 @@ SVideo* CC Vid_Init_SYS(HINSTANCE param1, u16 flags)
     gVideo->field_78 = static_cast<u32>(reinterpret_cast<uintptr_t>(param1));
     gVideo->field_84_from_initDLL = gFuncs;
     gMode.field_0_display_mode_idx = kModeId;
-    gMode.field_8_width = 640;
-    gMode.field_C_height = 480;
-    gMode.field_10_pitch = 640 * 2;
-    gMode.field_14_rgb_bit_count = 16;
+    gMode.field_8_width = kModeWidth;
+    gMode.field_C_height = kRefRows;
+    gMode.field_10_pitch = kModeWidth * (kModeBits / 8);
+    gMode.field_14_rgb_bit_count = kModeBits;
     gDevice.field_0_id = 1;
     gDevice.field_4_flags = 1; // keeps the game from minimising on focus loss
     gVideo->field_1C_num_display_modes = 1;
@@ -119,7 +126,7 @@ void CC Vid_ShutDown_SYS(SVideo* v)
 
 s32 CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32)
 {
-    return v && width == 640 && height == 480 ? kModeId : 0;
+    return v && width == kModeWidth && height == kRefRows ? kModeId : 0;
 }
 
 SDevice* CC Vid_FindDevice(SVideo*, s32)
@@ -158,11 +165,11 @@ s32 CC Vid_SetMode(SVideo* v, HWND hwnd, s32)
     {
         return 1;
     }
-    v->field_8_found_width = 640;
-    v->field_C_found_height = 480;
-    v->field_10_found_rgb_bit_count = 16;
-    v->field_48_rect_right = gViewWidth;
-    v->field_4C_rect_bottom = 480;
+    v->field_8_found_width = kModeWidth;
+    v->field_C_found_height = kRefRows;
+    v->field_10_found_rgb_bit_count = kModeBits;
+    v->field_48_rect_right = gViewWidth.Pixels();
+    v->field_4C_rect_bottom = kRefRows;
     v->field_5C = 5; // RGB 5:6:5 component widths, read by the Bink path
     v->field_60_g = 6;
     v->field_64_r = 5;

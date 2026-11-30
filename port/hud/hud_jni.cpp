@@ -1,8 +1,10 @@
 // In-game HUD scale and anchoring to the screen edges.
+#include <algorithm>
+
 #include "Game.hpp"
 #include "common/jni_registry.h"
+#include "rendering/view.h"
 
-extern "C" int gta2_port_get_view_width();
 extern "C" void gta2_port_set_hud_edges(int on);
 extern "C" void gta2_gl_reset_hud_content();
 
@@ -16,7 +18,7 @@ constexpr float kMaxHudScale = 3.0f;
 
 void SetHudScale(JNIEnv*, jobject, jfloat scale)
 {
-    const float clamped = scale < kMinHudScale ? kMinHudScale : (scale > kMaxHudScale ? kMaxHudScale : scale);
+    const float clamped = std::clamp(scale, kMinHudScale, kMaxHudScale);
     if (clamped != gGta2PortHudScale)
     {
         // The dual-screen panels size themselves from the HUD's measured extents.
@@ -25,7 +27,7 @@ void SetHudScale(JNIEnv*, jobject, jfloat scale)
     gGta2PortHudScale = clamped;
     if (gGame_0x40_67E008)
     {
-        gGame_0x40_67E008->SetScreenSize_4B8E00(gta2_port_get_view_width(), 480);
+        gGame_0x40_67E008->SetScreenSize_4B8E00(PortView::Width().Pixels(), kRefRows);
     }
 }
 

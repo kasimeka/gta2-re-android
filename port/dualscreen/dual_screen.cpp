@@ -4,9 +4,15 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <variant>
+
+#include "common/overloaded.h"
 
 namespace
 {
+constexpr float kMinViewportHudScale = 0.5f;
+constexpr float kMaxViewportHudScale = 1.5f;
+
 int gEnabled = 0;
 float gViewportHudScale = 1.0f;
 // HUD quadrant backgrounds in view pixels (top-left origin), sent by the Kotlin overlay.
@@ -91,7 +97,7 @@ extern "C" void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float l
 
 extern "C" void gta2_gl_set_viewport_hud_scale(float scale)
 {
-    gViewportHudScale = scale < 0.5f ? 0.5f : (scale > 1.5f ? 1.5f : scale);
+    gViewportHudScale = std::clamp(scale, kMinViewportHudScale, kMaxViewportHudScale);
 }
 
 extern "C" void gta2_gl_set_hud_cmd_range(int hudStart, int hudEnd)
@@ -204,19 +210,18 @@ void MeasureHudContent(std::span<const FrameCommand> cmds, std::span<const Frame
     GTA2_ASSERT(start <= end, "HUD commands start at %zu past their end %zu", start, end);
     float maxLeft = -1.0f;
     float maxRight = -1.0f;
-    for (const FrameCommand& c : cmds.subspan(start, end - start))
-    {
-        if (c.kind != 0)
-        {
-            continue;
-        }
-        GTA2_ASSERT(c.first <= verts.size() && c.count <= verts.size() - c.first,
-                    "HUD command's vertices %u+%u past the frame's %zu", c.first, c.count, verts.size());
-        for (const FrameVertex& v : verts.subspan(c.first, c.count))
+    const auto reach = [&](const FrameTriangles& t) {
+        GTA2_ASSERT(t.first <= verts.size() && t.count <= verts.size() - t.first,
+                    "HUD command's vertices %u+%u past the frame's %zu", t.first, t.count, verts.size());
+        for (const FrameVertex& v : verts.subspan(t.first, t.count))
         {
             float& side = v.x < splitRef ? maxLeft : maxRight;
             side = std::max(side, v.y);
         }
+    };
+    for (const FrameCommand& c : cmds.subspan(start, end - start))
+    {
+        std::visit(Overloaded{reach, [](const FrameClear&) {}}, c);
     }
     if (maxRight >= 0.0f)
     {

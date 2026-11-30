@@ -48,7 +48,7 @@ Viewport WorldViewport()
 }
 float WorldViewRows(const Viewport&, float)
 {
-    return 480.0f;
+    return kRefH;
 }
 void WorldViewUniform(int, const Viewport&, float, float) {}
 void BeginHudPass(int, const Viewport&, float, float) {}

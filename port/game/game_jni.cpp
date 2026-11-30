@@ -27,7 +27,6 @@
 int __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd);
 extern "C" int Gta2Port_RunLoopSlice();
 extern "C" void Gta2Port_StaticInit();
-extern "C" int gta2_port_get_view_width();
 
 namespace PortDualScreen { void AfterFrame(JNIEnv* env); }
 
@@ -187,7 +186,7 @@ GameScreen Refresh(JNIEnv* env)
     PortAudio::Pump();
     if (gGame_0x40_67E008)
     {
-        Gta2Port_SetFrameLayout(gta2_port_get_view_width(), 0);
+        Gta2Port_SetFrameLayout(PortView::Width(), 0);
     }
     const uint32_t before = gta2_port_present_count();
     int r = Gta2Port_RunLoopSlice();

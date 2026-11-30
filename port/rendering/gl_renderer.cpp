@@ -18,24 +18,29 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
+#include <optional>
 #include <span>
+#include <type_traits>
+#include <variant>
 #include <vector>
+
+#include "common/overloaded.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
 
 // Reference rows on screen: 480 for a 4:3 frame, more in a tall portrait viewport. Read by the game's camera.
-extern "C" float gGta2PortViewRows = 480.0f;
+extern "C" float gGta2PortViewRows = kRefH;
 
 namespace
 {
-constexpr float kRefH = 480.0f;
-
 const char* kVertSrc = R"(#version 300 es
 layout(location = 0) in vec2 aPos;
 layout(location = 1) in float aRhw;
 layout(location = 2) in vec2 aUv;
 layout(location = 3) in vec4 aColour;
-layout(location = 4) in vec4 aWorld;
+layout(location = 4) in vec3 aWorld;
+layout(location = 5) in float aLit;
 uniform vec4 uView;
 out vec2 vUv;
 out vec4 vColour;
@@ -46,7 +51,7 @@ void main() {
     gl_Position = vec4(ndc * w, 0.0, w);
     vUv = aUv;
     vColour = aColour;
-    vWorld = aWorld;
+    vWorld = vec4(aWorld, aLit);
 }
 )";
 
@@ -177,25 +182,29 @@ struct PresentTimes
 
 // ---- shell ----
 
+void VertexAttrib(GLuint location, GLint size, GLenum type, GLboolean normalised, size_t offset)
+{
+    glEnableVertexAttribArray(location);
+    glVertexAttribPointer(location, size, type, normalised, sizeof(FrameVertex), reinterpret_cast<void*>(offset));
+}
+
 void InitVertexRing()
 {
     glGenVertexArrays(kVertexRing, gVaos.data());
     glGenBuffers(kVertexRing, gVbos.data());
     gVboBytes.fill(0);
+    static_assert(std::is_same_v<std::underlying_type_t<LitKind>, uint32_t>);
     for (int slot = 0; slot < kVertexRing; ++slot)
     {
         glBindVertexArray(gVaos[slot]);
         glBindBuffer(GL_ARRAY_BUFFER, gVbos[slot]);
-        glEnableVertexAttribArray(0);
-        glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(0));
-        glEnableVertexAttribArray(1);
-        glVertexAttribPointer(1, 1, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(8));
-        glEnableVertexAttribArray(2);
-        glVertexAttribPointer(2, 2, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(12));
-        glEnableVertexAttribArray(3);
-        glVertexAttribPointer(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(FrameVertex), reinterpret_cast<void*>(20));
-        glEnableVertexAttribArray(4);
-        glVertexAttribPointer(4, 4, GL_FLOAT, GL_FALSE, sizeof(FrameVertex), reinterpret_cast<void*>(24));
+        VertexAttrib(0, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, x));
+        VertexAttrib(1, 1, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, w));
+        VertexAttrib(2, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, u));
+        VertexAttrib(3, 4, GL_UNSIGNED_BYTE, GL_TRUE, offsetof(FrameVertex, rgba));
+        VertexAttrib(4, 3, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, wx));
+        // Not normalised: the shader reads the LitKind's own value as a float.
+        VertexAttrib(5, 1, GL_UNSIGNED_INT, GL_FALSE, offsetof(FrameVertex, lit));
     }
 }
 
@@ -219,48 +228,76 @@ void UploadVertices(const FrameVertex* verts, int vertCount)
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(bytes), verts);
 }
 
-void ApplyBlend(uint32_t blend)
+void ApplyBlend(Blend blend)
 {
     glUniform1i(gLocBlend, static_cast<GLint>(blend));
     switch (blend)
     {
-    case kBlendOpaque:
+    case Blend::Opaque:
         glDisable(GL_BLEND);
-        break;
-    case kBlendAlpha:
+        return;
+    case Blend::Alpha:
         glEnable(GL_BLEND);
         glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
-        break;
-    default:
+        return;
+    case Blend::Additive:
         glEnable(GL_BLEND);
         glBlendFunc(GL_ONE, GL_ONE);
-        break;
+        return;
     }
 }
 
-// A clear command: its rect (reference space) scissored, or the whole viewport without one.
-void Clear(const FrameCommand& c, const Viewport& vp, float scaleX, float scaleY)
+float Channel(uint8_t c)
 {
-    const float r = static_cast<float>(c.colour & 0xFF) / 255.0f;
-    const float g = static_cast<float>((c.colour >> 8) & 0xFF) / 255.0f;
-    const float b = static_cast<float>((c.colour >> 16) & 0xFF) / 255.0f;
-    const int l = c.rect[0], t = c.rect[1], ri = c.rect[2], bo = c.rect[3];
-    glClearColor(r, g, b, 1.0f);
-    if (ri > l && bo > t)
-    {
-        const int sx = vp.x + static_cast<int>(std::floor(static_cast<float>(l) * scaleX));
-        const int sy = vp.y + vp.h - static_cast<int>(std::ceil(static_cast<float>(bo) * scaleY));
-        const int sw = std::max(1, static_cast<int>(std::ceil(static_cast<float>(ri - l) * scaleX)));
-        const int sh = std::max(1, static_cast<int>(std::ceil(static_cast<float>(bo - t) * scaleY)));
-        glEnable(GL_SCISSOR_TEST);
-        glScissor(sx, sy, sw, sh);
-        glClear(GL_COLOR_BUFFER_BIT);
-        glDisable(GL_SCISSOR_TEST);
-    }
-    else
+    return static_cast<float>(c) / 255.0f;
+}
+
+// A clear command: its rect (reference space) scissored, or the whole viewport without one.
+void Clear(const FrameClear& c, const Viewport& vp, float scaleX, float scaleY)
+{
+    glClearColor(Channel(c.colour.r), Channel(c.colour.g), Channel(c.colour.b), 1.0f);
+    if (!c.rect)
     {
         glClear(GL_COLOR_BUFFER_BIT);
+        return;
     }
+    const ClearRect& r = *c.rect;
+    const int sx = vp.x + static_cast<int>(std::floor(static_cast<float>(r.Left()) * scaleX));
+    const int sy = vp.y + vp.h - static_cast<int>(std::ceil(static_cast<float>(r.Bottom()) * scaleY));
+    const int sw = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Right() - r.Left()) * scaleX)));
+    const int sh = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Bottom() - r.Top()) * scaleY)));
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(sx, sy, sw, sh);
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDisable(GL_SCISSOR_TEST);
+}
+
+// GL state the frame's commands have set so far; empty until the first draw sets it.
+struct Bound
+{
+    std::optional<Blend> blend;
+    std::optional<GLuint> texture;
+};
+
+void DrawTriangles(const FrameTriangles& t, Bound& bound)
+{
+    if (t.count == 0)
+    {
+        return;
+    }
+    if (bound.blend != t.blend)
+    {
+        bound.blend = t.blend;
+        ApplyBlend(t.blend);
+    }
+    const GLuint tex = GameTextures::GlName(t.texture);
+    if (bound.texture != tex)
+    {
+        bound.texture = tex;
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, tex);
+    }
+    glDrawArrays(GL_TRIANGLES, static_cast<GLint>(t.first), static_cast<GLsizei>(t.count));
 }
 } // namespace
 
@@ -312,7 +349,7 @@ void gta2_gl_shutdown()
     ControlsLayer::LoseGl();
 }
 
-void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, int refWidth)
+void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth)
 {
     PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
@@ -322,7 +359,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     }
     GameTextures::FlushPending();
 
-    const float refW = refWidth > 0 ? static_cast<float>(refWidth) : 640.0f;
+    const float refW = refWidth.Units();
     Viewport vp = FitViewport(gSurfaceW, gSurfaceH, refW);
     const float scaleX = static_cast<float>(vp.w) / refW;
     const float scaleY = static_cast<float>(vp.h) / kRefH;
@@ -359,8 +396,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     LightGrid::Apply();
     UploadVertices(verts, vertCount);
 
-    uint32_t lastBlend = 0xFFFFFFFFu;
-    GLuint lastTex = 0; // GL's own "no texture": the first command binds
+    Bound bound;
     for (int i = 0; i < cmdCount; ++i)
     {
         if (dualActive && i == PortDualScreen::HudStartIdx())
@@ -371,29 +407,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
         {
             PortDualScreen::BeginViewportHudPass(gLocView, {vp.x, vp.y, vp.w, vp.h}, refW, kRefH);
         }
-        const FrameCommand& c = cmds[i];
-        if (c.kind == 1)
-        {
-            Clear(c, vp, scaleX, scaleY);
-            continue;
-        }
-        if (c.count == 0)
-        {
-            continue;
-        }
-        if (c.blend != lastBlend)
-        {
-            lastBlend = c.blend;
-            ApplyBlend(c.blend);
-        }
-        const GLuint tex = GameTextures::GlName(c.texture);
-        if (tex != lastTex)
-        {
-            lastTex = tex;
-            glActiveTexture(GL_TEXTURE0);
-            glBindTexture(GL_TEXTURE_2D, tex);
-        }
-        glDrawArrays(GL_TRIANGLES, static_cast<GLint>(c.first), static_cast<GLsizei>(c.count));
+        std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, bound); },
+                              [&](const FrameClear& c) { Clear(c, vp, scaleX, scaleY); }},
+                   cmds[i]);
     }
     times.sceneMs = NowMs();
     glViewport(0, 0, gSurfaceW, gSurfaceH);
