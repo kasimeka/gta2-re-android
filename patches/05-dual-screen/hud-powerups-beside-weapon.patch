@@ -1,17 +1,21 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 0f9133f..7d6ec74 100644
+index 5fca115..59f44f6 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2978,13 +2978,18 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+@@ -2990,13 +2990,22 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
          DrawAmmo_5D6060(ammo_idx, ammo);
      }
  
 -    s32 powerup_xpos = 639;
++#if GTA2_DUAL_SCREEN
 +    // Port: dual-screen puts status effects (fast reload, kill frenzy...) left of the weapon icon, on its row.
 +    const std::optional<PortHud::SpriteSize> weapon_icon = ammo_idx == -1
 +        ? std::nullopt
 +        : std::optional<PortHud::SpriteSize>(PortHud::SpriteSize{get_sprite_width_4C7220(ammo_idx + 85), get_sprite_height_4C7250(ammo_idx + 85)});
 +    const PortHud::PowerupRow powerup_row = PortDualScreen::Active() ? PortHud::PowerupRowBesideWeapon(weapon_icon) : PortHud::kClassicPowerupRow;
++#else
++    constexpr PortHud::PowerupRow powerup_row = PortHud::kClassicPowerupRow;
++#endif
 +    s32 powerup_xpos = powerup_row.rightX;
      for (s32 powerup_idx = 0; powerup_idx < 17; powerup_idx++)
      {
@@ -23,7 +27,7 @@ index 0f9133f..7d6ec74 100644
          }
      }
  
-@@ -3158,14 +3163,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
+@@ -3170,14 +3179,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
  }
  
  MATCH_FUNC(0x5D61A0)
@@ -40,7 +44,7 @@ index 0f9133f..7d6ec74 100644
                              kAngZero_706610,
                              palette_types_enum::sprites_2,
                              0,
-@@ -3180,7 +3185,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+@@ -3192,7 +3201,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
          s32 x_offset = optional_number < 10 ? 18 : 22;
          DrawText_5D7720(tmpBuff_67BD9C,
                          static_cast<u32>(base_xpos - x_offset),

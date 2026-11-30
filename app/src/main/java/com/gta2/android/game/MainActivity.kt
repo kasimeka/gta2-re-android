@@ -11,13 +11,12 @@ import android.view.SurfaceView
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.gta2.android.BuildConfig
+import com.gta2.android.birdseyecamera.BirdsEyeCameraNative
 import com.gta2.android.common.Feature
 import com.gta2.android.common.SurfaceSize
 import com.gta2.android.controls.ControlMode
@@ -28,9 +27,11 @@ import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
 import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.TopInset
-import com.gta2.android.gamedataimport.GameDataImportScreen
-import com.gta2.android.gamedataimport.activityImportHost
+import com.gta2.android.gamedataimport.FolderPicker
+import com.gta2.android.gamedataimport.GameDataSwapDialog
+import com.gta2.android.gamedataimport.commitPendingImports
 import com.gta2.android.gamedataimport.findGameDataDir
+import com.gta2.android.gamedataimport.showFirstRunImport
 import com.gta2.android.hud.HudNative
 import com.gta2.android.lighting.LightingNative
 import com.gta2.android.power.PowerBudget
@@ -45,6 +46,7 @@ import com.gta2.android.sound.SoundNative
 import com.gta2.android.sound3d.Sound3dNative
 import com.gta2.android.sound3d.Spatialization
 import java.io.File
+import kotlin.system.exitProcess
 
 /** Whether the engine runs yet. */
 private enum class Engine { STARTING, RUNNING, FAILED }
@@ -72,7 +74,7 @@ class MainActivity : AppCompatActivity() {
     private val settingsFile: File by lazy { SettingsStore.fileIn(this) }
     private val gamepad = GamepadInput()
     private lateinit var powerSavingTracking: AutoCloseable
-    private var spatializationTracking: AutoCloseable? = null
+    private lateinit var spatializationTracking: AutoCloseable
 
     // What the battery allows now (power slice), and what the screen shown needs (GameScreen); the frame cap is the
     // tighter of the two. Read on the game's thread.
@@ -81,27 +83,7 @@ class MainActivity : AppCompatActivity() {
 
     @Volatile
     internal var screenCap: FrameCap = FrameCap.Uncapped
-    private val importScreen: GameDataImportScreen by lazy {
-        GameDataImportScreen(
-            rootLayout,
-            activityImportHost(this, onPickFolder = { pickFolderLauncher.launch(null) }, onReady = ::launchGame)
-        )
-    }
-
-    private val pickFolderLauncher = registerForActivityResult(
-        ActivityResultContracts.OpenDocumentTree()
-    ) { treeUri ->
-        if (treeUri != null) {
-            try {
-                contentResolver.takePersistableUriPermission(
-                    treeUri,
-                    Intent.FLAG_GRANT_READ_URI_PERMISSION
-                )
-            } catch (_: Exception) {
-            }
-            importScreen.importFromTreeUri(treeUri)
-        }
-    }
+    private val folderPicker = FolderPicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -116,16 +98,29 @@ class MainActivity : AppCompatActivity() {
         }
         setContentView(rootLayout)
         TopInset.track(rootLayout, GameThread::post)
-        if (BuildConfig.SOUND_3D) {
-            spatializationTracking = Spatialization.track(this) { if (engineRunning()) applySpatialization() }
-        }
+        spatializationTracking = Spatialization.track(this) { if (engineRunning()) applySpatialization() }
 
+        commitPendingImports(this)
         val gameDir = findGameDataDir(this)
         if (gameDir != null) {
             launchGame(gameDir)
         } else {
-            importScreen.show()
+            showFirstRunImport(this, rootLayout, folderPicker, ::launchFoundGame)
         }
+    }
+
+    private fun launchFoundGame() {
+        when (session) {
+            Session.NoGame -> findGameDataDir(this)?.let(::launchGame)
+            is Session.Game -> Unit
+        }
+    }
+
+    /** Ends the game, so nothing reads the game data, and starts the app again; that start moves the new data in. */
+    private fun restartWithNewGameData() {
+        GameNative.shutdown()
+        startActivity(Intent.makeRestartActivityTask(componentName))
+        exitProcess(0)
     }
 
     private fun enableImmersiveFullscreen() {
@@ -270,6 +265,7 @@ class MainActivity : AppCompatActivity() {
             this,
             settings,
             initialTab = tab,
+            onChangeGameData = { GameDataSwapDialog.show(this, folderPicker, ::restartWithNewGameData) },
             onDismiss = {
                 updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
                 GameThread.post {
@@ -321,7 +317,7 @@ class MainActivity : AppCompatActivity() {
     /** On the game's thread. */
     private fun applyNative(config: NativeConfig, topInset: Float) {
         RenderingNative.setInterpolation(config.interpolation)
-        RenderingNative.setBirdsEyeCamera(config.birdsEyeCamera)
+        BirdsEyeCameraNative.setCameraHeight(config.cameraHeight)
         HudNative.setHudEdges(true)
         DualScreenNative.setEnabled(config.dualScreen)
         DualScreenNative.setViewportHudScale(config.viewportHudScale)
@@ -342,7 +338,6 @@ class MainActivity : AppCompatActivity() {
 
     /** 3D sound in 5.1 for the system to spatialize when it can (headphones), otherwise in stereo. */
     private fun applySpatialization() {
-        if (!BuildConfig.SOUND_3D) return
         val spatialized = settings.do3dSound && Spatialization.canSpatialize(this)
         GameThread.post { Sound3dNative.setSpatialized(spatialized) }
     }
@@ -368,14 +363,14 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         enableImmersiveFullscreen()
         when (session) {
-            Session.NoGame -> findGameDataDir(this)?.let { launchGame(it) }
+            Session.NoGame -> launchFoundGame()
             is Session.Game -> Unit
         }
         GameThread.post { GameNative.resume() }
     }
 
     override fun onDestroy() {
-        spatializationTracking?.close()
+        spatializationTracking.close()
         powerSavingTracking.close()
         if (isFinishing) {
             GameNative.shutdown()

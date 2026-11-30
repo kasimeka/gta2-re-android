@@ -25,7 +25,4 @@ struct HudExtents
 
 // The extents measured since the last reset.
 HudExtents MeasuredHud();
-
-// The frame's layout, measuring its HUD (Planner's).
-FramePlan Plan(const FrameInputs& in);
 } // namespace PortDualScreen

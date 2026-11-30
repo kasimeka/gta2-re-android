@@ -2,6 +2,7 @@
 #include "controls/controls_layer.h"
 #include "common/gl_program.h"
 #include "controls/controls.h"
+#include "rendering/rendering.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -269,11 +270,7 @@ Held HeldNow()
 }
 } // namespace
 
-namespace ControlsLayer
-{
-namespace
-{
-void InitGl()
+void PortRendering::Overlay::InitGl()
 {
     GTA2_ASSERT(!gGl, "controls layer given a GL context twice");
     const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_BUTTONS", kMaxControlButtons}});
@@ -290,12 +287,12 @@ void InitGl()
     }
 }
 
-void LoseGl()
+void PortRendering::Overlay::LoseGl()
 {
     gGl.reset();
 }
 
-void Draw(SurfaceSize surface)
+void PortRendering::Overlay::Draw(SurfaceSize surface)
 {
     const int surfaceW = surface.W();
     const int surfaceH = surface.H();
@@ -350,8 +347,9 @@ void Draw(SurfaceSize surface)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 }
-} // namespace
 
+namespace ControlsLayer
+{
 void SetReleased(const void* rgba, int width, int height)
 {
     Keep(gReleased, rgba, width, height);
@@ -410,8 +408,3 @@ void HideKnob()
     gHeld.knob.reset();
 }
 } // namespace ControlsLayer
-
-PortRendering::Overlay PortControls::Overlay()
-{
-    return {ControlsLayer::InitGl, ControlsLayer::LoseGl, ControlsLayer::Draw};
-}

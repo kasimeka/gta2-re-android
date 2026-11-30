@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
-#include <optional>
 #include <utility>
 
 namespace PortSound3d
@@ -110,9 +109,14 @@ SpeakerGains Place(const PortAudio::Source3d& source, Volume volume, OutputLayou
     return out;
 }
 } // namespace
-
-std::optional<PortAudio::Placer> Placer()
-{
-    return Place;
-}
 } // namespace PortSound3d
+
+bool PortAudio::Placement3d::Available()
+{
+    return true;
+}
+
+PortAudio::SpeakerGains PortAudio::Placement3d::Place(const Source3d& source, Volume volume, OutputLayout layout)
+{
+    return PortSound3d::Place(source, volume, layout);
+}

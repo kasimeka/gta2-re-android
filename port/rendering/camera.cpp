@@ -1,10 +1,9 @@
-// The game camera's port settings, read by its patches (02-opengl frame-interpolation-and-camera, 08-birds-eye-camera).
+// The game camera's zoom, read by the 02-opengl frame-interpolation-and-camera patch.
 #include "rendering/view_settings.h"
 
 namespace
 {
 CameraZoom gZoom = CameraZoom::Original();
-bool gBirdsEye = false;
 } // namespace
 
 CameraZoom PortView::Zoom()
@@ -15,14 +14,4 @@ CameraZoom PortView::Zoom()
 void PortView::SetZoom(CameraZoom zoom)
 {
     gZoom = zoom;
-}
-
-bool PortView::BirdsEyeCamera()
-{
-    return gBirdsEye;
-}
-
-void PortView::SetBirdsEyeCamera(bool on)
-{
-    gBirdsEye = on;
 }

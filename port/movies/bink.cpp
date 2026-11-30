@@ -1,7 +1,5 @@
-// Bink video stand-in. Opening a movie fails, which makes the game skip the
-// intro and cut-scene movies the same way it does when a .bik file is
-// missing. Playback of the original movies (prepared locally with FFmpeg,
-// D08) replaces this.
+// Bink video stand-in. Opening a movie fails, which makes the game skip the intro and cut-scene movies the same way
+// it does when a .bik file is missing; the intro is also switched off in the registry (settings/game_registry.h).
 #define BUILD_BINK
 #include "3rdParty/bink.h"
 

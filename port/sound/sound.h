@@ -93,11 +93,15 @@ struct Source3d
     float minDist = 1.0f;
     float maxDist = 16.0f;
 };
-// Where a 3D sound reaches each speaker; called on the game thread for every 3D sound started or moved.
-using Placer = SpeakerGains (*)(const Source3d& source, Volume volume, OutputLayout layout);
-// Called once by the host at load, before the game starts: without a placer the game is offered no 3D provider and
-// keeps its 2D sound.
-void SetPlacer(std::optional<Placer> placer);
+// 3D placement, defined by the sound3d slice or by its off stub.
+namespace Placement3d
+{
+// False when sound3d is compiled out: the game is then offered no 3D provider and keeps its 2D sound.
+bool Available();
+// Where a 3D sound reaches each speaker; called on the game thread for every 3D sound started or moved, only when
+// Available.
+SpeakerGains Place(const Source3d& source, Volume volume, OutputLayout layout);
+} // namespace Placement3d
 } // namespace PortAudio
 
 namespace PortSound

@@ -2,15 +2,19 @@
 // its 2D sound (it pans each sound itself) whatever its 3D setting says.
 #include "sound3d/sound3d.h"
 
-namespace PortSound3d
+bool PortAudio::Placement3d::Available()
 {
-std::optional<PortAudio::Placer> Placer()
-{
-    return std::nullopt;
+    return false;
 }
 
-bool RegisterNatives(JNIEnv*)
+PortAudio::SpeakerGains PortAudio::Placement3d::Place(const Source3d&, Volume, OutputLayout)
+{
+    GTA2_ASSERT(false, "3D sound placed without the sound3d slice");
+    return {};
+}
+
+// Kotlin builds its sound3d stub without natives: nothing to bind.
+bool PortSound3d::RegisterNatives(JNIEnv*)
 {
     return true;
 }
-} // namespace PortSound3d

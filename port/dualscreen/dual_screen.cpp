@@ -328,7 +328,7 @@ HudExtents MeasuredHud()
 }
 } // namespace PortDualScreen
 
-FramePlan PortDualScreen::Plan(const FrameInputs& in)
+FramePlan FrameLayout::Plan(const FrameInputs& in)
 {
     if (gMeasured && gMeasured->surface != in.surface)
     {
@@ -344,9 +344,4 @@ FramePlan PortDualScreen::Plan(const FrameInputs& in)
         MeasureHud(in.cmds, in.verts, dual->hud, in.surface, in.refWidth.Units(), gReservedRightRef);
     gMeasured = Measured{in.surface, Merge(gMeasured ? gMeasured->extents : HudExtents{}, measured)};
     return dual->plan;
-}
-
-FramePlanner PortDualScreen::Planner()
-{
-    return Plan;
 }

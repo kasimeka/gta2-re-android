@@ -10,5 +10,4 @@ namespace PortView
 RefWidth SetWidth(int32_t requested);
 // camera.cpp
 void SetZoom(CameraZoom zoom);
-void SetBirdsEyeCamera(bool on);
 } // namespace PortView

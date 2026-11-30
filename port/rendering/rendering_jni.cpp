@@ -14,11 +14,6 @@ void SetCameraZoom(JNIEnv*, jobject, jfloat zoom)
 {
     PortView::SetZoom(CameraZoom::Nearest(zoom));
 }
-
-void SetBirdsEyeCamera(JNIEnv*, jobject, jboolean on)
-{
-    PortView::SetBirdsEyeCamera(on != 0);
-}
 } // namespace
 
 namespace PortRendering
@@ -28,7 +23,6 @@ bool RegisterNatives(JNIEnv* env)
     static const JNINativeMethod kMethods[] = {
         {"setViewWidth", "(I)I", reinterpret_cast<void*>(SetViewWidth)},
         {"setCameraZoom", "(F)V", reinterpret_cast<void*>(SetCameraZoom)},
-        {"setBirdsEyeCamera", "(Z)V", reinterpret_cast<void*>(SetBirdsEyeCamera)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/rendering/RenderingNative", kMethods);
 }

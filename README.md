@@ -21,7 +21,7 @@ Dynamic lighting, dual-screen, the wider spawn distance, the bird's-eye camera o
 gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false -Pgta2.birdsEyeCamera=false -Pgta2.sound3d=false
 ```
 
-Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`, `GTA2_ENABLE_BIRDS_EYE_CAMERA`, `GTA2_ENABLE_SOUND_3D`). All but the spawn distance also set a `BuildConfig` flag that hides their settings; the spawn distance has no setting.
+Each property sets the CMake option (`GTA2_ENABLE_FANCY_LIGHTING`, `GTA2_ENABLE_DUAL_SCREEN`, `GTA2_ENABLE_WIDE_SPAWN`, `GTA2_ENABLE_BIRDS_EYE_CAMERA`, `GTA2_ENABLE_SOUND_3D`). All but the spawn distance also swap their Kotlin code for a stub that does nothing and hide their settings; the spawn distance has no setting.
 
 ## Requirements
 
@@ -45,6 +45,8 @@ python3 scripts/patches.py apply build/src patches
 # 3. Build the release APK
 gradle lintRelease assembleRelease
 ```
+
+`scripts/check.sh` runs every check (patch series, dead code, dependency audit, and a release build with lint for the default, all-off and each-feature-off configurations) and stops at the first failure.
 
 To sign release builds, add `release.storeFile`, `release.keyAlias`, `release.storePassword` and `release.keyPassword` to `local.properties`.
 
@@ -74,11 +76,11 @@ allocates during play or the audio callback allocates, and logs why under the `G
 
 ```bash
 # Kotlin: unused imports, private members and parameters
-detekt --input app/src/main/java --build-upon-default-config
+detekt --input app/src --excludes "**/*_off/**" --build-upon-default-config
 
 # C++: functions nothing calls, across the port and the patched game
 mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
+  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
   -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 ```

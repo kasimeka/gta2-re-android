@@ -155,8 +155,6 @@ SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
 unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 // Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
 float gViewRows = kRefH;
-std::optional<PortRendering::Overlay> gOverlay;
-FramePlanner gPlanner = SingleScreenLayout;
 
 
 // ---- core ----
@@ -354,26 +352,11 @@ std::optional<Scene> BuildScene()
 }
 } // namespace
 
-void PortRendering::SetOverlay(Overlay overlay)
-{
-    GTA2_ASSERT(overlay.initGl && overlay.loseGl && overlay.draw, "overlay with a missing function");
-    gOverlay = overlay;
-}
-
-void PortRendering::SetFramePlanner(FramePlanner planner)
-{
-    GTA2_ASSERT(planner != nullptr, "null frame planner");
-    gPlanner = planner;
-}
-
 void PortRendering::InitGl()
 {
     GTA2_ASSERT(!gScene, "GL initialised twice without a shutdown");
     gScene = BuildScene();
-    if (gOverlay)
-    {
-        gOverlay->initGl();
-    }
+    Overlay::InitGl();
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     GameTextures::InitGl();
@@ -393,10 +376,7 @@ void PortRendering::ShutdownGl()
 {
     gScene.reset();
     GameTextures::LoseGl();
-    if (gOverlay)
-    {
-        gOverlay->loseGl();
-    }
+    Overlay::LoseGl();
 }
 
 SurfaceSize PortRendering::Surface()
@@ -430,7 +410,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
     const std::span<const FrameCommand> cmdList(cmds, static_cast<size_t>(cmdCount));
     const FramePlan plan =
-        gPlanner({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
+        FrameLayout::Plan({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
     gViewRows = plan.ViewRows();
 
@@ -446,10 +426,7 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     }
     times.sceneMs = NowMs();
     glViewport(0, 0, gSurface.W(), gSurface.H());
-    if (gOverlay)
-    {
-        gOverlay->draw(gSurface);
-    }
+    PortRendering::Overlay::Draw(gSurface);
     GpuTimer::End();
     times.doneMs = NowMs();
 

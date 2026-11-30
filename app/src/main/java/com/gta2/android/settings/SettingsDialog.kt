@@ -17,8 +17,9 @@ import android.widget.TextView
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
-import com.gta2.android.BuildConfig
 import com.gta2.android.R
+import com.gta2.android.birdseyecamera.CameraHeight
+import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
@@ -38,11 +39,15 @@ object SettingsDialog {
 
     private class TabPage(val button: Button, val body: LinearLayout)
 
-    /** Shows [settings] (already normalised) for editing, on [initialTab]; Apply hands the edited copy to [onApply]. */
+    /**
+     * Shows [settings] (already normalised) for editing, on [initialTab]; Apply hands the edited copy to [onApply].
+     * The Game tab's "Change game data" calls [onChangeGameData] with this dialog still open.
+     */
     fun show(
         context: Context,
         settings: GameSettings,
         initialTab: Tab,
+        onChangeGameData: () -> Unit,
         onDismiss: () -> Unit = {},
         onApply: (GameSettings) -> Unit
     ) {
@@ -204,21 +209,24 @@ object SettingsDialog {
         addSwitch(displayTab, "Widescreen", "In landscape, fill the screen's width instead of the original 4:3 frame", draft.widescreen) {
             draft = draft.copy(widescreen = it)
         }
-        if (BuildConfig.BIRDS_EYE_CAMERA) {
-            addSwitch(displayTab, "Bird's-eye camera", "Stay zoomed out instead of zooming in and out with driving speed", draft.birdsEyeCamera) {
-                draft = draft.copy(birdsEyeCamera = it)
-            }
+        if (Feature.BIRDS_EYE_CAMERA in Feature.BUILT) {
+            addSwitch(
+                displayTab,
+                "Bird's-eye camera",
+                "Stay zoomed out instead of zooming in and out with driving speed",
+                draft.cameraHeight == CameraHeight.BIRDS_EYE
+            ) { draft = draft.copy(cameraHeight = CameraHeight.of(birdsEye = it)) }
         }
         addSwitch(displayTab, "Frame interpolation", "Draw a frame on every screen refresh, moving everything smoothly between game steps", draft.interpolation) {
             draft = draft.copy(interpolation = it)
         }
-        if (BuildConfig.FANCY_LIGHTING) {
+        if (Feature.FANCY_LIGHTING in Feature.BUILT) {
             addSwitch(displayTab, "Dynamic lighting", "Headlights, brake lights, gunfire, fires and explosions light up their surroundings", draft.fancyLighting) {
                 draft = draft.copy(fancyLighting = it)
             }
         }
         val timeChoices = listOfNotNull(
-            Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf { BuildConfig.FANCY_LIGHTING },
+            Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf { Feature.FANCY_LIGHTING in Feature.BUILT },
             Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
             Triple(TimeOfDay.NOON, "Always noon", "Full daylight")
         )
@@ -243,7 +251,7 @@ object SettingsDialog {
             draft = draft.copy(modern8WayWalk = it)
         }
         addOrientationTabs(controlsTab).forEach { (o, body) ->
-            val dualScreenRows = BuildConfig.DUAL_SCREEN && when (o) {
+            val dualScreenRows = Feature.DUAL_SCREEN in Feature.BUILT && when (o) {
                 Orientation.PORTRAIT -> true
                 Orientation.LANDSCAPE -> false
             }
@@ -286,7 +294,7 @@ object SettingsDialog {
         addSlider(gameTab, "Master volume", "Everything the game plays", "", SettingLimits.VOLUME, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
         addSlider(gameTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", SettingLimits.VOLUME, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
         addSlider(gameTab, "Music volume", "The car radio", "", SettingLimits.VOLUME, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
-        if (BuildConfig.SOUND_3D) {
+        if (Feature.SOUND_3D in Feature.BUILT) {
             addSwitch(gameTab, "3D sound", "Sounds placed around you, in surround on headphones with spatial audio", draft.do3dSound) {
                 draft = draft.copy(do3dSound = it)
             }
@@ -300,12 +308,21 @@ object SettingsDialog {
         addSwitch(gameTab, "Player names", "Show names over other players in multiplayer games", draft.showPlayerNames) {
             draft = draft.copy(showPlayerNames = it)
         }
-        addSwitch(gameTab, "Intro movie", "Play the intro movie when the game starts", draft.playIntroMovie) {
-            draft = draft.copy(playIntroMovie = it)
-        }
         addSlider(gameTab, "Message duration", "How long messages stay on screen", "", SettingLimits.TEXT_SPEED, draft.textSpeed) {
             draft = draft.copy(textSpeed = it)
         }
+        gameTab.addView(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, pad, 0, 0)
+                addView(titleView("Game data"))
+                addView(summaryView("Select another GTA2 folder or download the game again; saves and settings are kept"))
+                addView(Button(context).apply {
+                    setText(R.string.swap_title)
+                    setOnClickListener { onChangeGameData() }
+                })
+            }
+        )
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL

@@ -1,5 +1,6 @@
 package com.gta2.android.game
 
+import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.common.SurfaceSize
@@ -25,7 +26,7 @@ internal class ViewConfig(val refWidth: Int, val zoom: Float, val hudScale: Floa
 /** Everything the settings decide on the native side; [view] is null while there is no surface to fit. */
 internal class NativeConfig(
     val interpolation: Boolean,
-    val birdsEyeCamera: Boolean,
+    val cameraHeight: CameraHeight,
     val dualScreen: Boolean,
     val viewportHudScale: Float,
     val masterVolume: Int,
@@ -51,7 +52,7 @@ private fun dualScreen(settings: GameSettings, features: Set<Feature>): Boolean 
 /** What [settings] ask of the native side, within what the power [budget] allows and this build's [features]. */
 internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features: Set<Feature>, size: SurfaceSize?) = NativeConfig(
     interpolation = settings.interpolation && budget.interpolation,
-    birdsEyeCamera = Feature.BIRDS_EYE_CAMERA in features && settings.birdsEyeCamera,
+    cameraHeight = settings.cameraHeight,
     dualScreen = dualScreen(settings, features),
     viewportHudScale = settings.portraitViewportHudScale / PERCENT,
     masterVolume = settings.masterVolume,
@@ -66,8 +67,7 @@ internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features:
         gamma = settings.gamma,
         sfxVolume = settings.sfxVolume,
         musicVolume = settings.musicVolume,
-        do3dSound = Feature.SOUND_3D in features && settings.do3dSound,
-        playIntroMovie = settings.playIntroMovie
+        do3dSound = Feature.SOUND_3D in features && settings.do3dSound
     ),
     view = size?.let { viewFor(settings, it) }
 )

@@ -3,7 +3,7 @@ package com.gta2.android.dualscreen
 import com.gta2.android.common.NativeLibrary
 
 /**
- * Dual-screen toggle and panel geometry; bound by port/dualscreen (no-ops when compiled out). Call the setters on
+ * Dual-screen toggle and panel geometry; bound by port/dualscreen. Call the setters on
  * the game's thread, which reads what they set while drawing.
  */
 internal object DualScreenNative {

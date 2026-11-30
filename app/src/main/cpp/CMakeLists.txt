@@ -34,14 +34,6 @@ else()
     list(APPEND PORT_DEFINES -DGTA2_WIDE_SPAWN=0)
 endif()
 
-# Patch-only feature (08-birds-eye-camera); its runtime switch is a port setting, off by default.
-option(GTA2_ENABLE_BIRDS_EYE_CAMERA "Option to keep the camera zoomed out while driving" ON)
-if(GTA2_ENABLE_BIRDS_EYE_CAMERA)
-    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=1)
-else()
-    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=0)
-endif()
-
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")

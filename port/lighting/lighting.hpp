@@ -57,7 +57,7 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLi
 
 namespace PortLighting
 {
-// Bound whether or not the slice's lighting is compiled in (GTA2_FANCY_LIGHTING).
+// Binds nothing when the slice is compiled out (lighting_off.cpp).
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortLighting
 #endif

@@ -152,8 +152,6 @@ using SamplePool = HandlePool<SampleId, Sample, kMaxSamples>;
 using StreamPool = HandlePool<StreamId, Stream, kMaxStreams>;
 SamplePool gSamples;
 StreamPool gStreams;
-// Set once at load (PortAudio::SetPlacer), before the game opens a 3D provider.
-std::optional<PortAudio::Placer> gPlacer;
 
 // Through the pool's check: a dead handle has no voice.
 PortAudio::SampleVoice VoiceOf(SampleId id)
@@ -225,9 +223,8 @@ PortAudio::Mix MixOf(const Sample& s)
 {
     if (s.placement)
     {
-        // A 3D sample exists only once the game opened the 3D provider, offered only with a placer.
-        GTA2_ASSERT(gPlacer.has_value(), "3D sample without a placer");
-        return (*gPlacer)(*s.placement, s.volume, PortAudio::CurrentOutputLayout());
+        // A 3D sample exists only once the game opened the 3D provider, offered only when Placement3d is Available.
+        return PortAudio::Placement3d::Place(*s.placement, s.volume, PortAudio::CurrentOutputLayout());
     }
     return PortAudio::Panned(s.volume, s.pan);
 }
@@ -313,12 +310,6 @@ void Tune(StreamId id)
 
 int gDriver;
 } // namespace
-
-void PortAudio::SetPlacer(std::optional<Placer> placer)
-{
-    GTA2_ASSERT(placer != std::optional<Placer>(nullptr), "null 3D placer");
-    gPlacer = placer;
-}
 
 extern "C" {
 
@@ -432,12 +423,12 @@ U32 AILCALL AIL_sample_status(HSAMPLE S)
     return StatusNow(IdOf(S));
 }
 
-// 3D samples. With a placer (the sound3d slice compiled in), one provider is offered under the name the game looks for
+// 3D samples. With a 3D placement (the sound3d slice compiled in), one provider is offered under the name the game looks for
 // (cSampleManager::Init3DProvider); without one, none, and the game keeps its 2D sound.
 S32 AILCALL AIL_enumerate_3D_providers(HPROENUM FAR* next, HPROVIDER FAR* dest, C8 FAR* FAR* name)
 {
     static C8 kName[] = "Microsoft DirectSound3D hardware support";
-    if (*next != 0 || !gPlacer)
+    if (*next != 0 || !PortAudio::Placement3d::Available())
     {
         return 0;
     }
@@ -448,7 +439,7 @@ S32 AILCALL AIL_enumerate_3D_providers(HPROENUM FAR* next, HPROVIDER FAR* dest, 
 }
 M3DRESULT AILCALL AIL_open_3D_provider(HPROVIDER)
 {
-    return gPlacer ? M3D_NOERR : 1;
+    return PortAudio::Placement3d::Available() ? M3D_NOERR : 1;
 }
 void AILCALL AIL_close_3D_provider(HPROVIDER)
 {

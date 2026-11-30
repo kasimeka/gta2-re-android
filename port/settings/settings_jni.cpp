@@ -50,7 +50,6 @@ struct GameOptions
     u8 sfxVolume;  // 0..kMaxVolume
     u8 musicVolume;
     bool sound3d;
-    bool playIntroMovie;
 };
 
 struct Remove
@@ -64,7 +63,7 @@ struct RegistryWrite
     const char* name;
     RegistryChange change;
 };
-constexpr std::size_t kGameOptionWrites = 10;
+constexpr std::size_t kGameOptionWrites = 9;
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
 // later reads (3D sound, volumes) take them from there.
@@ -77,7 +76,6 @@ constexpr std::array<RegistryWrite, kGameOptionWrites> RegistryWrites(const Game
         {RegistryKey::Network, "show_player_names", DWORD{o.showPlayerNames}},
         {RegistryKey::Option, "text_speed", DWORD{o.textSpeed}},
         {RegistryKey::Screen, "gamma", static_cast<DWORD>(o.gamma)},
-        {RegistryKey::Screen, "do_play_movie", DWORD{o.playIntroMovie}},
         {RegistryKey::Sound, "SFXVol", DWORD{o.sfxVolume}},
         {RegistryKey::Sound, "CDVol", DWORD{o.musicVolume}},
         // 3D sound is on when the value exists at all, whatever it holds.
@@ -87,7 +85,7 @@ constexpr std::array<RegistryWrite, kGameOptionWrites> RegistryWrites(const Game
 static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
 
 GameOptions ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate, jboolean showPlayerNames,
-                             jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d, jboolean playIntroMovie)
+                             jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d)
 {
     GTA2_ASSERT(textSpeed >= kMinTextSpeed && textSpeed <= kMaxTextSpeed, "text speed %d outside %d..%d", textSpeed,
                 kMinTextSpeed, kMaxTextSpeed);
@@ -104,7 +102,6 @@ GameOptions ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jb
         .sfxVolume = static_cast<u8>(sfxVolume),
         .musicVolume = static_cast<u8>(musicVolume),
         .sound3d = sound3d != JNI_FALSE,
-        .playIntroMovie = playIntroMovie != JNI_FALSE,
     };
 }
 
@@ -141,11 +138,10 @@ void ApplyToRunningGame(const GameOptions& o)
 }
 
 void ApplyGameOptions(JNIEnv*, jobject, jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate,
-                      jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d,
-                      jboolean playIntroMovie)
+                      jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d)
 {
     const GameOptions options = ParseGameOptions(duskLighting, explodingScores, maxFrameRate, showPlayerNames, textSpeed,
-                                                 gamma, sfxVolume, musicVolume, sound3d, playIntroMovie);
+                                                 gamma, sfxVolume, musicVolume, sound3d);
     for (const RegistryWrite& w : RegistryWrites(options))
     {
         Write(w);
@@ -193,7 +189,7 @@ void SeedRegistryDefaults()
 bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
-        {"applyGameOptions", "(ZZZZIIIIZZ)V", reinterpret_cast<void*>(ApplyGameOptions)},
+        {"applyGameOptions", "(ZZZZIIIIZ)V", reinterpret_cast<void*>(ApplyGameOptions)},
     };
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {

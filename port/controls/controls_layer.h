@@ -1,5 +1,5 @@
 // The touch controls, drawn by the game's renderer over every frame instead of by Android's views (which would make
-// the system redraw the window whenever something moved): the renderer calls it as its overlay (PortControls::Overlay).
+// the system redraw the window whenever something moved): the renderer calls it as its overlay (PortRendering::Overlay).
 // Kotlin draws their look (TouchControlsOverlay); this keeps it on the GPU and shows what is held: a press or a stick
 // move sends a few numbers, never pixels.
 #pragma once

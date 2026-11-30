@@ -1,11 +1,12 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 1719c69..0f9133f 100644
+index 7fd447e..5fca115 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -529,6 +529,17 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
+@@ -531,6 +531,19 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
  {
      Fix16 xpos = (Fix16(640) - (field_4C_w_fp * field_48_cop_level)) / 2;
      Fix16 y_base = field_50_h_fp / 2;
++#if GTA2_DUAL_SCREEN
 +    if (PortDualScreen::Active())
 +    {
 +        // Dual-screen: left-aligned in the gang bars quadrant, on the row below the last gang bar
@@ -17,6 +18,7 @@ index 1719c69..0f9133f 100644
 +        xpos = Fix16(10);
 +        y_base = Fix16(11 + 27 * gang_rows + 2) + field_50_h_fp / 2;
 +    }
++#endif
  
      s32 cop_head_idx = 0;
      Hud_CopHead* pHead = field_1028_cop_heads;

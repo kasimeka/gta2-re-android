@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Properties
+import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
@@ -108,7 +109,7 @@ object SettingsStore {
 
     private val codecs: List<PropertyCodec<*>> = listOf(
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
-        boolCodec("birdsEyeCamera", { it.birdsEyeCamera }, { s, v -> s.copy(birdsEyeCamera = v) }),
+        boolCodec("birdsEyeCamera", { it.cameraHeight == CameraHeight.BIRDS_EYE }, { s, v -> s.copy(cameraHeight = CameraHeight.of(birdsEye = v)) }),
         boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
         boolCodec("hudEdges", { it.hudEdges }, { s, v -> s.copy(hudEdges = v) }),
         boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),
@@ -123,7 +124,6 @@ object SettingsStore {
         boolCodec("maxFrameRate", { it.maxFrameRate }, { s, v -> s.copy(maxFrameRate = v) }),
         boolCodec("showPlayerNames", { it.showPlayerNames }, { s, v -> s.copy(showPlayerNames = v) }),
         boolCodec("do3dSound", { it.do3dSound }, { s, v -> s.copy(do3dSound = v) }),
-        boolCodec("playIntroMovie", { it.playIntroMovie }, { s, v -> s.copy(playIntroMovie = v) }),
         intCodec("textSpeed", { it.textSpeed }, { s, v -> s.copy(textSpeed = v) }),
         intCodec("gamma", { it.gamma }, { s, v -> s.copy(gamma = v) }),
         intCodec("sfxVolume", { it.sfxVolume }, { s, v -> s.copy(sfxVolume = v) }),

@@ -1,11 +1,11 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 751c1e6..dd871a7 100644
+index 972b8e6..5498c42 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2981,6 +2981,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
-         DrawAmmo_5D6060(ammo_idx, ammo);
+@@ -2998,6 +2998,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
      }
  
+ #if GTA2_DUAL_SCREEN
 +    if (PortDualScreen::Active())
 +    {
 +        // Size the right HUD panel for the weapon and its ammo count (DrawAmmo_5D6060) even while no weapon

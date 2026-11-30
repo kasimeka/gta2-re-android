@@ -24,16 +24,13 @@ bool RegisterNatives(JNIEnv* env);
 // The port's function for a name the game looks up in d3ddll.dll or dmavideo.dll; nullptr if there is none.
 FARPROC FindExport(const char* name);
 
-// Drawn over every finished frame in the renderer's GL context (the touch controls); the host sets it once at load.
-struct Overlay
+// Drawn over every finished frame in the renderer's GL context: the touch controls, defined by the controls slice.
+namespace Overlay
 {
-    void (*initGl)();
-    void (*loseGl)();
-    void (*draw)(SurfaceSize surface); // viewport set to the surface
-};
-void SetOverlay(Overlay overlay);
-// The host, once at load: how frames are laid out over the surface.
-void SetFramePlanner(FramePlanner planner);
+void InitGl();
+void LoseGl();
+void Draw(SurfaceSize surface); // viewport set to the surface
+} // namespace Overlay
 
 // The game's thread, which owns the GL context: a new context, the surface's size, the context's end.
 void InitGl();

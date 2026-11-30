@@ -1,6 +1,6 @@
-// The host: the library's only exported symbol. Lists every slice that owns natives and wires the slices' capabilities
-// together (common's Win32 shim to the renderer's exports, the touch controls over the renderer's frames, dual-screen's
-// frame layout, sound3d's placement into the mixer); adding a slice with natives means adding one line here.
+// The host: the library's only exported symbol. Lists every slice that owns natives and hands common's Win32 shim the
+// renderer's exports; adding a slice with natives means adding one line here.
+#include "birdseyecamera/birds_eye_camera.h"
 #include "common/jni_registry.h"
 #include "common/port_api.h"
 #include "controls/controls.h"
@@ -19,9 +19,6 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 {
     Jni::Init(vm);
     Win32Shim::SetExportLookup(PortRendering::FindExport);
-    PortRendering::SetOverlay(PortControls::Overlay());
-    PortRendering::SetFramePlanner(PortDualScreen::Planner());
-    PortAudio::SetPlacer(PortSound3d::Placer());
     JNIEnv* env = Jni::Env();
     if (!env)
     {
@@ -31,6 +28,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
     constexpr Registrar kSlices[] = {
         PortGame::RegisterNatives,
         PortRendering::RegisterNatives,
+        PortBirdsEyeCamera::RegisterNatives,
         PortInterp::RegisterNatives,
         PortHud::RegisterNatives,
         PortDualScreen::RegisterNatives,

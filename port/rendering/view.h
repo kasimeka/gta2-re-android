@@ -64,8 +64,6 @@ namespace PortView
 RefWidth Width();
 // The selected camera zoom (camera.cpp; Kotlin sets it with RenderingNative.setCameraZoom).
 CameraZoom Zoom();
-// The camera stays zoomed out instead of rising with driving speed (camera.cpp; 08-birds-eye-camera patch).
-bool BirdsEyeCamera();
 // Reference rows the last frame's world view showed: kRefH at 4:3, more in a tall portrait viewport. The game's
 // camera sizes its view bounds from it (02-opengl camera-view-bounds patch).
 float Rows();

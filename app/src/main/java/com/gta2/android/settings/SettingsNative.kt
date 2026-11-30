@@ -12,8 +12,7 @@ internal class GameOptions(
     val gamma: Int,
     val sfxVolume: Int,
     val musicVolume: Int,
-    val do3dSound: Boolean,
-    val playIntroMovie: Boolean
+    val do3dSound: Boolean
 )
 
 /** Game options written to the game's registry; bound by port/settings/settings_jni.cpp. */
@@ -31,8 +30,7 @@ internal object SettingsNative {
         gamma = options.gamma,
         sfxVolume = options.sfxVolume,
         musicVolume = options.musicVolume,
-        do3dSound = options.do3dSound,
-        playIntroMovie = options.playIntroMovie
+        do3dSound = options.do3dSound
     )
 
     /** Numbers within [SettingLimits]; native asserts the ranges. */
@@ -45,8 +43,7 @@ internal object SettingsNative {
         gamma: Int,
         sfxVolume: Int,
         musicVolume: Int,
-        do3dSound: Boolean,
-        playIntroMovie: Boolean
+        do3dSound: Boolean
     )
 
     /** The game's frontend asked for the settings screen. */

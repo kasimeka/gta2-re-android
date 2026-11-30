@@ -1,5 +1,6 @@
 package com.gta2.android.settings
 
+import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
@@ -25,7 +26,7 @@ data class OrientedSettings(
 data class GameSettings(
     val widescreen: Boolean = true,
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
-    val birdsEyeCamera: Boolean = false,
+    val cameraHeight: CameraHeight = CameraHeight.RISING,
     val interpolation: Boolean = true,
     val hudEdges: Boolean = true,
     val showTouchControls: Boolean = true,
@@ -42,7 +43,6 @@ data class GameSettings(
     val maxFrameRate: Boolean = true,
     val showPlayerNames: Boolean = true,
     val do3dSound: Boolean = true,
-    val playIntroMovie: Boolean = true,
     val textSpeed: Int = 3,
     val gamma: Int = 10,
     val sfxVolume: Int = 127,

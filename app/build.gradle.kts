@@ -88,6 +88,16 @@ android {
         buildConfig = true
     }
 
+    // Each optional feature's Kotlin slice, or its stub (src/<slice>_off) when the feature is compiled out.
+    sourceSets.getByName("main") {
+        mapOf(
+            "lighting" to fancyLighting,
+            "dualscreen" to dualScreen,
+            "birdseyecamera" to birdsEyeCamera,
+            "sound3d" to sound3d
+        ).forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
+    }
+
     signingConfigs {
         val storePath = localProps.getProperty("release.storeFile")
         if (!storePath.isNullOrBlank()) {
