@@ -25,15 +25,18 @@ internal object GameNative {
     external fun setFrameCapUncapped()
     external fun setFrameCapFps(fps: Int)
 
-    /** On the game's thread (post it). */
-    external fun setPaused(paused: Boolean)
+    /** The app went to the background or opened a dialog over the game. On the game's thread (post it). */
+    external fun pause()
+
+    /** The app came back. On the game's thread (post it). */
+    external fun resume()
 
     /** Ends the game's thread and waits for it. */
     external fun shutdown()
 
-    /** Called on the game's thread once the engine tried to start: 0 when it runs. */
+    /** Called on the game's thread once the engine tried to start. */
     @Volatile
-    var engineStartedListener: ((Int) -> Unit)? = null
+    var engineStartedListener: ((EngineStart) -> Unit)? = null
 
     /** Called on the game's thread when a refresh shows a different [GameScreen]. */
     @Volatile
@@ -43,8 +46,8 @@ internal object GameNative {
     fun runTasks() = GameThread.runPending()
 
     @JvmStatic
-    fun onEngineStarted(code: Int) {
-        engineStartedListener?.invoke(code)
+    fun onEngineStarted(id: Int) {
+        engineStartedListener?.invoke(EngineStart.fromId(id))
     }
 
     @JvmStatic

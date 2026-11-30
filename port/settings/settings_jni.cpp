@@ -168,7 +168,7 @@ extern "C" void gta2_port_open_manager_ui()
         return;
     }
     PortControls::ReleaseAllKeys();
-    PortGame::SetPaused(true);
+    PortGame::Pause();
     env->CallStaticVoidMethod(gSettingsClass, gOnOpenGameSettings);
 }
 

@@ -198,9 +198,12 @@ class MainActivity : AppCompatActivity() {
 
             override fun surfaceDestroyed(holder: SurfaceHolder) = GameNative.surfaceDestroyed()
         })
-        GameNative.engineStartedListener = { code ->
+        GameNative.engineStartedListener = { start ->
             runOnUiThread {
-                val engine = if (code == 0) Engine.RUNNING else Engine.FAILED
+                val engine = when (start) {
+                    EngineStart.RUNNING -> Engine.RUNNING
+                    EngineStart.NO_GAME_DIR, EngineStart.GAME_EXITED_EARLY -> Engine.FAILED
+                }
                 updateGame { it.copy(engine = engine) }
                 if (engine == Engine.RUNNING) applySettings()
             }
@@ -261,7 +264,7 @@ class MainActivity : AppCompatActivity() {
         game.overlay.releaseAll()
         GameThread.post {
             ControlsNative.releaseAllKeys()
-            GameNative.setPaused(true)
+            GameNative.pause()
         }
         SettingsDialog.show(
             this,
@@ -271,7 +274,7 @@ class MainActivity : AppCompatActivity() {
                 updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
                 GameThread.post {
                     ControlsNative.releaseAllKeys()
-                    GameNative.setPaused(false)
+                    GameNative.resume()
                 }
             }
         ) { updated ->
@@ -357,7 +360,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         GameThread.post {
             ControlsNative.releaseAllKeys()
-            GameNative.setPaused(true)
+            GameNative.pause()
         }
     }
 
@@ -368,7 +371,7 @@ class MainActivity : AppCompatActivity() {
             Session.NoGame -> findGameDataDir(this)?.let { launchGame(it) }
             is Session.Game -> Unit
         }
-        GameThread.post { GameNative.setPaused(false) }
+        GameThread.post { GameNative.resume() }
     }
 
     override fun onDestroy() {

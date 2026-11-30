@@ -3,6 +3,7 @@
 #include "common/alloc_check.h"
 #include "common/gta2_assert.h"
 #include "common/jni_registry.h"
+#include "common/overloaded.h"
 #include "common/port_api.h"
 #include "game/game.h"
 
@@ -19,8 +20,10 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <expected>
 #include <mutex>
 #include <optional>
+#include <span>
 #include <thread>
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GAME", __VA_ARGS__)
@@ -89,8 +92,7 @@ Inbox gInbox;
 std::string gGameDir; // set before the thread starts, then read only by it
 
 // UI thread only.
-std::thread gThread;
-bool gStarted = false;
+std::optional<std::thread> gThread;
 
 jclass gGameNative = nullptr;
 jmethodID gRunTasks = nullptr;
@@ -108,8 +110,13 @@ void OnStartFrame(void*, int, int64_t desiredPresentationTimeNs)
     gHavePresent.store(true, std::memory_order_release);
 }
 
-double PresentMs()
+// None until Swappy reported a frame.
+std::optional<double> PresentMs()
 {
+    if (!gHavePresent.load(std::memory_order_acquire))
+    {
+        return std::nullopt;
+    }
     return static_cast<double>(gPresentNs.load(std::memory_order_relaxed)) / 1e6;
 }
 
@@ -128,22 +135,49 @@ void Post(const Event& e)
 // ---- core ----
 
 // The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
-uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
+constexpr uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
 {
-    return std::visit(
-        [&](const auto& c) -> uint64_t {
-            using C = std::decay_t<decltype(c)>;
-            if constexpr (std::is_same_v<C, GameThread::Uncapped>)
-            {
-                return shortestRefreshNs;
-            }
-            else
-            {
-                return 1'000'000'000ull / static_cast<uint64_t>(c.fps);
-            }
-        },
-        cap);
+    return std::visit(Overloaded{
+                          [&](GameThread::Uncapped) { return shortestRefreshNs; },
+                          [](GameThread::Fps f) { return uint64_t{1'000'000'000} / static_cast<uint64_t>(f.Value()); },
+                      },
+                      cap);
 }
+
+// The refresh periods the display offers, as Swappy reports them.
+class RefreshPeriods
+{
+public:
+    using Array = std::array<uint64_t, kMaxRefreshRates>;
+    // reported is what Swappy returned: how many it wrote, or a negative error.
+    constexpr RefreshPeriods(const Array& ns, int reported)
+        : ns_(ns), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
+    {
+    }
+    constexpr std::span<const uint64_t> All() const { return std::span{ns_}.first(count_); }
+
+private:
+    Array ns_;
+    size_t count_;
+};
+
+constexpr std::optional<uint64_t> Shortest(const RefreshPeriods& periods)
+{
+    const std::span<const uint64_t> all = periods.All();
+    return all.empty() ? std::nullopt : std::optional{*std::ranges::min_element(all)};
+}
+
+// When the frame being drawn will be shown, in ms: Swappy's presentation time when it is believable, else now.
+constexpr uint32_t FrameTimeMs(double nowMs, std::optional<double> presentMs)
+{
+    const bool believable = presentMs && *presentMs >= nowMs && *presentMs - nowMs <= kMaxAheadMs;
+    return static_cast<uint32_t>(believable ? *presentMs : nowMs);
+}
+
+static_assert(FrameTimeMs(1000.0, std::nullopt) == 1000);
+static_assert(FrameTimeMs(1000.0, 1016.0) == 1016);
+static_assert(FrameTimeMs(1000.0, 1000.0 + kMaxAheadMs + 1.0) == 1000);
+static_assert(FrameTimeMs(1000.0, 990.0) == 1000);
 
 #if GTA2_ALLOC_CHECK
 // Refreshes shown in play in a row, the level loading in the first; none outside play.
@@ -311,12 +345,20 @@ void RunTasks(JNIEnv* env)
     }
 }
 
-uint64_t ShortestRefreshNs()
+RefreshPeriods QueryRefreshPeriods()
 {
-    std::array<uint64_t, kMaxRefreshRates> periods{};
-    const int n = std::clamp(SwappyGL_getSupportedRefreshPeriodsNS(periods.data(), kMaxRefreshRates), 0, kMaxRefreshRates);
-    const auto* shortest = std::min_element(periods.begin(), periods.begin() + n);
-    return n > 0 ? *shortest : SwappyGL_getRefreshPeriodNanos();
+    RefreshPeriods::Array ns{};
+    const int reported = SwappyGL_getSupportedRefreshPeriodsNS(ns.data(), kMaxRefreshRates);
+    return RefreshPeriods{ns, reported};
+}
+
+uint64_t ShortestRefreshNs(const RefreshPeriods& periods)
+{
+    if (const std::optional<uint64_t> shortest = Shortest(periods))
+    {
+        return *shortest;
+    }
+    return SwappyGL_getRefreshPeriodNanos();
 }
 
 void Swap(const Egl& egl, const Target& t)
@@ -327,17 +369,16 @@ void Swap(const Egl& egl, const Target& t)
     }
 }
 
-void LogPace(double refreshStartMs)
+void LogPace(double refreshStartMs, const RefreshPeriods& periods)
 {
-    const double ahead = gHavePresent.load(std::memory_order_acquire) ? PresentMs() - refreshStartMs : 0.0;
-    std::array<uint64_t, kMaxRefreshRates> periods{};
-    const int n = std::clamp(SwappyGL_getSupportedRefreshPeriodsNS(periods.data(), kMaxRefreshRates), 0, kMaxRefreshRates);
+    const double ahead = PresentMs().value_or(refreshStartMs) - refreshStartMs;
     std::array<char, 128> rates{};
     size_t used = 0;
-    for (int i = 0; i < n && used < rates.size(); ++i)
+    const std::span<const uint64_t> all = periods.All();
+    for (size_t i = 0; i < all.size() && used < rates.size(); ++i)
     {
         const int w = std::snprintf(rates.data() + used, rates.size() - used, "%s%.2f", i ? "," : "",
-                                    static_cast<double>(periods[static_cast<size_t>(i)]) / 1e6);
+                                    static_cast<double>(all[i]) / 1e6);
         used += static_cast<size_t>(std::max(w, 0));
     }
     LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms periods=[%s] swappy=%d", ahead,
@@ -359,7 +400,8 @@ void Run()
     std::optional<PortGame::GameScreen> shown;
     FrameCap cap = GameThread::Uncapped{};
     std::optional<uint64_t> appliedIntervalNs;
-    bool engineTried = false;
+    // How the engine's start went; tried on the first refresh with a window.
+    std::optional<std::expected<void, PortGame::StartError>> started;
     unsigned refreshes = 0;
 #if GTA2_ALLOC_CHECK
     std::optional<uint64_t> played; // refreshes in play in a row
@@ -381,36 +423,29 @@ void Run()
         }
         for (size_t i = 0; i < in.eventCount; ++i)
         {
-            std::visit(
-                [&](const auto& e) {
-                    using E = std::decay_t<decltype(e)>;
-                    if constexpr (std::is_same_v<E, SetWindowEvent>)
-                    {
-                        if (target)
-                        {
-                            Detach(*egl, *target);
-                        }
-                        target = Attach(*egl, e.window);
-                    }
-                    else if constexpr (std::is_same_v<E, ResizeEvent>)
-                    {
-                        PortGame::OnResize(e.width, e.height);
-                    }
-                    else
-                    {
-                        if (target)
-                        {
-                            Detach(*egl, *target);
-                            target.reset();
-                        }
-                        {
-                            const std::lock_guard<std::mutex> lock(gMu);
-                            gInbox.clearedTicket = e.ticket;
-                        }
-                        gCleared.notify_all();
-                    }
-                },
-                in.events[i]);
+            std::visit(Overloaded{
+                           [&](const SetWindowEvent& e) {
+                               if (target)
+                               {
+                                   Detach(*egl, *target);
+                               }
+                               target = Attach(*egl, e.window);
+                           },
+                           [](const ResizeEvent& e) { PortGame::OnResize(e.width, e.height); },
+                           [&](const ClearWindowEvent& e) {
+                               if (target)
+                               {
+                                   Detach(*egl, *target);
+                                   target.reset();
+                               }
+                               {
+                                   const std::lock_guard<std::mutex> lock(gMu);
+                                   gInbox.clearedTicket = e.ticket;
+                               }
+                               gCleared.notify_all();
+                           },
+                       },
+                       in.events[i]);
         }
         if (in.stop)
         {
@@ -424,13 +459,14 @@ void Run()
         {
             continue;
         }
-        if (!engineTried)
+        if (!started)
         {
-            engineTried = true;
-            CallStatic(env, gOnEngineStarted, PortGame::StartEngine(gGameDir));
+            started = PortGame::StartEngine(gGameDir);
+            CallStatic(env, gOnEngineStarted, static_cast<jint>(PortGame::StartId(*started)));
         }
         // Checked every refresh: the display's rates are known only some time after start, and may change.
-        const uint64_t intervalNs = SwapIntervalNs(cap, ShortestRefreshNs());
+        const RefreshPeriods periods = QueryRefreshPeriods();
+        const uint64_t intervalNs = SwapIntervalNs(cap, ShortestRefreshNs(periods));
         if (appliedIntervalNs != intervalNs)
         {
             appliedIntervalNs = intervalNs;
@@ -442,7 +478,7 @@ void Run()
         const double startMs = gta2_port_now_ms();
         if (++refreshes % kPaceLogEvery == 0)
         {
-            LogPace(startMs);
+            LogPace(startMs, periods);
         }
         const PortGame::GameScreen screen = PortGame::Refresh(env);
         if (shown != screen)
@@ -471,11 +507,10 @@ namespace GameThread
 {
 void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
 {
-    if (gStarted)
+    if (gThread)
     {
         return;
     }
-    gStarted = true;
     gGameNative = Jni::GlobalClass(env, kGameNative);
     Check(gGameNative != nullptr, "GameNative class missing");
     gRunTasks = env->GetStaticMethodID(gGameNative, "runTasks", "()V");
@@ -491,7 +526,7 @@ void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
         LOGE("Swappy unavailable: frames go straight to the compositor");
     }
     gGameDir = gameDir;
-    gThread = std::thread(Run);
+    gThread.emplace(Run);
 }
 
 void SetWindow(ANativeWindow* window)
@@ -528,10 +563,6 @@ void WakeForTasks()
 
 void SetFrameCap(FrameCap cap)
 {
-    if (const auto* f = std::get_if<Fps>(&cap))
-    {
-        Check(f->fps > 0, "frame cap not positive");
-    }
     {
         const std::lock_guard<std::mutex> lock(gMu);
         gInbox.capChange = cap;
@@ -541,7 +572,7 @@ void SetFrameCap(FrameCap cap)
 
 void Stop()
 {
-    if (!gStarted)
+    if (!gThread)
     {
         return;
     }
@@ -550,9 +581,9 @@ void Stop()
         gInbox.stop = true;
     }
     gWake.notify_one();
-    gThread.join();
+    gThread->join();
+    gThread.reset();
     SwappyGL_destroy();
-    gStarted = false;
 }
 } // namespace GameThread
 
@@ -560,11 +591,5 @@ void Stop()
 // in timeGetTime's milliseconds (both CLOCK_MONOTONIC), so moving things are drawn where they will be then.
 extern "C" uint32_t gta2_port_frame_time_ms()
 {
-    const double now = gta2_port_now_ms();
-    if (!gHavePresent.load(std::memory_order_acquire))
-    {
-        return static_cast<uint32_t>(now);
-    }
-    const double present = PresentMs();
-    return static_cast<uint32_t>(present >= now && present - now <= kMaxAheadMs ? present : now);
+    return FrameTimeMs(gta2_port_now_ms(), PresentMs());
 }

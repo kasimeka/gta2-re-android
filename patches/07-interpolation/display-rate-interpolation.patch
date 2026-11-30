@@ -122,15 +122,15 @@ index 5d87ed6..73007a1 100644
 +    return false;
 +}
 +
- extern "C" int Gta2Port_RunLoopSlice()
- {
-     static bool sNeedsStageSetup = false;
-@@ -2541,7 +2583,7 @@ extern "C" int Gta2Port_RunLoopSlice()
-             return -1;
+ // Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
+ // the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
+ enum class Gta2PortStage
+@@ -2541,7 +2583,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+             return Gta2PortLoopStatus::Running;
          }
  
--        sQuit = RunGameFrame_4DA850();
-+        sQuit = gGta2PortInterpolate && !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
-         if (sQuit)
+-        const bool quit = RunGameFrame_4DA850();
++        const bool quit = gGta2PortInterpolate && !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
+         if (quit)
          {
              if (bSkip_frontend_67D53B)

@@ -5,6 +5,7 @@
 #include <android/native_window.h>
 #include <jni.h>
 
+#include <optional>
 #include <string>
 #include <variant>
 
@@ -13,9 +14,19 @@ namespace GameThread
 struct Uncapped
 {
 };
-struct Fps
+// A positive frame rate; Of is the only way in.
+class Fps
 {
-    int fps; // > 0
+public:
+    static constexpr std::optional<Fps> Of(int fps)
+    {
+        return fps > 0 ? std::optional{Fps{fps}} : std::nullopt;
+    }
+    constexpr int Value() const { return fps_; }
+
+private:
+    constexpr explicit Fps(int fps) : fps_(fps) {}
+    int fps_;
 };
 // How often frames may be drawn.
 using FrameCap = std::variant<Uncapped, Fps>;
