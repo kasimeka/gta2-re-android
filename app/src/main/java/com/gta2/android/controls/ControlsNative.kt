@@ -8,8 +8,13 @@ internal object ControlsNative {
         NativeLibrary.load()
     }
 
+    /** A key press or release (DIK scan code, VK code, typed character or 0), queued for the game. UI thread only. */
     external fun setKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
+
+    /** Releases every key and the stick, dropping queued input. Game thread (post it with GameThread.post). */
     external fun releaseAllKeys()
+
+    /** The stick's position, each axis -1..1, or let go, queued for the game. UI thread only. */
     external fun setStick(dx: Float, dy: Float, active: Boolean)
 
     /** The controls' look with every button released (premultiplied RGBA over the surface). GL thread. */

@@ -3,6 +3,7 @@
 #include <windows.h>
 
 #include "common/jni_registry.h"
+#include "controls/controls.h"
 #include "game/game.h"
 
 #include "Frontend.hpp"
@@ -13,7 +14,6 @@
 void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
 extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
 extern "C" void gta2_port_reg_delete(const char* path, const char* name);
-extern "C" void gta2_port_release_all_keys();
 
 namespace
 {
@@ -85,7 +85,7 @@ extern "C" void gta2_port_open_manager_ui()
     {
         return;
     }
-    gta2_port_release_all_keys();
+    PortControls::ReleaseAllKeys();
     PortGame::SetPaused(true);
     env->CallStaticVoidMethod(gSettingsClass, gOnOpenGameSettings);
 }

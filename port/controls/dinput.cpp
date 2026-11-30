@@ -1,14 +1,19 @@
 // DirectInput 7 keyboard (and an idle mouse device) for the game.
 //
-// The controls slice calls gta2_port_key with DirectInput scan codes for touch,
-// keyboard and gamepad input; devices expose both immediate state
-// (GetDeviceState) and the buffered event queue (GetDeviceData) the game uses.
-// The game opens a mouse too, but Android never feeds it.
+// The controls slice applies key events (keyboard.h) with DirectInput scan codes
+// for touch, keyboard and gamepad input on the game's thread; devices expose both
+// immediate state (GetDeviceState) and the buffered event queue (GetDeviceData)
+// the game uses. The game opens a mouse too, but Android never feeds it.
 #include <windows.h>
 #include <dinput.h>
-#include <deque>
+#include <android/log.h>
+#include <algorithm>
+#include <array>
+#include <utility>
 
+#include "common/fixed_ring.h"
 #include "common/port_api.h"
+#include "controls/keyboard.h"
 
 extern "C" {
 const GUID GUID_XAxis = {0xA36D02E0, 0xC9F3, 0x11CF, {0xBF, 0xC7, 0x44, 0x45, 0x53, 0x54, 0x00, 0x00}};
@@ -35,23 +40,30 @@ bool SameGuid(const GUID& a, const GUID& b)
     return memcmp(&a, &b, sizeof(GUID)) == 0;
 }
 
-BYTE gKeys[256];
+constexpr size_t kNumScanCodes = 256;
+// Buffered key events, at most. The menus never read them, so the buffer fills there; like DirectInput's own
+// buffer it then keeps the oldest events and reports DI_BUFFEROVERFLOW on the next read.
+constexpr size_t kMaxKeyEvents = 256;
+constexpr BYTE kKeyDown = 0x80;
+
+// All key state belongs to the game's thread.
+std::array<BYTE, kNumScanCodes> gKeys{};
 // Keys pressed since the last state read: a tap shorter than one game frame
 // still reads as down once (the game polls key state once per frame).
-BYTE gLatched[256];
-std::deque<DIDEVICEOBJECTDATA> gKeyEvents;
-LONG gMouseDX = 0, gMouseDY = 0, gMouseDZ = 0;
-BYTE gMouseButtons[4];
-std::deque<DIDEVICEOBJECTDATA> gMouseEvents;
+std::array<BYTE, kNumScanCodes> gLatched{};
+FixedRing<DIDEVICEOBJECTDATA, kMaxKeyEvents> gKeyEvents;
+bool gKeyEventsOverflowed = false;
 DWORD gSequence = 0;
 
-void Push(std::deque<DIDEVICEOBJECTDATA>& q, DWORD ofs, DWORD data)
+void PushKeyEvent(Keyboard::Dik dik, BYTE state)
 {
-    DIDEVICEOBJECTDATA e = {ofs, data, static_cast<DWORD>(gta2_port_now_ms()), ++gSequence};
-    q.push_back(e);
-    while (q.size() > 256)
+    const DIDEVICEOBJECTDATA e = {dik.code, state, static_cast<DWORD>(gta2_port_now_ms()), ++gSequence};
+    if (!gKeyEvents.TryPush(e) && !gKeyEventsOverflowed)
     {
-        q.pop_front();
+        gKeyEventsOverflowed = true;
+        __android_log_print(ANDROID_LOG_INFO, "GTA2_INPUT",
+                            "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
+                            kMaxKeyEvents);
     }
 }
 
@@ -121,19 +133,16 @@ class WebDevice final : public IDirectInputDevice2A
         }
         if (mKind == Kind::Keyboard)
         {
-            BYTE state[256];
-            for (int i = 0; i < 256; ++i)
-            {
-                state[i] = gKeys[i] | gLatched[i];
-            }
-            memset(gLatched, 0, sizeof(gLatched));
-            memcpy(data, state, size < sizeof(state) ? size : sizeof(state));
+            std::array<BYTE, kNumScanCodes> state{};
+            std::ranges::transform(gKeys, gLatched, state.begin(),
+                                   [](BYTE held, BYTE latched) { return static_cast<BYTE>(held | latched); });
+            gLatched.fill(0);
+            memcpy(data, state.data(), std::min<size_t>(size, state.size()));
         }
         else
         {
-            DIMOUSESTATE s = {gMouseDX, gMouseDY, gMouseDZ, {gMouseButtons[0], gMouseButtons[1], gMouseButtons[2], gMouseButtons[3]}};
-            gMouseDX = gMouseDY = gMouseDZ = 0;
-            memcpy(data, &s, size < sizeof(s) ? size : sizeof(s));
+            const DIMOUSESTATE still = {};
+            memcpy(data, &still, std::min<size_t>(size, sizeof(still)));
         }
         return DI_OK;
     }
@@ -143,28 +152,27 @@ class WebDevice final : public IDirectInputDevice2A
         {
             return DIERR_NOTACQUIRED;
         }
-        std::deque<DIDEVICEOBJECTDATA>& q = mKind == Kind::Keyboard ? gKeyEvents : gMouseEvents;
-        if (mKind == Kind::Keyboard)
+        if (mKind == Kind::Mouse)
         {
+            *inOut = 0;
+            return DI_OK;
         }
-        const DWORD want = *inOut;
-        DWORD n = 0;
-        for (; n < want && n < q.size(); ++n)
+        const DWORD n = static_cast<DWORD>(std::min<size_t>(*inOut, gKeyEvents.Size()));
+        if (out)
         {
-            if (out)
+            for (DWORD i = 0; i < n; ++i)
             {
-                memcpy(reinterpret_cast<BYTE*>(out) + n * objSize, &q[n], sizeof(DIDEVICEOBJECTDATA));
+                memcpy(reinterpret_cast<BYTE*>(out) + i * objSize, &gKeyEvents[i], sizeof(DIDEVICEOBJECTDATA));
             }
         }
-        if (!(flags & DIGDD_PEEK))
-        {
-            q.erase(q.begin(), q.begin() + n);
-        }
         *inOut = n;
-        if (mKind == Kind::Keyboard && out && !(flags & DIGDD_PEEK))
+        if (flags & DIGDD_PEEK)
         {
+            return gKeyEventsOverflowed ? DI_BUFFEROVERFLOW : DI_OK;
         }
-        return DI_OK;
+        gKeyEvents.PopFront(n);
+        const bool overflowed = std::exchange(gKeyEventsOverflowed, false);
+        return overflowed ? DI_BUFFEROVERFLOW : DI_OK;
     }
     HRESULT SetDataFormat(LPCDIDATAFORMAT) override
     {
@@ -300,50 +308,42 @@ HRESULT DirectInputCreateA(HINSTANCE, DWORD, LPDIRECTINPUTA* out, LPUNKNOWN)
     *out = &gDirectInput;
     return DI_OK;
 }
+} // extern "C"
 
-// Shell input entry points. scancode is a DirectInput DIK_* code, vk a Win32
-// virtual-key code, ch the typed character (0 if none).
-void gta2_port_key(int scancode, int vk, int down, int ch)
+namespace Keyboard
 {
-    if (scancode > 0 && scancode < 256)
+void Apply(const KeyEvent& event)
+{
+    GTA2_ASSERT(event.dik.code != 0, "key event without a scan code (vk 0x%x)", event.vk.code);
+    const bool down = event.action == KeyAction::Down;
+    const BYTE state = down ? kKeyDown : 0;
+    BYTE& held = gKeys[event.dik.code];
+    if (held != state || down)
     {
-        const BYTE state = down ? 0x80 : 0x00;
-        if (gKeys[scancode] != state || down)
-        {
-            Push(gKeyEvents, static_cast<DWORD>(scancode), state);
-        }
-        gKeys[scancode] = state;
-        if (down)
-        {
-            gLatched[scancode] = 0x80;
-        }
+        PushKeyEvent(event.dik, state);
     }
-    const LPARAM lp = 1 | (static_cast<LPARAM>(scancode & 0xFF) << 16) | (down ? 0 : (3u << 30));
-    gta2_port_post_message(down ? WM_KEYDOWN : WM_KEYUP, static_cast<WPARAM>(vk), lp);
-    if (down && ch)
+    held = state;
+    if (down)
     {
-        gta2_port_post_message(WM_CHAR, static_cast<WPARAM>(ch), lp);
+        gLatched[event.dik.code] = kKeyDown;
+    }
+    const LPARAM lp = 1 | (static_cast<LPARAM>(event.dik.code) << 16) | (down ? 0 : (3u << 30));
+    gta2_port_post_message(down ? WM_KEYDOWN : WM_KEYUP, event.vk.code, lp);
+    if (down && event.typed)
+    {
+        gta2_port_post_message(WM_CHAR, *event.typed, lp);
     }
 }
 
-// Releases every held key, e.g. when the app goes to the background.
-// Frontend.cpp (patch 0025): whether a key is down, or was pressed since the game last read the
-// keyboard. The menus that come back after a game treat such keys as held until released.
-int Gta2Port_KeyHeld(int scancode)
+void ReleaseAll()
 {
-    return scancode > 0 && scancode < 256 && (gKeys[scancode] | gLatched[scancode]) ? 1 : 0;
-}
-
-void gta2_port_release_all_keys()
-{
-    for (int sc = 1; sc < 256; ++sc)
+    for (size_t sc = 1; sc < kNumScanCodes; ++sc)
     {
         if (gKeys[sc])
         {
             gKeys[sc] = 0;
-            Push(gKeyEvents, static_cast<DWORD>(sc), 0);
+            PushKeyEvent(Dik{static_cast<uint8_t>(sc)}, 0);
         }
     }
 }
-
-} // extern "C"
+} // namespace Keyboard

@@ -5,12 +5,12 @@
 // that hand out the port's renderer (gbh_*) and video (Vid_*) functions.
 #include <windows.h>
 #include <dinput.h>
-#include <deque>
 #include <android/log.h>
 #include <map>
 #include <string>
 #include <vector>
 
+#include "common/fixed_ring.h"
 #include "common/port_api.h"
 
 namespace
@@ -27,7 +27,7 @@ bool gWindowAlive = false;
 LONG gWindowLongs[32] = {};
 int gCursorCount = 0;
 bool gShown = false;
-std::deque<MSG> gQueue;
+FixedRing<MSG, kMaxMessages> gQueue;
 
 std::string Lower(const char* s)
 {
@@ -143,7 +143,8 @@ void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
     m.wParam = wp;
     m.lParam = lp;
     m.time = static_cast<DWORD>(gta2_port_now_ms());
-    gQueue.push_back(m);
+    const bool queued = gQueue.TryPush(m);
+    GTA2_ASSERT(queued, "message 0x%x past kMaxMessages (%zu): the game stopped reading its messages", msg, kMaxMessages);
 }
 
 // ------------------------------------------------------------------ time, process, misc
@@ -355,14 +356,14 @@ LRESULT DefWindowProcA(HWND, UINT msg, WPARAM, LPARAM)
 }
 BOOL PeekMessageA(LPMSG msg, HWND, UINT, UINT, UINT remove)
 {
-    if (gQueue.empty())
+    if (gQueue.Empty())
     {
         return FALSE;
     }
-    *msg = gQueue.front();
+    *msg = gQueue[0];
     if (remove & PM_REMOVE)
     {
-        gQueue.pop_front();
+        gQueue.PopFront(1);
     }
     return TRUE;
 }
