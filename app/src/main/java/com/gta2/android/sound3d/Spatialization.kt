@@ -50,20 +50,29 @@ internal object Spatialization {
 
     fun canSpatialize(context: Context): Boolean = stateOf(context)?.let(::spatializes) ?: false
 
-    /** Calls [onChange] whenever the answer may have changed: output devices or the Spatializer's own state. */
-    fun track(context: Context, onChange: () -> Unit) {
-        val audio = context.getSystemService(AudioManager::class.java) ?: return
-        val main = Handler(Looper.getMainLooper())
-        audio.registerAudioDeviceCallback(object : AudioDeviceCallback() {
+    /**
+     * Calls [onChange] whenever the answer may have changed: output devices or the Spatializer's own state; until the
+     * returned handle is closed.
+     */
+    fun track(context: Context, onChange: () -> Unit): AutoCloseable {
+        val audio = context.getSystemService(AudioManager::class.java) ?: return AutoCloseable {}
+        val devices = object : AudioDeviceCallback() {
             override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onChange()
             override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = onChange()
-        }, main)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S_V2) {
-            val listener = object : Spatializer.OnSpatializerStateChangedListener {
-                override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = onChange()
-                override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = onChange()
-            }
-            audio.spatializer.addOnSpatializerStateChangedListener(context.mainExecutor, listener)
+        }
+        audio.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
+            return AutoCloseable { audio.unregisterAudioDeviceCallback(devices) }
+        }
+        val spatializer = audio.spatializer
+        val listener = object : Spatializer.OnSpatializerStateChangedListener {
+            override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = onChange()
+            override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = onChange()
+        }
+        spatializer.addOnSpatializerStateChangedListener(context.mainExecutor, listener)
+        return AutoCloseable {
+            spatializer.removeOnSpatializerStateChangedListener(listener)
+            audio.unregisterAudioDeviceCallback(devices)
         }
     }
 }

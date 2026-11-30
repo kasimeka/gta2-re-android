@@ -461,9 +461,6 @@ class TouchControlsOverlay(
             stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
             DualScreenLayout.classic(w, h, pad, stickBounds, boundsOf(gameButtons, buttonsBounds), hudContent, panels)
         }
-        val l = panels.hudLeft
-        val r = panels.hudRight
-        DualScreenNative.setPanels(l.left, l.top, l.right, l.bottom, r.left, r.top, r.right, r.bottom)
     }
 
     private fun drawDualScreenPanels(canvas: Canvas) {
@@ -526,13 +523,21 @@ class TouchControlsOverlay(
         val h = height
         val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
         base.eraseColor(Color.TRANSPARENT)
+        // The renderer takes new HUD quadrants with the look drawn around them, on its own thread.
+        if (isVisible && showsDualScreenPanels() && panelsStale) {
+            layOutPanels(w.toFloat(), h.toFloat())
+            panelsStale = false
+            upload.keepHudPanels(panels.hudLeft, panels.hudRight)
+        } else {
+            upload.keepHudPanelsAsSent()
+        }
         if (isVisible) {
             releasedCanvas.setBitmap(base)
             drawBase(releasedCanvas, pressedLook = false)
         }
         upload.keepReleased(base)
 
-        // Drawn after the released look: the dual-screen layout places the strip buttons while drawing.
+        // After the layout above: the dual-screen layout places the strip buttons.
         val buttons = if (isVisible) activeButtons() else noButtons
         writeButtonBoxes(buttons, buttonBoxes)
         val region = upload.region
@@ -599,13 +604,7 @@ class TouchControlsOverlay(
 
     /** Everything but the knob; buttons all pressed when [pressedLook], else all released. */
     private fun drawBase(canvas: Canvas, pressedLook: Boolean) {
-        if (showsDualScreenPanels()) {
-            if (panelsStale) {
-                layOutPanels(width.toFloat(), height.toFloat())
-                panelsStale = false
-            }
-            drawDualScreenPanels(canvas)
-        }
+        if (showsDualScreenPanels()) drawDualScreenPanels(canvas)
         val a = (overlayAlpha * 255).toInt()
 
         if (controlMode != ControlMode.MENU) {

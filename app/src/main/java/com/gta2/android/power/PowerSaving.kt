@@ -46,8 +46,8 @@ object PowerSaving {
     fun batterySaverOn(context: Context): Boolean =
         context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
 
-    /** Calls [onChange] whenever Android's battery saver is switched on or off. */
-    fun track(context: Context, onChange: () -> Unit) {
+    /** Calls [onChange] whenever Android's battery saver is switched on or off, until the returned handle is closed. */
+    fun track(context: Context, onChange: () -> Unit): AutoCloseable {
         val receiver = object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) = onChange()
         }
@@ -57,5 +57,6 @@ object PowerSaving {
             IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
             ContextCompat.RECEIVER_NOT_EXPORTED
         )
+        return AutoCloseable { context.unregisterReceiver(receiver) }
     }
 }

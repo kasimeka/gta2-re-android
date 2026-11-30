@@ -56,6 +56,8 @@ class MainActivity : AppCompatActivity() {
     private var gameRunning = false
     private var settingsDialogOpen = false
     private val gamepad = GamepadInput()
+    private lateinit var powerSavingTracking: AutoCloseable
+    private var spatializationTracking: AutoCloseable? = null
 
     // What the battery allows now (power slice), and what the screen shown needs (GameScreen); the frame cap is the
     // tighter of the two. Read on the game's thread.
@@ -89,7 +91,7 @@ class MainActivity : AppCompatActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
         applyPowerBudget()
-        PowerSaving.track(this) { if (gameRunning) applySettings() else applyPowerBudget() }
+        powerSavingTracking = PowerSaving.track(this) { if (gameRunning) applySettings() else applyPowerBudget() }
 
         rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -97,7 +99,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(rootLayout)
         TopInset.track(rootLayout, GameThread::post)
         if (BuildConfig.SOUND_3D) {
-            Spatialization.track(this) { if (gameRunning) applySpatialization() }
+            spatializationTracking = Spatialization.track(this) { if (gameRunning) applySpatialization() }
         }
 
         val gameDir = findGameDataDir(this)
@@ -152,7 +154,8 @@ class MainActivity : AppCompatActivity() {
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                 GameNative.surfaceChanged(width, height)
                 touchOverlay?.controlsScale = touchScale(width, height)
-                GameThread.post { updateViewWidth(width, height) }
+                val s = settings
+                GameThread.post { updateViewWidth(s, width, height) }
                 applyFrameCap()
             }
 
@@ -229,18 +232,18 @@ class MainActivity : AppCompatActivity() {
     internal fun touchScale(surfaceW: Int, surfaceH: Int): Float =
         (if (surfaceW > surfaceH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
 
-    /** The game's view for the surface's size. On the game's thread. */
-    internal fun updateViewWidth(surfaceW: Int, surfaceH: Int) {
+    /** The game's view for the surface's size, with settings [s]. On the game's thread. */
+    internal fun updateViewWidth(s: GameSettings, surfaceW: Int, surfaceH: Int) {
         if (!gameRunning) return
-        val refW = if (settings.widescreen && surfaceH > 0) {
+        val refW = if (s.widescreen && surfaceH > 0) {
             ((480.0 * surfaceW / surfaceH).toInt()).coerceIn(640, 1280) and 1.inv()
         } else {
             640
         }
         val isLandscape = surfaceW > surfaceH
-        val zoomScale = (if (isLandscape) settings.landscapeZoom else settings.portraitZoom) / 100f
+        val zoomScale = (if (isLandscape) s.landscapeZoom else s.portraitZoom) / 100f
         RenderingNative.setCameraZoom(zoomScale)
-        HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
+        HudNative.setHudScale((if (isLandscape) s.landscapeHudScale else s.portraitHudScale) / 100f)
         RenderingNative.setViewWidth(refW)
     }
 
@@ -265,47 +268,49 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun applySettings() {
-        SettingsStore.save(this, settings)
+        val s = settings
+        SettingsStore.save(this, s)
         val budget = applyPowerBudget()
-        val dualScreen = BuildConfig.DUAL_SCREEN && settings.portraitDualScreen
+        val dualScreen = BuildConfig.DUAL_SCREEN && s.portraitDualScreen
         val viewW = gameSurface?.width ?: 0
         val viewH = gameSurface?.height ?: 0
+        val topInset = TopInset.px
         GameThread.post {
-            RenderingNative.setInterpolation(settings.interpolation && budget.interpolation)
-            RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && settings.birdsEyeCamera)
+            RenderingNative.setInterpolation(s.interpolation && budget.interpolation)
+            RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && s.birdsEyeCamera)
             HudNative.setHudEdges(true)
             DualScreenNative.setEnabled(dualScreen)
-            DualScreenNative.setViewportHudScale(settings.portraitViewportHudScale / 100f)
-            DualScreenNative.setTopInset(TopInset.px)
+            DualScreenNative.setViewportHudScale(s.portraitViewportHudScale / 100f)
+            DualScreenNative.setTopInset(topInset)
             val isLandscape = viewW > viewH
-            HudNative.setHudScale((if (isLandscape) settings.landscapeHudScale else settings.portraitHudScale) / 100f)
-            SoundNative.setMasterVolume(settings.masterVolume)
-            LightingNative.setFancyLighting(settings.fancyLighting && budget.dynamicLighting)
-            LightingNative.setDayNightCycle(settings.timeOfDay == TimeOfDay.CYCLE)
+            HudNative.setHudScale((if (isLandscape) s.landscapeHudScale else s.portraitHudScale) / 100f)
+            SoundNative.setMasterVolume(s.masterVolume)
+            LightingNative.setFancyLighting(s.fancyLighting && budget.dynamicLighting)
+            LightingNative.setDayNightCycle(s.timeOfDay == TimeOfDay.CYCLE)
             SettingsNative.applyGameOptions(
-                lighting = if (settings.timeOfDay.dusk) 1 else 0,
-                explodingScores = if (settings.explodingScores) 1 else 0,
-                maxFrameRate = if (settings.maxFrameRate) 1 else 0,
-                showPlayerNames = if (settings.showPlayerNames) 1 else 0,
-                textSpeed = settings.textSpeed,
-                gamma = settings.gamma,
-                sfxVol = settings.sfxVolume,
-                cdVol = settings.musicVolume,
-                do3dSound = if (BuildConfig.SOUND_3D && settings.do3dSound) 1 else 0,
-                playMovie = if (settings.playIntroMovie) 1 else 0
+                lighting = if (s.timeOfDay.dusk) 1 else 0,
+                explodingScores = if (s.explodingScores) 1 else 0,
+                maxFrameRate = if (s.maxFrameRate) 1 else 0,
+                showPlayerNames = if (s.showPlayerNames) 1 else 0,
+                textSpeed = s.textSpeed,
+                gamma = s.gamma,
+                sfxVol = s.sfxVolume,
+                cdVol = s.musicVolume,
+                do3dSound = if (BuildConfig.SOUND_3D && s.do3dSound) 1 else 0,
+                playMovie = if (s.playIntroMovie) 1 else 0
             )
             if (viewW > 0 && viewH > 0) {
-                updateViewWidth(viewW, viewH)
+                updateViewWidth(s, viewW, viewH)
             }
         }
         applySpatialization()
         touchOverlay?.apply {
-            visibility = if (settings.showTouchControls) View.VISIBLE else View.GONE
-            overlayAlpha = (if (viewW > viewH) settings.landscapeTouchOpacity else settings.portraitTouchOpacity) / 100f
-            controlsScale = (if (viewW > viewH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
-            modern8WayWalk = settings.modern8WayWalk
-            portraitScheme = settings.portraitScheme
-            landscapeScheme = settings.landscapeScheme
+            visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
+            overlayAlpha = (if (viewW > viewH) s.landscapeTouchOpacity else s.portraitTouchOpacity) / 100f
+            controlsScale = (if (viewW > viewH) s.landscapeTouchScale else s.portraitTouchScale) / 100f
+            modern8WayWalk = s.modern8WayWalk
+            portraitScheme = s.portraitScheme
+            landscapeScheme = s.landscapeScheme
             dualScreenEnabled = dualScreen
         }
     }
@@ -344,6 +349,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     override fun onDestroy() {
+        spatializationTracking?.close()
+        powerSavingTracking.close()
         if (isFinishing) {
             GameNative.shutdown()
         }

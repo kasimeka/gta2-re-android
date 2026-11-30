@@ -1,6 +1,8 @@
 package com.gta2.android.controls
 
 import android.graphics.Bitmap
+import com.gta2.android.dualscreen.Box
+import com.gta2.android.dualscreen.DualScreenNative
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -62,6 +64,11 @@ internal class ControlsLayerUploads(
         private var shownRegion: PressedRegion? = null
         private var pressedMask = 0
 
+        private val hudPanels = HudPanels()
+
+        // [hudPanels] when the look was laid out for new dual-screen HUD quadrants; null leaves the renderer's as they are.
+        private var relaidHudPanels: HudPanels? = null
+
         /** The look with every button released, over the whole surface. */
         fun keepReleased(look: Bitmap) {
             released = copied(released, look)
@@ -81,6 +88,17 @@ internal class ControlsLayerUploads(
             shownRegion = null
         }
 
+        /** The dual-screen HUD quadrants this look was laid out for, handed to the renderer with it. */
+        fun keepHudPanels(left: Box, right: Box) {
+            hudPanels.left.set(left)
+            hudPanels.right.set(right)
+            relaidHudPanels = hudPanels
+        }
+
+        fun keepHudPanelsAsSent() {
+            relaidHudPanels = null
+        }
+
         /** [look]'s pixels, in [kept] when it is big enough, else in a new direct buffer. */
         private fun copied(kept: ByteBuffer?, look: Bitmap): ByteBuffer {
             val bytes = look.byteCount
@@ -92,6 +110,11 @@ internal class ControlsLayerUploads(
         }
 
         override fun run() {
+            relaidHudPanels?.let {
+                val l = it.left
+                val r = it.right
+                DualScreenNative.setPanels(l.left, l.top, l.right, l.bottom, r.left, r.top, r.right, r.bottom)
+            }
             ControlsNative.setControlsLayer(checkNotNull(released), width, height)
             val r = shownRegion
             if (r == null) {
@@ -104,6 +127,11 @@ internal class ControlsLayerUploads(
             taken()
         }
     }
+}
+
+private class HudPanels {
+    val left = Box()
+    val right = Box()
 }
 
 private const val UPLOADS = 2
