@@ -1,0 +1,70 @@
+diff --git a/Source/cSampleManager.cpp b/Source/cSampleManager.cpp
+index 3608fe4..0f1eb45 100644
+--- a/Source/cSampleManager.cpp
++++ b/Source/cSampleManager.cpp
+@@ -162,30 +162,6 @@ cSampleManager::cSampleManager()
+     field_4_gtaAudioDriveLetter = 0;
+ 
+     field_55_bMusicFound = false;
+-
+-    u32 driveLetter = 'C';
+-    while (driveLetter <= 'Z')
+-    {
+-        char_type driveStr[2];
+-        driveStr[0] = driveLetter;
+-        driveStr[1] = 0;
+-        strcpy(field_5_str, driveStr);
+-        strcat(field_5_str, ":\\GTAUDIO\\");
+-
+-        char_type fileName[80];
+-        strcpy(fileName, field_5_str);
+-        strcat(fileName, "1.wav");
+-
+-        FILE* hFile = fopen(fileName, "rb");
+-        if (hFile)
+-        {
+-            fclose(hFile);
+-            field_55_bMusicFound = true;
+-            field_4_gtaAudioDriveLetter = driveLetter;
+-            break;
+-        }
+-        driveLetter++;
+-    }
+ }
+ 
+ // The original returns an uninitialised bOk when both values are written
+@@ -224,6 +200,34 @@ bool cSampleManager::DisableA3DSplash_58D620()
+ MATCH_FUNC(0x58D6C0)
+ bool cSampleManager::SoundInit_58D6C0(s32* not_used)
+ {
++    // Port: the music drive scan runs here, not in the constructor: that runs while the library loads, before the
++    // game folder is the working directory that the music's path resolves against.
++    field_55_bMusicFound = false;
++    field_4_gtaAudioDriveLetter = 0;
++    u32 driveLetter = 'C';
++    while (driveLetter <= 'Z')
++    {
++        char_type driveStr[2];
++        driveStr[0] = driveLetter;
++        driveStr[1] = 0;
++        strcpy(field_5_str, driveStr);
++        strcat(field_5_str, ":\\GTAUDIO\\");
++
++        char_type fileName[80];
++        strcpy(fileName, field_5_str);
++        strcat(fileName, "1.wav");
++
++        FILE* hFile = fopen(fileName, "rb");
++        if (hFile)
++        {
++            fclose(hFile);
++            field_55_bMusicFound = true;
++            field_4_gtaAudioDriveLetter = driveLetter;
++            break;
++        }
++        driveLetter++;
++    }
++
+     AIL_startup();
+ 
+     if (!OpenDigitalDriver_58D720(true, field_2714_is_stereo, 22050))

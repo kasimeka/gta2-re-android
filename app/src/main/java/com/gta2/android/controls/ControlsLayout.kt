@@ -181,6 +181,10 @@ private class Metrics(val w: Float, val h: Float, scale: Float, val orientation:
     val rMed = unit * 0.82f
     val rSmall = unit * 0.64f
 
+    // Smaller than ESC and OPT in both schemes: a classic small button (rSmall * 0.88), a compact strip slot's half
+    // height.
+    val rRadio = rSmall * 0.7f
+
     // The right thumb's corner, and the jump button above it.
     val rx = w - unit * 2.05f
     val by = h - unit * 2.05f
@@ -263,7 +267,34 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
+        // The radio pair, smaller still: portrait beside PAUSE and ESC, landscape left of the bottom row (HORN
+        // crowds its right at large scales).
+        ButtonId.RADIO_NEXT ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 5.15f, m.rRadio)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 3.05f, m.bottomY, m.rRadio)
+            }
+        ButtonId.RADIO_PREV ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 3.55f, m.rRadio)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 4.5f, m.bottomY, m.rRadio)
+            }
     }
+}
+
+// The radio pair in the stick's top corners, previous on the left: clear of the disc and the strip above it.
+// A layout table: each number places or sizes the control it names, in control units or screen fractions.
+@Suppress("MagicNumber")
+private fun compactRadio(m: Metrics, side: Side): Placement {
+    val s = compactStick(m)
+    val corner = s.radius * 0.9f
+    return circle(s.centre.x + side.sign * corner, s.centre.y - corner, m.rRadio)
+}
+
+/** Which way from a centre: [sign] scales a horizontal offset. */
+private enum class Side(val sign: Float) {
+    LEFT(-1f),
+    RIGHT(1f),
 }
 
 // A tight arc of three big action buttons inside the bottom panel.
@@ -290,6 +321,8 @@ private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement
         ButtonId.HORN -> stripSlot(3, m, stripY)
         ButtonId.WEAPON_PREV -> stripSlot(4, m, stripY)
         ButtonId.WEAPON_NEXT -> stripSlot(5, m, stripY)
+        ButtonId.RADIO_NEXT -> compactRadio(m, Side.RIGHT)
+        ButtonId.RADIO_PREV -> compactRadio(m, Side.LEFT)
         ButtonId.MENU_UP,
         ButtonId.MENU_DOWN,
         ButtonId.MENU_LEFT,

@@ -267,7 +267,7 @@ class TouchControlsOverlay(
             ControlScheme.CLASSIC -> {
                 // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
                 stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
-                val buttons = boundsOf(layout, GAME_BUTTONS, buttonsBounds)
+                val buttons = boundsOf(layout, CAR_BUTTONS, buttonsBounds)
                 DualScreen.layOutClassic(w, h, padPx, stickBounds, buttons, hudContent, panels)
             }
         }

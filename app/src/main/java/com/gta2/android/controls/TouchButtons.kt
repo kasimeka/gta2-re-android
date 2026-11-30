@@ -58,7 +58,11 @@ internal enum class ButtonId(val face: ButtonFace, val action: ButtonAction, val
 
     // F6: the game's pause toggle (Player::Hud_Controls).
     PAUSE(ButtonFace.Label("PAUSE"), ButtonAction.Key(GameKey.F6)),
-    OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings);
+    OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings),
+
+    // F1 and F2: the game's next and previous radio station (Player::Hud_Controls).
+    RADIO_NEXT(ButtonFace.Label("FM+"), ButtonAction.Key(GameKey.F1)),
+    RADIO_PREV(ButtonFace.Label("FM-"), ButtonAction.Key(GameKey.F2));
 
     val bit: Int
         get() = 1 shl ordinal
@@ -95,7 +99,7 @@ private val MENU_BUTTONS =
         ButtonId.MENU_BACK,
         ButtonId.MENU_OPTIONS,
     )
-internal val GAME_BUTTONS =
+private val GAME_BUTTONS =
     arrayOf(
         ButtonId.GO,
         ButtonId.REVERSE,
@@ -113,6 +117,11 @@ internal val GAME_BUTTONS =
 // In 8-way walk mode the stick handles forward and turning; REV stays to back up.
 private val WALK_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO }.toTypedArray()
 private val COMPACT_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO && it != ButtonId.REVERSE }.toTypedArray()
+private val RADIO_BUTTONS = arrayOf(ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
+
+/** The classic in-car buttons, every classic on-foot button among them. */
+internal val CAR_BUTTONS = GAME_BUTTONS + RADIO_BUTTONS
+private val COMPACT_CAR_BUTTONS = COMPACT_BUTTONS + RADIO_BUTTONS
 
 // The compact layout's utility strip and thumb panel; compactPlacement orders the strip.
 internal val COMPACT_STRIP =
@@ -124,7 +133,8 @@ internal val COMPACT_STRIP =
         ButtonId.WEAPON_PREV,
         ButtonId.WEAPON_NEXT,
     )
-internal val COMPACT_THUMBS = arrayOf(ButtonId.FIRE, ButtonId.CAR, ButtonId.JUMP)
+internal val COMPACT_THUMBS =
+    arrayOf(ButtonId.FIRE, ButtonId.CAR, ButtonId.JUMP, ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
 
 internal fun shownButtons(pad: Pad, walk: WalkStick, scheme: ControlScheme): Array<ButtonId> =
     when (pad) {
@@ -140,8 +150,8 @@ internal fun shownButtons(pad: Pad, walk: WalkStick, scheme: ControlScheme): Arr
             }
         Pad.IN_CAR ->
             when (scheme) {
-                ControlScheme.COMPACT -> COMPACT_BUTTONS
-                ControlScheme.CLASSIC -> GAME_BUTTONS
+                ControlScheme.COMPACT -> COMPACT_CAR_BUTTONS
+                ControlScheme.CLASSIC -> CAR_BUTTONS
             }
     }
 
