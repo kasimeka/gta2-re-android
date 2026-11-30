@@ -26,27 +26,15 @@ data class OrientedSettings(
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
 data class GameSettings(
     val widescreen: Boolean = true,
-    val powerSaving: PowerSavingMode = PowerSavingMode.OFF,
+    val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val cameraHeight: CameraHeight = CameraHeight.RISING,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
     val portrait: OrientedSettings =
-        OrientedSettings(
-            ControlScheme.CLASSIC,
-            touchOpacity = 100,
-            touchScale = 80,
-            hudScale = 160,
-            zoom = 150,
-        ),
+        OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 100, touchScale = 80, hudScale = 160, zoom = 150),
     val landscape: OrientedSettings =
-        OrientedSettings(
-            ControlScheme.CLASSIC,
-            touchOpacity = 60,
-            touchScale = 75,
-            hudScale = 90,
-            zoom = 120,
-        ),
+        OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 60, touchScale = 75, hudScale = 90, zoom = 120),
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 60,
     val portraitViewportHudScale: Int = 90,
@@ -59,7 +47,7 @@ data class GameSettings(
     val textSpeed: Int = 3,
     val gamma: Int = 10,
     val sfxVolume: Int = 127,
-    val musicVolume: Int = 0,
+    val musicVolume: Int = 100,
 ) {
     internal fun of(orientation: Orientation): OrientedSettings =
         when (orientation) {
@@ -67,10 +55,7 @@ data class GameSettings(
             Orientation.LANDSCAPE -> landscape
         }
 
-    internal fun with(
-        orientation: Orientation,
-        change: (OrientedSettings) -> OrientedSettings,
-    ): GameSettings =
+    internal fun with(orientation: Orientation, change: (OrientedSettings) -> OrientedSettings): GameSettings =
         when (orientation) {
             Orientation.PORTRAIT -> copy(portrait = change(portrait))
             Orientation.LANDSCAPE -> copy(landscape = change(landscape))
@@ -82,12 +67,10 @@ data class GameSettings(
             portrait = portrait.normalised(),
             landscape = landscape.normalised(),
             masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
-            portraitViewportHudScale =
-                portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
+            portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
             timeOfDay =
                 when (timeOfDay) {
-                    TimeOfDay.CYCLE ->
-                        if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
+                    TimeOfDay.CYCLE -> if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
                     TimeOfDay.DUSK,
                     TimeOfDay.NOON -> timeOfDay
                 },
