@@ -1,8 +1,8 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index e016a01..b5ba002 100644
+index 0584536..df18c42 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -379,6 +379,11 @@ void Camera::UpdateBoundaries_435B90()
+@@ -380,6 +380,11 @@ void Camera::UpdateBoundaries_435B90()
      field_60_screen_scale.y = Fix16(640) * effectiveZoom;
  
      Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
@@ -12,5 +12,5 @@ index e016a01..b5ba002 100644
 +    v *= Fix16(1.41f);
 +#endif
  
-     field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - v;
-     if (field_78_view_bounds.field_0_left < kZero_676818)
+     const Fix16 half_width = v * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
+     field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - half_width;

@@ -1,8 +1,44 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 030e964..4fb4f8a 100644
+index 030e964..82b00cf 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -399,7 +399,8 @@ void Camera::UpdateBoundaries_435B90()
+@@ -135,6 +135,8 @@ bool Camera::IsSpriteInView_435630(Sprite* pSprite, s32 wide_view)
+     }
+ 
+     Fix16 half_height = (half_width * kFpThreeQuarters_6766F4);
++    // Port: a frame wider than 640 shows more to the sides at the classic scale (UpdateBoundaries_435B90).
++    half_width = half_width * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
+ 
+     Fix16_Rect rect;
+     rect.SetHiLowZ_41E370(pSprite->field_1C_zpos, pSprite->field_1C_zpos);
+@@ -374,12 +376,15 @@ MATCH_FUNC(0x435B90)
+ void Camera::UpdateBoundaries_435B90()
+ {
+     const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple());
+-    field_60_screen_scale.x = Fix16(field_68_screen_px_width) * effectiveZoom;
++    // Port: the original scales the world to the frame's width; a wider frame keeps the classic 640's scale and shows
++    // more of the world to the sides instead of less above and below.
++    field_60_screen_scale.x = Fix16(640) * effectiveZoom;
+     field_60_screen_scale.y = Fix16(640) * effectiveZoom;
+ 
+     Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
+ 
+-    field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - v;
++    const Fix16 half_width = v * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
++    field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - half_width;
+     if (field_78_view_bounds.field_0_left < kZero_676818)
+     {
+         field_78_view_bounds.field_0_left = Fix16(0);
+@@ -389,7 +394,7 @@ void Camera::UpdateBoundaries_435B90()
+         field_78_view_bounds.field_0_left = kMaxMapCoord_67668C;
+     }
+ 
+-    field_78_view_bounds.field_4_right = field_98_cur_pos.field_0_x + v;
++    field_78_view_bounds.field_4_right = field_98_cur_pos.field_0_x + half_width;
+     if (field_78_view_bounds.field_4_right < kZero_676818)
+     {
+         field_78_view_bounds.field_4_right = Fix16(0);
+@@ -399,7 +404,8 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
      }
  
@@ -13,7 +49,7 @@ index 030e964..4fb4f8a 100644
      field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
      if (field_78_view_bounds.field_8_top < kZero_676818)
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 207927b..65c8b9f 100644
+index 207927b..ea8711c 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -1,4 +1,5 @@
@@ -22,12 +58,14 @@ index 207927b..65c8b9f 100644
  #include "Camera.hpp"
  #include "winmain.hpp"
  #include "gbh_graphics.hpp"
-@@ -3543,7 +3544,7 @@ void MapRenderer::Draw_4F6A20()
+@@ -3543,7 +3544,9 @@ void MapRenderer::Draw_4F6A20()
              Fix16 layer_row_width = z_distance / gViewCamera_676978->field_98_cur_pos.field_C_zoom;
  
              // narrow the y direction because of assymetric monitor resolution
 -            Fix16 layer_column_width = layer_row_width * kScreenAspectRatio_6F638C;
 +            Fix16 layer_column_width = PortView::ColumnWidth(layer_row_width, PortView::Rows());
++            // Port: a frame wider than 640 shows more columns at the classic scale (Camera::UpdateBoundaries_435B90).
++            layer_row_width = layer_row_width * Fix16(static_cast<f32>(gViewCamera_676978->field_68_screen_px_width) / 640.0f);
  
              // compute x boundary
              Fix16 half_x = layer_row_width / 2;
