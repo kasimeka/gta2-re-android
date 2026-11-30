@@ -120,7 +120,7 @@ index 25fb0f0..308c5be 100644
  
 +// Port: display-rate drawing (port/interpolation/interpolation.cpp). The logic steps every GetFrameDurationMs as in
 +// RunGameFrame_4DA850, but a frame is drawn on every call (every display refresh), with sprites and the camera drawn
-+// partway between their last two steps.
++// partway between their last two steps when interpolation is on, at the latest step otherwise.
 +static bool RunInterpolatedFrame()
 +{
 +    const s32 frame_ms = gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
@@ -139,7 +139,7 @@ index 25fb0f0..308c5be 100644
 +    }
 +    for (u32 ran = 0; ran < plan.steps; ran++)
 +    {
-+        gta2_interp_snapshot();
++        if (PortInterp::Enabled()) { gta2_interp_snapshot(); }
 +        do_network_and_local_inputs_4DAF30();
 +        const bool exit_requested = ExecuteGame_4DA780();
 +        gMatchStartTime_6F5A28 += step->Ms();
@@ -149,9 +149,9 @@ index 25fb0f0..308c5be 100644
 +            return true;
 +        }
 +    }
-+    gta2_interp_apply(plan.alpha);
++    if (PortInterp::Enabled()) { gta2_interp_apply(plan.alpha); }
 +    Draw_4DA7B0();
-+    gta2_interp_restore();
++    if (PortInterp::Enabled()) { gta2_interp_restore(); }
 +    gta2_interp_count_draw();
 +    return false;
 +}
@@ -164,7 +164,7 @@ index 25fb0f0..308c5be 100644
          }
  
 -        const bool quit = RunGameFrame_4DA850();
-+        const bool quit = PortInterp::Enabled() && !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
++        const bool quit = !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
          if (quit)
          {
              if (bSkip_frontend_67D53B)
