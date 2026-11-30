@@ -1,0 +1,21 @@
+# After changing a version here, refresh the lockfiles and gradle/verification-metadata.xml:
+#   gradle --write-locks buildEnvironment :app:dependencies
+#   gradle --write-verification-metadata sha256 assembleRelease assembleDebug lintRelease
+#   gradle --write-verification-metadata sha256 --init-script gradle/dependency-analysis.init.gradle.kts buildHealth
+
+[versions]
+# AGP must match the phone's dev setup; don't bump it on its own.
+agp = "9.2.1"
+
+[libraries]
+androidx-appcompat = "androidx.appcompat:appcompat:1.8.0"
+androidx-core = "androidx.core:core:1.19.1"
+androidx-core-ktx = "androidx.core:core-ktx:1.19.1"
+androidx-profileinstaller = "androidx.profileinstaller:profileinstaller:1.4.1"
+games-frame-pacing = "androidx.games:games-frame-pacing:2.1.3"
+leakcanary = "com.squareup.leakcanary:leakcanary-android:2.14"
+material = "com.google.android.material:material:1.14.0"
+xz = "org.tukaani:xz:1.12"
+
+[plugins]
+android-application = { id = "com.android.application", version.ref = "agp" }

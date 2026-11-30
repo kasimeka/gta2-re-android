@@ -141,13 +141,12 @@ android {
         }
     }
 
-    compileOptions {
-        sourceCompatibility = JavaVersion.VERSION_17
-        targetCompatibility = JavaVersion.VERSION_17
-    }
-
     kotlin {
+        // Java and Kotlin bytecode both follow the toolchain; the dev shell's JDK 21 satisfies it.
+        jvmToolchain(21)
         compilerOptions {
+            allWarningsAsErrors.set(true)
+            progressiveMode.set(true)
             jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
             freeCompilerArgs.addAll(
                 "-Xsam-conversions=indy",
@@ -165,7 +164,10 @@ android {
         disable += setOf(
             "ChromeOsAbiSupport", // the native library is arm64-only on purpose; x86 ChromeOS is not a target
             "ConvertToWebp", // the one 4 KB launcher PNG would gain nothing as WebP
-            "IconLauncherShape" // the launcher icon is the game's own artwork, not a Material shape
+            "IconLauncherShape", // the launcher icon is the game's own artwork, not a Material shape
+            "AndroidGradlePluginVersion", // versions pinned to the phone's dev setup
+            "GradleDependency", // versions pinned to the phone's dev setup
+            "NewerVersionAvailable" // versions pinned to the phone's dev setup
         )
     }
 
@@ -177,14 +179,23 @@ android {
     }
 }
 
+dependencyLocking {
+    lockAllConfigurations()
+}
+
 dependencies {
-    implementation("androidx.core:core-ktx:1.19.1")
-    implementation("androidx.appcompat:appcompat:1.8.0")
-    implementation("com.google.android.material:material:1.14.0")
-    implementation("org.tukaani:xz:1.12")
+    implementation(libs.androidx.core)
+    constraints {
+        // Material and appcompat ask for core-ktx 1.2.0, whose extensions now live in core: compile against the
+        // empty 1.19.1 that the app ships, not old copies of them.
+        implementation(libs.androidx.core.ktx)
+    }
+    implementation(libs.androidx.appcompat)
+    implementation(libs.material)
+    implementation(libs.xz)
     // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
-    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
+    runtimeOnly(libs.androidx.profileinstaller)
     // Swappy: frames paced to the display, each with its presentation time (port/game/game_thread.cpp).
-    swappy("androidx.games:games-frame-pacing:2.1.3@aar")
-    debugImplementation("com.squareup.leakcanary:leakcanary-android:2.14")
+    swappy(variantOf(libs.games.frame.pacing) { artifactType("aar") })
+    debugRuntimeOnly(libs.leakcanary)
 }

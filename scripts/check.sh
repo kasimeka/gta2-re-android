@@ -10,7 +10,6 @@ fi
 
 readonly features=(fancyLighting dualScreen wideSpawn birdsEyeCamera sound3d)
 readonly allowed_licences=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,0BSD,ISC
-readonly dependency_analysis=com.autonomousapps:dependency-analysis-gradle-plugin:3.21.0
 
 work=$(mktemp -d)
 readonly work
@@ -77,24 +76,7 @@ cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=
   port build/src/Source
 
 step "Unused dependencies (dependency-analysis)"
-cat >"${work}/dependency-analysis.init.gradle.kts" <<'EOF'
-beforeProject {
-    if (this == rootProject) {
-        buildscript.repositories.gradlePluginPortal()
-        buildscript.dependencies.add("classpath", System.getenv("GTA2_DEPENDENCY_ANALYSIS"))
-    }
-}
-afterProject {
-    pluginManager.apply("com.autonomousapps.dependency-analysis")
-    if (this == rootProject) {
-        extensions.getByName("dependencyAnalysis").withGroovyBuilder {
-            "issues" { "all" { "onUnusedDependencies" { "severity"("fail") } } }
-        }
-    }
-}
-EOF
-GTA2_DEPENDENCY_ANALYSIS=${dependency_analysis} \
-  gradle --init-script "${work}/dependency-analysis.init.gradle.kts" buildHealth ||
+gradle --init-script gradle/dependency-analysis.init.gradle.kts buildHealth ||
   {
     cat build/reports/dependency-analysis/build-health-report.txt
     exit 1
@@ -102,15 +84,7 @@ GTA2_DEPENDENCY_ANALYSIS=${dependency_analysis} \
 
 # Only what ships: the app's runtime classpath and Swappy, which is linked into the native library.
 step "Advisories and licences of shipped dependencies (osv-scanner)"
-cat >"${work}/lock.init.gradle.kts" <<'EOF'
-allprojects {
-    dependencyLocking { lockFile.set(file(System.getenv("GTA2_AUDIT_DIR") + "/gradle.lockfile")) }
-    configurations.matching { it.name in setOf("releaseRuntimeClasspath", "swappy") }.configureEach {
-        resolutionStrategy.activateDependencyLocking()
-    }
-}
-EOF
-GTA2_AUDIT_DIR=${work} gradle --quiet --init-script "${work}/lock.init.gradle.kts" :app:dependencies --write-locks >/dev/null
+grep -E '=(.*,)?(releaseRuntimeClasspath|swappy)(,|$)' app/gradle.lockfile >"${work}/gradle.lockfile"
 cat >"${work}/osv-scanner.toml" <<'EOF'
 # deps.dev has no licence for this release; Material Components is Apache-2.0.
 [[PackageOverrides]]

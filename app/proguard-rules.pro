@@ -1,8 +1,26 @@
 -keepattributes SourceFile,LineNumberTable
 -dontobfuscate
 
-# JNI: natives are bound by name in JNI_OnLoad, and callbacks are only called from native.
--keep class com.gta2.android.**.*Native { *; }
+# JNI_OnLoad binds every slice's natives by class and method name, even natives Kotlin never calls.
+-keepclasseswithmembers class com.gta2.android.** {
+    native <methods>;
+}
+
+# Called only from native, looked up by name and signature.
+-keepclassmembers class com.gta2.android.game.GameNative {
+    static void runTasks();
+    static void onEngineStarted(int);
+    static void onScreenShown(int);
+}
+-keepclassmembers class com.gta2.android.controls.ControlsNative {
+    static void onControlModeChanged(int);
+}
+-keepclassmembers class com.gta2.android.settings.SettingsNative {
+    static void onOpenGameSettings();
+}
+-keepclassmembers class com.gta2.android.dualscreen.DualScreenNative {
+    static void onHudContentChanged(float, float);
+}
 
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static void checkNotNull(java.lang.Object);

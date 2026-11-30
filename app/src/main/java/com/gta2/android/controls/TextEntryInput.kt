@@ -25,7 +25,7 @@ internal class TextEntryInput(context: Context) : View(context) {
     fun show() {
         val ime = context.getSystemService(InputMethodManager::class.java) ?: return
         requestFocus()
-        ime.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+        ime.showSoftInput(this, 0)
     }
 
     fun hide() {

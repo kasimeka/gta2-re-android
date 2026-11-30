@@ -1,3 +1,9 @@
+buildscript {
+    configurations.classpath {
+        resolutionStrategy.activateDependencyLocking()
+    }
+}
+
 plugins {
-    id("com.android.application") version "9.2.1" apply false
+    alias(libs.plugins.android.application) apply false
 }
