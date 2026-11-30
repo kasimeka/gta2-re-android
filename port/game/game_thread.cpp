@@ -207,17 +207,16 @@ void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts 
         }
         if (*played == kAllocWarmupRefreshes)
         {
-            LOGI("GTA2_ALLOC warm-up over: every refresh in play from here must allocate nothing");
+            LOGI("GTA2_ALLOC warm-up over: refreshes in play that allocate are logged from here");
         }
         return;
     }
-    if (*played % kPaceLogEvery == 0)
+    // Logged, not asserted: upstream game logic allocates when it creates entities (a sound object per spawned car).
+    if (!AllocCheck::IsNone(used))
     {
-        LOGI("GTA2_ALLOC %" PRIu64 " refreshes in play, none allocated", *played - kAllocWarmupRefreshes);
+        LOGI("GTA2_ALLOC refresh %" PRIu64 " in play: allocations=%" PRIu64 " frees=%" PRIu64, *played,
+             used.allocations, used.frees);
     }
-    GTA2_ASSERT(AllocCheck::IsNone(used),
-                "GTA2_ALLOC refresh %" PRIu64 " in play: allocations=%" PRIu64 " frees=%" PRIu64, *played,
-                used.allocations, used.frees);
 }
 #endif
 
@@ -474,7 +473,6 @@ void Run()
         }
 #if GTA2_ALLOC_CHECK
         const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
-        AllocCheck::Forbid(played.value_or(0) >= kAllocWarmupRefreshes);
 #endif
         const double startMs = gta2_port_now_ms();
         if (++refreshes % kPaceLogEvery == 0)
