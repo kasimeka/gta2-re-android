@@ -233,6 +233,7 @@ GameScreen Refresh(JNIEnv* env)
     const double startMs = gta2_port_now_ms();
     const unsigned stepsBefore = gta2_interp_total_steps();
     PortControls::BeforeFrame();
+    PortAudio::Pump();
     if (gGame_0x40_67E008)
     {
         Gta2Port_SetFrameLayout(gta2_port_get_view_width(), 0);

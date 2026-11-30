@@ -1,6 +1,6 @@
 // The AAudio mixer. Voices live in a fixed pool owned by the audio thread; the game thread sends them commands
-// through a lock-free ring, and the PCM they play is borrowed: sample PCM from the game's sound bank, stream PCM
-// from the stream's decoded buffer.
+// through a lock-free ring. Sample PCM is borrowed from the game's sound bank; stream PCM is decoded by the game
+// thread, a chunk at a time, into a fixed ring per stream voice.
 #pragma once
 #include <array>
 #include <cstddef>
@@ -23,8 +23,10 @@ namespace PortAudio
 {
 // Everything below is called on the game thread.
 
-// cSampleManager's 16 channels, its 16 3D channels and its one front-end sample.
-inline constexpr size_t kMaxSampleVoices = 16 + 16 + 1;
+inline constexpr size_t kGameChannels = 16;
+inline constexpr size_t kGame3dChannels = 16;
+// cSampleManager's channels, its 3D channels and its one front-end sample.
+inline constexpr size_t kMaxSampleVoices = kGameChannels + kGame3dChannels + 1;
 // cSampleManager's two streams: music or radio, and speech.
 inline constexpr size_t kMaxStreamVoices = 2;
 inline constexpr size_t kMaxOutChannels = 6;
@@ -88,19 +90,18 @@ struct Sound
     uint32_t loopEnd;
 };
 
-SampleVoice AcquireSampleVoice();
-// Stops the voice and returns it to the pool.
-void ReleaseSampleVoice(SampleVoice voice);
 void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix);
 // Rate unchanged when nullopt.
 void TuneSample(SampleVoice voice, std::optional<uint32_t> rateHz, const Mix& mix);
 void StopSample(SampleVoice voice);
 
-// Opens a WAV file (PCM or IMA ADPCM) on a free stream voice, stopped at its start; nullopt when it can't be read.
-std::optional<StreamVoice> OpenStream(const char* path);
+// Opens a WAV file (PCM or IMA ADPCM) on a closed stream voice, stopped at its start, with its first chunk decoded;
+// false when it can't be read. Allocates nothing.
+[[nodiscard]] bool OpenStream(StreamVoice voice, const char* path);
 void CloseStream(StreamVoice voice);
 void PlayStream(StreamVoice voice, Plays plays);
 void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, float volume);
+// Waits for the mixing pass in progress (see Sync), then decodes from the new position.
 void SeekStream(StreamVoice voice, uint32_t ms);
 [[nodiscard]] bool StreamPlaying(StreamVoice voice);
 [[nodiscard]] uint32_t StreamLengthMs(StreamVoice voice);
@@ -109,4 +110,7 @@ void SeekStream(StreamVoice voice, uint32_t ms);
 // Returns once the mixer has applied every command sent so far and is not mixing: PCM of voices stopped before the
 // call is no longer read. Waits at most for the mixing pass in progress.
 void Sync();
+
+// Once per refresh: decodes the open streams ahead of playback, a bounded chunk each.
+void Pump();
 } // namespace PortAudio
