@@ -6,11 +6,13 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Path
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.createBitmap
+import androidx.core.graphics.withClip
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import androidx.core.view.isVisible
@@ -93,6 +95,8 @@ class TouchControlsOverlay(
 
     private val spritePaint = Paint().apply { isFilterBitmap = false }
     private val spriteDst = RectF()
+    // A round button's outline, reused for every draw.
+    private val buttonClip = Path()
     private val labelBox = RectF()
     private val ringOval = RectF()
 
@@ -489,7 +493,13 @@ class TouchControlsOverlay(
         val pressedFace = gameStyle?.pressedFace
         if (look == Look.PRESSED && pressedFace != null) {
             spritePaint.alpha = a
-            canvas.drawBitmap(pressedFace, null, spriteDst, spritePaint)
+            // The game's pressed face is square: a round button shows only the part inside its circle.
+            buttonClip.rewind()
+            when (shape) {
+                is Shape.Circle -> buttonClip.addCircle(cx, cy, shape.r, Path.Direction.CW)
+                is Shape.Rect -> buttonClip.addRect(spriteDst, Path.Direction.CW)
+            }
+            canvas.withClip(buttonClip) { drawBitmap(pressedFace, null, spriteDst, spritePaint) }
         } else {
             fillPaint.color =
                 when (look) {
