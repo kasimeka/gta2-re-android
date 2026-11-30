@@ -24,8 +24,8 @@ private fun renameAll(moves: List<Pair<File, File>>) {
 }
 
 /**
- * Replaces the game folder's data with the complete import in [ImportDirs.ready], all or nothing. Everything else in
- * the game folder (the saves in player/) stays. Only while nothing reads the game data.
+ * Replaces the game folder's data with the complete import in [ImportDirs.ready], all or nothing. Only while nothing
+ * reads the game data.
  */
 internal fun commitReadyImport(dirs: ImportDirs): Result<Unit> = runCatching {
     dirs.trash.deleteRecursively()

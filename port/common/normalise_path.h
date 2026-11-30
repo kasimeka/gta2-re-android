@@ -4,6 +4,8 @@
 #include <stddef.h>
 
 #include <algorithm>
+#include <array>
+#include <optional>
 #include <span>
 #include <string_view>
 
@@ -11,6 +13,41 @@
 
 // Win32 MAX_PATH, the size of every path buffer the game builds.
 inline constexpr size_t kMaxPath = 260;
+// Room left for the save names under it ("player/plyslot7.dat").
+inline constexpr size_t kMaxMediaDir = 192;
+
+// The app's media folder, where the game's player\ folder (saves, high scores) lives: absolute, kept with one trailing
+// '/', copied verbatim (not lowercased) in front of the save's path.
+class MediaDir
+{
+  public:
+    static constexpr std::optional<MediaDir> Parse(std::string_view dir)
+    {
+        while (dir.ends_with('/'))
+        {
+            dir.remove_suffix(1);
+        }
+        const bool usable = dir.starts_with('/') && !dir.contains('\0') && dir.size() < kMaxMediaDir;
+        if (!usable)
+        {
+            return std::nullopt;
+        }
+        MediaDir media;
+        *std::ranges::copy(dir, media.chars_.begin()).out = '/';
+        media.length_ = dir.size() + 1;
+        return media;
+    }
+
+    constexpr std::string_view Path() const
+    {
+        return {chars_.data(), length_};
+    }
+
+  private:
+    constexpr MediaDir() = default;
+    std::array<char, kMaxMediaDir> chars_{};
+    size_t length_ = 0;
+};
 
 namespace normalise_path_detail
 {
@@ -29,10 +66,15 @@ constexpr bool StartsWithMapped(std::string_view s, std::string_view prefix)
 // stands in for the CD.
 inline constexpr std::string_view kCdMusicDir = "c:/gtaudio";
 inline constexpr std::string_view kInstalledMusicDir = "data/gtaudio";
+// The game keeps its saves in "player\" under its working directory.
+inline constexpr std::string_view kSavesDir = "player/";
+
+// Written by SetMediaDir only.
+inline std::optional<MediaDir> gMediaDir;
 } // namespace normalise_path_detail
 
-// Writes the normalised path NUL-terminated into out and returns its length.
-constexpr size_t NormalisePath(std::string_view path, std::span<char, kMaxPath> out)
+// Writes the normalised path NUL-terminated into out and returns its length. Saves go under media.
+constexpr size_t NormalisePath(std::string_view path, const MediaDir& media, std::span<char, kMaxPath> out)
 {
     using namespace normalise_path_detail;
     while (path.size() > 2 && StartsWithMapped(path, "./"))
@@ -40,7 +82,8 @@ constexpr size_t NormalisePath(std::string_view path, std::span<char, kMaxPath> 
         path.remove_prefix(2);
     }
     const bool onCd = StartsWithMapped(path, kCdMusicDir);
-    const std::string_view head = onCd ? kInstalledMusicDir : std::string_view{};
+    const bool isSave = StartsWithMapped(path, kSavesDir);
+    const std::string_view head = onCd ? kInstalledMusicDir : isSave ? media.Path() : std::string_view{};
     const std::string_view tail = onCd ? path.substr(kCdMusicDir.size()) : path;
     const size_t length = head.size() + tail.size();
     GTA2_ASSERT(length < out.size(), "path of %zu chars past kMaxPath %zu", length, out.size());
@@ -48,4 +91,26 @@ constexpr size_t NormalisePath(std::string_view path, std::span<char, kMaxPath> 
     const auto tailEnd = std::ranges::transform(tail, headEnd, MapChar).out;
     *tailEnd = '\0';
     return length;
+}
+
+// NormalisePath with the media folder of the engine's start.
+inline size_t NormalisePath(std::string_view path, std::span<char, kMaxPath> out)
+{
+    const std::optional<MediaDir>& media = normalise_path_detail::gMediaDir;
+    GTA2_ASSERT(media.has_value(), "game path %.*s before the engine's start", static_cast<int>(path.size()),
+                path.data());
+    return NormalisePath(path, *media, out);
+}
+
+// Once per process, before the game's thread exists (a later start must pass the same folder). UI thread.
+inline void SetMediaDir(const MediaDir& media)
+{
+    std::optional<MediaDir>& kept = normalise_path_detail::gMediaDir;
+    if (kept)
+    {
+        GTA2_ASSERT(kept->Path() == media.Path(), "media folder changed from %.*s",
+                    static_cast<int>(kept->Path().size()), kept->Path().data());
+        return;
+    }
+    kept = media;
 }

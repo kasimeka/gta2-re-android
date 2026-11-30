@@ -11,8 +11,11 @@ internal object GameNative {
         NativeLibrary.load()
     }
 
-    /** Starts the game's thread (frame pacing for [activity]); the engine starts in [gameDir] once it has a window. */
-    external fun start(gameDir: String, activity: Activity)
+    /**
+     * Starts the game's thread (frame pacing for [activity]); the engine starts in [gameDir] once it has a window, with
+     * its saves in [mediaDir]/player.
+     */
+    external fun start(gameDir: String, mediaDir: String, activity: Activity)
 
     /** The window to draw into, its size, and its end (returns once the game's thread has let go of it). */
     external fun surfaceCreated(surface: Surface)

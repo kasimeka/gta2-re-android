@@ -3,6 +3,7 @@ package com.gta2.android.settings
 import android.content.Context
 import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Orientation
+import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
 import java.io.File
@@ -168,11 +169,7 @@ object SettingsStore {
             codecs.forEach { it.write(settings, this) }
         }
 
-    @Suppress("DEPRECATION")
-    fun fileIn(context: Context): File {
-        val dir = context.externalMediaDirs.firstOrNull() ?: context.getExternalFilesDir(null) ?: context.filesDir
-        return File(dir, FILE_NAME)
-    }
+    fun fileIn(context: Context): File = File(mediaFolderOf(context), FILE_NAME)
 
     fun load(file: File): Result<LoadedSettings> {
         if (!file.exists()) {

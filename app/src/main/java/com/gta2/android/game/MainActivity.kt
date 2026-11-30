@@ -19,6 +19,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import com.gta2.android.birdseyecamera.BirdsEyeCamera
 import com.gta2.android.common.Feature
 import com.gta2.android.common.SurfaceSize
+import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlMode
 import com.gta2.android.controls.Controls
 import com.gta2.android.controls.GameStyle
@@ -146,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         controller.hide(WindowInsetsCompat.Type.systemBars())
         // Wherever a bar still shows, a black one with light icons.
         controller.isAppearanceLightStatusBars = false
-        @Suppress("DEPRECATION")
+        @Suppress("DEPRECATION") // still colours the bar below API 35, where edge-to-edge is not enforced
         window.statusBarColor = Color.BLACK
         controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
     }
@@ -185,8 +186,15 @@ class MainActivity : AppCompatActivity() {
                 }
         }
 
+    /** The media folder, with the game's saves folder in it. */
+    private fun mediaFolderWithSaves(): File =
+        mediaFolderOf(this).also {
+            val saves = File(it, SAVES_DIR_NAME)
+            check(saves.isDirectory || saves.mkdirs()) { "could not create $saves" }
+        }
+
     private fun launchGame(gameDir: File) {
-        File(gameDir, "player").mkdirs()
+        val mediaDir = mediaFolderWithSaves()
         rootLayout.removeAllViews()
         val surfaceView = SurfaceView(this)
         surfaceView.holder.addCallback(
@@ -260,7 +268,7 @@ class MainActivity : AppCompatActivity() {
         // The game's renderer draws the controls; the overlay hands it their look on the GL thread.
         overlay.onGameThread = GameThread::post
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
-        GameNative.start(gameDir.absolutePath, this)
+        GameNative.start(gameDir.absolutePath, mediaDir.absolutePath, this)
     }
 
     private fun openSettingsDialog(tab: SettingsDialog.Tab) {
@@ -396,3 +404,6 @@ class MainActivity : AppCompatActivity() {
         super.onDestroy()
     }
 }
+
+// The game's saves folder (its player\), under the media folder.
+private const val SAVES_DIR_NAME = "player"

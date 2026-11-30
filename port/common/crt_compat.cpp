@@ -20,15 +20,19 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <time.h>
+#include <system_error>
+#include <time.h> // NOLINT(modernize-deprecated-headers): clock_gettime is POSIX, not in <ctime>
 #include <variant>
 #include <vector>
 
 #include "common/normalise_path.h"
+
+// NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-owning-memory,bugprone-easily-swappable-parameters): the C runtime's interface: raw strings and buffers, printf-style calls, handles the caller owns, fixed signatures
 
 #undef fopen
 #undef fclose
@@ -46,10 +50,13 @@ namespace
 {
 using PathBuffer = std::array<char, kMaxPath>;
 
+// A failed Parse here would not compile: dereferencing an empty optional is not a constant expression.
+constexpr MediaDir kTestMedia = *MediaDir::Parse("/sdcard/Android/media/App//");
+
 constexpr auto NormalisesTo(std::string_view path, std::string_view expected) -> bool
 {
     PathBuffer out{};
-    const size_t length = NormalisePath(path, out);
+    const size_t length = NormalisePath(path, kTestMedia, out);
     return std::string_view(out.data(), length) == expected && out[length] == '\0';
 }
 static_assert(NormalisesTo("data\\Bil.STY", "data/bil.sty"));
@@ -57,6 +64,12 @@ static_assert(NormalisesTo(R"(.\.\data\x)", "data/x"));
 static_assert(NormalisesTo("./", "./"));
 static_assert(NormalisesTo("C:\\GTAUDIO\\Bil.wav", "data/gtaudio/bil.wav"));
 static_assert(NormalisesTo("c:/gtaudi", "c:/gtaudi"));
+static_assert(NormalisesTo("player\\PlySlot0.dat", "/sdcard/Android/media/App/player/plyslot0.dat"));
+static_assert(NormalisesTo(R"(.\player\hiscores.hsc)", "/sdcard/Android/media/App/player/hiscores.hsc"));
+static_assert(NormalisesTo("players\\x", "players/x"));
+static_assert(!MediaDir::Parse("relative/dir"));
+static_assert(!MediaDir::Parse("/"));
+static_assert(!MediaDir::Parse(std::string_view("/a\0b", 4)));
 
 // MSVC wide printf: %s and %c take wide arguments and %S a narrow one, the reverse of C99; h makes %s and %c narrow,
 // l and w make %S wide. Bounds of one conversion: every flag at most once, and no field wider than the buffers the
@@ -66,6 +79,11 @@ constexpr int kMaxFieldWidth = 1024;
 // '%', the flags, "*.*", "ll", the conversion, NUL.
 constexpr size_t kMaxNarrowSpec = 1 + kMaxFlags + 3 + 2 + 1 + 1;
 constexpr size_t kMaxNumberChars = 512;
+constexpr int kDecimalBase = 10;
+// itoa: 32 binary digits and the terminator.
+constexpr size_t kMaxItoaChars = 33;
+// Wide characters from here up have no single-byte form.
+constexpr wchar_t kFirstNonLatin1 = 0x100;
 
 enum class Length : uint8_t
 {
@@ -156,62 +174,62 @@ struct Parsed
     const wchar_t* next;
 };
 
-constexpr auto IsDigit(wchar_t c) -> bool
+constexpr auto IsDigit(wchar_t character) -> bool
 {
-    return c >= L'0' && c <= L'9';
+    return character >= L'0' && character <= L'9';
 }
 
-constexpr auto IsFlag(wchar_t c) -> bool
+constexpr auto IsFlag(wchar_t character) -> bool
 {
-    return c == L'-' || c == L'+' || c == L' ' || c == L'#' || c == L'0';
+    return character == L'-' || character == L'+' || character == L' ' || character == L'#' || character == L'0';
 }
 
-constexpr auto ParseCount(const wchar_t* f) -> Parsed<std::optional<Count>>
+constexpr auto ParseCount(const wchar_t* cursor) -> Parsed<std::optional<Count>>
 {
-    if (*f == L'*')
+    if (*cursor == L'*')
     {
-        return {.value = FromArgument{}, .next = f + 1};
+        return {.value = FromArgument{}, .next = cursor + 1};
     }
-    if (!IsDigit(*f))
+    if (!IsDigit(*cursor))
     {
-        return {.value = std::nullopt, .next = f};
+        return {.value = std::nullopt, .next = cursor};
     }
     int n = 0;
-    for (; IsDigit(*f); ++f)
+    for (; IsDigit(*cursor); ++cursor)
     {
-        n = n * 10 + (*f - L'0');
+        n = n * kDecimalBase + (*cursor - L'0');
         GTA2_ASSERT(n <= kMaxFieldWidth, "wide printf field wider than kMaxFieldWidth %d", kMaxFieldWidth);
     }
-    return {.value = n, .next = f};
+    return {.value = n, .next = cursor};
 }
 
-constexpr auto ParseLength(const wchar_t* f) -> Parsed<Length>
+constexpr auto ParseLength(const wchar_t* cursor) -> Parsed<Length>
 {
-    switch (*f)
+    switch (*cursor)
     {
     case L'h':
-        return {.value = Length::Short, .next = f + 1};
+        return {.value = Length::Short, .next = cursor + 1};
     case L'l':
-        return f[1] == L'l' ? Parsed<Length>{.value = Length::LongLong, .next = f + 2}
-                            : Parsed<Length>{.value = Length::Long, .next = f + 1};
+        return cursor[1] == L'l' ? Parsed<Length>{.value = Length::LongLong, .next = cursor + 2}
+                            : Parsed<Length>{.value = Length::Long, .next = cursor + 1};
     case L'w':
-        return {.value = Length::Long, .next = f + 1};
+        return {.value = Length::Long, .next = cursor + 1};
     default:
-        return {.value = Length::Default, .next = f};
+        return {.value = Length::Default, .next = cursor};
     }
 }
 
 // f points just past the '%'.
-constexpr auto ParseDirective(const wchar_t* f) -> Parsed<Directive>
+constexpr auto ParseDirective(const wchar_t* cursor) -> Parsed<Directive>
 {
     std::array<char, kMaxFlags + 1> flags{};
     size_t flagCount = 0;
-    for (; IsFlag(*f); ++f)
+    for (; IsFlag(*cursor); ++cursor)
     {
         GTA2_ASSERT(flagCount < kMaxFlags, "wide printf directive with more than kMaxFlags %zu flags", kMaxFlags);
-        flags[flagCount++] = static_cast<char>(*f);
+        flags[flagCount++] = static_cast<char>(*cursor);
     }
-    const Parsed<std::optional<Count>> width = ParseCount(f);
+    const Parsed<std::optional<Count>> width = ParseCount(cursor);
     const bool hasPrecision = *width.next == L'.';
     const Parsed<std::optional<Count>> precision =
         hasPrecision ? ParseCount(width.next + 1)
@@ -253,27 +271,27 @@ static_assert(ParsesTo(L"lld!", 0, std::nullopt, Argument::LongLong));
 static_assert(ParsesTo(L"%!", 0, std::nullopt, Argument::Percent));
 
 // The snprintf spec for a numeric directive, with width (and precision, if given) passed as arguments.
-constexpr auto NarrowSpec(const Directive& d, bool withPrecision) -> std::array<char, kMaxNarrowSpec>
+constexpr auto NarrowSpec(const Directive& directive, bool withPrecision) -> std::array<char, kMaxNarrowSpec>
 {
     std::array<char, kMaxNarrowSpec> spec{};
-    auto* it = spec.begin();
-    *it++ = '%';
-    it = std::ranges::copy(std::string_view(d.flags.data()), it).out;
-    *it++ = '*';
-    it = withPrecision ? std::ranges::copy(std::string_view(".*"), it).out : it;
-    it = std::ranges::copy(kLengthSpec[static_cast<size_t>(d.length)], it).out;
-    *it = static_cast<char>(d.conversion);
+    auto* cursor = spec.begin();
+    *cursor++ = '%';
+    cursor = std::ranges::copy(std::string_view(directive.flags.data()), cursor).out;
+    *cursor++ = '*';
+    cursor = withPrecision ? std::ranges::copy(std::string_view(".*"), cursor).out : cursor;
+    cursor = std::ranges::copy(kLengthSpec[static_cast<size_t>(directive.length)], cursor).out;
+    *cursor = static_cast<char>(directive.conversion);
     return spec;
 }
 
-constexpr auto Widen(char c) -> wchar_t
+constexpr auto Widen(char character) -> wchar_t
 {
-    return static_cast<unsigned char>(c);
+    return static_cast<unsigned char>(character);
 }
 
-constexpr auto Widen(wchar_t c) -> wchar_t
+constexpr auto Widen(wchar_t character) -> wchar_t
 {
-    return c;
+    return character;
 }
 
 template <typename Char>
@@ -296,17 +314,17 @@ class WideWriter
         GTA2_ASSERT(!out.empty(), "wide printf into an empty buffer");
     }
 
-    void Put(wchar_t c)
+    void Put(wchar_t character)
     {
         GTA2_ASSERT(length_ + 1 < out_.size(), "wide printf output past its %zu-char buffer", out_.size());
-        out_[length_++] = c;
+        out_[length_++] = character;
     }
 
-    void PutRepeated(wchar_t c, size_t count)
+    void PutRepeated(wchar_t character, size_t count)
     {
         for (size_t i = 0; i < count; ++i)
         {
-            Put(c);
+            Put(character);
         }
     }
 
@@ -323,102 +341,102 @@ class WideWriter
 
 // A negative width from the arguments means left-justified, as in printf.
 template <typename Char>
-void PutPadded(WideWriter& out, std::span<const Char> text, const Directive& d, int width)
+void PutPadded(WideWriter& out, std::span<const Char> text, const Directive& directive, int width)
 {
-    const bool left = width < 0 || std::string_view(d.flags.data()).contains('-');
+    const bool left = width < 0 || std::string_view(directive.flags.data()).contains('-');
     const auto field = static_cast<size_t>(std::abs(width));
     const size_t padding = field > text.size() ? field - text.size() : 0;
     out.PutRepeated(L' ', left ? 0 : padding);
-    for (const Char c : text)
+    for (const Char character : text)
     {
-        out.Put(Widen(c));
+        out.Put(Widen(character));
     }
     out.PutRepeated(L' ', left ? padding : 0);
 }
 
 template <typename T>
-void PutNumber(WideWriter& out, const Directive& d, int width, std::optional<int> precision, T value)
+void PutNumber(WideWriter& out, const Directive& directive, int width, std::optional<int> precision, T value)
 {
-    const std::array<char, kMaxNarrowSpec> spec = NarrowSpec(d, precision.has_value());
-    std::array<char, kMaxNumberChars> text;
+    const std::array<char, kMaxNarrowSpec> spec = NarrowSpec(directive, precision.has_value());
+    std::array<char, kMaxNumberChars> text{};
     const int n = precision ? snprintf(text.data(), text.size(), spec.data(), width, *precision, value)
                             : snprintf(text.data(), text.size(), spec.data(), width, value);
     GTA2_ASSERT(n >= 0 && static_cast<size_t>(n) < text.size(),
                 "wide printf %s gave %d chars, past kMaxNumberChars %zu", spec.data(), n, kMaxNumberChars);
-    for (const char c : std::span(text.data(), static_cast<size_t>(n)))
+    for (const char character : std::span(text.data(), static_cast<size_t>(n)))
     {
-        out.Put(Widen(c));
+        out.Put(Widen(character));
     }
 }
 
-auto ResolveCount(const Count& count, va_list& ap) -> int
+auto ResolveCount(const Count& count, va_list& args) -> int
 {
     const int* literal = std::get_if<int>(&count);
-    const int value = (literal != nullptr) ? *literal : va_arg(ap, int);
+    const int value = (literal != nullptr) ? *literal : va_arg(args, int);
     GTA2_ASSERT(value >= -kMaxFieldWidth && value <= kMaxFieldWidth,
                 "wide printf width or precision %d past kMaxFieldWidth %d", value, kMaxFieldWidth);
     return value;
 }
 
 // A negative precision from the arguments means none, as in printf.
-auto ResolvePrecision(const std::optional<Count>& count, va_list& ap) -> std::optional<int>
+auto ResolvePrecision(const std::optional<Count>& count, va_list& args) -> std::optional<int>
 {
     if (!count)
     {
         return std::nullopt;
     }
-    const int precision = ResolveCount(*count, ap);
+    const int precision = ResolveCount(*count, args);
     return precision < 0 ? std::nullopt : std::optional(precision);
 }
 
-void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
+void PutDirective(WideWriter& out, const Directive& directive, va_list& args)
 {
-    const int width = ResolveCount(d.width, ap);
-    const std::optional<int> precision = ResolvePrecision(d.precision, ap);
-    switch (d.argument)
+    const int width = ResolveCount(directive.width, args);
+    const std::optional<int> precision = ResolvePrecision(directive.precision, args);
+    switch (directive.argument)
     {
     case Argument::Percent:
         out.Put(L'%');
         return;
     case Argument::WideChar:
     {
-        const auto c = static_cast<wchar_t>(va_arg(ap, int));
-        PutPadded(out, std::span(&c, 1), d, width);
+        const auto character = static_cast<wchar_t>(va_arg(args, int));
+        PutPadded(out, std::span(&character, 1), directive, width);
         return;
     }
     case Argument::NarrowChar:
     {
-        const char c = static_cast<char>(va_arg(ap, int));
-        PutPadded(out, std::span(&c, 1), d, width);
+        const char character = static_cast<char>(va_arg(args, int));
+        PutPadded(out, std::span(&character, 1), directive, width);
         return;
     }
     case Argument::WideString:
     {
-        const wchar_t* s = va_arg(ap, const wchar_t*);
-        PutPadded(out, Prefix((s != nullptr) ? s : L"(null)", precision), d, width);
+        const wchar_t* str = va_arg(args, const wchar_t*);
+        PutPadded(out, Prefix((str != nullptr) ? str : L"(null)", precision), directive, width);
         return;
     }
     case Argument::NarrowString:
     {
-        const char* s = va_arg(ap, const char*);
-        PutPadded(out, Prefix((s != nullptr) ? s : "(null)", precision), d, width);
+        const char* str = va_arg(args, const char*);
+        PutPadded(out, Prefix((str != nullptr) ? str : "(null)", precision), directive, width);
         return;
     }
     case Argument::Int:
-        PutNumber(out, d, width, precision, va_arg(ap, int));
+        PutNumber(out, directive, width, precision, va_arg(args, int));
         return;
     case Argument::Long:
-        PutNumber(out, d, width, precision, va_arg(ap, long));
+        PutNumber(out, directive, width, precision, va_arg(args, long));
         return;
     case Argument::LongLong:
-        PutNumber(out, d, width, precision, va_arg(ap, long long));
+        PutNumber(out, directive, width, precision, va_arg(args, long long));
         return;
     case Argument::Double:
-        PutNumber(out, d, width, precision, va_arg(ap, double));
+        PutNumber(out, directive, width, precision, va_arg(args, double));
         return;
     case Argument::Pointer:
         GTA2_ASSERT(!precision, "wide printf %%p takes no precision");
-        PutNumber(out, d, width, std::nullopt, va_arg(ap, void*));
+        PutNumber(out, directive, width, std::nullopt, va_arg(args, void*));
         return;
     }
 }
@@ -426,42 +444,42 @@ void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
 
 extern "C" {
 
-auto gta2_wcslen(const wchar_t* s) -> size_t
+auto gta2_wcslen(const wchar_t* str) -> size_t
 {
     size_t n = 0;
-    while (s[n] != 0u)
+    while (str[n] != 0U)
     {
         ++n;
     }
     return n;
 }
 
-auto gta2_wcscpy(wchar_t* d, const wchar_t* s) -> wchar_t*
+auto gta2_wcscpy(wchar_t* dst, const wchar_t* src) -> wchar_t*
 {
-    wchar_t* r = d;
-    while ((*d++ = *s++) != 0u)
+    wchar_t* r = dst;
+    while ((*dst++ = *src++) != 0U)
     {
     }
     return r;
 }
 
-auto gta2_wcsncpy(wchar_t* d, const wchar_t* s, size_t n) -> wchar_t*
+auto gta2_wcsncpy(wchar_t* dst, const wchar_t* src, size_t n) -> wchar_t*
 {
     size_t i = 0;
-    for (; i < n && (s[i] != 0u); ++i)
+    for (; i < n && (src[i] != 0U); ++i)
     {
-        d[i] = s[i];
+        dst[i] = src[i];
     }
     for (; i < n; ++i)
     {
-        d[i] = 0;
+        dst[i] = 0;
     }
-    return d;
+    return dst;
 }
 
 auto gta2_wcscmp(const wchar_t* a, const wchar_t* b) -> int
 {
-    while ((*a != 0u) && *a == *b)
+    while ((*a != 0U) && *a == *b)
     {
         ++a;
         ++b;
@@ -469,63 +487,63 @@ auto gta2_wcscmp(const wchar_t* a, const wchar_t* b) -> int
     return static_cast<int>(static_cast<unsigned short>(*a)) - static_cast<int>(static_cast<unsigned short>(*b));
 }
 
-auto gta2_wcstombs(char* d, const wchar_t* s, size_t n) -> size_t
+auto gta2_wcstombs(char* dst, const wchar_t* src, size_t n) -> size_t
 {
     size_t i = 0;
-    for (; s[i] != 0u; ++i)
+    for (; src[i] != 0U; ++i)
     {
-        if (d != nullptr)
+        if (dst != nullptr)
         {
             if (i >= n)
             {
                 return n;
             }
-            d[i] = s[i] < 0x100 ? static_cast<char>(s[i]) : '?';
+            dst[i] = src[i] < kFirstNonLatin1 ? static_cast<char>(src[i]) : '?';
         }
     }
-    if ((d != nullptr) && i < n)
+    if ((dst != nullptr) && i < n)
     {
-        d[i] = 0;
+        dst[i] = 0;
     }
     return i;
 }
 
-auto gta2_mbstowcs(wchar_t* d, const char* s, size_t n) -> size_t
+auto gta2_mbstowcs(wchar_t* dst, const char* src, size_t n) -> size_t
 {
     size_t i = 0;
-    for (; s[i] != 0; ++i)
+    for (; src[i] != 0; ++i)
     {
-        if (d != nullptr)
+        if (dst != nullptr)
         {
             if (i >= n)
             {
                 return n;
             }
-            d[i] = static_cast<unsigned char>(s[i]);
+            dst[i] = static_cast<unsigned char>(src[i]);
         }
     }
-    if ((d != nullptr) && i < n)
+    if ((dst != nullptr) && i < n)
     {
-        d[i] = 0;
+        dst[i] = 0;
     }
     return i;
 }
 
-auto gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list ap) -> int
+auto gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list callerArgs) -> int
 {
     WideWriter out({buf, capacity});
     va_list args;
-    va_copy(args, ap);
-    for (const wchar_t* f = fmt; *f != 0u;)
+    va_copy(args, callerArgs);
+    for (const wchar_t* cursor = fmt; *cursor != 0U;)
     {
-        if (*f != L'%')
+        if (*cursor != L'%')
         {
-            out.Put(*f++);
+            out.Put(*cursor++);
             continue;
         }
-        const Parsed<Directive> directive = ParseDirective(f + 1);
+        const Parsed<Directive> directive = ParseDirective(cursor + 1);
         PutDirective(out, directive.value, args);
-        f = directive.next;
+        cursor = directive.next;
     }
     va_end(args);
     return static_cast<int>(out.Finish());
@@ -534,34 +552,27 @@ auto gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, v
 auto gta2_itoa(int value, char* buf, int radix) -> char*
 {
     GTA2_ASSERT(radix >= 2 && radix <= 36, "itoa radix %d outside 2..36", radix);
-    if (radix == 10)
+    if (radix == kDecimalBase)
     {
         sprintf(buf, "%d", value);
         return buf;
     }
-    const auto base = static_cast<unsigned>(radix);
-    auto v = static_cast<unsigned>(value);
-    char tmp[40];
-    int n = 0;
-    do
-    {
-        const unsigned d = v % base;
-        tmp[n++] = static_cast<char>(d < 10 ? '0' + d : 'a' + d - 10);
-        v /= base;
-    } while (v != 0u);
-    for (int i = 0; i < n; ++i)
-    {
-        buf[i] = tmp[n - 1 - i];
-    }
-    buf[n] = 0;
+    // MSVC prints other radixes as the unsigned bit pattern.
+    std::array<char, kMaxItoaChars> digits{};
+    const std::to_chars_result printed =
+        std::to_chars(digits.data(), digits.data() + digits.size() - 1, static_cast<unsigned>(value), radix);
+    GTA2_ASSERT(printed.ec == std::errc{}, "itoa of %d in radix %d past kMaxItoaChars", value, radix);
+    const auto length = static_cast<size_t>(printed.ptr - digits.data());
+    memcpy(buf, digits.data(), length);
+    buf[length] = 0;
     return buf;
 }
 
 auto gta2_itow(int value, wchar_t* buf, int radix) -> wchar_t*
 {
-    char tmp[40];
-    gta2_itoa(value, tmp, radix);
-    int i = 0;
+    std::array<char, kMaxItoaChars> tmp{};
+    gta2_itoa(value, tmp.data(), radix);
+    size_t i = 0;
     for (; tmp[i] != 0; ++i)
     {
         buf[i] = static_cast<unsigned char>(tmp[i]);
@@ -570,30 +581,30 @@ auto gta2_itow(int value, wchar_t* buf, int radix) -> wchar_t*
     return buf;
 }
 
-auto gta2_strupr(char* s) -> char*
+auto gta2_strupr(char* str) -> char*
 {
-    for (char* p = s; *p != 0; ++p)
+    for (char* cursor = str; *cursor != 0; ++cursor)
     {
-        *p = static_cast<char>(toupper(static_cast<unsigned char>(*p)));
+        *cursor = static_cast<char>(toupper(static_cast<unsigned char>(*cursor)));
     }
-    return s;
+    return str;
 }
 
 auto gta2_fopen(const char* path, const char* mode) -> FILE*
 {
     PathBuffer norm;
     NormalisePath(path, norm);
-    FILE* f = fopen(norm.data(), mode);
-    if (f == nullptr)
+    FILE* file = fopen(norm.data(), mode);
+    if (file == nullptr)
     {
         fprintf(stderr, "fopen(\"%s\" -> \"%s\", \"%s\"): %s\n", path, norm.data(), mode, strerror(errno));
     }
-    return f;
+    return file;
 }
 
-auto gta2_fclose(FILE* f) -> int
+auto gta2_fclose(FILE* file) -> int
 {
-    return fclose(f);
+    return fclose(file);
 }
 
 auto gta2_remove(const char* path) -> int
@@ -606,20 +617,22 @@ auto gta2_remove(const char* path) -> int
 // Monotonic milliseconds, so the game never sees time jump or run backwards.
 auto gta2_port_now_ms() -> double
 {
-    timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (static_cast<double>(ts.tv_sec) * 1000.0) + (static_cast<double>(ts.tv_nsec) * 1e-6);
+    constexpr double kMsPerSecond = 1000.0;
+    constexpr double kMsPerNs = 1e-6;
+    timespec stamp{};
+    clock_gettime(CLOCK_MONOTONIC, &stamp);
+    return (static_cast<double>(stamp.tv_sec) * kMsPerSecond) + (static_cast<double>(stamp.tv_nsec) * kMsPerNs);
 }
 
 } // extern "C"
 
 // Called by winmain.cpp; cppcheck mistakes it for unused because MSVC's _stat is also a struct.
 // cppcheck-suppress unusedFunction
-auto _stat(const char* path, struct _stat* st) -> int
+auto _stat(const char* path, struct _stat* out) -> int
 {
     PathBuffer norm;
     NormalisePath(path, norm);
-    return stat(norm.data(), st);
+    return stat(norm.data(), out);
 }
 
 // _findfirst/_findnext/_findclose over the game folder on disk.
@@ -632,17 +645,17 @@ struct FindState
     size_t next = 0;
 };
 
-void FillFindData(const FindState& fs, const std::string& name, _finddata_t* data)
+void FillFindData(const FindState& search, const std::string& name, _finddata_t* data)
 {
     memset(data, 0, sizeof(*data));
     strncpy(data->name, name.c_str(), sizeof(data->name) - 1);
-    struct stat st;
-    const std::string full = fs.dir.empty() ? name : fs.dir + "/" + name;
-    if (stat(full.c_str(), &st) == 0)
+    struct stat info{};
+    const std::string full = search.dir.empty() ? name : search.dir + "/" + name;
+    if (stat(full.c_str(), &info) == 0)
     {
-        data->size = static_cast<unsigned long>(st.st_size);
-        data->time_write = st.st_mtime;
-        data->attrib = S_ISDIR(st.st_mode) ? _A_SUBDIR : _A_NORMAL;
+        data->size = static_cast<unsigned long>(info.st_size);
+        data->time_write = info.st_mtime;
+        data->attrib = S_ISDIR(info.st_mode) ? _A_SUBDIR : _A_NORMAL;
     }
 }
 } // namespace
@@ -651,38 +664,38 @@ extern "C" auto _findfirst(const char* pattern, struct _finddata_t* data) -> int
 {
     PathBuffer buffer;
     const std::string_view norm(buffer.data(), NormalisePath(pattern, buffer));
-    auto* fs = new FindState();
+    auto* search = new FindState();
     const size_t slash = norm.rfind('/');
-    fs->dir = slash == std::string_view::npos ? std::string_view{} : norm.substr(0, slash);
+    search->dir = slash == std::string_view::npos ? std::string_view{} : norm.substr(0, slash);
     const char* mask = slash == std::string_view::npos ? buffer.data() : buffer.data() + slash + 1;
-    if (DIR* d = opendir(fs->dir.empty() ? "." : fs->dir.c_str()))
+    if (DIR* dir = opendir(search->dir.empty() ? "." : search->dir.c_str()))
     {
-        while (dirent* e = readdir(d))
+        while (dirent* entry = readdir(dir))
         {
-            if ((strcmp(e->d_name, ".") != 0) && (strcmp(e->d_name, "..") != 0) && fnmatch(mask, e->d_name, 0) == 0)
+            if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0) && fnmatch(mask, entry->d_name, 0) == 0)
             {
-                fs->names.emplace_back(e->d_name);
+                search->names.emplace_back(entry->d_name);
             }
         }
-        closedir(d);
+        closedir(dir);
     }
-    if (fs->names.empty())
+    if (search->names.empty())
     {
-        delete fs;
+        delete search;
         return -1;
     }
-    FillFindData(*fs, fs->names[fs->next++], data);
-    return reinterpret_cast<intptr_t>(fs);
+    FillFindData(*search, search->names[search->next++], data);
+    return reinterpret_cast<intptr_t>(search);
 }
 
 extern "C" auto _findnext(intptr_t handle, struct _finddata_t* data) -> int
 {
-    auto* fs = reinterpret_cast<FindState*>(handle);
-    if ((fs == nullptr) || fs->next >= fs->names.size())
+    auto* search = reinterpret_cast<FindState*>(handle);
+    if ((search == nullptr) || search->next >= search->names.size())
     {
         return -1;
     }
-    FillFindData(*fs, fs->names[fs->next++], data);
+    FillFindData(*search, search->names[search->next++], data);
     return 0;
 }
 
@@ -695,3 +708,4 @@ extern "C" auto _findclose(intptr_t handle) -> int
     delete reinterpret_cast<FindState*>(handle);
     return 0;
 }
+// NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-owning-memory,bugprone-easily-swappable-parameters)

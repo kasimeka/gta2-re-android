@@ -15,6 +15,9 @@
 #include "rendering/view.h"
 #include "winmain.hpp"
 #include "common/jni_registry.h"
+
+#include <array>
+#include "common/normalise_path.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
 #include "controls/controls.h"
@@ -27,8 +30,10 @@
 #include "settings/settings.h"
 #include "sound/sound.h"
 
+// NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
+// NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
 {
@@ -73,9 +78,9 @@ constexpr auto WithActivity(const Engine& engine, Activity activity) -> Engine
 {
     return std::visit(Overloaded{
                           [&](NotStarted) -> Engine { return NotStarted{activity}; },
-                          [&](StartFailed s) -> Engine { return StartFailed{.error = s.error, .activity = activity}; },
+                          [&](StartFailed failed) -> Engine { return StartFailed{.error = failed.error, .activity = activity}; },
                           [&](Running) -> Engine { return Running{activity}; },
-                          [](Exited e) -> Engine { return e; },
+                          [](Exited exited) -> Engine { return exited; },
                       },
                       engine);
 }
@@ -89,9 +94,9 @@ constexpr auto AfterStart(const Engine& engine, const StartResult& started) -> E
     };
     return std::visit(Overloaded{
                           [&](NotStarted n) { return next(n.activity); },
-                          [&](StartFailed s) { return next(s.activity); },
+                          [&](StartFailed failed) { return next(failed.activity); },
                           [](Running r) -> Engine { return r; },
-                          [](Exited e) -> Engine { return e; },
+                          [](Exited exited) -> Engine { return exited; },
                       },
                       engine);
 }
@@ -139,10 +144,10 @@ struct SliceOutcome
     int slices;     // run so far this refresh
 };
 
-constexpr auto NeedsAnotherSlice(const SliceOutcome& o) -> bool
+constexpr auto NeedsAnotherSlice(const SliceOutcome& outcome) -> bool
 {
-    return o.status == LoopStatus::Running && o.shown == GameScreen::Menus && !o.presented &&
-           o.slices < kMaxFrontendSlices;
+    return outcome.status == LoopStatus::Running && outcome.shown == GameScreen::Menus && !outcome.presented &&
+           outcome.slices < kMaxFrontendSlices;
 }
 
 static_assert(NeedsAnotherSlice(
@@ -215,8 +220,12 @@ auto BootGame(const std::string& gameDir) -> StartResult
 }
 
 // The natives hand each call over to the game's thread (game_thread.h).
-void Start(JNIEnv* env, jobject /*unused*/, jstring jGameDir, jobject activity)
+void Start(JNIEnv* env, jobject /*unused*/, jstring jGameDir, jstring jMediaDir, jobject activity)
 {
+    const std::string mediaDir = Jni::ToString(env, jMediaDir);
+    const std::optional<MediaDir> media = MediaDir::Parse(mediaDir);
+    GTA2_ASSERT(media.has_value(), "media folder not absolute or too long: %s", mediaDir.c_str());
+    SetMediaDir(*media);
     GameThread::Start(env, activity, Jni::ToString(env, jGameDir));
 }
 
@@ -386,18 +395,18 @@ void Resume()
 
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"start", "(Ljava/lang/String;Landroid/app/Activity;)V", reinterpret_cast<void*>(Start)},
-        {"surfaceCreated", "(Landroid/view/Surface;)V", reinterpret_cast<void*>(SurfaceCreated)},
-        {"surfaceChanged", "(II)V", reinterpret_cast<void*>(SurfaceChanged)},
-        {"surfaceDestroyed", "()V", reinterpret_cast<void*>(SurfaceDestroyed)},
-        {"wakeForTasks", "()V", reinterpret_cast<void*>(WakeForTasks)},
-        {"setFrameCapUncapped", "()V", reinterpret_cast<void*>(SetFrameCapUncapped)},
-        {"setFrameCapFps", "(I)V", reinterpret_cast<void*>(SetFrameCapFps)},
-        {"pause", "()V", reinterpret_cast<void*>(PauseNative)},
-        {"resume", "()V", reinterpret_cast<void*>(ResumeNative)},
-        {"shutdown", "()V", reinterpret_cast<void*>(ShutdownNative)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("start", "(Ljava/lang/String;Ljava/lang/String;Landroid/app/Activity;)V", Start),
+        Jni::Native("surfaceCreated", "(Landroid/view/Surface;)V", SurfaceCreated),
+        Jni::Native("surfaceChanged", "(II)V", SurfaceChanged),
+        Jni::Native("surfaceDestroyed", "()V", SurfaceDestroyed),
+        Jni::Native("wakeForTasks", "()V", WakeForTasks),
+        Jni::Native("setFrameCapUncapped", "()V", SetFrameCapUncapped),
+        Jni::Native("setFrameCapFps", "(I)V", SetFrameCapFps),
+        Jni::Native("pause", "()V", PauseNative),
+        Jni::Native("resume", "()V", ResumeNative),
+        Jni::Native("shutdown", "()V", ShutdownNative),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods);
 }
 } // namespace PortGame
