@@ -6,6 +6,7 @@
 #include <array>
 #include <atomic>
 #include <cmath>
+#include <numbers>
 #include <optional>
 #include <type_traits>
 #include <utility>
@@ -157,9 +158,119 @@ void Sync(Direction d)
     }
 }
 
+// The game's Ang16 units, counter-clockwise: 0 South (down), 360 East (right), 720 North (up), 1080 West (left).
+constexpr int kFullTurn = 1440;
+constexpr int kHalfTurn = kFullTurn / 2;
+constexpr int kQuarterTurn = kFullTurn / 4;
+
+// An angle in Ang16 units, 0..kFullTurn-1; Wrap is the only way to make one.
+class Heading
+{
+public:
+    static constexpr Heading Wrap(int angle)
+    {
+        const int wrapped = angle % kFullTurn;
+        return Heading{wrapped < 0 ? wrapped + kFullTurn : wrapped};
+    }
+
+    constexpr int Value() const { return value; }
+
+private:
+    constexpr explicit Heading(int wrapped) : value(wrapped) {}
+
+    int value;
+};
+static_assert(Heading::Wrap(-1).Value() == kFullTurn - 1 && Heading::Wrap(kFullTurn).Value() == 0);
+
+// The turn from one heading to another, -kHalfTurn..kHalfTurn; positive is counter-clockwise.
+constexpr int WrapSigned(Heading from, Heading to)
+{
+    const int diff = to.Value() - from.Value();
+    return diff > kHalfTurn ? diff - kFullTurn : diff < -kHalfTurn ? diff + kFullTurn : diff;
+}
+static_assert(WrapSigned(Heading::Wrap(10), Heading::Wrap(-10)) == -20 &&
+              WrapSigned(Heading::Wrap(0), Heading::Wrap(kHalfTurn)) == kHalfTurn);
+
+// Knob travel, as a share of the stick's radius, below which the stick counts as let go.
+constexpr float kStickDeadzone = 0.20f;
+// Horizontal knob travel before a car or menu steers.
+constexpr float kSteerDeadzone = 0.25f;
+// About 10 degrees: closer than this to the stick's angle, on foot, the player stops turning.
+constexpr int kTurnDeadzone = 40;
+// On foot, the player walks forward while facing within this of the stick's angle.
+constexpr int kWalkCone = kQuarterTurn;
+
+enum class Steer : uint8_t
+{
+    None,
+    Left,
+    Right,
+};
+enum class Reverse : uint8_t
+{
+    Released,
+    Held,
+};
+// The direction keys the stick holds: one turn, and Up to walk.
+struct StickKeys
+{
+    Steer steer;
+    bool forward;
+};
+
+// On foot (`facing` is the player's heading) the stick turns the player toward its angle and walks forward, unless
+// the overlay's REV holds reverse; in a car or a menu it only steers, and GO and REV handle throttle.
+StickKeys DecideStickKeys(std::optional<StickPosition> stick, std::optional<Heading> facing, Reverse reverse)
+{
+    if (!stick || hypotf(stick->x, stick->y) < kStickDeadzone)
+    {
+        return {Steer::None, false};
+    }
+    if (!facing)
+    {
+        const Steer steer = stick->x < -kSteerDeadzone ? Steer::Left : stick->x > kSteerDeadzone ? Steer::Right : Steer::None;
+        return {steer, false};
+    }
+    const float rad = atan2f(stick->x, stick->y);
+    const Heading target = Heading::Wrap(static_cast<int>(roundf(rad * (kHalfTurn / std::numbers::pi_v<float>))));
+    const int diff = WrapSigned(*facing, target);
+    const Steer steer = diff > kTurnDeadzone ? Steer::Left : diff < -kTurnDeadzone ? Steer::Right : Steer::None;
+    return {steer, reverse == Reverse::Released && diff > -kWalkCone && diff < kWalkCone};
+}
+
+// Where the local player is, as far as the controls care.
+enum class Player : uint8_t
+{
+    NoGame,
+    OnFoot,
+    InCar,
+};
+
+constexpr ControlMode ControlModeFor(std::optional<FrontendState::FrontendState> frontend, Player player)
+{
+    if (frontend == FrontendState::User_Typing_New_Player_Name_3 || frontend == FrontendState::User_Typing_Password_5)
+    {
+        return ControlMode::TextEntry;
+    }
+    switch (player)
+    {
+    case Player::NoGame:
+        return ControlMode::Menu;
+    case Player::OnFoot:
+        return ControlMode::OnFoot;
+    case Player::InCar:
+        return ControlMode::InCar;
+    }
+    std::unreachable();
+}
+static_assert(ControlModeFor(FrontendState::User_Typing_Password_5, Player::InCar) == ControlMode::TextEntry);
+static_assert(ControlModeFor(FrontendState::Menu_Navigation_1, Player::NoGame) == ControlMode::Menu);
+static_assert(ControlModeFor(std::nullopt, Player::InCar) == ControlMode::InCar);
+
 jclass gControlsClass = nullptr;
 jmethodID gOnControlModeChanged = nullptr;
-int gLastSentMode = -1;
+// None until the first report and after ResendControlMode.
+std::optional<ControlMode> gLastSentMode;
 
 Ped* LocalPlayerPed()
 {
@@ -170,24 +281,43 @@ Ped* LocalPlayerPed()
     return gGame_0x40_67E008->field_38_local_player->field_2C4_player_ped;
 }
 
-ControlMode CurrentControlMode()
+Player PlayerNow()
 {
-    if (gFrontend_67DC84 && (gFrontend_67DC84->field_110_state == FrontendState::User_Typing_New_Player_Name_3 ||
-                             gFrontend_67DC84->field_110_state == FrontendState::User_Typing_Password_5))
-    {
-        return ControlMode::TextEntry;
-    }
     if (!gGame_0x40_67E008)
     {
-        return ControlMode::Menu;
+        return Player::NoGame;
     }
     const Ped* ped = LocalPlayerPed();
-    return (ped && ped->field_16C_car != nullptr) ? ControlMode::InCar : ControlMode::OnFoot;
+    return (ped && ped->field_16C_car != nullptr) ? Player::InCar : Player::OnFoot;
 }
 
-void SetSynthDirs(bool left, bool right, bool up)
+std::optional<FrontendState::FrontendState> FrontendNow()
 {
-    const std::array<std::pair<Direction, bool>, 3> wanted = {{{Direction::Left, left}, {Direction::Right, right}, {Direction::Up, up}}};
+    if (!gFrontend_67DC84)
+    {
+        return std::nullopt;
+    }
+    return static_cast<FrontendState::FrontendState>(gFrontend_67DC84->field_110_state);
+}
+
+// The player's heading while on foot with a sprite; none in a car or with no player.
+std::optional<Heading> OnFootFacing()
+{
+    const Ped* ped = LocalPlayerPed();
+    if (!ped || ped->field_16C_car != nullptr || !ped->field_168_game_object || !ped->field_168_game_object->field_80_sprite_ptr)
+    {
+        return std::nullopt;
+    }
+    return Heading::Wrap(static_cast<int>(ped->field_168_game_object->field_80_sprite_ptr->field_0_rotation.rValue));
+}
+
+void SetSynthDirs(StickKeys keys)
+{
+    const std::array<std::pair<Direction, bool>, 3> wanted = {{
+        {Direction::Left, keys.steer == Steer::Left},
+        {Direction::Right, keys.steer == Steer::Right},
+        {Direction::Up, keys.forward},
+    }};
     for (const auto& [direction, held] : wanted)
     {
         StateOf(direction).synth = held;
@@ -195,51 +325,14 @@ void SetSynthDirs(bool left, bool right, bool up)
     }
 }
 
-bool ReverseHeld()
+Reverse ReverseNow()
 {
-    return StateOf(Direction::Down).pressed;
-}
-
-int WrapAngle(int angle)
-{
-    const int wrapped = angle % 1440;
-    return wrapped < 0 ? wrapped + 1440 : wrapped;
+    return StateOf(Direction::Down).pressed ? Reverse::Held : Reverse::Released;
 }
 
 void UpdateStick()
 {
-    if (!gStick || hypotf(gStick->x, gStick->y) < 0.20f)
-    {
-        SetSynthDirs(false, false, false);
-        return;
-    }
-    const StickPosition stick = *gStick;
-
-    Ped* ped = LocalPlayerPed();
-    if (ped && ped->field_16C_car == nullptr && ped->field_168_game_object && ped->field_168_game_object->field_80_sprite_ptr)
-    {
-        // On foot: turn toward the stick angle and walk forward.
-        // Ang16: 0..1439, CCW: 0 = South (down), 360 = East (right), 720 = North (up), 1080 = West (left)
-        const float rad = atan2f(stick.x, stick.y);
-        const int target = WrapAngle(static_cast<int>(roundf(rad * (720.0f / 3.14159265f))));
-        const int cur = WrapAngle(static_cast<int>(ped->field_168_game_object->field_80_sprite_ptr->field_0_rotation.rValue));
-
-        int diff = target - cur;
-        if (diff > 720)
-        {
-            diff -= 1440;
-        }
-        if (diff < -720)
-        {
-            diff += 1440;
-        }
-
-        constexpr int kTurnDeadzone = 40; // ~10 degrees
-        SetSynthDirs(diff > kTurnDeadzone, diff < -kTurnDeadzone, !ReverseHeld() && diff > -360 && diff < 360);
-        return;
-    }
-    // In a car or a menu: horizontal steering only; GO and REV handle throttle.
-    SetSynthDirs(stick.x < -0.25f, stick.x > 0.25f, false);
+    SetSynthDirs(DecideStickKeys(gStick, OnFootFacing(), ReverseNow()));
 }
 
 void ApplyKey(const KeyEvent& event)
@@ -397,18 +490,24 @@ void ReleaseAllKeys()
 
 void AfterFrame(JNIEnv* env)
 {
-    const int mode = static_cast<int>(CurrentControlMode());
+    const ControlMode mode = ControlModeFor(FrontendNow(), PlayerNow());
     if (!gControlsClass || !gOnControlModeChanged || mode == gLastSentMode)
     {
         return;
     }
     gLastSentMode = mode;
-    env->CallStaticVoidMethod(gControlsClass, gOnControlModeChanged, static_cast<jint>(mode));
+    const jint id = static_cast<jint>(mode);
+    env->CallStaticVoidMethod(gControlsClass, gOnControlModeChanged, id);
+    if (env->ExceptionCheck())
+    {
+        env->ExceptionDescribe();
+        GTA2_ASSERT(false, "ControlsNative.onControlModeChanged(%d) threw", id);
+    }
 }
 
 void ResendControlMode()
 {
-    gLastSentMode = -1;
+    gLastSentMode.reset();
 }
 
 bool RegisterNatives(JNIEnv* env)

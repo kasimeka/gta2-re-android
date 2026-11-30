@@ -6,6 +6,7 @@
 #include <windows.h>
 #include <dinput.h>
 #include <android/log.h>
+#include <array>
 #include <map>
 #include <string>
 #include <vector>
@@ -67,20 +68,18 @@ std::map<uintptr_t, std::string>& GetOpenKeys()
 #define gOpenKeys (GetOpenKeys())
 uintptr_t gNextKey = 0x100;
 
+// The predefined roots' handles, HKEY_CLASSES_ROOT (0x80000000) onwards, and their path names.
+constexpr uintptr_t kFirstRootKey = 0x80000000;
+constexpr std::array<const char*, 4> kRootNames = {"hkcr", "hkcu", "hklm", "hku"};
+
 std::string RootName(HKEY root)
 {
-    switch (reinterpret_cast<uintptr_t>(root))
+    const uintptr_t handle = reinterpret_cast<uintptr_t>(root);
+    if (handle >= kFirstRootKey && handle - kFirstRootKey < kRootNames.size())
     {
-        case 0x80000000:
-            return "hkcr";
-        case 0x80000001:
-            return "hkcu";
-        case 0x80000002:
-            return "hklm";
-        case 0x80000003:
-            return "hku";
+        return kRootNames[handle - kFirstRootKey];
     }
-    auto it = gOpenKeys.find(reinterpret_cast<uintptr_t>(root));
+    auto it = gOpenKeys.find(handle);
     return it != gOpenKeys.end() ? it->second : std::string();
 }
 

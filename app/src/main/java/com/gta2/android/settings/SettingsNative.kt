@@ -23,31 +23,30 @@ internal object SettingsNative {
     }
 
     fun applyGameOptions(options: GameOptions) = applyGameOptions(
-        lighting = options.duskLighting.toInt(),
-        explodingScores = options.explodingScores.toInt(),
-        maxFrameRate = options.maxFrameRate.toInt(),
-        showPlayerNames = options.showPlayerNames.toInt(),
+        duskLighting = options.duskLighting,
+        explodingScores = options.explodingScores,
+        maxFrameRate = options.maxFrameRate,
+        showPlayerNames = options.showPlayerNames,
         textSpeed = options.textSpeed,
         gamma = options.gamma,
-        sfxVol = options.sfxVolume,
-        cdVol = options.musicVolume,
-        do3dSound = options.do3dSound.toInt(),
-        playMovie = options.playIntroMovie.toInt()
+        sfxVolume = options.sfxVolume,
+        musicVolume = options.musicVolume,
+        do3dSound = options.do3dSound,
+        playIntroMovie = options.playIntroMovie
     )
 
-    private fun Boolean.toInt(): Int = if (this) 1 else 0
-
+    /** Numbers within [SettingLimits]; native asserts the ranges. */
     private external fun applyGameOptions(
-        lighting: Int,
-        explodingScores: Int,
-        maxFrameRate: Int,
-        showPlayerNames: Int,
+        duskLighting: Boolean,
+        explodingScores: Boolean,
+        maxFrameRate: Boolean,
+        showPlayerNames: Boolean,
         textSpeed: Int,
         gamma: Int,
-        sfxVol: Int,
-        cdVol: Int,
-        do3dSound: Int,
-        playMovie: Int
+        sfxVolume: Int,
+        musicVolume: Int,
+        do3dSound: Boolean,
+        playIntroMovie: Boolean
     )
 
     /** The game's frontend asked for the settings screen. */

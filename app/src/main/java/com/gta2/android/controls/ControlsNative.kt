@@ -69,6 +69,7 @@ internal object ControlsNative {
 
     @JvmStatic
     fun onControlModeChanged(mode: Int) {
-        controlModeListener?.invoke(ControlMode.fromId(mode) ?: ControlMode.MENU)
+        val parsed = ControlMode.fromId(mode) ?: error("unknown control mode id $mode from native")
+        controlModeListener?.invoke(parsed)
     }
 }
