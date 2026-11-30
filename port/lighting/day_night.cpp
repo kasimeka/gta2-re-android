@@ -16,7 +16,6 @@ bool sDayNightCycle = true;
 
 constexpr u32 kTicksPerMinute = 60000 / 33;
 constexpr u32 kDayMinutes = 12;
-constexpr u32 kStartHour = 0;
 
 f32 SmoothStep(f32 from, f32 to, f32 x)
 {
@@ -51,7 +50,7 @@ struct AmbientState
 f32 DaylightAtTick(u32 tick)
 {
     const u32 dayTicks = kDayMinutes * kTicksPerMinute;
-    const u32 wrapped = (tick + kStartHour * dayTicks / 24) % dayTicks;
+    const u32 wrapped = tick % dayTicks;
     const f32 hour = 24.0f * static_cast<f32>(wrapped) / static_cast<f32>(dayTicks);
     return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
 }

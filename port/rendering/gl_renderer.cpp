@@ -157,8 +157,6 @@ unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 float gViewRows = kRefH;
 
 
-// ---- core ----
-
 double NowMs()
 {
     timespec ts{};
@@ -175,8 +173,6 @@ struct PresentTimes
     double sceneMs;
     double doneMs;
 };
-
-// ---- shell ----
 
 void VertexAttrib(GLuint location, GLint size, GLenum type, GLboolean normalised, size_t offset)
 {

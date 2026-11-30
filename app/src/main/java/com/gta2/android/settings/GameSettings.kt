@@ -28,7 +28,6 @@ data class GameSettings(
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val cameraHeight: CameraHeight = CameraHeight.RISING,
     val interpolation: Boolean = true,
-    val hudEdges: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
     val portrait: OrientedSettings = OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 65, touchScale = 75, hudScale = 180, zoom = 200),
@@ -36,7 +35,6 @@ data class GameSettings(
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 100,
     val portraitViewportHudScale: Int = 100,
-    // Game Settings
     val fancyLighting: Boolean = true,
     val timeOfDay: TimeOfDay = TimeOfDay.CYCLE,
     val explodingScores: Boolean = true,

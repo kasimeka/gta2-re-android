@@ -39,8 +39,6 @@ constexpr int kMaxFrontendSlices = 4;
 // A refresh slower than this during play is logged (GTA2_HITCH): two frames at 120 Hz, one and a half at 60.
 constexpr double kHitchMs = 25.0;
 
-// ---- core: lifecycle ----
-
 // The app's side: in front, or paused (in the background, or a dialog over the game).
 enum class Activity
 {
@@ -126,8 +124,6 @@ static_assert(IsRunningWith(
 static_assert(std::holds_alternative<Exited>(WithActivity(AfterLoop(Running{Activity::Active}, LoopStatus::Ended),
                                                           Activity::Paused)));
 
-// ---- core: one refresh ----
-
 struct SliceOutcome
 {
     LoopStatus status;
@@ -175,8 +171,6 @@ constexpr std::optional<Hitch> FindHitch(const RefreshTimes& last, const Refresh
 static_assert(!FindHitch({0.0, 5.0}, {kHitchMs, kHitchMs + 5.0}));
 static_assert(FindHitch({0.0, 5.0}, {30.0, 35.0})->outsideMs == 25.0);
 
-// ---- shell ----
-
 Engine gEngine = NotStarted{Activity::Active};
 // The last played refresh; none after a pause, the menus or a start.
 std::optional<RefreshTimes> gLastRefresh;
@@ -196,8 +190,9 @@ StartResult BootGame(const std::string& gameDir)
 
     PortAudio::Init();
     PortSettings::SeedRegistryDefaults();
-    Gta2Port_StaticInit();
 
+    // Writable: ParseCommandLine_4DA320 upper-cases it in place. The instance handle only reaches the port's own Win32,
+    // DirectInput and video functions, which ignore it; 0x400000 is GTA2.exe's image base, never null.
     static char cmd[64] = "";
     const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
     if (r != kGta2PortWinMainRunning)
@@ -209,8 +204,7 @@ StartResult BootGame(const std::string& gameDir)
     return {};
 }
 
-// ---- natives: hand over to the game's thread (game_thread.h) ----
-
+// The natives hand each call over to the game's thread (game_thread.h).
 void Start(JNIEnv* env, jobject, jstring jGameDir, jobject activity)
 {
     GameThread::Start(env, activity, Jni::ToString(env, jGameDir));

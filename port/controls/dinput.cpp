@@ -73,13 +73,14 @@ enum class Kind
     Mouse
 };
 
-class WebDevice final : public IDirectInputDevice2A
+class PortDevice final : public IDirectInputDevice2A
 {
   public:
-    explicit WebDevice(Kind k) : mKind(k)
+    explicit PortDevice(Kind k) : mKind(k)
     {
     }
 
+    // The game asks a device only for IID_IDirectInputDevice2A (InputRecorder_67F8B0.cpp), which this class is.
     HRESULT QueryInterface(REFIID, void** out) override
     {
         AddRef();
@@ -250,9 +251,10 @@ class WebDevice final : public IDirectInputDevice2A
     bool mAcquired = false;
 };
 
-class WebDirectInput final : public IDirectInputA
+class PortDirectInput final : public IDirectInputA
 {
   public:
+    // The game never asks DirectInput itself for another interface.
     HRESULT QueryInterface(REFIID, void** out) override
     {
         *out = this;
@@ -270,12 +272,12 @@ class WebDirectInput final : public IDirectInputA
     {
         if (SameGuid(guid, GUID_SysKeyboard))
         {
-            *out = new WebDevice(Kind::Keyboard);
+            *out = new PortDevice(Kind::Keyboard);
             return DI_OK;
         }
         if (SameGuid(guid, GUID_SysMouse))
         {
-            *out = new WebDevice(Kind::Mouse);
+            *out = new PortDevice(Kind::Mouse);
             return DI_OK;
         }
         *out = nullptr;
@@ -298,7 +300,7 @@ class WebDirectInput final : public IDirectInputA
         return DI_OK;
     }
 };
-WebDirectInput gDirectInput;
+PortDirectInput gDirectInput;
 } // namespace
 
 extern "C" {

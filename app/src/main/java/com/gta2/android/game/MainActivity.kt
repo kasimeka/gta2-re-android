@@ -313,7 +313,6 @@ class MainActivity : AppCompatActivity() {
     private fun applyNative(config: NativeConfig) {
         Interpolation.setEnabled(config.interpolation)
         BirdsEyeCamera.setCameraHeight(config.cameraHeight)
-        Hud.setHudEdges(true)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)
         Sound.setMasterVolume(config.masterVolume)

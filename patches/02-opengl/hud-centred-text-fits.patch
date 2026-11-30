@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..bf180a4 100644
+index 6049e6a..ee5e10b 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -1,11 +1,15 @@
@@ -18,15 +18,16 @@ index 6049e6a..bf180a4 100644
  #include "Game.hpp"
  #include "Gang.hpp"
  #include "Globals.hpp"
-@@ -1573,12 +1577,52 @@ void Hud_Message::FormatMessage_5D1860()
+@@ -1573,12 +1577,53 @@ void Hud_Message::FormatMessage_5D1860()
      }
  }
  
 +// Port: text the game centred across its 640x480 frame (messages, mission titles), drawn centred on the real screen
 +// at the HUD scale, shrunk to fit its width. Through the HUD anchoring a line wider than 360 starts left of the centre
 +// band and is pinned to the left edge, then scaled up by the HUD scale past the right edge. y is the 480-line y the
-+// game gave it; UnderZoneName puts text the game centred vertically (mission titles) near the top instead, under the zone
-+// name, raised with it to sit under the status bar in a tall portrait view (PortDualScreen::ViewportHudTopLift, 0 elsewhere).
++// game gave it; UnderZoneName puts text the game centred vertically (mission titles) near the top instead, under the
++// zone name, raised with it to sit under the status bar in a tall portrait view (PortDualScreen::ViewportHudTopLift,
++// 0 elsewhere).
 +static f32 CentredTextTop(PortHud::TextPlacement placement, s32 y, f32 scale, f32 ui_scale)
 +{
 +    // Below the zone name's banner (drawn around y 27 of the 480 lines, DrawZoneName_5D5900).
@@ -72,7 +73,7 @@ index 6049e6a..bf180a4 100644
      }
  }
  
-@@ -1645,6 +1689,8 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
+@@ -1645,6 +1690,8 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
      {
          this->field_AA_y = ypos;
      }
@@ -81,7 +82,7 @@ index 6049e6a..bf180a4 100644
  
      // Stores in both branches: one store after the if leaves 0 out of a register (ebx)
      if (displayTime == -2)
-@@ -1662,6 +1708,19 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
+@@ -1662,6 +1709,19 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
  MATCH_FUNC(0x5d1d00)
  void Hud_TextEntry::Draw_5D1D00()
  {

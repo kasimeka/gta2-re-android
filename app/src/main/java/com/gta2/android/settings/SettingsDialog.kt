@@ -194,7 +194,6 @@ object SettingsDialog {
             addTabBar(parent, Orientation.entries, ::labelOf, Orientation.PORTRAIT, topPad = pad / 2, bottomPad = pad / 4)
                 .onEach { (_, body) -> parent.addView(body) }
 
-        // Display tab: graphics, and the zoom for each orientation
         val displayTab = tabs.getValue(Tab.DISPLAY)
         addChoice(
             displayTab,
@@ -242,7 +241,6 @@ object SettingsDialog {
             }
         }
 
-        // Controls tab: touch controls and the HUD
         val controlsTab = tabs.getValue(Tab.CONTROLS)
         addSwitch(controlsTab, "Touch controls", "Show the on-screen buttons and stick", draft.showTouchControls) {
             draft = draft.copy(showTouchControls = it)
@@ -289,7 +287,6 @@ object SettingsDialog {
             }
         }
 
-        // Game tab (audio & gameplay)
         val gameTab = tabs.getValue(Tab.GAME)
         addSlider(gameTab, "Master volume", "Everything the game plays", "", SettingLimits.VOLUME, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
         addSlider(gameTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", SettingLimits.VOLUME, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }

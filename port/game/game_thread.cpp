@@ -57,8 +57,7 @@ void Check(bool ok, const char* what)
     }
 }
 
-// ---- what the UI thread hands over ----
-
+// What the UI thread hands over.
 struct SetWindowEvent
 {
     ANativeWindow* window; // a reference the thread now owns
@@ -133,8 +132,6 @@ void Post(const Event& e)
     gWake.notify_one();
 }
 
-// ---- core ----
-
 // The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
 constexpr uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs)
 {
@@ -194,8 +191,6 @@ std::optional<uint64_t> NextPlayRefreshes(std::optional<uint64_t> played, PortGa
     return std::nullopt;
 }
 
-// ---- shell: allocation check ----
-
 // During the warm-up every refresh that allocated is logged; after it one that allocates fails the check.
 void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts used)
 {
@@ -224,8 +219,6 @@ void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts 
                 " frees=%" PRIu64, *played, used.allocations, used.frees);
 }
 #endif
-
-// ---- shell: EGL ----
 
 struct Egl
 {
@@ -323,8 +316,6 @@ void Detach(const Egl& egl, const Target& t)
     eglDestroySurface(egl.display, t.surface);
     ANativeWindow_release(t.window);
 }
-
-// ---- shell: Kotlin ----
 
 void CallStatic(JNIEnv* env, jmethodID method, jint arg)
 {

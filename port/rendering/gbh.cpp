@@ -1,4 +1,3 @@
-#include <algorithm>
 // The GBH renderer interface (d3ddll.dll) for Android.
 //
 // The game hands this layer pre-transformed vertices in a 640x480 reference
@@ -6,7 +5,7 @@
 // triangles in a per-frame vertex array, batched while texture and blend mode
 // stay the same; the GLES3 renderer (rendering/gl_renderer.cpp) draws the
 // batches when the frame is presented. Textures are converted to RGBA once, on register,
-// palette change or unlock. No depth buffer: draw order is the game's (D07).
+// palette change or unlock. No depth buffer: draw order is the game's.
 //
 // Semantics (flags, palette layout, lighting, tile UV rotation) follow the
 // documented behaviour of the original driver interface.
@@ -15,6 +14,7 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <array>
 #include <limits>
 #include <optional>
@@ -702,7 +702,6 @@ constexpr u32 kScreenTableRows = 1700;
 std::array<s32, kScreenTableRows> gScreenTable{};
 } // namespace
 
-// ---------------------------------------------------------------------------
 // Exported interface. Signatures match the game's T_* typedefs exactly
 // (gbh_graphics.hpp); exports.cpp checks that at compile time.
 extern "C" {

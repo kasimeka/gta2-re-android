@@ -1,5 +1,5 @@
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 3b32dda..2ae5a20 100644
+index 3b32dda..25fb0f0 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
 @@ -1,4 +1,5 @@
@@ -418,7 +418,7 @@ index 3b32dda..2ae5a20 100644
  }
  
  // TODO: order
-@@ -2625,22 +2291,100 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
+@@ -2625,22 +2291,98 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
      return bRet;
  }
  
@@ -439,8 +439,6 @@ index 3b32dda..2ae5a20 100644
 -    u32 puLen;
 -    if (pAlloc && GetFileVersionInfoA("GTA2.EXE", 0, dwSize, pAlloc) &&
 -        VerQueryValueA(pAlloc, "\\", reinterpret_cast<LPVOID*>(&pFileInfo), &puLen))
-+extern "C" void Gta2Port_StaticInit() {}
-+
 +// Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
 +// the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
 +enum class Gta2PortStage

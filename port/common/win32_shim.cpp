@@ -16,7 +16,6 @@
 
 namespace
 {
-// ---------------------------------------------------------------- window
 struct WindowClass
 {
     WNDPROC proc = nullptr;
@@ -49,24 +48,13 @@ LRESULT Send(UINT msg, WPARAM wp, LPARAM lp)
     return gWndProc && gWindowAlive ? gWndProc(kMainWindow, msg, wp, lp) : 0;
 }
 
-// ---------------------------------------------------------------- registry
 struct RegValue
 {
     DWORD type = REG_NONE;
     std::vector<BYTE> data;
 };
-std::map<std::string, std::map<std::string, RegValue>>& GetRegistry()
-{
-    static std::map<std::string, std::map<std::string, RegValue>> m;
-    return m;
-}
-std::map<uintptr_t, std::string>& GetOpenKeys()
-{
-    static std::map<uintptr_t, std::string> m;
-    return m;
-}
-#define gRegistry (GetRegistry())
-#define gOpenKeys (GetOpenKeys())
+std::map<std::string, std::map<std::string, RegValue>> gRegistry;
+std::map<uintptr_t, std::string> gOpenKeys;
 uintptr_t gNextKey = 0x100;
 
 // The predefined roots' handles, HKEY_CLASSES_ROOT (0x80000000) onwards, and their path names.
@@ -95,7 +83,6 @@ std::string KeyPath(HKEY root, const char* sub)
             c = '\\';
         }
     }
-    // The 32-bit game sees HKLM\SOFTWARE; normalise away any WOW64 alias.
     if (!s.empty())
     {
         path += "\\" + s;
@@ -111,7 +98,6 @@ HKEY NewHandle(const std::string& path)
 }
 } // namespace
 
-// ------------------------------------------------------------------ entry points for the port slices and renderer
 extern "C" {
 
 void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value)
@@ -150,7 +136,6 @@ void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
     GTA2_ASSERT(queued, "message 0x%x past kMaxMessages (%zu): the game stopped reading its messages", msg, kMaxMessages);
 }
 
-// ------------------------------------------------------------------ time, process, misc
 DWORD timeGetTime(void)
 {
     return static_cast<DWORD>(gta2_port_now_ms());
@@ -247,7 +232,6 @@ int wvsprintfA(LPSTR buf, LPCSTR fmt, va_list ap)
     return vsprintf(buf, fmt, ap);
 }
 
-// ------------------------------------------------------------------ libraries
 HMODULE LoadLibraryA(LPCSTR name)
 {
     const std::string n = Lower(name);
@@ -273,7 +257,6 @@ FARPROC GetProcAddress(HMODULE module, LPCSTR name)
     return p;
 }
 
-// ------------------------------------------------------------------ window and messages
 ATOM RegisterClassA(const WNDCLASSA* wc)
 {
     gClasses[Lower(wc->lpszClassName)].proc = wc->lpfnWndProc;
@@ -393,7 +376,6 @@ void PostQuitMessage(int code)
 int ShowCursor(BOOL show)
 {
     gCursorCount += show ? 1 : -1;
-    (void)gCursorCount;
     return gCursorCount;
 }
 HCURSOR LoadCursorA(HINSTANCE, LPCSTR)
@@ -430,7 +412,6 @@ int GetDeviceCaps(HDC, int index)
     return 0;
 }
 
-// ------------------------------------------------------------------ registry
 LONG RegOpenKeyExA(HKEY root, LPCSTR sub, DWORD, REGSAM, PHKEY out)
 {
     const std::string path = KeyPath(root, sub);
@@ -514,7 +495,46 @@ LONG RegDeleteValueA(HKEY key, LPCSTR name)
     return ERROR_SUCCESS;
 }
 
+HRESULT CoCreateInstance(REFCLSID, void*, DWORD, REFIID, LPVOID* ppv)
+{
+    if (ppv) *ppv = nullptr;
+    return -1;
+}
+
+UINT GetDriveTypeA(LPCSTR)
+{
+    return 3; // DRIVE_FIXED
+}
+
+int WideCharToMultiByte(UINT, DWORD, LPCWSTR src, int srcLen, LPSTR dst, int dstLen, LPCSTR, LPBOOL)
+{
+    if (!src) return 0;
+    int n = 0;
+    while ((srcLen < 0 ? src[n] != 0 : n < srcLen))
+    {
+        if (dst && dstLen > 0 && n < dstLen)
+        {
+            dst[n] = static_cast<char>(src[n] & 0x7F);
+        }
+        ++n;
+    }
+    if (srcLen < 0)
+    {
+        if (dst && dstLen > 0 && n < dstLen) dst[n] = 0;
+        ++n;
+    }
+    return n;
+}
+
+LPSTR lstrcatA(LPSTR dst, LPCSTR src)
+{
+    return strcat(dst, src);
+}
+
 } // extern "C"
+
+// The game's begin-scene callback for its ImGui debug overlay, which the port does not build.
+void ImGuiDebugDraw() {}
 
 void Win32Shim::SetExportLookup(ExportLookup lookup)
 {

@@ -103,7 +103,7 @@ index dc0536b..ad8466c 100644
  #endif
  
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 2ae5a20..1ee5227 100644
+index 25fb0f0..308c5be 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
 @@ -25,6 +25,7 @@
@@ -114,9 +114,9 @@ index 2ae5a20..1ee5227 100644
  #include <ddraw.h>
  #include <direct.h>
  #include <stdio.h>
-@@ -2302,6 +2303,44 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
- 
- extern "C" void Gta2Port_StaticInit() {}
+@@ -2300,6 +2301,44 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
+     return;
+ }
  
 +// Port: display-rate drawing (port/interpolation/interpolation.cpp). The logic steps every GetFrameDurationMs as in
 +// RunGameFrame_4DA850, but a frame is drawn on every call (every display refresh), with sprites and the camera drawn
@@ -159,7 +159,7 @@ index 2ae5a20..1ee5227 100644
  // Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
  // the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
  enum class Gta2PortStage
-@@ -2370,7 +2409,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2368,7 +2407,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
              return Gta2PortLoopStatus::Running;
          }
  

@@ -42,8 +42,6 @@ struct LightUniforms
 
 static_assert(kMaxGlLights < 255, "light numbers + 1 must fit a grid slot's byte");
 
-// ---- core ----
-
 LightCells BuildLightCells(std::span<const Light> lights)
 {
     LightCells g;
@@ -122,8 +120,7 @@ LightUniforms PackLightUniforms(std::span<const Light> lights)
     return u;
 }
 
-// ---- state: set by the game once a frame, drawn by the scene ----
-
+// Set by the game once a frame, drawn by the scene.
 SceneLights::Rgb gAmbient{1.0f, 1.0f, 1.0f};
 float gLightScale = 1.0f;
 std::array<Light, kMaxGlLights> gLights{};

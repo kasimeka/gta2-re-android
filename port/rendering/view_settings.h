@@ -6,8 +6,8 @@
 
 namespace PortView
 {
-// The valid width nearest the requested one becomes the view's (vid.cpp); returns it.
-RefWidth SetWidth(int32_t requested);
+// The valid width nearest the requested one becomes the view's (vid.cpp).
+void SetWidth(int32_t requested);
 // camera.cpp
 void SetZoom(CameraZoom zoom);
 } // namespace PortView

@@ -60,12 +60,12 @@ RefWidth PortView::Width()
 
 // Can change at any time (window resize, full screen): the screen rectangle is updated and a running game re-applies
 // its screen size, as the original does after a mode change. Called between frames.
-RefWidth PortView::SetWidth(int32_t requested)
+void PortView::SetWidth(int32_t requested)
 {
     const RefWidth width = RefWidth::Nearest(requested);
     if (width == gViewWidth)
     {
-        return gViewWidth;
+        return;
     }
     gViewWidth = width;
     if (gVideo && gVideo->field_48_rect_right)
@@ -77,7 +77,6 @@ RefWidth PortView::SetWidth(int32_t requested)
         gCachedScreenDimension_706C58 = 0; // the original only re-applies on a height change
         UpdateGameScreenSize_5D8E00();
     }
-    return gViewWidth;
 }
 
 extern "C" {

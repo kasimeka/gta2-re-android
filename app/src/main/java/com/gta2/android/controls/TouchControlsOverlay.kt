@@ -24,10 +24,7 @@ import com.gta2.android.dualscreen.HudContentListener
 import com.gta2.android.dualscreen.PanelStyle
 
 /**
- * Context-aware multi-touch virtual gamepad overlay for GTA2:
- * - menus: Clean D-Pad + OK / BACK + OPT
- * - on foot: 2D 8-way stick (or horizontal steer + GO/REV when disabled) + FIRE/JUMP/CAR/HORN/W-/W+
- * - in a car: Horizontal Dreamcast steer slider + GAS/BRK/HBRK/EXIT/FIRE/HORN/W-/W+
+ * The multi-touch gamepad over the game, with a pad for each control mode (menus, on foot, in a car).
  *
  * The layout, hit tests and stick maths are pure (ControlsLayout, TouchButtons, StickInput); this view gathers
  * touches, sends what changed, and hands the look to the renderer.

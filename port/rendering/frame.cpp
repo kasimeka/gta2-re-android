@@ -4,21 +4,16 @@
 #include "rendering/gl_renderer.h"
 #include "rendering/rendering.h"
 
-#include <algorithm>
 #include <array>
 #include <cstddef>
-
-#include "common/overloaded.h"
-
+#include <optional>
+#include <variant>
 
 namespace
 {
 // A frame's lists at most; the busiest frames seen use about 2600 vertices and 350 commands.
 constexpr size_t kMaxFrameVertices = 65536;
 constexpr size_t kMaxFrameCommands = 8192;
-// The HUD part kept for interpolated draws (Gta2Port_HudEnd).
-constexpr size_t kMaxHudVertices = 16384;
-constexpr size_t kMaxHudCommands = 2048;
 
 template <typename T, size_t N>
 struct FixedList
@@ -43,7 +38,6 @@ struct HudMarks
 {
     std::optional<size_t> cmdStart;
     std::optional<size_t> cmdEnd;
-    std::optional<size_t> vertStart; // Gta2Port_HudBegin
 };
 
 // All zero when empty, so the pair sits in .bss rather than in the library file.
@@ -77,11 +71,6 @@ FrameLists& Shown()
 // else (menus, loading screens, movies) is laid out in the 640x480 box and
 // shown pillarboxed. The layout is set before each game refresh (game_jni).
 float gHudOffsetX = 0.0f;
-
-// The HUD part of the last full draw, replayed by interpolated draws between
-// game updates (Game_0x40::Draw, port patch; D04).
-FixedList<FrameVertex, kMaxHudVertices> gHudVerts;
-FixedList<FrameCommand, kMaxHudCommands> gHudCmds;
 
 // Textures a frame draws stay until it has been replaced on screen (GameTextures::MarkUsed).
 void MarkUsed(std::optional<TextureId> texture)
@@ -171,56 +160,6 @@ void PortRendering::RePresent()
     if (Shown().cmds.count > 0)
     {
         Present(gRecording ^ 1);
-    }
-}
-
-void Gta2Port_HudBegin()
-{
-    FrameLists& f = Recording();
-    f.hud.cmdStart = f.cmds.count;
-    f.hud.vertStart = f.verts.count;
-}
-
-void Gta2Port_HudEnd()
-{
-    const FrameLists& f = Recording();
-    GTA2_ASSERT(f.hud.cmdStart && f.hud.vertStart, "Gta2Port_HudEnd without Gta2Port_HudBegin");
-    const size_t cmdStart = *f.hud.cmdStart;
-    const size_t vertStart = *f.hud.vertStart;
-    const size_t vertCount = f.verts.count - vertStart;
-    const size_t cmdCount = f.cmds.count - cmdStart;
-    GTA2_ASSERT(vertCount <= kMaxHudVertices && cmdCount <= kMaxHudCommands,
-                "HUD of %zu vertices, %zu commands larger than its kept lists", vertCount, cmdCount);
-    std::copy_n(f.verts.items.begin() + static_cast<ptrdiff_t>(vertStart), vertCount, gHudVerts.items.begin());
-    std::copy_n(f.cmds.items.begin() + static_cast<ptrdiff_t>(cmdStart), cmdCount, gHudCmds.items.begin());
-    gHudVerts.count = vertCount;
-    gHudCmds.count = cmdCount;
-    for (FrameCommand& c : std::span(gHudCmds.items).first(cmdCount))
-    {
-        std::visit(Overloaded{[&](FrameTriangles& t) { t.first -= static_cast<uint32_t>(vertStart); },
-                              [](FrameClear&) {}},
-                   c);
-    }
-}
-
-void Gta2Port_HudReplay()
-{
-    gta2_frame_mark_hud_start();
-    FrameLists& f = Recording();
-    const auto base = static_cast<uint32_t>(f.verts.count);
-    for (const FrameVertex& v : std::span(gHudVerts.items).first(gHudVerts.count))
-    {
-        f.verts.Append(v, "vertices");
-    }
-    for (FrameCommand c : std::span(gHudCmds.items).first(gHudCmds.count))
-    {
-        std::visit(Overloaded{[&](FrameTriangles& t) {
-                                  t.first += base;
-                                  MarkUsed(t.texture);
-                              },
-                              [](FrameClear&) {}},
-                   c);
-        f.cmds.Append(c, "commands");
     }
 }
 

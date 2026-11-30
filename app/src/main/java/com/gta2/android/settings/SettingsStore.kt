@@ -111,7 +111,6 @@ object SettingsStore {
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
         boolCodec("birdsEyeCamera", { it.cameraHeight == CameraHeight.BIRDS_EYE }, { s, v -> s.copy(cameraHeight = CameraHeight.of(birdsEye = v)) }),
         boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
-        boolCodec("hudEdges", { it.hudEdges }, { s, v -> s.copy(hudEdges = v) }),
         boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),
         boolCodec("modern8WayWalk", { it.modern8WayWalk }, { s, v -> s.copy(modern8WayWalk = v) }),
         boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.copy(portraitDualScreen = v) }),

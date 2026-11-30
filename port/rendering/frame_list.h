@@ -13,7 +13,3 @@ void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top
 void gta2_frame_present();
 // The game's HUD starts (gbh_SetAmbient at the HUD's ambient); PortRendering::MarkHudEnd ends it.
 void gta2_frame_mark_hud_start();
-// Keep the HUD's commands of a full draw / replay them in an interpolated draw (D04).
-void Gta2Port_HudBegin();
-void Gta2Port_HudEnd();
-void Gta2Port_HudReplay();

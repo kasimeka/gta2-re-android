@@ -140,8 +140,6 @@ std::optional<PressedLayer> gPressed;
 std::mutex gHeldMu;
 Held gHeld;
 
-// ---- core: what to draw, from plain values ----
-
 // Surface pixels (top-left origin) to the clip-space rectangle uRect wants.
 std::array<float, 4> ClipRect(float left, float top, float width, float height, int surfaceW, int surfaceH)
 {
@@ -187,8 +185,6 @@ std::array<float, 4> PremultipliedColour(uint32_t argb)
     const auto channel = [&](int shift) { return static_cast<float>((argb >> shift) & 0xFF) / 255.0f * a; };
     return {channel(16), channel(8), channel(0), a};
 }
-
-// ---- shell: GL objects ----
 
 void Upload(std::optional<LayerTexture>& texture, const Kept& kept)
 {

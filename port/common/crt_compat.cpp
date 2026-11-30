@@ -8,15 +8,10 @@
 #include <ctype.h>
 #include <errno.h>
 #include <dirent.h>
-#include <time.h>
-static double monotonic_now_ms() {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) * 1e-6;
-}
 #include <fnmatch.h>
 #include <io.h>
 #include <stdint.h>
+#include <time.h>
 
 #include <algorithm>
 #include <array>
@@ -602,14 +597,9 @@ int gta2_remove(const char* path)
 // Monotonic milliseconds, so the game never sees time jump or run backwards.
 double gta2_port_now_ms()
 {
-    return monotonic_now_ms();
-}
-
-// The game reads the x86 time-stamp counter for its profiler and CPU-speed
-// estimate. A 1 GHz counter derived from the monotonic clock serves both.
-unsigned long long gta2_port_rdtsc()
-{
-    return static_cast<unsigned long long>(gta2_port_now_ms() * 1.0e6);
+    timespec ts;
+    clock_gettime(CLOCK_MONOTONIC, &ts);
+    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) * 1e-6;
 }
 
 } // extern "C"

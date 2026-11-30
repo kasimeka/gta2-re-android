@@ -5,9 +5,9 @@
 
 namespace
 {
-jint SetViewWidth(JNIEnv*, jobject, jint width)
+void SetViewWidth(JNIEnv*, jobject, jint width)
 {
-    return PortView::SetWidth(width).Pixels();
+    PortView::SetWidth(width);
 }
 
 void SetCameraZoom(JNIEnv*, jobject, jfloat zoom)
@@ -21,7 +21,7 @@ namespace PortRendering
 bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
-        {"setViewWidth", "(I)I", reinterpret_cast<void*>(SetViewWidth)},
+        {"setViewWidth", "(I)V", reinterpret_cast<void*>(SetViewWidth)},
         {"setCameraZoom", "(F)V", reinterpret_cast<void*>(SetCameraZoom)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/rendering/RenderingNative", kMethods);

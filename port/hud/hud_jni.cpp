@@ -1,4 +1,4 @@
-// In-game HUD scale and anchoring to the screen edges.
+// In-game HUD scale.
 #include <algorithm>
 
 #include "Game.hpp"
@@ -13,8 +13,6 @@ constexpr float kMinHudScale = 0.5f;
 constexpr float kMaxHudScale = 3.0f;
 
 float gScale = 1.0f;
-// Kotlin's "anchor the HUD to the screen edges" setting; nothing reads it (the HUD patches always anchor).
-bool gEdges = true;
 
 void SetHudScale(JNIEnv*, jobject, jfloat scale)
 {
@@ -30,11 +28,6 @@ void SetHudScale(JNIEnv*, jobject, jfloat scale)
         gGame_0x40_67E008->SetScreenSize_4B8E00(static_cast<u32>(PortView::Width().Pixels()), kRefRows);
     }
 }
-
-void SetHudEdges(JNIEnv*, jobject, jboolean on)
-{
-    gEdges = on != 0;
-}
 } // namespace
 
 namespace PortHud
@@ -48,7 +41,6 @@ bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
         {"setHudScale", "(F)V", reinterpret_cast<void*>(SetHudScale)},
-        {"setHudEdges", "(Z)V", reinterpret_cast<void*>(SetHudEdges)},
     };
     return Jni::RegisterNatives(env, "com/gta2/android/hud/HudNative", kMethods);
 }

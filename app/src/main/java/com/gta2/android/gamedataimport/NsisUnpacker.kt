@@ -9,9 +9,7 @@ import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-/**
- * Lightweight NSIS-3 Solid LZMA unpacker for gtamp.com's gta2-installer.exe.
- */
+/** Why the installer could not be unpacked. */
 enum class UnpackError {
     HEADER_NOT_FOUND,
     STREAM_TRUNCATED,
@@ -28,6 +26,7 @@ private class EntryTable(val offset: Int, val count: Int, val strings: ByteArray
 
 private class Entry(val which: Int, val p0: Int, val p1: Int, val p2: Int)
 
+/** Lightweight NSIS-3 Solid LZMA unpacker for gtamp.com's gta2-installer.exe. */
 object NsisUnpacker {
 
     private val NSIS_SIG = byteArrayOf(

@@ -19,8 +19,6 @@ constexpr float kMaxViewportHudScale = 1.5f;
 // The share of the surface's height the world view takes, at the top.
 constexpr float kWorldFraction = 0.50f;
 
-// ---- core ----
-
 // A HUD quadrant background in view pixels, top-left origin.
 struct PanelRect
 {
@@ -38,7 +36,7 @@ struct Panels
 
 struct DualSettings
 {
-    // Sent by the Kotlin overlay; until then the band under the world view is split like the old fixed layout.
+    // Sent by the Kotlin overlay; until then DefaultPanels splits the band under the world view.
     std::optional<Panels> panels;
     float viewportHudScale;
     // Status bar and display cutout height at the top of the screen, in pixels (from the activity's insets).
@@ -245,8 +243,6 @@ HudExtents MeasureHud(std::span<const FrameCommand> cmds, std::span<const FrameV
     const auto reserved = [&](float y) { return std::max(y, reservedRightRef.value_or(y)); };
     return {left.transform(toPixels), right.transform(reserved).transform(toPixels)};
 }
-
-// ---- shell ----
 
 bool gEnabled = false;
 DualSettings gSettings{std::nullopt, 1.0f, 0.0f};

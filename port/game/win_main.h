@@ -17,8 +17,6 @@ enum class Gta2PortLoopStatus : int
 
 // One pass of the game's loop (03-android patch): a frontend or game frame, after any stage setup it is due.
 extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice();
-// Before WinMain_5E53F0.
-extern "C" void Gta2Port_StaticInit();
 // The time the frame being drawn will be shown, in timeGetTime's milliseconds (both CLOCK_MONOTONIC): Swappy's
 // presentation time, else now (game_thread.cpp). The interpolated loop steps the logic up to then and draws there, so
 // motion keeps pace with the display rather than the draw.
