@@ -109,7 +109,11 @@ void Present(size_t which)
 auto Batch(FrameLists& lists, std::optional<TextureId> texture, const GameTextures::Binding& binding, Blend blend)
     -> FrameTriangles&
 {
-    if (FrameCommand* last = lists.cmds.Last())
+    // A HUD mark at the end of the list splits the frame there: draws on either side never share a command, or one
+    // part's draws would be drawn with the other's view.
+    const size_t count = lists.cmds.count;
+    const bool split = lists.hud.cmdStart == count || lists.hud.cmdEnd == count;
+    if (FrameCommand* last = split ? nullptr : lists.cmds.Last())
     {
         if (auto* t = std::get_if<FrameTriangles>(last);
             (t != nullptr) && t->blend == blend && GameTextures::Resolve(t->texture).binding == binding)
