@@ -1,6 +1,7 @@
 // Whether to mix 3D sound in 5.1 for the system to spatialize (set by com.gta2.android.sound3d).
 #include "common/jni_registry.h"
-#include "sound/audio.h"
+#include "sound/sound.h"
+#include "sound3d/sound3d.h"
 
 namespace
 {

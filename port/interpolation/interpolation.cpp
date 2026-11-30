@@ -1,4 +1,4 @@
-#include "rendering/interpolation.h"
+#include "interpolation/interpolation.h"
 
 #include "Camera.hpp"
 #include "Game.hpp"
@@ -15,8 +15,6 @@
 #include <ranges>
 #include <span>
 #include <type_traits>
-
-extern "C" int32_t gGta2PortInterpolate;
 
 namespace
 {
@@ -77,6 +75,7 @@ static_assert(std::is_trivially_copy_assignable_v<Camera>);
 
 std::optional<Snapshot> sSnapshot;
 std::optional<SavedCamera> sSavedCamera;
+bool sEnabled = true;
 unsigned sStepsSinceDraw = 1;
 unsigned sTotalSteps = 0;
 
@@ -168,8 +167,6 @@ static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990u);
 static_assert(Plan(5, 0xFFFFFFF0u, kStep33, Resync::IfFarBehind).steps == 1);
 } // namespace
 
-extern "C" {
-
 void gta2_interp_snapshot()
 {
     sSnapshot.reset();
@@ -241,7 +238,7 @@ void gta2_interp_restore()
 
 unsigned gta2_interp_steps_before_draw()
 {
-    return gGta2PortInterpolate ? sStepsSinceDraw : 1u;
+    return sEnabled ? sStepsSinceDraw : 1u;
 }
 
 void gta2_interp_count_step()
@@ -260,4 +257,12 @@ void gta2_interp_count_draw()
     sStepsSinceDraw = 0;
 }
 
-} // extern "C"
+bool PortInterp::Enabled()
+{
+    return sEnabled;
+}
+
+void PortInterp::SetEnabled(bool on)
+{
+    sEnabled = on;
+}

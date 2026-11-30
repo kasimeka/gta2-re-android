@@ -8,7 +8,7 @@
 #include <array>
 #include <optional>
 
-#include "rendering/view.h"
+#include "rendering/rendering.h"
 
 namespace PortHud
 {

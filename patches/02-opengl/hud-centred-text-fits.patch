@@ -1,8 +1,14 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..0208948 100644
+index 6049e6a..0adbf06 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -6,6 +6,7 @@
+@@ -1,11 +1,13 @@
+ #define FIX16_POINT_ZERO kFpZero_7064C0
+ #include "Hud.hpp"
++#include "dualscreen/dual_screen.h"
+ #include "hud_message_priority.hpp"
+ #include "hud_brief_priority.hpp"
+ #include "voice_line.hpp"
  #include "Car.hpp"
  #include "Draw.hpp"
  #include "Frontend.hpp"
@@ -10,7 +16,7 @@ index 6049e6a..0208948 100644
  #include "Game.hpp"
  #include "Gang.hpp"
  #include "Globals.hpp"
-@@ -1573,12 +1574,49 @@ void Hud_Message::FormatMessage_5D1860()
+@@ -1573,12 +1575,48 @@ void Hud_Message::FormatMessage_5D1860()
      }
  }
  
@@ -18,8 +24,7 @@ index 6049e6a..0208948 100644
 +// at the HUD scale, shrunk to fit its width. Through the HUD anchoring a line wider than 360 starts left of the centre
 +// band and is pinned to the left edge, then scaled up by the HUD scale past the right edge. y is the 480-line y the
 +// game gave it; UnderZoneName puts text the game centred vertically (mission titles) near the top instead, under the zone
-+// name, raised with it to sit under the status bar in a tall portrait view (gta2_gl_viewport_hud_top_lift, 0 elsewhere).
-+extern "C" float gta2_gl_viewport_hud_top_lift();
++// name, raised with it to sit under the status bar in a tall portrait view (PortDualScreen::ViewportHudTopLift, 0 elsewhere).
 +static f32 CentredTextTop(PortHud::TextPlacement placement, s32 y, f32 scale, f32 ui_scale)
 +{
 +    // Below the zone name's banner (drawn around y 27 of the 480 lines, DrawZoneName_5D5900).
@@ -29,7 +34,7 @@ index 6049e6a..0208948 100644
 +        case PortHud::TextPlacement::AtGivenRow:
 +            return static_cast<f32>(y) * scale;
 +        case PortHud::TextPlacement::UnderZoneName:
-+            return kTitleTop * ui_scale - gta2_gl_viewport_hud_top_lift();
++            return kTitleTop * ui_scale - PortDualScreen::ViewportHudTopLift();
 +    }
 +    __builtin_unreachable();
 +}
@@ -91,14 +96,14 @@ index 6049e6a..0208948 100644
                      field_A8_x,
                      field_AA_y,
 diff --git a/Source/Hud.hpp b/Source/Hud.hpp
-index 0ca4781..2b9b26a 100644
+index 0ca4781..75ef4f8 100644
 --- a/Source/Hud.hpp
 +++ b/Source/Hud.hpp
 @@ -6,6 +6,7 @@
  #include "fix16.hpp"
  #include "gtx_0x106C.hpp"
  #include "map_0x370.hpp"
-+#include "hud/hud_text.h"
++#include "hud/hud.h"
  #include <wchar.h>
  
  class Ped;

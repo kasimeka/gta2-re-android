@@ -62,8 +62,13 @@ namespace PortView
 {
 // The selected view's width (vid.cpp; Kotlin sets it with RenderingNative.setViewWidth).
 RefWidth Width();
-// The selected camera zoom (vid.cpp; Kotlin sets it with RenderingNative.setCameraZoom).
+// The selected camera zoom (camera.cpp; Kotlin sets it with RenderingNative.setCameraZoom).
 CameraZoom Zoom();
+// The camera stays zoomed out instead of rising with driving speed (camera.cpp; 08-birds-eye-camera patch).
+bool BirdsEyeCamera();
+// Reference rows the last frame's world view showed: kRefH at 4:3, more in a tall portrait viewport. The game's
+// camera sizes its view bounds from it (02-opengl camera-view-bounds patch).
+float Rows();
 
 // Rows a map layer's columns span per unit of its row width: the original's 3/4 covers a 4:3 frame, a taller view
 // (viewRows reference rows on screen) shows more. In N: Fix16 in the game, plain numbers in checks.

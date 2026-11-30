@@ -1,6 +1,9 @@
 #pragma once
-// Per-frame hooks the game loop calls around each engine slice.
+// The controls slice's facade: per-frame hooks the game loop calls around each engine slice, and the touch controls'
+// GPU layer, which the renderer draws over each frame.
 #include <jni.h>
+
+#include "rendering/rendering.h"
 
 namespace PortControls
 {
@@ -13,4 +16,7 @@ void ReleaseAllKeys();
 void AfterFrame(JNIEnv* env);
 // Forces the next AfterFrame to report the mode again, e.g. after a new GL surface.
 void ResendControlMode();
+// The touch controls' layer, for PortRendering::SetOverlay.
+PortRendering::Overlay Overlay();
+bool RegisterNatives(JNIEnv* env);
 } // namespace PortControls

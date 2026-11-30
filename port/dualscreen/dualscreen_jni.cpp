@@ -4,6 +4,7 @@
 
 #include "common/jni_registry.h"
 #include "dualscreen/dual_screen.h"
+#include "dualscreen/dual_screen_internal.h"
 
 using PortDualScreen::HudExtents;
 
@@ -28,24 +29,24 @@ bool Same(const HudExtents& a, const HudExtents& b)
     return SameSide(a.left, b.left) && SameSide(a.right, b.right);
 }
 
-void SetEnabled(JNIEnv*, jobject, jboolean on)
+void SetEnabledNative(JNIEnv*, jobject, jboolean on)
 {
-    gta2_gl_set_dual_screen(on ? 1 : 0);
+    PortDualScreen::SetEnabled(on != 0);
 }
 
-void SetPanels(JNIEnv*, jobject, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB, jfloat rightL, jfloat rightT, jfloat rightR, jfloat rightB)
+void SetPanelsNative(JNIEnv*, jobject, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB, jfloat rightL, jfloat rightT, jfloat rightR, jfloat rightB)
 {
-    gta2_gl_set_dual_screen_panels(leftL, leftT, leftR, leftB, rightL, rightT, rightR, rightB);
+    PortDualScreen::SetPanels(leftL, leftT, leftR, leftB, rightL, rightT, rightR, rightB);
 }
 
-void SetViewportHudScale(JNIEnv*, jobject, jfloat scale)
+void SetViewportHudScaleNative(JNIEnv*, jobject, jfloat scale)
 {
-    gta2_gl_set_viewport_hud_scale(scale);
+    PortDualScreen::SetViewportHudScale(scale);
 }
 
-void SetTopInset(JNIEnv*, jobject, jfloat px)
+void SetTopInsetNative(JNIEnv*, jobject, jfloat px)
 {
-    gta2_gl_set_top_inset(px);
+    PortDualScreen::SetTopInset(px);
 }
 } // namespace
 
@@ -70,10 +71,10 @@ void AfterFrame(JNIEnv* env)
 bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
-        {"setEnabled", "(Z)V", reinterpret_cast<void*>(SetEnabled)},
-        {"setPanels", "(FFFFFFFF)V", reinterpret_cast<void*>(SetPanels)},
-        {"setViewportHudScale", "(F)V", reinterpret_cast<void*>(SetViewportHudScale)},
-        {"setTopInset", "(F)V", reinterpret_cast<void*>(SetTopInset)},
+        {"setEnabled", "(Z)V", reinterpret_cast<void*>(SetEnabledNative)},
+        {"setPanels", "(FFFFFFFF)V", reinterpret_cast<void*>(SetPanelsNative)},
+        {"setViewportHudScale", "(F)V", reinterpret_cast<void*>(SetViewportHudScaleNative)},
+        {"setTopInset", "(F)V", reinterpret_cast<void*>(SetTopInsetNative)},
     };
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {

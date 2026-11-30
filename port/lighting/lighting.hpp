@@ -1,3 +1,5 @@
+// The lighting slice's facade: the game's map renderer and lights call it (04-lighting patch) to light each frame. The
+// game's sources are gnu++17 and see only the first part.
 #pragma once
 
 namespace PortLighting
@@ -49,3 +51,13 @@ void SetAmbient(float ambient, bool duskLighting);
 // The port's lights in the tile area [min, max].
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting);
 } // namespace PortLighting
+
+#if __cplusplus > 201703L
+#include <jni.h>
+
+namespace PortLighting
+{
+// Bound whether or not the slice's lighting is compiled in (GTA2_FANCY_LIGHTING).
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortLighting
+#endif

@@ -1,5 +1,5 @@
 #pragma once
-// Engine lifecycle state that other slices read or change.
+// The game slice's facade: engine lifecycle state that other slices read or change.
 #include <jni.h>
 
 #include <expected>
@@ -7,6 +7,8 @@
 
 namespace PortGame
 {
+bool RegisterNatives(JNIEnv* env);
+
 // The engine was started: the game's objects and sound exist (also after its loop ended).
 bool IsStarted();
 // Game's thread: the app went to the background or opened a dialog over the game.

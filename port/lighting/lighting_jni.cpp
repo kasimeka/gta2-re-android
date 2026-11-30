@@ -1,9 +1,7 @@
 // Dynamic lighting and day/night toggles. With GTA2_FANCY_LIGHTING=0 the slice's other sources are
 // left out and these natives do nothing; Kotlin hides the settings when BuildConfig.FANCY_LIGHTING is false.
 #include "common/jni_registry.h"
-#if GTA2_FANCY_LIGHTING
 #include "lighting/lighting.hpp"
-#endif
 
 namespace
 {

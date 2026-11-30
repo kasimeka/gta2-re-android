@@ -1,24 +1,27 @@
-// The host: the library's only exported symbol. Lists every slice that owns natives and wires common's Win32 shim to
-// the renderer; adding a slice with natives means adding one line here.
+// The host: the library's only exported symbol. Lists every slice that owns natives and wires the slices' capabilities
+// together (common's Win32 shim to the renderer's exports, the touch controls over the renderer's frames, dual-screen's
+// frame layout, sound3d's placement into the mixer); adding a slice with natives means adding one line here.
 #include "common/jni_registry.h"
 #include "common/port_api.h"
-#include "rendering/exports.h"
-
-namespace PortGame { bool RegisterNatives(JNIEnv* env); }
-namespace PortRendering { bool RegisterNatives(JNIEnv* env); }
-namespace PortHud { bool RegisterNatives(JNIEnv* env); }
-namespace PortDualScreen { bool RegisterNatives(JNIEnv* env); }
-namespace PortLighting { bool RegisterNatives(JNIEnv* env); }
-namespace PortSound { bool RegisterNatives(JNIEnv* env); }
-namespace PortSound3d { bool RegisterNatives(JNIEnv* env); }
-namespace PortControls { bool RegisterNatives(JNIEnv* env); }
-namespace PortGameDataImport { bool RegisterNatives(JNIEnv* env); }
-namespace PortSettings { bool RegisterNatives(JNIEnv* env); }
+#include "controls/controls.h"
+#include "dualscreen/dual_screen.h"
+#include "game/game.h"
+#include "gamedataimport/gamedataimport.h"
+#include "hud/hud.h"
+#include "interpolation/interpolation.h"
+#include "lighting/lighting.hpp"
+#include "rendering/rendering.h"
+#include "settings/settings.h"
+#include "sound/sound.h"
+#include "sound3d/sound3d.h"
 
 extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
 {
     Jni::Init(vm);
     Win32Shim::SetExportLookup(PortRendering::FindExport);
+    PortRendering::SetOverlay(PortControls::Overlay());
+    PortRendering::SetFramePlanner(PortDualScreen::Planner());
+    PortAudio::SetPlacer(PortSound3d::Placer());
     JNIEnv* env = Jni::Env();
     if (!env)
     {
@@ -28,6 +31,7 @@ extern "C" JNIEXPORT jint JNI_OnLoad(JavaVM* vm, void*)
     constexpr Registrar kSlices[] = {
         PortGame::RegisterNatives,
         PortRendering::RegisterNatives,
+        PortInterp::RegisterNatives,
         PortHud::RegisterNatives,
         PortDualScreen::RegisterNatives,
         PortLighting::RegisterNatives,

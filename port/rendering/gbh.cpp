@@ -23,7 +23,7 @@
 
 #include "gbh_graphics.hpp"
 #include "rendering/content_table.h"
-#include "rendering/frame.h"
+#include "rendering/frame_list.h"
 #include "rendering/game_textures.h"
 #include "rendering/scene_lights.h"
 
@@ -758,8 +758,6 @@ s32 CC gbh_SetCamera(float minX, float minY, float maxX, float maxY)
 void CC gbh_SetWindow(float, float, float, float)
 {
 }
-extern "C" void gta2_frame_mark_hud_start();
-
 void CC gbh_SetAmbient(float a)
 {
     if (a >= kHudAmbient)

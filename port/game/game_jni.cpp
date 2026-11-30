@@ -14,24 +14,17 @@
 #include "common/overloaded.h"
 #include "common/port_api.h"
 #include "controls/controls.h"
+#include "dualscreen/dual_screen.h"
 #include "game/game.h"
 #include "game/game_thread.h"
 #include "game/win_main.h"
-#include "rendering/frame.h"
-#include "rendering/gl_renderer.h"
-#include "rendering/interpolation.h"
+#include "interpolation/interpolation.h"
+#include "rendering/rendering.h"
 #include "settings/settings.h"
-#include "sound/audio.h"
+#include "sound/sound.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
-
-int __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine, int nShowCmd);
-extern "C" void Gta2Port_StaticInit();
-
-namespace PortDualScreen { void AfterFrame(JNIEnv* env); }
-
-extern bool bDoFrontEnd_626B68;
 
 namespace
 {
@@ -277,12 +270,12 @@ namespace PortGame
 void OnGlContext()
 {
     PortControls::ResendControlMode();
-    gta2_gl_init();
+    PortRendering::InitGl();
 }
 
 void OnResize(int width, int height)
 {
-    gta2_gl_resize(width, height);
+    PortRendering::Resize(width, height);
 }
 
 std::expected<void, StartError> StartEngine(const std::string& gameDir)
@@ -301,7 +294,7 @@ std::expected<void, StartError> StartEngine(const std::string& gameDir)
 void Shutdown()
 {
     PortAudio::Shutdown();
-    gta2_gl_shutdown();
+    PortRendering::ShutdownGl();
 }
 
 GameScreen Refresh(JNIEnv* env)
@@ -309,7 +302,7 @@ GameScreen Refresh(JNIEnv* env)
     if (!IsRunningWith(gEngine, Activity::Active))
     {
         gLastRefresh.reset();
-        gta2_frame_re_present();
+        PortRendering::RePresent();
         return ShownScreen();
     }
     const double startMs = gta2_port_now_ms();
@@ -318,12 +311,12 @@ GameScreen Refresh(JNIEnv* env)
     PortAudio::Pump();
     if (gGame_0x40_67E008)
     {
-        Gta2Port_SetFrameLayout(PortView::Width(), 0);
+        PortRendering::SetFrameLayout(PortView::Width(), 0);
     }
-    const uint32_t before = gta2_port_present_count();
+    const uint32_t before = PortRendering::PresentCount();
     const auto runSlice = [&](int slices) {
         const LoopStatus status = Gta2Port_RunLoopSlice();
-        return SliceOutcome{status, ShownScreen(), gta2_port_present_count() != before, slices};
+        return SliceOutcome{status, ShownScreen(), PortRendering::PresentCount() != before, slices};
     };
     SliceOutcome outcome = runSlice(1);
     while (NeedsAnotherSlice(outcome))
@@ -332,9 +325,9 @@ GameScreen Refresh(JNIEnv* env)
     }
     PortControls::AfterFrame(env);
     PortDualScreen::AfterFrame(env);
-    if (gta2_port_present_count() == before)
+    if (PortRendering::PresentCount() == before)
     {
-        gta2_frame_re_present();
+        PortRendering::RePresent();
     }
     if (outcome.status == LoopStatus::Ended)
     {

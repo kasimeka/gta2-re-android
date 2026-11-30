@@ -1,6 +1,7 @@
 // The touch controls over each frame (see controls_layer.h).
-#include "rendering/controls_layer.h"
-#include "rendering/gl_program.h"
+#include "controls/controls_layer.h"
+#include "common/gl_program.h"
+#include "controls/controls.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -270,6 +271,8 @@ Held HeldNow()
 
 namespace ControlsLayer
 {
+namespace
+{
 void InitGl()
 {
     GTA2_ASSERT(!gGl, "controls layer given a GL context twice");
@@ -292,8 +295,10 @@ void LoseGl()
     gGl.reset();
 }
 
-void Draw(int surfaceW, int surfaceH)
+void Draw(SurfaceSize surface)
 {
+    const int surfaceW = surface.W();
+    const int surfaceH = surface.H();
     if (!gGl)
     {
         return;
@@ -345,11 +350,9 @@ void Draw(int surfaceW, int surfaceH)
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 }
-} // namespace ControlsLayer
+} // namespace
 
-extern "C" {
-
-void gta2_gl_set_controls_layer(const void* rgba, int width, int height)
+void SetReleased(const void* rgba, int width, int height)
 {
     Keep(gReleased, rgba, width, height);
     if (gGl)
@@ -358,8 +361,8 @@ void gta2_gl_set_controls_layer(const void* rgba, int width, int height)
     }
 }
 
-void gta2_gl_set_controls_pressed_layer(const void* rgba, int left, int top, int width, int height, const float* boxes,
-                                        int count, uint32_t pressedMask)
+void SetPressedLayer(const void* rgba, int left, int top, int width, int height, const float* boxes, int count,
+                     uint32_t pressedMask)
 {
     Check(count > 0 && count <= kMaxControlButtons, "button count outside 1..kMaxControlButtons");
     Check(boxes != nullptr, "button boxes missing");
@@ -378,33 +381,37 @@ void gta2_gl_set_controls_pressed_layer(const void* rgba, int left, int top, int
     {
         Upload(gGl->pressed, gPressedPixels);
     }
-    gta2_gl_set_controls_pressed(pressedMask);
+    SetPressed(pressedMask);
 }
 
-void gta2_gl_clear_controls_pressed_layer()
+void ClearPressedLayer()
 {
     gPressed.reset();
-    gta2_gl_set_controls_pressed(0);
+    SetPressed(0);
 }
 
-void gta2_gl_set_controls_pressed(uint32_t mask)
+void SetPressed(uint32_t mask)
 {
     Check(std::bit_width(mask) <= kMaxControlButtons, "pressed mask wider than kMaxControlButtons");
     const std::lock_guard<std::mutex> lock(gHeldMu);
     gHeld.pressedMask = mask;
 }
 
-void gta2_gl_set_controls_knob(float cx, float cy, float r, uint32_t argb)
+void SetKnob(float cx, float cy, float r, uint32_t argb)
 {
     Check(r > 0.0f, "knob radius not positive");
     const std::lock_guard<std::mutex> lock(gHeldMu);
     gHeld.knob = Knob{cx, cy, r, argb};
 }
 
-void gta2_gl_hide_controls_knob()
+void HideKnob()
 {
     const std::lock_guard<std::mutex> lock(gHeldMu);
     gHeld.knob.reset();
 }
+} // namespace ControlsLayer
 
-} // extern "C"
+PortRendering::Overlay PortControls::Overlay()
+{
+    return {ControlsLayer::InitGl, ControlsLayer::LoseGl, ControlsLayer::Draw};
+}

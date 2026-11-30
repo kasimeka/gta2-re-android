@@ -10,9 +10,9 @@
 
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "dma_video.hpp"
-#include "rendering/frame.h"
+#include "rendering/frame_list.h"
 #include "rendering/gl_renderer.h"
-#include "rendering/view.h"
+#include "rendering/view_settings.h"
 #include "Game.hpp"
 #include "winmain.hpp"
 
@@ -51,8 +51,6 @@ constexpr SDevice kDevice = {
     .field_2C_end_buffer = 0,
 };
 RefWidth gViewWidth = RefWidth::Classic();
-// Read by the game's camera (02-opengl frame-interpolation-and-camera patch).
-CameraZoom gCameraZoom = CameraZoom::Original();
 } // namespace
 
 RefWidth PortView::Width()
@@ -60,23 +58,14 @@ RefWidth PortView::Width()
     return gViewWidth;
 }
 
-CameraZoom PortView::Zoom()
-{
-    return gCameraZoom;
-}
-
-extern "C" {
-
-// Reference width of gameplay frames. Can change at any time (window resize,
-// full screen): the screen rectangle is updated and a running game re-applies
-// its screen size, as the original does after a mode change. Called between
-// frames; returns the width taken.
-int gta2_port_set_view_width(int requested)
+// Can change at any time (window resize, full screen): the screen rectangle is updated and a running game re-applies
+// its screen size, as the original does after a mode change. Called between frames.
+RefWidth PortView::SetWidth(int32_t requested)
 {
     const RefWidth width = RefWidth::Nearest(requested);
     if (width == gViewWidth)
     {
-        return gViewWidth.Pixels();
+        return gViewWidth;
     }
     gViewWidth = width;
     if (gVideo && gVideo->field_48_rect_right)
@@ -88,21 +77,10 @@ int gta2_port_set_view_width(int requested)
         gCachedScreenDimension_706C58 = 0; // the original only re-applies on a height change
         UpdateGameScreenSize_5D8E00();
     }
-    return gViewWidth.Pixels();
+    return gViewWidth;
 }
 
-void gta2_port_set_camera_zoom(float zoom)
-{
-    gCameraZoom = CameraZoom::Nearest(zoom);
-}
-
-// Read by the game's camera (08-birds-eye-camera patch): hold the zoomed-out height instead of rising with speed.
-s32 gGta2PortBirdsEyeCamera = 0;
-
-void gta2_port_set_birds_eye_camera(int on)
-{
-    gGta2PortBirdsEyeCamera = on ? 1 : 0;
-}
+extern "C" {
 
 SVidVersion* CC Vid_GetVersion()
 {

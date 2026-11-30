@@ -1,7 +1,8 @@
 // Draw-list storage and presentation (see frame.h).
-#include "rendering/frame.h"
+#include "rendering/frame_list.h"
 #include "rendering/game_textures.h"
 #include "rendering/gl_renderer.h"
+#include "rendering/rendering.h"
 
 #include <algorithm>
 #include <array>
@@ -54,7 +55,7 @@ struct FrameLists
 };
 
 // The frame being recorded and the last one shown (drawn again when the game shows nothing new,
-// gta2_frame_re_present); a present flips which is which, so no frame is copied. Static: nothing is allocated
+// PortRendering::RePresent); a present flips which is which, so no frame is copied. Static: nothing is allocated
 // while drawing.
 std::array<FrameLists, 2> gLists;
 // Each frame's layout width, beside its lists.
@@ -115,8 +116,6 @@ FrameTriangles& Batch(FrameLists& f, std::optional<TextureId> texture, Blend ble
 }
 } // namespace
 
-extern "C" {
-
 void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts)
 {
     FrameLists& f = Recording();
@@ -145,7 +144,7 @@ void gta2_frame_mark_hud_start()
     }
 }
 
-void gta2_frame_mark_hud_end()
+void PortRendering::MarkHudEnd()
 {
     FrameLists& f = Recording();
     if (f.hud.cmdStart && !f.hud.cmdEnd)
@@ -167,20 +166,12 @@ void gta2_frame_present()
     ++gPresents;
 }
 
-void gta2_frame_re_present()
+void PortRendering::RePresent()
 {
     if (Shown().cmds.count > 0)
     {
         Present(gRecording ^ 1);
     }
-}
-
-// Read by the game's HUD (Hud.cpp, port patch): anchor HUD parts to the screen edges in widescreen.
-int32_t gGta2PortHudEdges = 1;
-
-void gta2_port_set_hud_edges(int on)
-{
-    gGta2PortHudEdges = on ? 1 : 0;
 }
 
 void Gta2Port_HudBegin()
@@ -233,22 +224,13 @@ void Gta2Port_HudReplay()
     }
 }
 
-// Read by the game (Source/port_interpolation.cpp): display-rate interpolation on/off.
-extern "C" int32_t gGta2PortInterpolate = 1;
-void gta2_port_set_interpolation(int on)
-{
-    gGta2PortInterpolate = on ? 1 : 0;
-}
-
-void Gta2Port_SetFrameLayout(RefWidth width, int32_t hudOffsetX)
+void PortRendering::SetFrameLayout(RefWidth width, int32_t hudOffsetX)
 {
     gWidths[gRecording] = width;
     gHudOffsetX = static_cast<float>(hudOffsetX);
 }
 
-uint32_t gta2_port_present_count()
+uint32_t PortRendering::PresentCount()
 {
     return gPresents;
 }
-
-} // extern "C"

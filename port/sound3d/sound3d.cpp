@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <numbers>
+#include <optional>
 #include <utility>
 
 namespace PortSound3d
@@ -93,14 +94,8 @@ SpeakerGains PannedTo(float azimuth, OutputLayout layout)
     }
     std::unreachable();
 }
-} // namespace
 
-bool Available()
-{
-    return true;
-}
-
-SpeakerGains Place(const Source& source, Volume volume, OutputLayout layout)
+SpeakerGains Place(const PortAudio::Source3d& source, Volume volume, OutputLayout layout)
 {
     const float distance = std::hypot(source.right, source.ahead);
     const float azimuth = std::fmod(std::atan2(source.right, source.ahead) + 2.0f * kPi, 2.0f * kPi);
@@ -113,5 +108,11 @@ SpeakerGains Place(const Source& source, Volume volume, OutputLayout layout)
     std::transform(placed.begin(), placed.end(), centre.begin(), out.begin(),
                    [&](float p, float c) { return level * (p + (c - p) * onListener); });
     return out;
+}
+} // namespace
+
+std::optional<PortAudio::Placer> Placer()
+{
+    return Place;
 }
 } // namespace PortSound3d

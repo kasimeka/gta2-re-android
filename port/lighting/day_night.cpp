@@ -1,6 +1,6 @@
 #include "lighting.hpp"
 #include "lighting/day_night.h"
-#include "rendering/scene_lights.h"
+#include "rendering/rendering.h"
 #include "rng.hpp"
 
 #include <algorithm>

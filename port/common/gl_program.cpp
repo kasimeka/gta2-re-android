@@ -1,5 +1,5 @@
 // Shader programs (see gl_program.h).
-#include "rendering/gl_program.h"
+#include "common/gl_program.h"
 
 #include <android/log.h>
 

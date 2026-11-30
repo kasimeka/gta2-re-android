@@ -270,7 +270,7 @@ class TouchControlsOverlay(
         drawGta2Panel(canvas, panels.buttonsSheet, PanelLook.BUTTONS)
     }
 
-    // The game's renderer draws the controls over each frame (port/rendering/controls_layer.h): this view only takes
+    // The game's renderer draws the controls over each frame (port/controls/controls_layer.h): this view only takes
     // touches and never draws, so Android has nothing to redraw while playing. The look goes as two textures when it
     // changes: everything but the knob with the buttons released, and the buttons' part pressed. A press then sends
     // which buttons are held and a stick move sends the knob's position, never pixels.

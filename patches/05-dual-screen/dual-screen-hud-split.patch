@@ -1,17 +1,15 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..5118a04 100644
+index 0adbf06..3bb5a98 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -1,5 +1,8 @@
+@@ -1,5 +1,6 @@
  #define FIX16_POINT_ZERO kFpZero_7064C0
  #include "Hud.hpp"
-+extern "C" void gta2_frame_mark_hud_end();
-+extern "C" int gta2_gl_dual_screen_active();
-+extern "C" float gGta2PortHudScale;
++#include "rendering/rendering.h"
+ #include "dualscreen/dual_screen.h"
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
- #include "voice_line.hpp"
-@@ -3370,11 +3376,12 @@ void Hud::DrawGui_5D6860()
+@@ -3423,11 +3424,12 @@ void Hud::DrawGui_5D6860()
      {
          SetFullAmbient_5D6A70();
          field_1118_player_stats.DrawPlayerStats_5D5C80();
@@ -20,7 +18,7 @@ index 6049e6a..5118a04 100644
          field_1028_wanted_level.DrawWantedLevel_5D0110();
          field_107C_gang_respect_bars.DrawGangRespectBars_5CFA70();
          field_1108_health.DrawHealth_5D0260();
-+        gta2_frame_mark_hud_end();
++        PortRendering::MarkHudEnd();
 +        field_110C_under_roof_arrow_marker.Draw_5CF910();
 +        field_13C0_player_names.DrawPlayerNames_5CFE40();
          field_4C_zone_name.DrawZoneName_5D5900();

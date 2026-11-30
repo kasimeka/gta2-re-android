@@ -3,23 +3,15 @@
 // output speaker, stereo or 5.1. The output is 5.1 when the system can spatialize it (Android's Spatializer, for
 // headphones); the Kotlin side finds that out (com.gta2.android.sound3d).
 #pragma once
+#include <jni.h>
 
-#include "sound/audio.h"
+#include <optional>
+
+#include "sound/sound.h"
 
 namespace PortSound3d
 {
-// A sound at (right, ahead) of the listener, in blocks, as the game passes it (x, -y): full volume within minDist,
-// quieter as minDist / distance out to maxDist.
-struct Source
-{
-    float right = 0.0f;
-    float ahead = 0.0f;
-    float minDist = 1.0f;
-    float maxDist = 16.0f;
-};
-
-// Whether the game is offered a 3D provider (compiled in: sound3d.cpp; out: sound3d_off.cpp).
-bool Available();
-
-PortAudio::SpeakerGains Place(const Source& source, PortAudio::Volume volume, PortAudio::OutputLayout layout);
+// The placement for the sound slice (PortAudio::SetPlacer); none when the slice is compiled out (sound3d_off.cpp).
+std::optional<PortAudio::Placer> Placer();
+bool RegisterNatives(JNIEnv* env);
 } // namespace PortSound3d

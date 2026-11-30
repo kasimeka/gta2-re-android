@@ -1,14 +1,14 @@
 // The game's frame on the GPU (OpenGL ES 3.0): the draw list the GBH and video drivers fill (rendering/frame.h,
 // FrameVertex in reference space, refW x 480; FrameCommand batches of triangles or clears), drawn at the display's
-// resolution and refresh. Its parts: the game's textures (game_textures), clustered lighting (light_grid), the touch
-// controls over the frame (controls_layer), GPU timing (gpu_timer), shader building (gl_program).
+// resolution and refresh. Its parts: the game's textures (game_textures), clustered lighting (light_grid), the overlay
+// drawn over the frame (the touch controls, set by the host), GPU timing (gpu_timer).
 #include "rendering/gl_renderer.h"
-#include "rendering/controls_layer.h"
 #include "rendering/frame.h"
 #include "rendering/game_textures.h"
-#include "rendering/gl_program.h"
+#include "common/gl_program.h"
 #include "rendering/gpu_timer.h"
 #include "rendering/light_grid.h"
+#include "rendering/rendering.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -27,9 +27,6 @@
 #include "common/overloaded.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
-
-// Reference rows on screen: 480 for a 4:3 frame, more in a tall portrait viewport. Read by the game's camera.
-extern "C" float gGta2PortViewRows = kRefH;
 
 namespace
 {
@@ -156,6 +153,10 @@ std::optional<Scene> gScene;
 float gGamma = 1.0f;
 SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
 unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
+// Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
+float gViewRows = kRefH;
+std::optional<PortRendering::Overlay> gOverlay;
+FramePlanner gPlanner = SingleScreenLayout;
 
 
 // ---- core ----
@@ -353,13 +354,26 @@ std::optional<Scene> BuildScene()
 }
 } // namespace
 
-extern "C" {
+void PortRendering::SetOverlay(Overlay overlay)
+{
+    GTA2_ASSERT(overlay.initGl && overlay.loseGl && overlay.draw, "overlay with a missing function");
+    gOverlay = overlay;
+}
 
-void gta2_gl_init()
+void PortRendering::SetFramePlanner(FramePlanner planner)
+{
+    GTA2_ASSERT(planner != nullptr, "null frame planner");
+    gPlanner = planner;
+}
+
+void PortRendering::InitGl()
 {
     GTA2_ASSERT(!gScene, "GL initialised twice without a shutdown");
     gScene = BuildScene();
-    ControlsLayer::InitGl();
+    if (gOverlay)
+    {
+        gOverlay->initGl();
+    }
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     GameTextures::InitGl();
@@ -370,16 +384,29 @@ void gta2_gl_init()
     }
 }
 
-void gta2_gl_resize(int width, int height)
+void PortRendering::Resize(int width, int height)
 {
     gSurface = SurfaceSize::Of(width, height);
 }
 
-void gta2_gl_shutdown()
+void PortRendering::ShutdownGl()
 {
     gScene.reset();
     GameTextures::LoseGl();
-    ControlsLayer::LoseGl();
+    if (gOverlay)
+    {
+        gOverlay->loseGl();
+    }
+}
+
+SurfaceSize PortRendering::Surface()
+{
+    return gSurface;
+}
+
+float PortView::Rows()
+{
+    return gViewRows;
 }
 
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth,
@@ -403,9 +430,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
     const std::span<const FrameCommand> cmdList(cmds, static_cast<size_t>(cmdCount));
     const FramePlan plan =
-        FrameLayout::Plan({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
+        gPlanner({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
-    gGta2PortViewRows = plan.ViewRows();
+    gViewRows = plan.ViewRows();
 
     glUseProgram(scene.program);
     glUniform1f(scene.locGamma, gGamma);
@@ -419,7 +446,10 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     }
     times.sceneMs = NowMs();
     glViewport(0, 0, gSurface.W(), gSurface.H());
-    ControlsLayer::Draw(gSurface.W(), gSurface.H());
+    if (gOverlay)
+    {
+        gOverlay->draw(gSurface);
+    }
     GpuTimer::End();
     times.doneMs = NowMs();
 
@@ -441,11 +471,4 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 void gta2_gl_set_gamma(float gamma)
 {
     gGamma = std::clamp(gamma, 0.3f, 3.0f);
-}
-
-} // extern "C"
-
-SurfaceSize PortRendering::Surface()
-{
-    return gSurface;
 }

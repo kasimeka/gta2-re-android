@@ -6,6 +6,7 @@
 #include "common/overloaded.h"
 #include "common/port_api.h"
 #include "game/game.h"
+#include "game/win_main.h"
 
 #include <EGL/egl.h>
 #include <android/log.h>
@@ -587,9 +588,7 @@ void Stop()
 }
 } // namespace GameThread
 
-// Read by the game (07-interpolation patch, RunInterpolatedFrame): the time the frame being drawn will be shown,
-// in timeGetTime's milliseconds (both CLOCK_MONOTONIC), so moving things are drawn where they will be then.
-extern "C" uint32_t gta2_port_frame_time_ms()
+uint32_t gta2_port_frame_time_ms()
 {
     return FrameTimeMs(gta2_port_now_ms(), PresentMs());
 }

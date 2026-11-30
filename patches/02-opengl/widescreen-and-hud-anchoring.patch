@@ -1,12 +1,12 @@
 diff --git a/Source/Draw.cpp b/Source/Draw.cpp
-index 7aa1b77..da92579 100644
+index 7aa1b77..eb53f90 100644
 --- a/Source/Draw.cpp
 +++ b/Source/Draw.cpp
 @@ -7,6 +7,7 @@
  #include "gtx_0x106C.hpp"
  #include "KanjiFont.hpp"
  #include "TextureCache.hpp"
-+#include "hud/hud_layout.h"
++#include "hud/hud.h"
  
  // gbh_DrawQuad flags, named as in GTA2Hax's d3ddll
  namespace quad_flag

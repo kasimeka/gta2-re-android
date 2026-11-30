@@ -1,19 +1,17 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index b5ba002..c46bafe 100644
+index b6e0dd6..998f4a7 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -3,6 +3,21 @@
- #include "rendering/view.h"
- // Rows of the reference frame the renderer shows: 480 at 4:3, more in a tall portrait viewport.
- extern "C" f32 gGta2PortViewRows;
+@@ -2,6 +2,19 @@
+ #include "Camera.hpp"
+ #include "hud/hud.h"
+ #include "rendering/rendering.h"
 +#if GTA2_BIRDS_EYE_CAMERA
-+// Port setting (port/rendering/vid.cpp): the camera stays zoomed out instead of rising with driving speed.
-+extern "C" s32 gGta2PortBirdsEyeCamera;
 +// The height it stays at, in blocks above the usual one: a car going about 0.25 blocks a tick, a fast cruise for most
 +// cars (nyc.gci max_speed: median 0.30) as ApplyCarVelocityCameraOffset raises it (16 * speed).
 +static Fix16 BirdsEyeLift()
 +{
-+    return gGta2PortBirdsEyeCamera ? Fix16(4) : Fix16(0);
++    return PortView::BirdsEyeCamera() ? Fix16(4) : Fix16(0);
 +}
 +#else
 +static Fix16 BirdsEyeLift()
@@ -24,32 +22,32 @@ index b5ba002..c46bafe 100644
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
-@@ -316,9 +331,18 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
+@@ -315,9 +328,18 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
  
      if (speed > kFpOneAndHalf_67674C)
      {
 +#if GTA2_BIRDS_EYE_CAMERA
 +        // Held at BirdsEyeLift's height instead (UpdateFollowCarCamera, UpdateFollowPedCamera).
-+        if (!gGta2PortBirdsEyeCamera)
++        if (!PortView::BirdsEyeCamera())
 +#endif
          *pOutZ += speed;
  
 +#if GTA2_BIRDS_EYE_CAMERA
 +        // The bird's-eye camera keeps the player in the middle: no looking ahead of the car.
-+        if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900() && !gGta2PortBirdsEyeCamera)
++        if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900() && !PortView::BirdsEyeCamera())
 +#else
          if (!pCar->IsTrainModel_403BA0() && !pCar->IsTank_411900())
 +#endif
          {
              angle = vel.atan2_40F790();
  
-@@ -537,6 +561,16 @@ void Camera::Update_435FF0()
+@@ -536,6 +558,16 @@ void Camera::Update_435FF0()
                                    field_98_cur_pos.field_C_zoom,
                                    kFpOne64th_6766FC,
                                    kFpOneSixteenth_6766A4);
 +#if GTA2_BIRDS_EYE_CAMERA
 +            // The bird's-eye camera stays on the player instead of trailing behind; height and zoom still ease.
-+            if (gGta2PortBirdsEyeCamera)
++            if (PortView::BirdsEyeCamera())
 +            {
 +                field_98_cur_pos.field_0_x = field_0_target_pos.field_0_x;
 +                field_98_cur_pos.field_4_y = field_0_target_pos.field_4_y;
@@ -60,7 +58,7 @@ index b5ba002..c46bafe 100644
              break;
          case camera_follow_mode::snap_2:
              field_98_cur_pos.field_0_x = field_0_target_pos.field_0_x;
-@@ -611,7 +645,7 @@ void Camera::UpdateFollowCarCamera_4364A0(Car* pCar)
+@@ -608,7 +640,7 @@ void Camera::UpdateFollowCarCamera_4364A0(Car* pCar)
          Fix16 new_y;
          new_y = pCar->GetY_41E440();
          Fix16 new_z;
@@ -69,7 +67,7 @@ index b5ba002..c46bafe 100644
          Fix16 zoom = kDefaultZoom_6766D4;
  
          AccumulateSuspicionOnDriver_435F90(pCar);
-@@ -638,7 +672,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+@@ -635,7 +667,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
          {
              xpos = pPed->get_cam_x();
              ypos = pPed->get_cam_y();
@@ -78,7 +76,7 @@ index b5ba002..c46bafe 100644
              zposToUse = zpos;
              if (pCar)
              {
-@@ -650,7 +684,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
+@@ -647,7 +679,7 @@ void Camera::UpdateFollowPedCamera_436540(Ped* pPed)
          {
              xpos = pCar_2->GetX_41E430();
              ypos = pCar_2->GetY_41E440();

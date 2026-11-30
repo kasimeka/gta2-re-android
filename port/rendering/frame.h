@@ -1,5 +1,5 @@
-// Per-frame draw list shared by the GBH renderer and the video driver, drawn
-// by the GLES3 renderer (rendering/gl_renderer.cpp) when a frame is presented.
+// What a frame's draw list holds: vertices, and commands drawing them or clearing. Filled by the GBH renderer and the
+// video driver (frame_list.h), drawn by the GLES3 renderer (rendering/gl_renderer.cpp) when a frame is presented.
 #pragma once
 #include <stdint.h>
 
@@ -86,19 +86,3 @@ struct FrameClear
 // All zero bytes is an empty FrameTriangles, so all-zero command lists stay in .bss.
 using FrameCommand = std::variant<FrameTriangles, FrameClear>;
 static_assert(sizeof(FrameCommand) <= 32);
-
-extern "C" {
-void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts);
-void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top, int32_t right, int32_t bottom);
-void gta2_frame_present();
-// The last presented frame again (the game showed nothing new this refresh).
-void gta2_frame_re_present();
-// Frames presented so far (the main loop yields after each one).
-uint32_t gta2_port_present_count();
-// Called before each game refresh; reset after each present.
-void Gta2Port_SetFrameLayout(RefWidth width, int32_t hudOffsetX);
-// Keep the HUD's commands of a full draw / replay them in an interpolated draw (D04).
-void Gta2Port_HudBegin();
-void Gta2Port_HudEnd();
-void Gta2Port_HudReplay();
-}

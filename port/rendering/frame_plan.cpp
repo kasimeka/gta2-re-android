@@ -14,6 +14,11 @@ GlRect FitViewport(SurfaceSize surface, RefWidth refWidth)
     return {(surface.W() - fitW) / 2, (surface.H() - fitH) / 2, fitW, fitH};
 }
 
+FramePlan SingleScreenLayout(const FrameInputs& in)
+{
+    return SingleScreenPlan(in.surface, in.refWidth, in.cmds.size());
+}
+
 FramePlan SingleScreenPlan(SurfaceSize surface, RefWidth refWidth, size_t cmdCount)
 {
     const float refW = refWidth.Units();

@@ -1,44 +1,33 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index f66351c..058d998 100644
+index 030e964..4fb4f8a 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -1,6 +1,8 @@
- #define FIX16_POINT_ZERO kZero_676818
- #include "Camera.hpp"
- #include "rendering/view.h"
-+// Rows of the reference frame the renderer shows: 480 at 4:3, more in a tall portrait viewport.
-+extern "C" f32 gGta2PortViewRows;
- #include "Car.hpp"
- #include "CarPhysics.hpp"
- #include "Function.hpp"
-@@ -398,7 +400,8 @@ void Camera::UpdateBoundaries_435B90()
+@@ -399,7 +399,8 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
      }
  
 -    v *= kFpThreeQuarters_6768E0;
 +    // The original assumes a 4:3 frame (3/4 of the width); use the rows actually on screen.
-+    v *= Fix16(gGta2PortViewRows / 640.0f);
++    v *= Fix16(PortView::Rows() / 640.0f);
  
      field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
      if (field_78_view_bounds.field_8_top < kZero_676818)
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 207927b..1a745f6 100644
+index 207927b..65c8b9f 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
-@@ -1,4 +1,7 @@
+@@ -1,4 +1,5 @@
  #include "MapRenderer.hpp"
-+// Rows of the reference frame on screen: 480 at 4:3, more in a tall portrait viewport (gl_renderer.cpp).
-+extern "C" f32 gGta2PortViewRows;
-+#include "rendering/view.h"
++#include "rendering/rendering.h"
  #include "Camera.hpp"
  #include "winmain.hpp"
  #include "gbh_graphics.hpp"
-@@ -3543,7 +3546,7 @@ void MapRenderer::Draw_4F6A20()
+@@ -3543,7 +3544,7 @@ void MapRenderer::Draw_4F6A20()
              Fix16 layer_row_width = z_distance / gViewCamera_676978->field_98_cur_pos.field_C_zoom;
  
              // narrow the y direction because of assymetric monitor resolution
 -            Fix16 layer_column_width = layer_row_width * kScreenAspectRatio_6F638C;
-+            Fix16 layer_column_width = PortView::ColumnWidth(layer_row_width, gGta2PortViewRows);
++            Fix16 layer_column_width = PortView::ColumnWidth(layer_row_width, PortView::Rows());
  
              // compute x boundary
              Fix16 half_x = layer_row_width / 2;

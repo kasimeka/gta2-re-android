@@ -5,7 +5,7 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-/** Buttons the renderer can show pressed at once at most: kMaxControlButtons in port/rendering/controls_layer.h. */
+/** Buttons the renderer can show pressed at once at most: kMaxControlButtons in port/controls/controls_layer.h. */
 internal const val MAX_CONTROL_BUTTONS = 16
 
 /**

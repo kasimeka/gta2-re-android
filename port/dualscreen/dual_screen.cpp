@@ -1,4 +1,5 @@
 #include "dualscreen/dual_screen.h"
+#include "dualscreen/dual_screen_internal.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,8 +8,7 @@
 #include <variant>
 
 #include "common/overloaded.h"
-#include "rendering/frame_plan.h"
-#include "rendering/gl_renderer.h"
+#include "rendering/rendering.h"
 
 using PortDualScreen::HudExtents;
 
@@ -262,54 +262,51 @@ struct Measured
     HudExtents extents;
 };
 std::optional<Measured> gMeasured;
+} // namespace
+
+namespace PortDualScreen
+{
+void ReserveHudRightBottom(float y)
+{
+    gReservedRightRef = y;
+}
+
+void SetTopInset(float px)
+{
+    gSettings.topInsetPx = px > 0.0f ? px : 0.0f;
+}
+
+bool Active()
+{
+    return gEnabled && PortRendering::Surface().Portrait();
+}
+
+float ViewportHudTopLift()
+{
+    return Active() ? gAnchors.topLift : 0.0f;
+}
+
+float ViewportHudBottomGap()
+{
+    return Active() ? gAnchors.bottomGapRef : 0.0f;
+}
+
+void SetEnabled(bool on)
+{
+    if (gEnabled != on)
+    {
+        ResetHudContent();
+    }
+    gEnabled = on;
+}
 
 void ResetHudContent()
 {
     gMeasured.reset();
 }
-} // namespace
 
-extern "C" void gta2_gl_reserve_hud_right_bottom(float y)
-{
-    gReservedRightRef = y;
-}
-
-extern "C" void gta2_gl_set_top_inset(float px)
-{
-    gSettings.topInsetPx = px > 0.0f ? px : 0.0f;
-}
-
-extern "C" int gta2_gl_dual_screen_active()
-{
-    return (gEnabled && PortRendering::Surface().Portrait()) ? 1 : 0;
-}
-
-extern "C" float gta2_gl_viewport_hud_top_lift()
-{
-    return gta2_gl_dual_screen_active() ? gAnchors.topLift : 0.0f;
-}
-
-extern "C" float gta2_gl_viewport_hud_bottom_gap()
-{
-    return gta2_gl_dual_screen_active() ? gAnchors.bottomGapRef : 0.0f;
-}
-
-extern "C" void gta2_gl_set_dual_screen(int on)
-{
-    if (gEnabled != (on != 0))
-    {
-        ResetHudContent();
-    }
-    gEnabled = on != 0;
-}
-
-extern "C" void gta2_gl_reset_hud_content()
-{
-    ResetHudContent();
-}
-
-extern "C" void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float leftR, float leftB,
-                                               float rightL, float rightT, float rightR, float rightB)
+void SetPanels(float leftL, float leftT, float leftR, float leftB, float rightL, float rightT, float rightR,
+               float rightB)
 {
     // Only a moved split changes which side an element counts toward; panel heights must not reset the
     // measurement, since they are derived from it.
@@ -320,21 +317,27 @@ extern "C" void gta2_gl_set_dual_screen_panels(float leftL, float leftT, float l
     gSettings.panels = Panels{{leftL, leftT, leftR, leftB}, {rightL, rightT, rightR, rightB}};
 }
 
-extern "C" void gta2_gl_set_viewport_hud_scale(float scale)
+void SetViewportHudScale(float scale)
 {
     gSettings.viewportHudScale = std::clamp(scale, kMinViewportHudScale, kMaxViewportHudScale);
 }
 
-FramePlan FrameLayout::Plan(const FrameInputs& in)
+HudExtents MeasuredHud()
+{
+    return gMeasured ? gMeasured->extents : HudExtents{};
+}
+} // namespace PortDualScreen
+
+FramePlan PortDualScreen::Plan(const FrameInputs& in)
 {
     if (gMeasured && gMeasured->surface != in.surface)
     {
-        ResetHudContent();
+        PortDualScreen::ResetHudContent();
     }
     const std::optional<DualFrame> dual = gEnabled ? PlanDual(in, gSettings) : std::optional<DualFrame>{};
     if (!dual)
     {
-        return SingleScreenPlan(in.surface, in.refWidth, in.cmds.size());
+        return SingleScreenLayout(in);
     }
     gAnchors = dual->anchors.value_or(gAnchors);
     const HudExtents measured =
@@ -343,10 +346,7 @@ FramePlan FrameLayout::Plan(const FrameInputs& in)
     return dual->plan;
 }
 
-namespace PortDualScreen
+FramePlanner PortDualScreen::Planner()
 {
-HudExtents MeasuredHud()
-{
-    return gMeasured ? gMeasured->extents : HudExtents{};
+    return Plan;
 }
-} // namespace PortDualScreen

@@ -157,8 +157,7 @@ void ApplyGameOptions(JNIEnv*, jobject, jboolean duskLighting, jboolean explodin
 }
 } // namespace
 
-// Called by the game (03-android patch) when the player picks the settings entry in the frontend.
-extern "C" void gta2_port_open_manager_ui()
+void PortSettings::OpenGameSettings()
 {
     JNIEnv* env = Jni::Env();
     if (!env || !gSettingsClass || !gOnOpenGameSettings)

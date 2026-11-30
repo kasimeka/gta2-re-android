@@ -5,6 +5,7 @@
 #include <array>
 
 #include "rendering/frame.h"
+#include "rendering/rendering.h"
 
 namespace
 {
@@ -59,7 +60,7 @@ int gPendingCount = 0;
 
 PresentCount Now()
 {
-    return {gta2_port_present_count()};
+    return {PortRendering::PresentCount()};
 }
 
 std::span<uint8_t> Kept(uint32_t slot, TextureSize size)

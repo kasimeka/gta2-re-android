@@ -1,12 +1,12 @@
 diff --git a/Source/ExplodingScore_100.cpp b/Source/ExplodingScore_100.cpp
-index 23e359c..da70e90 100644
+index 23e359c..94e4580 100644
 --- a/Source/ExplodingScore_100.cpp
 +++ b/Source/ExplodingScore_100.cpp
 @@ -3,6 +3,7 @@
  #include "Game.hpp"
  #include "Globals.hpp"
  #include "Player.hpp"
-+#include "rendering/interpolation.h"
++#include "interpolation/interpolation.h"
  #include <memory.h>
  
  DEFINE_GLOBAL(ExplodingScorePool*, gExplodingScorePool, 0x702F34);
@@ -71,16 +71,16 @@ index 23e359c..da70e90 100644
  
      switch (this->field_0_highest_digit_idx)
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 7e9e7ce..4f60af5 100644
+index dc0536b..ad8466c 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -1,4 +1,5 @@
  #include "MapRenderer.hpp"
-+#include "rendering/interpolation.h"
- // Rows of the reference frame on screen: 480 at 4:3, more in a tall portrait viewport (gl_renderer.cpp).
- extern "C" f32 gGta2PortViewRows;
- #include "rendering/view.h"
-@@ -3530,7 +3531,8 @@ void MapRenderer::Draw_4F6A20()
++#include "interpolation/interpolation.h"
+ #include "rendering/rendering.h"
+ #include "Camera.hpp"
+ #include "winmain.hpp"
+@@ -3528,7 +3529,8 @@ void MapRenderer::Draw_4F6A20()
      if (PortLighting::AppliesAmbient(frameLighting))
      {
          PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
@@ -90,7 +90,7 @@ index 7e9e7ce..4f60af5 100644
          {
              MapRenderer::ambient_light_tick_4E9EA0();
          }
-@@ -3539,7 +3541,10 @@ void MapRenderer::Draw_4F6A20()
+@@ -3537,7 +3539,10 @@ void MapRenderer::Draw_4F6A20()
      if (gLighting_626A09)
      {
          pgbh_SetAmbient(field_0_ambient.ToFloat());
@@ -103,28 +103,24 @@ index 7e9e7ce..4f60af5 100644
  #endif
  
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 34d2248..fdc90ca 100644
+index 2ae5a20..1ee5227 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
-@@ -24,6 +24,7 @@
+@@ -25,6 +25,7 @@
  #include "root_sound.hpp"
  #include "network_data.hpp"
  #include "FpsCounter.hpp"
-+#include "rendering/interpolation.h"
++#include "interpolation/interpolation.h"
  #include <ddraw.h>
  #include <direct.h>
  #include <stdio.h>
-@@ -2482,6 +2483,48 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
+@@ -2302,6 +2303,44 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
  
  extern "C" void Gta2Port_StaticInit() {}
  
-+// Port: display-rate drawing (port/rendering/interpolation.cpp). The logic steps every GetFrameDurationMs as in
++// Port: display-rate drawing (port/interpolation/interpolation.cpp). The logic steps every GetFrameDurationMs as in
 +// RunGameFrame_4DA850, but a frame is drawn on every call (every display refresh), with sprites and the camera drawn
 +// partway between their last two steps.
-+extern "C" int32_t gGta2PortInterpolate;
-+// When the frame being drawn will be on screen (port/game/game_thread.cpp: Swappy's presentation time, else now):
-+// the logic steps up to then and the draw sits there, so motion keeps pace with the display rather than the draw.
-+extern "C" u32 gta2_port_frame_time_ms();
 +static bool RunInterpolatedFrame()
 +{
 +    const s32 frame_ms = gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
@@ -163,12 +159,12 @@ index 34d2248..fdc90ca 100644
  // Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
  // the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
  enum class Gta2PortStage
-@@ -2550,7 +2593,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2370,7 +2409,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
              return Gta2PortLoopStatus::Running;
          }
  
 -        const bool quit = RunGameFrame_4DA850();
-+        const bool quit = gGta2PortInterpolate && !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
++        const bool quit = PortInterp::Enabled() && !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
          if (quit)
          {
              if (bSkip_frontend_67D53B)

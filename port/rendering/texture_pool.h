@@ -18,7 +18,7 @@ struct TextureId
     bool operator==(const TextureId&) const = default;
 };
 
-// The renderer's present count (gta2_port_present_count) when a texture was last drawn or made.
+// The renderer's present count (PortRendering::PresentCount) when a texture was last drawn or made.
 struct PresentCount
 {
     uint32_t value;

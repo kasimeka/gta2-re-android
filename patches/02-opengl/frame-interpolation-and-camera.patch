@@ -1,15 +1,16 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 7d7a956..f66351c 100644
+index 7d7a956..030e964 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -1,5 +1,6 @@
+@@ -1,5 +1,7 @@
  #define FIX16_POINT_ZERO kZero_676818
  #include "Camera.hpp"
-+#include "rendering/view.h"
++#include "hud/hud.h"
++#include "rendering/rendering.h"
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
-@@ -371,10 +372,11 @@ s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
+@@ -371,10 +373,11 @@ s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
  MATCH_FUNC(0x435B90)
  void Camera::UpdateBoundaries_435B90()
  {
@@ -24,21 +25,12 @@ index 7d7a956..f66351c 100644
  
      field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - v;
      if (field_78_view_bounds.field_0_left < kZero_676818)
-@@ -569,6 +571,8 @@ void Camera::ApplyShake_436140()
-     field_30_shake_amount = kFpThreeQuarters_6766F4 * field_30_shake_amount;
- }
- 
-+extern "C" float gGta2PortHudScale;
-+
- MATCH_FUNC(0x4361B0)
- void Camera::SetScreenSize_4361B0(u32 width, u32 height)
- {
-@@ -581,7 +585,7 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
+@@ -581,7 +584,7 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
      field_60_screen_scale.x = Fix16(-1);
      field_60_screen_scale.y = Fix16(-1);
  
 -    field_A8_ui_scale = Fix16(width) / 640;
-+    field_A8_ui_scale = Fix16(static_cast<f32>(width) / 640.0f * gGta2PortHudScale);
++    field_A8_ui_scale = Fix16(static_cast<f32>(width) / 640.0f * PortHud::Scale());
  }
  
  

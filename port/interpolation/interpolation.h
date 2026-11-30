@@ -33,6 +33,11 @@ unsigned gta2_interp_total_steps();
 // Also included by upstream sources (gnu++17): keep this C++17.
 namespace PortInterp
 {
+// Display-rate interpolation on (the default) or off (Kotlin's setting, RenderingNative.setInterpolation): the game's
+// loop (07-interpolation patch) then draws once per logic step, as the original.
+bool Enabled();
+void SetEnabled(bool on);
+
 // The most logic steps one refresh runs to catch up; further behind than that, stepping restarts from now (a load,
 // the app paused). The frontend's own catch-up (03-android frontend-frame-catch-up) uses the same bound.
 inline constexpr uint32_t kMaxCatchUpSteps = 4;
@@ -83,4 +88,13 @@ constexpr StepPlan Plan(uint32_t now, uint32_t nextStepAt, StepMs step, Resync r
     };
 }
 } // namespace PortInterp
+
+#if __cplusplus > 201703L
+#include <jni.h>
+
+namespace PortInterp
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortInterp
+#endif
 #endif

@@ -3,7 +3,7 @@
 //
 // Every entry is static_cast to the game's own function-pointer typedef, so a
 // signature mismatch fails the build instead of corrupting the call at run time.
-#include "rendering/exports.h"
+#include "rendering/rendering.h"
 
 #include <string.h>
 

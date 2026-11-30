@@ -8,7 +8,7 @@
 #include "explosion_type.hpp"
 #include "sprite.hpp"
 #include "lighting/day_night.h"
-#include "rendering/scene_lights.h"
+#include "rendering/rendering.h"
 
 #include <algorithm>
 #include <array>

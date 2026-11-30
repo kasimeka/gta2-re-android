@@ -1,5 +1,6 @@
 // Unpacks the InstallShield installer into the game data folder.
 #include "common/jni_registry.h"
+#include "gamedataimport/gamedataimport.h"
 #include "gamedataimport/unshield_unpack.h"
 
 #include <string>

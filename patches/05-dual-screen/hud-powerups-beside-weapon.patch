@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 7f7eb3f..006ee19 100644
+index 0f9133f..7d6ec74 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2981,13 +2981,18 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+@@ -2978,13 +2978,18 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
          DrawAmmo_5D6060(ammo_idx, ammo);
      }
  
@@ -11,7 +11,7 @@ index 7f7eb3f..006ee19 100644
 +    const std::optional<PortHud::SpriteSize> weapon_icon = ammo_idx == -1
 +        ? std::nullopt
 +        : std::optional<PortHud::SpriteSize>(PortHud::SpriteSize{get_sprite_width_4C7220(ammo_idx + 85), get_sprite_height_4C7250(ammo_idx + 85)});
-+    const PortHud::PowerupRow powerup_row = gta2_gl_dual_screen_active() ? PortHud::PowerupRowBesideWeapon(weapon_icon) : PortHud::kClassicPowerupRow;
++    const PortHud::PowerupRow powerup_row = PortDualScreen::Active() ? PortHud::PowerupRowBesideWeapon(weapon_icon) : PortHud::kClassicPowerupRow;
 +    s32 powerup_xpos = powerup_row.rightX;
      for (s32 powerup_idx = 0; powerup_idx < 17; powerup_idx++)
      {
@@ -23,7 +23,7 @@ index 7f7eb3f..006ee19 100644
          }
      }
  
-@@ -3161,14 +3166,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
+@@ -3158,14 +3163,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
  }
  
  MATCH_FUNC(0x5D61A0)
@@ -40,7 +40,7 @@ index 7f7eb3f..006ee19 100644
                              kAngZero_706610,
                              palette_types_enum::sprites_2,
                              0,
-@@ -3183,7 +3188,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+@@ -3180,7 +3185,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
          s32 x_offset = optional_number < 10 ? 18 : 22;
          DrawText_5D7720(tmpBuff_67BD9C,
                          static_cast<u32>(base_xpos - x_offset),
@@ -50,7 +50,7 @@ index 7f7eb3f..006ee19 100644
                          palette_types_enum::font_remaps_8,
                          6,
 diff --git a/Source/Hud.hpp b/Source/Hud.hpp
-index 2b9b26a..b36a592 100644
+index 75ef4f8..95b2ff7 100644
 --- a/Source/Hud.hpp
 +++ b/Source/Hud.hpp
 @@ -759,4 +759,5 @@ EXPORT char_type* __stdcall get_phone_colour_5D12B0(s32 phone_type);

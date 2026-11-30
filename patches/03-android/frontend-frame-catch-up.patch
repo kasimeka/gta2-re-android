@@ -1,12 +1,12 @@
 diff --git a/Source/Frontend.cpp b/Source/Frontend.cpp
-index 0a6a1be..c8ffc42 100644
+index 0a6a1be..891f28c 100644
 --- a/Source/Frontend.cpp
 +++ b/Source/Frontend.cpp
 @@ -10,6 +10,7 @@
  #include "cSampleManager.hpp"
  #include "crt_stubs.hpp"
  #include "debug.hpp"
-+#include "rendering/interpolation.h"
++#include "interpolation/interpolation.h"
  #include "dma_video.hpp"
  #include "enums.hpp"
  #include "error.hpp"

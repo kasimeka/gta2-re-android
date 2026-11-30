@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index edacf8d..3d75e47 100644
+index 3b1aa67..1719c69 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -1391,44 +1391,34 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
+@@ -1389,44 +1389,34 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
  {
      if (gGame_0x40_67E008->field_38_local_player->field_78A_show_quit_message)
      {
@@ -44,7 +44,7 @@ index edacf8d..3d75e47 100644
 -                        0,
 -                        0,
 -                        0);
-+        const s32 wrap_width = PortHud::WrapWidth(PortHud::kRefW, gGta2PortHudScale);
++        const s32 wrap_width = PortHud::WrapWidth(PortHud::kRefW, PortHud::Scale());
 +        constexpr size_t kQuitLineChars = 256;
 +        constexpr const char* kKeys[PortHud::kQuitLines] = {"quit1", "quit2", "quit3"};
 +        wchar_t wrapped[PortHud::kQuitLines][kQuitLineChars];

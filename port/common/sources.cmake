@@ -1,4 +1,4 @@
-list(APPEND PORT_SOURCES common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_registry.cpp common/gta2_assert.cpp)
+list(APPEND PORT_SOURCES common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_registry.cpp common/gta2_assert.cpp common/gl_program.cpp)
 
 # Developer variant, not a feature: counts each thread's heap allocations and asserts there are none on the game
 # thread in steady play and in the audio callback (common/alloc_check.h).

@@ -123,10 +123,8 @@ GlRect FitViewport(SurfaceSize surface, RefWidth refWidth);
 
 // The frame fitted to the surface, all commands in one pass.
 FramePlan SingleScreenPlan(SurfaceSize surface, RefWidth refWidth, size_t cmdCount);
+FramePlan SingleScreenLayout(const FrameInputs& in);
 
-namespace FrameLayout
-{
-// The frame's plan. Defined by the dual-screen slice (dual_screen.cpp, or dual_screen_off.cpp when it is compiled
-// out), which may lay the frame out over the screen's halves; rendering itself never depends on that slice.
-FramePlan Plan(const FrameInputs& in);
-} // namespace FrameLayout
+// Lays each frame out over the surface: SingleScreenLayout unless the host sets another
+// (PortRendering::SetFramePlanner; the dual-screen slice's may use the screen's halves). Never null.
+using FramePlanner = FramePlan (*)(const FrameInputs& in);

@@ -1,12 +1,12 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..6e983b1 100644
+index 1719c69..0f9133f 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -525,6 +528,17 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
+@@ -529,6 +529,17 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
  {
      Fix16 xpos = (Fix16(640) - (field_4C_w_fp * field_48_cop_level)) / 2;
      Fix16 y_base = field_50_h_fp / 2;
-+    if (gta2_gl_dual_screen_active())
++    if (PortDualScreen::Active())
 +    {
 +        // Dual-screen: left-aligned in the gang bars quadrant, on the row below the last gang bar
 +        s32 gang_rows = 0;

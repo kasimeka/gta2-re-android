@@ -22,8 +22,8 @@
 #include "common/port_api.h"
 #include "common/spsc_ring.h"
 #include "controls/controls.h"
+#include "controls/controls_layer.h"
 #include "controls/keyboard.h"
-#include "rendering/controls_layer.h"
 
 namespace
 {
@@ -431,10 +431,10 @@ void ReleaseAllKeysNative(JNIEnv*, jobject)
     ReleaseAll();
 }
 
-// The touch controls' look, drawn by the renderer over the game (rendering/controls_layer.h). GL thread.
+// The touch controls' look, drawn by the renderer over the game (controls_layer.h). GL thread.
 void SetControlsLayer(JNIEnv* env, jobject, jobject directBuffer, jint width, jint height)
 {
-    gta2_gl_set_controls_layer(env->GetDirectBufferAddress(directBuffer), width, height);
+    ControlsLayer::SetReleased(env->GetDirectBufferAddress(directBuffer), width, height);
 }
 
 void SetControlsPressedLayer(JNIEnv* env, jobject, jobject directBuffer, jint left, jint top, jint width, jint height,
@@ -449,29 +449,29 @@ void SetControlsPressedLayer(JNIEnv* env, jobject, jobject directBuffer, jint le
     {
         return; // the pending exception surfaces in Kotlin when this returns
     }
-    gta2_gl_set_controls_pressed_layer(env->GetDirectBufferAddress(directBuffer), left, top, width, height, kept.data(),
-                                       count, static_cast<uint32_t>(pressedMask));
+    ControlsLayer::SetPressedLayer(env->GetDirectBufferAddress(directBuffer), left, top, width, height, kept.data(),
+                                   count, static_cast<uint32_t>(pressedMask));
 }
 
 void ClearControlsPressedLayer(JNIEnv*, jobject)
 {
-    gta2_gl_clear_controls_pressed_layer();
+    ControlsLayer::ClearPressedLayer();
 }
 
 // What is held: any thread, on every touch.
 void SetControlsPressed(JNIEnv*, jobject, jint mask)
 {
-    gta2_gl_set_controls_pressed(static_cast<uint32_t>(mask));
+    ControlsLayer::SetPressed(static_cast<uint32_t>(mask));
 }
 
 void SetControlsKnob(JNIEnv*, jobject, jfloat cx, jfloat cy, jfloat r, jint argb)
 {
-    gta2_gl_set_controls_knob(cx, cy, r, static_cast<uint32_t>(argb));
+    ControlsLayer::SetKnob(cx, cy, r, static_cast<uint32_t>(argb));
 }
 
 void HideControlsKnob(JNIEnv*, jobject)
 {
-    gta2_gl_hide_controls_knob();
+    ControlsLayer::HideKnob();
 }
 } // namespace
 
