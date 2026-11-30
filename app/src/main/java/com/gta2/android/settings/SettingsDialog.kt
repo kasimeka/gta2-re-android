@@ -14,18 +14,35 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import com.gta2.android.BuildConfig
 import com.gta2.android.R
+import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
 
 object SettingsDialog {
+    enum class Tab(@field:StringRes val label: Int) {
+        DISPLAY(R.string.tab_display),
+        CONTROLS(R.string.tab_controls),
+        GAME(R.string.tab_game)
+    }
+
+    @StringRes
+    private fun labelOf(orientation: Orientation): Int = when (orientation) {
+        Orientation.PORTRAIT -> R.string.tab_portrait
+        Orientation.LANDSCAPE -> R.string.tab_landscape
+    }
+
+    private class TabPage(val button: Button, val body: LinearLayout)
+
+    /** Shows [settings] (already normalised) for editing, on [initialTab]; Apply hands the edited copy to [onApply]. */
     fun show(
         context: Context,
         settings: GameSettings,
-        openManagerTab: Boolean = false,
+        initialTab: Tab,
         onDismiss: () -> Unit = {},
         onApply: (GameSettings) -> Unit
     ) {
@@ -36,39 +53,42 @@ object SettingsDialog {
             setPadding(pad, pad / 2, pad, pad)
         }
 
-        val tabBar = LinearLayout(context).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, pad / 2)
-        }
-        val btnAndroid = Button(context).apply { setText(R.string.tab_display) }
-        val btnControls = Button(context).apply { setText(R.string.tab_controls) }
-        val btnManager = Button(context).apply { setText(R.string.tab_game) }
-        val lp = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        tabBar.addView(btnAndroid, lp)
-        tabBar.addView(btnControls, lp)
-        tabBar.addView(btnManager, lp)
-        root.addView(tabBar)
-
-        fun styleTabs(buttons: List<Button>, activeIndex: Int) {
-            buttons.forEachIndexed { idx, btn ->
-                btn.alpha = if (idx == activeIndex) 1.0f else 0.45f
+        /**
+         * Adds a bar to [parent] with a button per tab in [tabs], labelled by [label], and returns a body per tab for
+         * the caller to place; tapping a button shows its body only, [initial]'s at first.
+         */
+        fun <T> addTabBar(
+            parent: LinearLayout,
+            tabs: List<T>,
+            label: (T) -> Int,
+            initial: T,
+            topPad: Int,
+            bottomPad: Int
+        ): Map<T, LinearLayout> {
+            val bar = LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(0, topPad, 0, bottomPad)
             }
+            val pages = tabs.associateWith { tab ->
+                TabPage(
+                    Button(context).apply { setText(label(tab)) },
+                    LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+                )
+            }
+            fun select(selected: T) = pages.forEach { (tab, page) ->
+                page.body.visibility = if (tab == selected) View.VISIBLE else View.GONE
+                page.button.alpha = if (tab == selected) 1.0f else 0.45f
+            }
+            pages.forEach { (tab, page) ->
+                page.button.setOnClickListener { select(tab) }
+                bar.addView(page.button, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+            }
+            select(initial)
+            parent.addView(bar)
+            return pages.mapValues { it.value.body }
         }
-        val mainButtons = listOf(btnAndroid, btnControls, btnManager)
-        styleTabs(mainButtons, if (openManagerTab) 2 else 0)
 
-        val androidTab = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (openManagerTab) View.GONE else View.VISIBLE
-        }
-        val controlsTab = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = View.GONE
-        }
-        val managerTab = LinearLayout(context).apply {
-            orientation = LinearLayout.VERTICAL
-            visibility = if (openManagerTab) View.VISIBLE else View.GONE
-        }
+        val tabs = addTabBar(root, Tab.entries, Tab::label, initialTab, topPad = 0, bottomPad = pad / 2)
 
         // A setting's title, in the theme's primary text colour (plain TextViews default to a dimmer one).
         val primaryText = TypedValue().let { value ->
@@ -111,6 +131,7 @@ object SettingsDialog {
 
         /** A title, then one radio button per choice, each with its own description under its label. */
         fun <T> addChoice(parent: LinearLayout, title: String, choices: List<Triple<T, String, String>>, initial: T, onChange: (T) -> Unit) {
+            check(choices.any { it.first == initial }) { "$title: $initial is not among the choices" }
             parent.addView(titleView(title).apply { setPadding(0, pad / 2, 0, 0) })
             val group = RadioGroup(context)
             choices.forEach { (value, label, summary) ->
@@ -132,13 +153,13 @@ object SettingsDialog {
             parent.addView(group)
         }
 
-        /** A title with its current value ([unit] after it), a description, then the slider. */
+        /** A title with its current value ([unit] after it), a description, then a slider over [range]. */
         fun addSlider(
             parent: LinearLayout,
             title: String,
             summary: String,
             unit: String,
-            max: Int,
+            range: IntRange,
             initial: Int,
             onChange: (Int) -> Unit
         ) {
@@ -146,7 +167,8 @@ object SettingsDialog {
                 setPadding(0, pad / 2, 0, 0)
             }
             val bar = SeekBar(context).apply {
-                this.max = max
+                min = range.first
+                max = range.last
                 progress = initial
                 setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                     override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
@@ -162,42 +184,15 @@ object SettingsDialog {
             parent.addView(bar)
         }
 
-        /** Portrait and Landscape sub-tabs under [parent]; returns their bodies. */
-        fun addOrientationTabs(parent: LinearLayout): Pair<LinearLayout, LinearLayout> {
-            val orientBar = LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                setPadding(0, pad / 2, 0, pad / 4)
-            }
-            val btnPortrait = Button(context).apply { setText(R.string.tab_portrait) }
-            val btnLandscape = Button(context).apply { setText(R.string.tab_landscape) }
-            orientBar.addView(btnPortrait, lp)
-            orientBar.addView(btnLandscape, lp)
-            val portrait = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
-            val landscape = LinearLayout(context).apply {
-                orientation = LinearLayout.VERTICAL
-                visibility = View.GONE
-            }
-            val orientButtons = listOf(btnPortrait, btnLandscape)
-            styleTabs(orientButtons, 0)
-            btnPortrait.setOnClickListener {
-                portrait.visibility = View.VISIBLE
-                landscape.visibility = View.GONE
-                styleTabs(orientButtons, 0)
-            }
-            btnLandscape.setOnClickListener {
-                portrait.visibility = View.GONE
-                landscape.visibility = View.VISIBLE
-                styleTabs(orientButtons, 1)
-            }
-            parent.addView(orientBar)
-            parent.addView(portrait)
-            parent.addView(landscape)
-            return portrait to landscape
-        }
+        /** Portrait and Landscape sub-tabs under [parent]; returns their bodies, already placed. */
+        fun addOrientationTabs(parent: LinearLayout): Map<Orientation, LinearLayout> =
+            addTabBar(parent, Orientation.entries, ::labelOf, Orientation.PORTRAIT, topPad = pad / 2, bottomPad = pad / 4)
+                .onEach { (_, body) -> parent.addView(body) }
 
         // Display tab: graphics, and the zoom for each orientation
+        val displayTab = tabs.getValue(Tab.DISPLAY)
         addChoice(
-            androidTab,
+            displayTab,
             "Power saving",
             listOf(
                 Triple(PowerSavingMode.WITH_BATTERY_SAVER, "With battery saver", "Saves power while Android's battery saver is on"),
@@ -206,19 +201,19 @@ object SettingsDialog {
             ),
             draft.powerSaving
         ) { draft = draft.copy(powerSaving = it) }
-        addSwitch(androidTab, "Widescreen", "In landscape, fill the screen's width instead of the original 4:3 frame", draft.widescreen) {
+        addSwitch(displayTab, "Widescreen", "In landscape, fill the screen's width instead of the original 4:3 frame", draft.widescreen) {
             draft = draft.copy(widescreen = it)
         }
         if (BuildConfig.BIRDS_EYE_CAMERA) {
-            addSwitch(androidTab, "Bird's-eye camera", "Stay zoomed out instead of zooming in and out with driving speed", draft.birdsEyeCamera) {
+            addSwitch(displayTab, "Bird's-eye camera", "Stay zoomed out instead of zooming in and out with driving speed", draft.birdsEyeCamera) {
                 draft = draft.copy(birdsEyeCamera = it)
             }
         }
-        addSwitch(androidTab, "Frame interpolation", "Draw a frame on every screen refresh, moving everything smoothly between game steps", draft.interpolation) {
+        addSwitch(displayTab, "Frame interpolation", "Draw a frame on every screen refresh, moving everything smoothly between game steps", draft.interpolation) {
             draft = draft.copy(interpolation = it)
         }
         if (BuildConfig.FANCY_LIGHTING) {
-            addSwitch(androidTab, "Dynamic lighting", "Headlights, brake lights, gunfire, fires and explosions light up their surroundings", draft.fancyLighting) {
+            addSwitch(displayTab, "Dynamic lighting", "Headlights, brake lights, gunfire, fires and explosions light up their surroundings", draft.fancyLighting) {
                 draft = draft.copy(fancyLighting = it)
             }
         }
@@ -227,112 +222,94 @@ object SettingsDialog {
             Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
             Triple(TimeOfDay.NOON, "Always noon", "Full daylight")
         )
-        val initialTime = draft.timeOfDay.takeIf { t -> timeChoices.any { it.first == t } } ?: TimeOfDay.DUSK
-        addChoice(androidTab, "Time of day", timeChoices, initialTime) { draft = draft.copy(timeOfDay = it) }
-        addSlider(androidTab, "Gamma", "Brightness of the mid-tones; 10 is the original", "", 20, draft.gamma) { draft = draft.copy(gamma = it) }
+        addChoice(displayTab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
+        addSlider(displayTab, "Gamma", "Brightness of the mid-tones; 10 is the original", "", SettingLimits.GAMMA, draft.gamma) {
+            draft = draft.copy(gamma = it)
+        }
 
-        val (displayPortrait, displayLandscape) = addOrientationTabs(androidTab)
         val zoomSummary = "How far out the camera sees; 100% is the original"
-        addSlider(displayPortrait, "Camera zoom", zoomSummary, "%", 300, draft.portraitZoom) { draft = draft.copy(portraitZoom = it.coerceAtLeast(100)) }
-        addSlider(displayLandscape, "Camera zoom", zoomSummary, "%", 300, draft.landscapeZoom) { draft = draft.copy(landscapeZoom = it.coerceAtLeast(100)) }
+        addOrientationTabs(displayTab).forEach { (o, body) ->
+            addSlider(body, "Camera zoom", zoomSummary, "%", SettingLimits.ZOOM, draft.of(o).zoom) {
+                draft = draft.with(o) { s -> s.copy(zoom = it) }
+            }
+        }
 
         // Controls tab: touch controls and the HUD
+        val controlsTab = tabs.getValue(Tab.CONTROLS)
         addSwitch(controlsTab, "Touch controls", "Show the on-screen buttons and stick", draft.showTouchControls) {
             draft = draft.copy(showTouchControls = it)
         }
         addSwitch(controlsTab, "8-way walking", "On foot, the stick walks you the way you push it instead of turning you", draft.modern8WayWalk) {
             draft = draft.copy(modern8WayWalk = it)
         }
-        val (controlsPortrait, controlsLandscape) = addOrientationTabs(controlsTab)
-        val compactSummary = "The less-used buttons go in a strip above the stick and the main buttons"
-        val hudScaleSummary = "Size of the money, lives, health and wanted level"
-        val touchOpacitySummary = "How solid the touch controls look; lower shows more of the game through them"
-        val touchScaleSummary = "Size of the touch controls"
-        addSwitch(controlsPortrait, "Compact controls", compactSummary, draft.portraitScheme == ControlScheme.COMPACT) {
-            draft = draft.copy(portraitScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
-        }
-        if (BuildConfig.DUAL_SCREEN) {
-            addSwitch(controlsPortrait, "Dual-screen HUD", "The game on top, with the HUD and controls in panels below it", draft.portraitDualScreen) {
-                draft = draft.copy(portraitDualScreen = it)
+        addOrientationTabs(controlsTab).forEach { (o, body) ->
+            val dualScreenRows = BuildConfig.DUAL_SCREEN && when (o) {
+                Orientation.PORTRAIT -> true
+                Orientation.LANDSCAPE -> false
             }
-        }
-        addSlider(controlsPortrait, "HUD scale", hudScaleSummary, "%", 300, draft.portraitHudScale) {
-            draft = draft.copy(portraitHudScale = it.coerceAtLeast(50))
-        }
-        if (BuildConfig.DUAL_SCREEN) {
-            addSlider(controlsPortrait, "Game view HUD scale", "Size of zone names, arrows and messages over the game", "%", 150, draft.portraitViewportHudScale) {
-                draft = draft.copy(portraitViewportHudScale = it.coerceAtLeast(50))
+            addSwitch(body, "Compact controls", "The less-used buttons go in a strip above the stick and the main buttons", draft.of(o).scheme == ControlScheme.COMPACT) {
+                draft = draft.with(o) { s -> s.copy(scheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC) }
             }
-        }
-        addSlider(controlsPortrait, "Touch controls opacity", touchOpacitySummary, "%", 100, draft.portraitTouchOpacity) {
-            draft = draft.copy(portraitTouchOpacity = it)
-        }
-        addSlider(controlsPortrait, "Touch controls size", touchScaleSummary, "%", 130, draft.portraitTouchScale) {
-            draft = draft.copy(portraitTouchScale = it.coerceAtLeast(40))
-        }
-
-        addSwitch(controlsLandscape, "Compact controls", compactSummary, draft.landscapeScheme == ControlScheme.COMPACT) {
-            draft = draft.copy(landscapeScheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC)
-        }
-        addSlider(controlsLandscape, "HUD scale", hudScaleSummary, "%", 300, draft.landscapeHudScale) {
-            draft = draft.copy(landscapeHudScale = it.coerceAtLeast(50))
-        }
-        addSlider(controlsLandscape, "Touch controls opacity", touchOpacitySummary, "%", 100, draft.landscapeTouchOpacity) {
-            draft = draft.copy(landscapeTouchOpacity = it)
-        }
-        addSlider(controlsLandscape, "Touch controls size", touchScaleSummary, "%", 130, draft.landscapeTouchScale) {
-            draft = draft.copy(landscapeTouchScale = it.coerceAtLeast(40))
+            if (dualScreenRows) {
+                addSwitch(body, "Dual-screen HUD", "The game on top, with the HUD and controls in panels below it", draft.portraitDualScreen) {
+                    draft = draft.copy(portraitDualScreen = it)
+                }
+            }
+            addSlider(body, "HUD scale", "Size of the money, lives, health and wanted level", "%", SettingLimits.HUD_SCALE, draft.of(o).hudScale) {
+                draft = draft.with(o) { s -> s.copy(hudScale = it) }
+            }
+            if (dualScreenRows) {
+                addSlider(
+                    body,
+                    "Game view HUD scale",
+                    "Size of zone names, arrows and messages over the game",
+                    "%",
+                    SettingLimits.VIEWPORT_HUD_SCALE,
+                    draft.portraitViewportHudScale
+                ) { draft = draft.copy(portraitViewportHudScale = it) }
+            }
+            addSlider(
+                body,
+                "Touch controls opacity",
+                "How solid the touch controls look; lower shows more of the game through them",
+                "%",
+                SettingLimits.TOUCH_OPACITY,
+                draft.of(o).touchOpacity
+            ) { draft = draft.with(o) { s -> s.copy(touchOpacity = it) } }
+            addSlider(body, "Touch controls size", "Size of the touch controls", "%", SettingLimits.TOUCH_SCALE, draft.of(o).touchScale) {
+                draft = draft.with(o) { s -> s.copy(touchScale = it) }
+            }
         }
 
         // Game tab (audio & gameplay)
-        addSlider(managerTab, "Master volume", "Everything the game plays", "", 127, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
-        addSlider(managerTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", 127, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
-        addSlider(managerTab, "Music volume", "The car radio", "", 127, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
+        val gameTab = tabs.getValue(Tab.GAME)
+        addSlider(gameTab, "Master volume", "Everything the game plays", "", SettingLimits.VOLUME, draft.masterVolume) { draft = draft.copy(masterVolume = it) }
+        addSlider(gameTab, "Sound effects volume", "Engines, gunfire, voices and the city", "", SettingLimits.VOLUME, draft.sfxVolume) { draft = draft.copy(sfxVolume = it) }
+        addSlider(gameTab, "Music volume", "The car radio", "", SettingLimits.VOLUME, draft.musicVolume) { draft = draft.copy(musicVolume = it) }
         if (BuildConfig.SOUND_3D) {
-            addSwitch(managerTab, "3D sound", "Sounds placed around you, in surround on headphones with spatial audio", draft.do3dSound) {
+            addSwitch(gameTab, "3D sound", "Sounds placed around you, in surround on headphones with spatial audio", draft.do3dSound) {
                 draft = draft.copy(do3dSound = it)
             }
         }
-        addSwitch(managerTab, "Exploding scores", "Points burst out of the entity you score them on", draft.explodingScores) {
+        addSwitch(gameTab, "Exploding scores", "Points burst out of the entity you score them on", draft.explodingScores) {
             draft = draft.copy(explodingScores = it)
         }
-        addSwitch(managerTab, "Frame rate limiter", "Keeps the game at its original speed when frame interpolation is off", draft.maxFrameRate) {
+        addSwitch(gameTab, "Frame rate limiter", "Keeps the game at its original speed when frame interpolation is off", draft.maxFrameRate) {
             draft = draft.copy(maxFrameRate = it)
         }
-        addSwitch(managerTab, "Player names", "Show names over other players in multiplayer games", draft.showPlayerNames) {
+        addSwitch(gameTab, "Player names", "Show names over other players in multiplayer games", draft.showPlayerNames) {
             draft = draft.copy(showPlayerNames = it)
         }
-        addSwitch(managerTab, "Intro movie", "Play the intro movie when the game starts", draft.playIntroMovie) {
+        addSwitch(gameTab, "Intro movie", "Play the intro movie when the game starts", draft.playIntroMovie) {
             draft = draft.copy(playIntroMovie = it)
         }
-        addSlider(managerTab, "Message duration", "How long messages stay on screen", "", 5, draft.textSpeed) {
-            draft = draft.copy(textSpeed = it.coerceAtLeast(1))
-        }
-
-        btnAndroid.setOnClickListener {
-            androidTab.visibility = View.VISIBLE
-            controlsTab.visibility = View.GONE
-            managerTab.visibility = View.GONE
-            styleTabs(mainButtons, 0)
-        }
-        btnControls.setOnClickListener {
-            androidTab.visibility = View.GONE
-            controlsTab.visibility = View.VISIBLE
-            managerTab.visibility = View.GONE
-            styleTabs(mainButtons, 1)
-        }
-        btnManager.setOnClickListener {
-            androidTab.visibility = View.GONE
-            controlsTab.visibility = View.GONE
-            managerTab.visibility = View.VISIBLE
-            styleTabs(mainButtons, 2)
+        addSlider(gameTab, "Message duration", "How long messages stay on screen", "", SettingLimits.TEXT_SPEED, draft.textSpeed) {
+            draft = draft.copy(textSpeed = it)
         }
 
         val content = LinearLayout(context).apply {
             orientation = LinearLayout.VERTICAL
-            addView(androidTab)
-            addView(controlsTab)
-            addView(managerTab)
+            tabs.values.forEach(::addView)
         }
         root.addView(ScrollView(context).apply { addView(content) })
 

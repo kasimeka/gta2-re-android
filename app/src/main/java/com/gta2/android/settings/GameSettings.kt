@@ -1,7 +1,25 @@
 package com.gta2.android.settings
 
+import com.gta2.android.common.Feature
+import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
+
+/** The settings kept for each orientation; percentages. */
+data class OrientedSettings(
+    val scheme: ControlScheme,
+    val touchOpacity: Int,
+    val touchScale: Int,
+    val hudScale: Int,
+    val zoom: Int
+) {
+    internal fun normalised() = copy(
+        touchOpacity = touchOpacity.coerceIn(SettingLimits.TOUCH_OPACITY),
+        touchScale = touchScale.coerceIn(SettingLimits.TOUCH_SCALE),
+        hudScale = hudScale.coerceIn(SettingLimits.HUD_SCALE),
+        zoom = zoom.coerceIn(SettingLimits.ZOOM)
+    )
+}
 
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
 data class GameSettings(
@@ -12,19 +30,11 @@ data class GameSettings(
     val hudEdges: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
-    val portraitScheme: ControlScheme = ControlScheme.CLASSIC,
-    val landscapeScheme: ControlScheme = ControlScheme.CLASSIC,
+    val portrait: OrientedSettings = OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 65, touchScale = 75, hudScale = 180, zoom = 200),
+    val landscape: OrientedSettings = OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 30, touchScale = 75, hudScale = 90, zoom = 100),
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 100,
-    val portraitTouchOpacity: Int = 65,
-    val landscapeTouchOpacity: Int = 30,
-    val portraitTouchScale: Int = 75,
-    val landscapeTouchScale: Int = 75,
-    val portraitHudScale: Int = 180,
     val portraitViewportHudScale: Int = 100,
-    val landscapeHudScale: Int = 90,
-    val portraitZoom: Int = 200,
-    val landscapeZoom: Int = 100,
     // Game Settings
     val fancyLighting: Boolean = true,
     val timeOfDay: TimeOfDay = TimeOfDay.CYCLE,
@@ -37,4 +47,42 @@ data class GameSettings(
     val gamma: Int = 10,
     val sfxVolume: Int = 127,
     val musicVolume: Int = 100
-)
+) {
+    internal fun of(orientation: Orientation): OrientedSettings = when (orientation) {
+        Orientation.PORTRAIT -> portrait
+        Orientation.LANDSCAPE -> landscape
+    }
+
+    internal fun with(orientation: Orientation, change: (OrientedSettings) -> OrientedSettings): GameSettings = when (orientation) {
+        Orientation.PORTRAIT -> copy(portrait = change(portrait))
+        Orientation.LANDSCAPE -> copy(landscape = change(landscape))
+    }
+
+    /** Every value within its limits, and a time of day this build ([features]) can show. */
+    internal fun normalised(features: Set<Feature>): GameSettings = copy(
+        portrait = portrait.normalised(),
+        landscape = landscape.normalised(),
+        masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
+        portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
+        timeOfDay = when (timeOfDay) {
+            TimeOfDay.CYCLE -> if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
+            TimeOfDay.DUSK, TimeOfDay.NOON -> timeOfDay
+        },
+        textSpeed = textSpeed.coerceIn(SettingLimits.TEXT_SPEED),
+        gamma = gamma.coerceIn(SettingLimits.GAMMA),
+        sfxVolume = sfxVolume.coerceIn(SettingLimits.VOLUME),
+        musicVolume = musicVolume.coerceIn(SettingLimits.VOLUME)
+    )
+}
+
+/** The range each numeric setting may take. */
+internal object SettingLimits {
+    val ZOOM = 100..300
+    val HUD_SCALE = 50..300
+    val VIEWPORT_HUD_SCALE = 50..150
+    val TOUCH_OPACITY = 0..100
+    val TOUCH_SCALE = 40..130
+    val VOLUME = 0..127
+    val GAMMA = 0..20
+    val TEXT_SPEED = 1..5
+}

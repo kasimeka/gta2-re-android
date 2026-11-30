@@ -1,17 +1,9 @@
 package com.gta2.android.controls
 
+import com.gta2.android.common.Orientation
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
-
-internal enum class Orientation {
-    PORTRAIT,
-    LANDSCAPE;
-
-    companion object {
-        fun of(w: Int, h: Int): Orientation = if (h > w) PORTRAIT else LANDSCAPE
-    }
-}
 
 /** What the touch stick does on foot: an 8-way analog stick, or a steering slider with GO and REV. */
 internal enum class WalkStick { EIGHT_WAY, STEER_SLIDER }
@@ -19,27 +11,28 @@ internal enum class WalkStick { EIGHT_WAY, STEER_SLIDER }
 /** Whether portrait shows the dual-screen panels around the HUD and the controls. */
 internal enum class PortraitPanels { OFF, DUAL_SCREEN }
 
-/** How the player set the touch controls up; opacity and scale are kept to what the overlay draws sensibly. */
-internal class OverlayConfig(
-    opacity: Float,
-    scale: Float,
-    val walk: WalkStick,
-    private val portraitScheme: ControlScheme,
-    private val landscapeScheme: ControlScheme,
-    val portraitPanels: PortraitPanels
-) {
+/** The controls' look in one orientation; opacity and scale are kept to what the overlay draws sensibly. */
+internal class OrientedControls(opacity: Float, scale: Float, val scheme: ControlScheme) {
     val opacity: Float = opacity.coerceIn(MIN_OPACITY, MAX_OPACITY)
     val scale: Float = scale.coerceIn(MIN_SCALE, MAX_SCALE)
+}
 
-    fun scheme(orientation: Orientation): ControlScheme = when (orientation) {
-        Orientation.PORTRAIT -> portraitScheme
-        Orientation.LANDSCAPE -> landscapeScheme
+/** How the player set the touch controls up. */
+internal class OverlayConfig(
+    val walk: WalkStick,
+    private val portrait: OrientedControls,
+    private val landscape: OrientedControls,
+    val portraitPanels: PortraitPanels
+) {
+    fun of(orientation: Orientation): OrientedControls = when (orientation) {
+        Orientation.PORTRAIT -> portrait
+        Orientation.LANDSCAPE -> landscape
     }
 
     companion object {
-        val DEFAULT = OverlayConfig(
-            0.30f, 0.75f, WalkStick.EIGHT_WAY, ControlScheme.CLASSIC, ControlScheme.CLASSIC, PortraitPanels.OFF
-        )
+        val DEFAULT = OrientedControls(0.30f, 0.75f, ControlScheme.CLASSIC).let {
+            OverlayConfig(WalkStick.EIGHT_WAY, it, it, PortraitPanels.OFF)
+        }
     }
 }
 

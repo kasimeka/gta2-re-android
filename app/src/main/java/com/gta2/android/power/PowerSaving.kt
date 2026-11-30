@@ -28,23 +28,30 @@ data class PowerBudget(
     val frameCap: FrameCap,
     val interpolation: Boolean,
     val dynamicLighting: Boolean,
-)
+) {
+    companion object {
+        /** Everything may run (each still subject to its own setting). */
+        val FULL = PowerBudget(FrameCap.Uncapped, interpolation = true, dynamicLighting = true)
+        val FRUGAL = PowerBudget(FrameCap.Fps(30), interpolation = false, dynamicLighting = false)
+    }
+}
+
+/** Android's battery saver. */
+enum class BatterySaver { ON, OFF }
 
 object PowerSaving {
-    private val full = PowerBudget(FrameCap.Uncapped, interpolation = true, dynamicLighting = true)
-    private val frugal = PowerBudget(FrameCap.Fps(30), interpolation = false, dynamicLighting = false)
-
-    fun isFrugal(mode: PowerSavingMode, batterySaverOn: Boolean): Boolean = when (mode) {
-        PowerSavingMode.OFF -> false
-        PowerSavingMode.WITH_BATTERY_SAVER -> batterySaverOn
-        PowerSavingMode.ALWAYS -> true
+    /** What may run in [mode] while the battery saver is [batterySaver]. */
+    fun budgetFor(mode: PowerSavingMode, batterySaver: BatterySaver): PowerBudget = when (mode) {
+        PowerSavingMode.OFF -> PowerBudget.FULL
+        PowerSavingMode.WITH_BATTERY_SAVER -> when (batterySaver) {
+            BatterySaver.ON -> PowerBudget.FRUGAL
+            BatterySaver.OFF -> PowerBudget.FULL
+        }
+        PowerSavingMode.ALWAYS -> PowerBudget.FRUGAL
     }
 
-    /** What may run: the frugal budget, or everything (each still subject to its own setting). */
-    fun budget(frugalMode: Boolean): PowerBudget = if (frugalMode) frugal else full
-
-    fun batterySaverOn(context: Context): Boolean =
-        context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true
+    fun batterySaver(context: Context): BatterySaver =
+        if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) BatterySaver.ON else BatterySaver.OFF
 
     /** Calls [onChange] whenever Android's battery saver is switched on or off, until the returned handle is closed. */
     fun track(context: Context, onChange: () -> Unit): AutoCloseable {

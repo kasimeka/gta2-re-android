@@ -15,6 +15,7 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import androidx.core.view.isVisible
+import com.gta2.android.common.Orientation
 import com.gta2.android.dualscreen.Box
 import com.gta2.android.dualscreen.DualScreenLayout
 import com.gta2.android.dualscreen.DualScreenNative
@@ -149,7 +150,9 @@ class TouchControlsOverlay(
 
     private fun orientation(): Orientation = Orientation.of(width, height)
 
-    private fun scheme(): ControlScheme = config.scheme(orientation())
+    private fun oriented(): OrientedControls = config.of(orientation())
+
+    private fun scheme(): ControlScheme = oriented().scheme
 
     private fun stickKind(): StickKind = stickKind(pad, config.walk, scheme())
 
@@ -174,7 +177,7 @@ class TouchControlsOverlay(
 
     private fun relayout() {
         if (width <= 0 || height <= 0) return
-        val next = layoutControls(width, height, config.scale, scheme())
+        val next = layoutControls(width, height, oriented().scale, scheme())
         layout = next
         stripShift = 0f
         val s = next.stick
@@ -402,7 +405,7 @@ class TouchControlsOverlay(
         }
     }
 
-    private fun alpha255(): Int = (config.opacity * 255).toInt()
+    private fun alpha255(): Int = (oriented().opacity * 255).toInt()
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)

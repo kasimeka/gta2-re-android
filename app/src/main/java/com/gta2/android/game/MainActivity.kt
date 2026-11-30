@@ -18,15 +18,14 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gta2.android.BuildConfig
+import com.gta2.android.common.Feature
+import com.gta2.android.common.SurfaceSize
 import com.gta2.android.controls.ControlMode
 import com.gta2.android.controls.ControlsNative
 import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
-import com.gta2.android.controls.OverlayConfig
-import com.gta2.android.controls.PortraitPanels
 import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
-import com.gta2.android.controls.WalkStick
 import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.TopInset
 import com.gta2.android.gamedataimport.GameDataImportScreen
@@ -41,23 +40,35 @@ import com.gta2.android.settings.GameSettings
 import com.gta2.android.settings.SettingsDialog
 import com.gta2.android.settings.SettingsNative
 import com.gta2.android.settings.SettingsStore
-import com.gta2.android.settings.TimeOfDay
 import com.gta2.android.sound.SoundNative
 import com.gta2.android.sound3d.Sound3dNative
 import com.gta2.android.sound3d.Spatialization
 import java.io.File
 
+/** Whether the engine runs yet. */
+private enum class Engine { STARTING, RUNNING, FAILED }
+
+private enum class SettingsDialogState { CLOSED, OPEN }
+
+/** The activity's state; UI thread only. */
+private sealed interface Session {
+    /** No game data yet: the import screen shows. */
+    data object NoGame : Session
+
+    data class Game(
+        val surface: SurfaceView,
+        val overlay: TouchControlsOverlay,
+        val engine: Engine,
+        val settingsDialog: SettingsDialogState
+    ) : Session
+}
+
 class MainActivity : AppCompatActivity() {
 
     private lateinit var rootLayout: FrameLayout
-    private var gameSurface: SurfaceView? = null
-    private var touchOverlay: TouchControlsOverlay? = null
+    private var session: Session = Session.NoGame
     private var settings = GameSettings()
-
-    // Set on the UI thread once the engine runs; read on the game's thread.
-    @Volatile
-    private var gameRunning = false
-    private var settingsDialogOpen = false
+    private val settingsFile: File by lazy { SettingsStore.fileIn(this) }
     private val gamepad = GamepadInput()
     private lateinit var powerSavingTracking: AutoCloseable
     private var spatializationTracking: AutoCloseable? = null
@@ -65,7 +76,7 @@ class MainActivity : AppCompatActivity() {
     // What the battery allows now (power slice), and what the screen shown needs (GameScreen); the frame cap is the
     // tighter of the two. Read on the game's thread.
     @Volatile
-    internal var powerBudget = PowerSaving.budget(frugalMode = false)
+    internal var powerBudget = PowerBudget.FULL
 
     @Volatile
     internal var screenCap: FrameCap = FrameCap.Uncapped
@@ -90,11 +101,11 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        SettingsStore.load(this).onSuccess { (loaded, _) -> settings = loaded }
+        SettingsStore.load(settingsFile).onSuccess { settings = it.settings.normalised(Feature.BUILT) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
-        applyPowerBudget()
-        powerSavingTracking = PowerSaving.track(this) { if (gameRunning) applySettings() else applyPowerBudget() }
+        refreshPowerBudget()
+        powerSavingTracking = PowerSaving.track(this) { if (engineRunning()) applySettings() else refreshPowerBudget() }
 
         rootLayout = FrameLayout(this).apply {
             setBackgroundColor(Color.BLACK)
@@ -102,7 +113,7 @@ class MainActivity : AppCompatActivity() {
         setContentView(rootLayout)
         TopInset.track(rootLayout, GameThread::post)
         if (BuildConfig.SOUND_3D) {
-            spatializationTracking = Spatialization.track(this) { if (gameRunning) applySpatialization() }
+            spatializationTracking = Spatialization.track(this) { if (engineRunning()) applySpatialization() }
         }
 
         val gameDir = findGameDataDir(this)
@@ -138,12 +149,28 @@ class MainActivity : AppCompatActivity() {
      * With the status bar hidden while the keyboard is up, HyperOS draws its own light "fake" status bar over the top
      * of the game. Showing the real one (transparent over the game's black, light icons) while typing avoids it.
      */
-    private fun showStatusBarForTyping(typing: Boolean) {
-        val controller = WindowInsetsControllerCompat(window, window.decorView)
-        if (typing) {
-            controller.show(WindowInsetsCompat.Type.statusBars())
-        } else {
-            enableImmersiveFullscreen()
+    private fun showStatusBarForTyping() {
+        WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.statusBars())
+    }
+
+    internal fun engineRunning(): Boolean = when (val s = session) {
+        Session.NoGame -> false
+        is Session.Game -> s.engine == Engine.RUNNING
+    }
+
+    private fun updateGame(change: (Session.Game) -> Session.Game) {
+        session = when (val s = session) {
+            Session.NoGame -> error("no game launched")
+            is Session.Game -> change(s)
+        }
+    }
+
+    /** The surface's size once laid out, while the engine runs (the view is set up only then). */
+    private fun runningSurfaceSize(): SurfaceSize? = when (val s = session) {
+        Session.NoGame -> null
+        is Session.Game -> when (s.engine) {
+            Engine.RUNNING -> SurfaceSize.of(s.surface.width, s.surface.height)
+            Engine.STARTING, Engine.FAILED -> null
         }
     }
 
@@ -156,9 +183,12 @@ class MainActivity : AppCompatActivity() {
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                 GameNative.surfaceChanged(width, height)
-                touchOverlay?.configure(overlayConfig(settings, width, height))
-                val s = settings
-                GameThread.post { updateViewWidth(s, width, height) }
+                if (engineRunning()) {
+                    SurfaceSize.of(width, height)?.let { size ->
+                        val view = viewFor(settings, size)
+                        GameThread.post { applyView(view) }
+                    }
+                }
                 applyFrameCap()
             }
 
@@ -166,8 +196,9 @@ class MainActivity : AppCompatActivity() {
         })
         GameNative.engineStartedListener = { code ->
             runOnUiThread {
-                gameRunning = code == 0
-                if (gameRunning) applySettings()
+                val engine = if (code == 0) Engine.RUNNING else Engine.FAILED
+                updateGame { it.copy(engine = engine) }
+                if (engine == Engine.RUNNING) applySettings()
             }
         }
         GameNative.screenListener = { screen ->
@@ -177,12 +208,11 @@ class MainActivity : AppCompatActivity() {
 
         val overlay = TouchControlsOverlay(
             context = this,
-            onOpenSettings = { openSettingsDialog(openManagerTab = false) }
+            onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) }
         )
 
-        gameSurface = surfaceView
-        touchOverlay = overlay
-        GameStyle.loadAsync(gameDir) { style -> runOnUiThread { touchOverlay?.gameStyle = style } }
+        session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED)
+        GameStyle.loadAsync(gameDir) { style -> runOnUiThread { overlay.gameStyle = style } }
         // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
         val textInput = TextEntryInput(this) { key ->
             ControlsNative.keyDown(key)
@@ -190,17 +220,22 @@ class MainActivity : AppCompatActivity() {
         }
         ControlsNative.controlModeListener = { mode ->
             runOnUiThread {
-                touchOverlay?.onControlMode(mode)
+                overlay.onControlMode(mode)
                 when (mode) {
-                    ControlMode.TEXT_ENTRY -> textInput.show()
-                    ControlMode.MENU, ControlMode.ON_FOOT, ControlMode.IN_CAR -> textInput.hide()
+                    ControlMode.TEXT_ENTRY -> {
+                        textInput.show()
+                        showStatusBarForTyping()
+                    }
+                    ControlMode.MENU, ControlMode.ON_FOOT, ControlMode.IN_CAR -> {
+                        textInput.hide()
+                        enableImmersiveFullscreen()
+                    }
                 }
-                showStatusBarForTyping(mode == ControlMode.TEXT_ENTRY)
             }
         }
         DualScreenNative.hudContentListener = overlay.hudContentListener
         SettingsNative.openGameSettingsListener = {
-            runOnUiThread { openSettingsDialog(openManagerTab = true) }
+            runOnUiThread { openSettingsDialog(SettingsDialog.Tab.GAME) }
         }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
@@ -210,10 +245,16 @@ class MainActivity : AppCompatActivity() {
         GameNative.start(gameDir.absolutePath, this)
     }
 
-    private fun openSettingsDialog(openManagerTab: Boolean = false) {
-        if (settingsDialogOpen) return
-        settingsDialogOpen = true
-        touchOverlay?.releaseAll()
+    private fun openSettingsDialog(tab: SettingsDialog.Tab) {
+        val game = when (val s = session) {
+            Session.NoGame -> return
+            is Session.Game -> s
+        }
+        when (game.settingsDialog) {
+            SettingsDialogState.OPEN -> return
+            SettingsDialogState.CLOSED -> session = game.copy(settingsDialog = SettingsDialogState.OPEN)
+        }
+        game.overlay.releaseAll()
         GameThread.post {
             ControlsNative.releaseAllKeys()
             GameNative.setPaused(true)
@@ -221,51 +262,23 @@ class MainActivity : AppCompatActivity() {
         SettingsDialog.show(
             this,
             settings,
-            openManagerTab = openManagerTab,
+            initialTab = tab,
             onDismiss = {
-                settingsDialogOpen = false
+                updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
                 GameThread.post {
                     ControlsNative.releaseAllKeys()
                     GameNative.setPaused(false)
                 }
             }
         ) { updated ->
-            settings = updated
+            settings = updated.normalised(Feature.BUILT)
             applySettings()
         }
     }
 
-    internal fun overlayConfig(s: GameSettings, surfaceW: Int, surfaceH: Int): OverlayConfig {
-        val landscape = surfaceW > surfaceH
-        return OverlayConfig(
-            opacity = (if (landscape) s.landscapeTouchOpacity else s.portraitTouchOpacity) / 100f,
-            scale = (if (landscape) s.landscapeTouchScale else s.portraitTouchScale) / 100f,
-            walk = if (s.modern8WayWalk) WalkStick.EIGHT_WAY else WalkStick.STEER_SLIDER,
-            portraitScheme = s.portraitScheme,
-            landscapeScheme = s.landscapeScheme,
-            portraitPanels = if (BuildConfig.DUAL_SCREEN && s.portraitDualScreen) PortraitPanels.DUAL_SCREEN else PortraitPanels.OFF
-        )
-    }
-
-    /** The game's view for the surface's size, with settings [s]. On the game's thread. */
-    internal fun updateViewWidth(s: GameSettings, surfaceW: Int, surfaceH: Int) {
-        if (!gameRunning) return
-        val refW = if (s.widescreen && surfaceH > 0) {
-            ((480.0 * surfaceW / surfaceH).toInt()).coerceIn(640, 1280) and 1.inv()
-        } else {
-            640
-        }
-        val isLandscape = surfaceW > surfaceH
-        val zoomScale = (if (isLandscape) s.landscapeZoom else s.portraitZoom) / 100f
-        RenderingNative.setCameraZoom(zoomScale)
-        HudNative.setHudScale((if (isLandscape) s.landscapeHudScale else s.portraitHudScale) / 100f)
-        RenderingNative.setViewWidth(refW)
-    }
-
     /** Works out what the battery allows (the power slice) and applies its frame cap. */
-    private fun applyPowerBudget(): PowerBudget {
-        val frugal = PowerSaving.isFrugal(settings.powerSaving, PowerSaving.batterySaverOn(this))
-        val budget = PowerSaving.budget(frugal)
+    private fun refreshPowerBudget(): PowerBudget {
+        val budget = PowerSaving.budgetFor(settings.powerSaving, PowerSaving.batterySaver(this))
         powerBudget = budget
         applyFrameCap()
         return budget
@@ -284,45 +297,40 @@ class MainActivity : AppCompatActivity() {
 
     internal fun applySettings() {
         val s = settings
-        SettingsStore.save(this, s)
-        val budget = applyPowerBudget()
-        val dualScreen = BuildConfig.DUAL_SCREEN && s.portraitDualScreen
-        val viewW = gameSurface?.width ?: 0
-        val viewH = gameSurface?.height ?: 0
+        SettingsStore.save(settingsFile, s)
+        val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, runningSurfaceSize())
         val topInset = TopInset.px
-        GameThread.post {
-            RenderingNative.setInterpolation(s.interpolation && budget.interpolation)
-            RenderingNative.setBirdsEyeCamera(BuildConfig.BIRDS_EYE_CAMERA && s.birdsEyeCamera)
-            HudNative.setHudEdges(true)
-            DualScreenNative.setEnabled(dualScreen)
-            DualScreenNative.setViewportHudScale(s.portraitViewportHudScale / 100f)
-            DualScreenNative.setTopInset(topInset)
-            val isLandscape = viewW > viewH
-            HudNative.setHudScale((if (isLandscape) s.landscapeHudScale else s.portraitHudScale) / 100f)
-            SoundNative.setMasterVolume(s.masterVolume)
-            LightingNative.setFancyLighting(s.fancyLighting && budget.dynamicLighting)
-            LightingNative.setDayNightCycle(s.timeOfDay == TimeOfDay.CYCLE)
-            SettingsNative.applyGameOptions(
-                lighting = if (s.timeOfDay.dusk) 1 else 0,
-                explodingScores = if (s.explodingScores) 1 else 0,
-                maxFrameRate = if (s.maxFrameRate) 1 else 0,
-                showPlayerNames = if (s.showPlayerNames) 1 else 0,
-                textSpeed = s.textSpeed,
-                gamma = s.gamma,
-                sfxVol = s.sfxVolume,
-                cdVol = s.musicVolume,
-                do3dSound = if (BuildConfig.SOUND_3D && s.do3dSound) 1 else 0,
-                playMovie = if (s.playIntroMovie) 1 else 0
-            )
-            if (viewW > 0 && viewH > 0) {
-                updateViewWidth(s, viewW, viewH)
+        GameThread.post { applyNative(config, topInset) }
+        applySpatialization()
+        when (val game = session) {
+            Session.NoGame -> Unit
+            is Session.Game -> game.overlay.apply {
+                visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
+                configure(overlayConfig(s, Feature.BUILT))
             }
         }
-        applySpatialization()
-        touchOverlay?.apply {
-            visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-            configure(overlayConfig(s, viewW, viewH))
-        }
+    }
+
+    /** On the game's thread. */
+    private fun applyNative(config: NativeConfig, topInset: Float) {
+        RenderingNative.setInterpolation(config.interpolation)
+        RenderingNative.setBirdsEyeCamera(config.birdsEyeCamera)
+        HudNative.setHudEdges(true)
+        DualScreenNative.setEnabled(config.dualScreen)
+        DualScreenNative.setViewportHudScale(config.viewportHudScale)
+        DualScreenNative.setTopInset(topInset)
+        SoundNative.setMasterVolume(config.masterVolume)
+        LightingNative.setFancyLighting(config.fancyLighting)
+        LightingNative.setDayNightCycle(config.dayNightCycle)
+        SettingsNative.applyGameOptions(config.options)
+        config.view?.let(::applyView)
+    }
+
+    /** On the game's thread. */
+    internal fun applyView(view: ViewConfig) {
+        RenderingNative.setCameraZoom(view.zoom)
+        HudNative.setHudScale(view.hudScale)
+        RenderingNative.setViewWidth(view.refWidth)
     }
 
     /** 3D sound in 5.1 for the system to spatialize when it can (headphones), otherwise in stereo. */
@@ -352,8 +360,9 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         enableImmersiveFullscreen()
-        if (gameSurface == null) {
-            findGameDataDir(this)?.let { launchGame(it) }
+        when (session) {
+            Session.NoGame -> findGameDataDir(this)?.let { launchGame(it) }
+            is Session.Game -> Unit
         }
         GameThread.post { GameNative.setPaused(false) }
     }

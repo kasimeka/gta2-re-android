@@ -5,18 +5,37 @@ import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.Properties
+import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.power.PowerSavingMode
 
-private data class PropertyCodec<T>(
+/** Settings read from a file, and what in it could not be read (those keep their defaults). */
+data class LoadedSettings(val settings: GameSettings, val errors: List<String>)
+
+private class PropertyCodec<T>(
     val key: String,
     val get: (GameSettings) -> T,
     val set: (GameSettings, T) -> GameSettings,
     val encode: (T) -> String,
     val decode: (String) -> Result<T>
-)
+) {
+    /** [loaded] with this key's value from [props] when it has one. */
+    fun read(props: Properties, loaded: LoadedSettings): LoadedSettings {
+        val raw = props.getProperty(key) ?: return loaded
+        return decode(raw).fold(
+            onSuccess = { loaded.copy(settings = set(loaded.settings, it)) },
+            onFailure = { loaded.copy(errors = loaded.errors + (it.message ?: key)) }
+        )
+    }
+
+    fun write(settings: GameSettings, props: Properties) {
+        props.setProperty(key, encode(get(settings)))
+    }
+}
 
 object SettingsStore {
+    private const val FILE_NAME = "gta2_settings.properties"
+
     private fun boolCodec(
         key: String,
         get: (GameSettings) -> Boolean,
@@ -70,11 +89,22 @@ object SettingsStore {
         }
     )
 
-    private fun schemeCodec(
-        key: String,
-        get: (GameSettings) -> ControlScheme,
-        set: (GameSettings, ControlScheme) -> GameSettings
-    ) = idCodec(key, get, set, { it.id }, ControlScheme::fromId)
+    private fun keyPrefix(orientation: Orientation): String = when (orientation) {
+        Orientation.PORTRAIT -> "portrait"
+        Orientation.LANDSCAPE -> "landscape"
+    }
+
+    /** The settings kept for [o], under keys named after it ("portraitZoom", "landscapeZoom"). */
+    private fun orientedCodecs(o: Orientation): List<PropertyCodec<*>> {
+        val prefix = keyPrefix(o)
+        return listOf(
+            idCodec("${prefix}Scheme", { it.of(o).scheme }, { s, v -> s.with(o) { it.copy(scheme = v) } }, { it.id }, ControlScheme::fromId),
+            intCodec("${prefix}TouchOpacity", { it.of(o).touchOpacity }, { s, v -> s.with(o) { it.copy(touchOpacity = v) } }),
+            intCodec("${prefix}TouchScale", { it.of(o).touchScale }, { s, v -> s.with(o) { it.copy(touchScale = v) } }),
+            intCodec("${prefix}HudScale", { it.of(o).hudScale }, { s, v -> s.with(o) { it.copy(hudScale = v) } }),
+            intCodec("${prefix}Zoom", { it.of(o).zoom }, { s, v -> s.with(o) { it.copy(zoom = v) } })
+        )
+    }
 
     private val codecs: List<PropertyCodec<*>> = listOf(
         boolCodec("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
@@ -83,19 +113,9 @@ object SettingsStore {
         boolCodec("hudEdges", { it.hudEdges }, { s, v -> s.copy(hudEdges = v) }),
         boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),
         boolCodec("modern8WayWalk", { it.modern8WayWalk }, { s, v -> s.copy(modern8WayWalk = v) }),
-        schemeCodec("portraitScheme", { it.portraitScheme }, { s, v -> s.copy(portraitScheme = v) }),
-        schemeCodec("landscapeScheme", { it.landscapeScheme }, { s, v -> s.copy(landscapeScheme = v) }),
         boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.copy(portraitDualScreen = v) }),
         intCodec("masterVolume", { it.masterVolume }, { s, v -> s.copy(masterVolume = v) }),
-        intCodec("portraitTouchOpacity", { it.portraitTouchOpacity }, { s, v -> s.copy(portraitTouchOpacity = v) }),
-        intCodec("landscapeTouchOpacity", { it.landscapeTouchOpacity }, { s, v -> s.copy(landscapeTouchOpacity = v) }),
-        intCodec("portraitTouchScale", { it.portraitTouchScale }, { s, v -> s.copy(portraitTouchScale = v) }),
-        intCodec("landscapeTouchScale", { it.landscapeTouchScale }, { s, v -> s.copy(landscapeTouchScale = v) }),
-        intCodec("portraitHudScale", { it.portraitHudScale }, { s, v -> s.copy(portraitHudScale = v) }),
         intCodec("portraitViewportHudScale", { it.portraitViewportHudScale }, { s, v -> s.copy(portraitViewportHudScale = v) }),
-        intCodec("landscapeHudScale", { it.landscapeHudScale }, { s, v -> s.copy(landscapeHudScale = v) }),
-        intCodec("portraitZoom", { it.portraitZoom }, { s, v -> s.copy(portraitZoom = v) }),
-        intCodec("landscapeZoom", { it.landscapeZoom }, { s, v -> s.copy(landscapeZoom = v) }),
         boolCodec("fancyLighting", { it.fancyLighting }, { s, v -> s.copy(fancyLighting = v) }),
         idCodec("timeOfDay", { it.timeOfDay }, { s, v -> s.copy(timeOfDay = v) }, { it.id }, TimeOfDay::fromId),
         idCodec("powerSaving", { it.powerSaving }, { s, v -> s.copy(powerSaving = v) }, { it.id }, PowerSavingMode::fromId),
@@ -108,43 +128,26 @@ object SettingsStore {
         intCodec("gamma", { it.gamma }, { s, v -> s.copy(gamma = v) }),
         intCodec("sfxVolume", { it.sfxVolume }, { s, v -> s.copy(sfxVolume = v) }),
         intCodec("musicVolume", { it.musicVolume }, { s, v -> s.copy(musicVolume = v) })
-    )
+    ) + Orientation.entries.flatMap(::orientedCodecs)
 
-    @Suppress("UNCHECKED_CAST")
-    fun parseSettings(props: Properties): Pair<GameSettings, List<String>> {
-        var out = GameSettings()
-        val errors = mutableListOf<String>()
-        for (codec in codecs) {
-            val raw = props.getProperty(codec.key) ?: continue
-            val c = codec as PropertyCodec<Any?>
-            c.decode(raw)
-                .onSuccess { out = c.set(out, it) }
-                .onFailure { errors.add(it.message ?: codec.key) }
-        }
-        return out to errors
-    }
+    fun parseSettings(props: Properties): LoadedSettings =
+        codecs.fold(LoadedSettings(GameSettings(), emptyList())) { loaded, codec -> codec.read(props, loaded) }
 
-    @Suppress("UNCHECKED_CAST")
     fun toProperties(settings: GameSettings): Properties = Properties().apply {
-        for (codec in codecs) {
-            val c = codec as PropertyCodec<Any?>
-            setProperty(c.key, c.encode(c.get(settings)))
-        }
+        codecs.forEach { it.write(settings, this) }
     }
 
     @Suppress("DEPRECATION")
-    private fun settingsFile(context: Context): File {
+    fun fileIn(context: Context): File {
         val dir = context.externalMediaDirs.firstOrNull()
             ?: context.getExternalFilesDir(null)
             ?: context.filesDir
-        dir.mkdirs()
-        return File(dir, "gta2_settings.properties")
+        return File(dir, FILE_NAME)
     }
 
-    fun load(context: Context): Result<Pair<GameSettings, List<String>>> {
-        val file = settingsFile(context)
+    fun load(file: File): Result<LoadedSettings> {
         if (!file.exists()) {
-            return Result.success(GameSettings() to emptyList())
+            return Result.success(LoadedSettings(GameSettings(), emptyList()))
         }
         return runCatching {
             val props = Properties()
@@ -153,8 +156,9 @@ object SettingsStore {
         }
     }
 
-    fun save(context: Context, settings: GameSettings): Result<Unit> = runCatching {
+    fun save(file: File, settings: GameSettings): Result<Unit> = runCatching {
         val props = toProperties(settings)
-        FileOutputStream(settingsFile(context)).use { props.store(it, "GTA2 Android Settings") }
+        file.parentFile?.mkdirs()
+        FileOutputStream(file).use { props.store(it, "GTA2 Android Settings") }
     }
 }
