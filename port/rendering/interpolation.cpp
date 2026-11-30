@@ -6,10 +6,13 @@
 #include "sprite.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
+#include <limits>
+#include <ranges>
+#include <span>
 #include <type_traits>
-#include <vector>
 
 extern "C" int32_t gGta2PortInterpolate;
 
@@ -40,9 +43,17 @@ struct Saved
     Pose pose;
 };
 
-std::vector<Pose> sBefore; // each sprite slot's place before the last step
-std::vector<size_t> sLive;  // the slots holding a sprite then: only those can be drawn between two steps
-std::vector<Saved> sSaved; // what a draw moved, put back after it
+using SpriteSlot = u16;
+static_assert(kNumSprites <= std::numeric_limits<SpriteSlot>::max(), "sprite slots fit SpriteSlot");
+
+// Static and all zero, so they sit in .bss; nothing is allocated per step or per draw.
+std::array<Pose, kNumSprites> sBefore; // each sprite slot's place before the last step
+// The slots holding a sprite then: only those can be drawn between two steps.
+std::array<SpriteSlot, kNumSprites> sLive;
+size_t sLiveCount = 0;
+// What a draw moved, put back after it; a subset of the live slots.
+std::array<Saved, kNumSprites> sSaved;
+size_t sSavedCount = 0;
 bool sValid = false;
 Camera* spCamera = nullptr;
 CameraPos sCameraBefore{};
@@ -128,14 +139,13 @@ void gta2_interp_snapshot()
     {
         return;
     }
-    sBefore.resize(kNumSprites);
     std::transform(sprites, sprites + kNumSprites, sBefore.begin(), PoseOf);
-    sLive.clear();
+    sLiveCount = 0;
     for (size_t i = 0; i < kNumSprites; ++i)
     {
         if (sBefore[i].id)
         {
-            sLive.push_back(i);
+            sLive[sLiveCount++] = static_cast<SpriteSlot>(i);
         }
     }
     sCameraBefore = spCamera->field_98_cur_pos;
@@ -148,20 +158,21 @@ void gta2_interp_clear()
 
 void gta2_interp_apply(float alpha)
 {
-    sSaved.clear();
+    sSavedCount = 0;
     spAppliedCamera = nullptr;
     Sprite* sprites = Sprites();
     if (!sValid || !sprites || ViewCamera() != spCamera)
     {
         return;
     }
-    for (const size_t i : sLive)
+    GTA2_ASSERT(sLiveCount <= sLive.size(), "%zu live sprites past the pool's %zu", sLiveCount, sLive.size());
+    for (const SpriteSlot i : std::span(sLive).first(sLiveCount))
     {
         const Pose now = PoseOf(sprites[i]);
         Pose drawn{};
         if (Between(sBefore[i], now, alpha, &drawn))
         {
-            sSaved.push_back({&sprites[i], now});
+            sSaved[sSavedCount++] = {&sprites[i], now};
             SetPose(sprites[i], drawn);
         }
     }
@@ -186,8 +197,10 @@ void gta2_interp_restore()
         std::memcpy(static_cast<void*>(spAppliedCamera), sCameraBytes, sizeof(Camera));
         spAppliedCamera = nullptr;
     }
-    std::for_each(sSaved.rbegin(), sSaved.rend(), [](const Saved& s) { SetPose(*s.sprite, s.pose); });
-    sSaved.clear();
+    GTA2_ASSERT(sSavedCount <= sSaved.size(), "%zu saved poses past the pool's %zu", sSavedCount, sSaved.size());
+    std::ranges::for_each(std::span(sSaved).first(sSavedCount) | std::views::reverse,
+                          [](const Saved& s) { SetPose(*s.sprite, s.pose); });
+    sSavedCount = 0;
 }
 
 unsigned gta2_interp_steps_before_draw()
