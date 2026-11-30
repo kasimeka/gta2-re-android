@@ -1,12 +1,78 @@
 package com.gta2.android.dualscreen
 
+import android.view.View
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
+import com.gta2.android.common.Box
+import com.gta2.android.common.NativeLibrary
 import kotlin.math.max
+
+/** The dual-screen slice's facade: portrait panels under the world view, laid out here and drawn by port/dualscreen. */
+internal object DualScreen {
+    /** Called on the game's thread when the HUD's extent changed by a pixel or more. */
+    @Volatile
+    var hudContentListener: HudContentListener? = null
+
+    /** Game thread. */
+    fun setEnabled(on: Boolean) = DualScreenNative.setEnabled(on)
+
+    /** Game thread. */
+    fun setViewportHudScale(scale: Float) = DualScreenNative.setViewportHudScale(scale)
+
+    /** The HUD quadrants the panels were laid out with. Game thread. */
+    fun setHudPanels(left: Box, right: Box) =
+        DualScreenNative.setPanels(left.left, left.top, left.right, left.bottom, right.left, right.top, right.right, right.bottom)
+
+    fun layOutClassic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box, hud: HudContent, out: DualScreenPanels) =
+        DualScreenLayout.classic(w, h, pad, stick, buttons, hud, out)
+
+    fun layOutCompact(w: Float, h: Float, pad: Float, stripContent: Float, thumbs: Box, hud: HudContent, out: DualScreenPanels) =
+        DualScreenLayout.compact(w, h, pad, stripContent, thumbs, hud, out)
+
+    /**
+     * Keeps top-anchored viewport HUD (zone names) below the status bar and camera cutout, which stay where they are
+     * even while the bars are hidden. Follows [root]'s insets; [onGameThread] hands each update to the game's thread.
+     */
+    fun trackTopInset(root: View, onGameThread: (Runnable) -> Unit) {
+        ViewCompat.setOnApplyWindowInsetsListener(root) { _, insets ->
+            val px = topInsetOf(insets)
+            onGameThread { DualScreenNative.setTopInset(px) }
+            insets
+        }
+    }
+
+    private fun topInsetOf(insets: WindowInsetsCompat): Float =
+        insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top.toFloat()
+}
+
+/** Bound by port/dualscreen/dualscreen_jni.cpp; the setters run on the game's thread, which reads them while drawing. */
+private object DualScreenNative {
+    init {
+        NativeLibrary.load()
+    }
+
+    external fun setEnabled(on: Boolean)
+    external fun setPanels(
+        leftL: Float, leftT: Float, leftR: Float, leftB: Float,
+        rightL: Float, rightT: Float, rightR: Float, rightB: Float
+    )
+    external fun setViewportHudScale(scale: Float)
+
+    /** Status bar and display cutout height at the top of the screen, in pixels. */
+    external fun setTopInset(px: Float)
+
+    /** Lowest HUD pixel left and right of the quadrant split, in view pixels; negative when nothing is drawn there. */
+    @JvmStatic
+    fun onHudContentChanged(left: Float, right: Float) {
+        DualScreen.hudContentListener?.onHudContentChanged(HudContent(HudBottom.fromNative(left), HudBottom.fromNative(right)))
+    }
+}
 
 /**
  * Panels tile the band under the world view with no gaps; neighbouring bevels touch. Each column is
  * shared in proportion to what its sheets hold, so spare space spreads evenly instead of pooling in one sheet.
  */
-object DualScreenLayout {
+private object DualScreenLayout {
     const val VIEWPORT_FRAC = 0.50f
     private const val HUD_SPLIT = 0.42f
     private const val MIN_SPLIT = 0.30f

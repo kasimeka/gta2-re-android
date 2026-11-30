@@ -15,13 +15,10 @@ internal class GameOptions(
     val do3dSound: Boolean
 )
 
-/** Game options written to the game's registry; bound by port/settings/settings_jni.cpp. */
-internal object SettingsNative {
-    init {
-        NativeLibrary.load()
-    }
-
-    fun applyGameOptions(options: GameOptions) = applyGameOptions(
+/** The settings slice's facade on the native side: game options written to the game's registry. */
+internal object Settings {
+    /** Game thread. */
+    fun applyGameOptions(options: GameOptions) = SettingsNative.applyGameOptions(
         duskLighting = options.duskLighting,
         explodingScores = options.explodingScores,
         maxFrameRate = options.maxFrameRate,
@@ -33,8 +30,19 @@ internal object SettingsNative {
         do3dSound = options.do3dSound
     )
 
+    /** The game's frontend asked for the settings screen; called on the game's thread. */
+    @Volatile
+    var openGameSettingsListener: (() -> Unit)? = null
+}
+
+/** Bound by port/settings/settings_jni.cpp. */
+private object SettingsNative {
+    init {
+        NativeLibrary.load()
+    }
+
     /** Numbers within [SettingLimits]; native asserts the ranges. */
-    private external fun applyGameOptions(
+    external fun applyGameOptions(
         duskLighting: Boolean,
         explodingScores: Boolean,
         maxFrameRate: Boolean,
@@ -46,12 +54,8 @@ internal object SettingsNative {
         do3dSound: Boolean
     )
 
-    /** The game's frontend asked for the settings screen. */
-    @Volatile
-    var openGameSettingsListener: (() -> Unit)? = null
-
     @JvmStatic
     fun onOpenGameSettings() {
-        openGameSettingsListener?.invoke()
+        Settings.openGameSettingsListener?.invoke()
     }
 }

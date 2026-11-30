@@ -8,12 +8,19 @@ internal object ControlsNative {
         NativeLibrary.load()
     }
 
-    /** A key press or release (DIK scan code, VK code, typed character or 0), queued for the game. UI thread only. */
-    external fun setKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
+    // A key press or release (DIK scan code, VK code, typed character or 0), queued for the game.
+    private external fun setKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
 
+    /** UI thread only, like [keyUp]. */
     fun keyDown(key: GameKey) = setKey(key.dik, key.vk, true, key.ch)
 
     fun keyUp(key: GameKey) = setKey(key.dik, key.vk, false, key.ch)
+
+    /** Presses and releases [key]. UI thread only. */
+    fun tap(key: GameKey) {
+        keyDown(key)
+        keyUp(key)
+    }
 
     /** Releases the direction keys [from] holds that [to] doesn't, then presses the ones it adds. UI thread only. */
     fun changeDirection(from: Direction, to: Direction) {
@@ -30,8 +37,14 @@ internal object ControlsNative {
     /** Releases every key and the stick, dropping queued input. Game thread (post it with GameThread.post). */
     external fun releaseAllKeys()
 
-    /** The stick's position, each axis -1..1, or let go, queued for the game. UI thread only. */
-    external fun setStick(dx: Float, dy: Float, active: Boolean)
+    // The stick's position, each axis -1..1, or let go (inactive), queued for the game.
+    private external fun setStick(dx: Float, dy: Float, active: Boolean)
+
+    /** The stick held at ([dx], [dy]), each axis -1..1. UI thread only. */
+    fun stickAt(dx: Float, dy: Float) = setStick(dx, dy, true)
+
+    /** The stick let go. UI thread only. */
+    fun stickReleased() = setStick(0f, 0f, false)
 
     /** The controls' look with every button released (premultiplied RGBA over the surface). GL thread. */
     external fun setControlsLayer(pixels: java.nio.ByteBuffer, width: Int, height: Int)
@@ -64,12 +77,9 @@ internal object ControlsNative {
     /** No knob (menus, controls hidden). Any thread. */
     external fun hideControlsKnob()
 
-    @Volatile
-    var controlModeListener: ((ControlMode) -> Unit)? = null
-
     @JvmStatic
     fun onControlModeChanged(mode: Int) {
         val parsed = ControlMode.fromId(mode) ?: error("unknown control mode id $mode from native")
-        controlModeListener?.invoke(parsed)
+        Controls.controlModeListener?.invoke(parsed)
     }
 }

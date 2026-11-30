@@ -15,7 +15,7 @@ import android.view.inputmethod.InputMethodManager
  */
 // Only ever created in code, never inflated from XML.
 @Suppress("ViewConstructor")
-internal class TextEntryInput(context: Context, private val onKey: (GameKey) -> Unit) : View(context) {
+internal class TextEntryInput(context: Context) : View(context) {
     init {
         isFocusable = true
         isFocusableInTouchMode = true
@@ -43,31 +43,31 @@ internal class TextEntryInput(context: Context, private val onKey: (GameKey) -> 
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (text != null) {
-                    for (i in text.indices) TextKeys.forChar(text[i])?.let(onKey)
+                    for (i in text.indices) TextKeys.forChar(text[i])?.let(ControlsNative::tap)
                 }
                 return true
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                repeat(beforeLength.coerceAtLeast(1)) { onKey(GameKey.BACKSPACE) }
+                repeat(beforeLength.coerceAtLeast(1)) { ControlsNative.tap(GameKey.BACKSPACE) }
                 return true
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
                 if (event.action != KeyEvent.ACTION_DOWN) return true
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_DEL -> onKey(GameKey.BACKSPACE)
-                    KeyEvent.KEYCODE_ENTER -> onKey(GameKey.RETURN)
+                    KeyEvent.KEYCODE_DEL -> ControlsNative.tap(GameKey.BACKSPACE)
+                    KeyEvent.KEYCODE_ENTER -> ControlsNative.tap(GameKey.RETURN)
                     else -> {
                         val code = event.unicodeChar
-                        if (code > 0) TextKeys.forChar(code.toChar())?.let(onKey)
+                        if (code > 0) TextKeys.forChar(code.toChar())?.let(ControlsNative::tap)
                     }
                 }
                 return true
             }
 
             override fun performEditorAction(actionCode: Int): Boolean {
-                onKey(GameKey.RETURN)
+                ControlsNative.tap(GameKey.RETURN)
                 return true
             }
         }

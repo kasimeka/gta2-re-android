@@ -33,7 +33,7 @@ unsigned gta2_interp_total_steps();
 // Also included by upstream sources (gnu++17): keep this C++17.
 namespace PortInterp
 {
-// Display-rate interpolation on (the default) or off (Kotlin's setting, RenderingNative.setInterpolation): the game's
+// Display-rate interpolation on (the default) or off (Kotlin's setting, Interpolation.setEnabled): the game's
 // loop (07-interpolation patch) then draws once per logic step, as the original.
 bool Enabled();
 void SetEnabled(bool on);

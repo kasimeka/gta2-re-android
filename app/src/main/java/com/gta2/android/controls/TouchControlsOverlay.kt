@@ -15,12 +15,12 @@ import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
 import androidx.core.view.isVisible
+import com.gta2.android.common.Box
 import com.gta2.android.common.Orientation
-import com.gta2.android.dualscreen.Box
-import com.gta2.android.dualscreen.DualScreenLayout
-import com.gta2.android.dualscreen.DualScreenNative
+import com.gta2.android.dualscreen.DualScreen
 import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
+import com.gta2.android.dualscreen.HudContentListener
 import com.gta2.android.dualscreen.PanelStyle
 
 /**
@@ -109,8 +109,8 @@ class TouchControlsOverlay(
         setHudContent(HudContent(latestHudContent.get()))
     }
 
-    /** Takes the HUD content the renderer measured; any thread (DualScreenNative calls it on the game's thread). */
-    internal val hudContentListener = DualScreenNative.HudContentListener { content ->
+    /** Takes the HUD content the renderer measured; any thread (the dual-screen slice calls it on the game's thread). */
+    internal val hudContentListener = HudContentListener { content ->
         latestHudContent.set(content.bits)
         if (hudContentPosted.compareAndSet(false, true)) post(applyHudContent)
     }
@@ -249,7 +249,7 @@ class TouchControlsOverlay(
                 val strip = boundsOf(layout, COMPACT_STRIP, buttonsBounds)
                 val stripCentre = (strip.top + strip.bottom) / 2f
                 val thumbs = includeButtons(layout, stickBounds, COMPACT_THUMBS)
-                DualScreenLayout.compact(w, h, padPx, strip.bottom - strip.top, thumbs, hudContent, panels)
+                DualScreen.layOutCompact(w, h, padPx, strip.bottom - strip.top, thumbs, hudContent, panels)
                 // The strip sheet may grow; keep its buttons centred in it.
                 stripShift = (panels.firstSheet.top + panels.firstSheet.bottom) / 2f - stripCentre
             }
@@ -257,7 +257,7 @@ class TouchControlsOverlay(
                 // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
                 stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
                 val buttons = boundsOf(layout, GAME_BUTTONS, buttonsBounds)
-                DualScreenLayout.classic(w, h, padPx, stickBounds, buttons, hudContent, panels)
+                DualScreen.layOutClassic(w, h, padPx, stickBounds, buttons, hudContent, panels)
             }
         }
     }
@@ -644,10 +644,10 @@ class TouchControlsOverlay(
         when (next.analog) {
             Analog.KNOB -> {
                 val n = stickGeometry.normalised(knob)
-                ControlsNative.setStick(n.x, n.y, true)
+                ControlsNative.stickAt(n.x, n.y)
             }
             Analog.OFF -> when (drive.analog) {
-                Analog.KNOB -> ControlsNative.setStick(0f, 0f, false)
+                Analog.KNOB -> ControlsNative.stickReleased()
                 Analog.OFF -> Unit
             }
         }
@@ -659,7 +659,7 @@ class TouchControlsOverlay(
         layout?.let { knob = it.stick.centre }
         ControlsNative.changeDirection(drive.direction, Direction.NONE)
         drive = StickDrive.RELEASED
-        ControlsNative.setStick(0f, 0f, false)
+        ControlsNative.stickReleased()
         syncKnob()
     }
 

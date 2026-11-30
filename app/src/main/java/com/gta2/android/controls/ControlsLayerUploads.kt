@@ -1,8 +1,8 @@
 package com.gta2.android.controls
 
 import android.graphics.Bitmap
-import com.gta2.android.dualscreen.Box
-import com.gta2.android.dualscreen.DualScreenNative
+import com.gta2.android.common.Box
+import com.gta2.android.dualscreen.DualScreen
 import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
@@ -110,11 +110,7 @@ internal class ControlsLayerUploads(
         }
 
         override fun run() {
-            relaidHudPanels?.let {
-                val l = it.left
-                val r = it.right
-                DualScreenNative.setPanels(l.left, l.top, l.right, l.bottom, r.left, r.top, r.right, r.bottom)
-            }
+            relaidHudPanels?.let { DualScreen.setHudPanels(it.left, it.right) }
             ControlsNative.setControlsLayer(checkNotNull(released), width, height)
             val r = shownRegion
             if (r == null) {
