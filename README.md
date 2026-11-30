@@ -13,27 +13,7 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 7. `patches/07-interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
 8. `patches/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
 
-## Layout
-
-Port code is organised as vertical slices: each feature owns its code end to end. The C++ slices are in `port/`, and the Kotlin slices mirror their names under `app/src/main/java/com/gta2/android/`.
-
-| Slice | What it does |
-|---|---|
-| `game` | Engine lifecycle: start, GL surface, one engine slice per frame, pause |
-| `rendering` | GLES3 renderer, the game's GBH and DMA video driver interfaces, camera |
-| `hud` | In-game HUD scale and edge anchoring |
-| `dualscreen` | Portrait dual-screen panels and the viewport HUD pass |
-| `lighting` | Dynamic lights and the day/night cycle |
-| `sound` | AAudio mixer behind the game's Miles Sound System calls |
-| `sound3d` | The game's 3D sound mode: sounds placed around the listener, in 5.1 for Android's Spatializer on headphones that support it, otherwise in stereo |
-| `movies` | Bink stand-in (C++ only) |
-| `controls` | Touch overlay, gamepad and keyboard, DirectInput |
-| `gamedataimport` | First-run download, installer unpacking, folder import |
-| `settings` | Settings screen and storage, game options |
-
-Shared plumbing lives in `port/common/` (Win32 and C-runtime shims, JNI registration) and `port/compat/` (Windows headers). Each slice binds its own natives in `JNI_OnLoad` with `RegisterNatives`, so the library exports no `Java_*` symbols.
-
-### Optional features
+## Optional features
 
 Dynamic lighting, dual-screen, the wider spawn distance, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
 
