@@ -38,12 +38,22 @@ using Pool = TexturePool<kClasses>;
 inline constexpr uint32_t kMaxContentTextures = Pool::FirstSlot(TextureClass::Image);
 inline constexpr uint32_t kMaxTextureBytes = kClasses[static_cast<size_t>(TextureClass::Image)].maxBytes;
 
+// Small textures also fit a kSmallSide square, so each can take an atlas cell; a strip of as few bytes but wider
+// (128x16) goes to Medium.
+inline constexpr uint16_t kSmallSide = 64;
+
+constexpr bool Fits(TextureClass textureClass, TextureSize size)
+{
+    const bool square = textureClass != TextureClass::Small || (size.w <= kSmallSide && size.h <= kSmallSide);
+    return square && size.Bytes() <= kClasses[static_cast<size_t>(textureClass)].maxBytes;
+}
+
 // The smallest content-addressed class that holds a texture this size.
 constexpr std::optional<TextureClass> PalettedClassFor(TextureSize size)
 {
     for (const TextureClass c : {TextureClass::Small, TextureClass::Medium, TextureClass::Large})
     {
-        if (size.Bytes() <= kClasses[static_cast<size_t>(c)].maxBytes)
+        if (Fits(c, size))
         {
             return c;
         }

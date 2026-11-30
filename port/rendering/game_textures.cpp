@@ -71,9 +71,7 @@ std::array<uint32_t, kTextureClassCount> gCreatedSinceLog{};
 constexpr uint32_t kFirstSmallSlot = Pool::FirstSlot(TextureClass::Small);
 constexpr uint32_t kSmallSlots = kClasses[static_cast<size_t>(TextureClass::Small)].slots;
 static_assert(Atlas::PagesFor(kSmallSlots) <= Atlas::kMaxPages, "atlas pages hold every small slot");
-static_assert(kClasses[static_cast<size_t>(TextureClass::Small)].maxBytes ==
-                  static_cast<size_t>(Atlas::kCellTexels) * Atlas::kCellTexels * Atlas::kRgbaBytes,
-              "an atlas cell holds the largest small texture");
+static_assert(GameTextures::kSmallSide == Atlas::kCellTexels, "an atlas cell holds the largest small texture");
 
 constexpr auto OnAtlas(uint32_t slot) -> bool
 {
@@ -180,7 +178,9 @@ static_assert(NeverClassFillsAndReleases());
 
 static_assert(KeptOffset(Pool::FirstSlot(TextureClass::Medium)) == ClassBytes(kClasses[0]));
 static_assert(GameTextures::PalettedClassFor({.w = 64, .h = 64}) == TextureClass::Small);
-static_assert(GameTextures::PalettedClassFor({.w = 128, .h = 16}) == TextureClass::Small);
+static_assert(GameTextures::PalettedClassFor({.w = 32, .h = 16}) == TextureClass::Small);
+static_assert(GameTextures::PalettedClassFor({.w = 128, .h = 16}) == TextureClass::Medium);
+static_assert(GameTextures::PalettedClassFor({.w = 71, .h = 16}) == TextureClass::Medium);
 static_assert(GameTextures::PalettedClassFor({.w = 128, .h = 128}) == TextureClass::Medium);
 static_assert(GameTextures::PalettedClassFor({.w = 256, .h = 256}) == TextureClass::Large);
 static_assert(!GameTextures::PalettedClassFor({.w = 257, .h = 256}));
@@ -236,8 +236,8 @@ auto Create(TextureClass textureClass, TextureSize size, std::span<const uint8_t
     ++gCreatedSinceLog.at(static_cast<size_t>(textureClass));
     GTA2_ASSERT(size.w > 0 && size.h > 0 && rgba.size() == size.Bytes(), "texture %ux%u given %zu bytes", size.w,
                 size.h, rgba.size());
-    GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(textureClass)].maxBytes,
-                "texture %ux%u too big for class %d", size.w, size.h, static_cast<int>(textureClass));
+    GTA2_ASSERT(Fits(textureClass, size), "texture %ux%u too big for class %d", size.w, size.h,
+                static_cast<int>(textureClass));
     const std::optional<Pool::Acquired> acquired = gPool.Acquire(textureClass, Now());
     GTA2_ASSERT(acquired.has_value(), "texture class %d full: all %u slots drawn by the last two frames",
                 static_cast<int>(textureClass), kClasses[static_cast<size_t>(textureClass)].slots);
