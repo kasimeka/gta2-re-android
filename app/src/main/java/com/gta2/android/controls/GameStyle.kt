@@ -33,6 +33,7 @@ class StyFile private constructor(
         val w = sprx.get(number * 8 + 4).toInt() and 0xFF
         val h = sprx.get(number * 8 + 5).toInt() and 0xFF
         if (w == 0 || h == 0) return null
+        if (ptr < 0 || ptr.toLong() + (h - 1) * 256L + w > sprg.size || number + spritePaletteBase !in palx.indices) return null
         val physical = palx[number + spritePaletteBase].toInt() and 0xFFFF
         val pixels = IntArray(w * h) { i -> colour(physical, sprg[ptr + (i / w) * 256 + i % w].toInt() and 0xFF) }
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
@@ -56,6 +57,8 @@ class StyFile private constructor(
     companion object {
         private const val FIRST_CHAR = '!'
         private val NEEDED = setOf("PALX", "PPAL", "PALB", "SPRG", "SPRX", "SPRB", "FONB")
+        // The released styles' largest chunks (tiles, sprite graphics) are a few megabytes.
+        private const val MAX_CHUNK_BYTES = 16 * 1024 * 1024
 
         fun load(file: File): Result<StyFile> = runCatching {
             val chunks = RandomAccessFile(file, "r").use { readChunks(it) }
@@ -78,6 +81,8 @@ class StyFile private constructor(
                 raf.readFully(chunkHeader)
                 val name = String(chunkHeader, 0, 4, Charsets.US_ASCII)
                 val size = ByteBuffer.wrap(chunkHeader, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
+                require(size >= 0 && size <= raf.length() - raf.filePointer) { "chunk $name runs past the end of the file" }
+                require(size <= MAX_CHUNK_BYTES) { "chunk $name is larger than $MAX_CHUNK_BYTES bytes" }
                 if (name in NEEDED) {
                     out[name] = ByteArray(size).also(raf::readFully)
                 } else {

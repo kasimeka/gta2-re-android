@@ -16,7 +16,9 @@ enum class UnpackError {
     HEADER_NOT_FOUND,
     STREAM_TRUNCATED,
     UNSUPPORTED_COMPRESSION,
-    INVALID_HEADER_SIZE
+    INVALID_HEADER_SIZE,
+    INVALID_ENTRY_TABLE,
+    FILE_TOO_LARGE
 }
 
 object NsisUnpacker {
@@ -30,6 +32,14 @@ object NsisUnpacker {
 
     private const val EW_CREATEDIR = 11
     private const val EW_EXTRACTFILE = 20
+
+    // flags, then eight blocks of (offset, count)
+    private const val COMMON_HEADER_BYTES = 4 + 8 * 8
+    private const val ENTRY_BYTES = 28
+    private const val MAX_HEADER_BYTES = 16 * 1024 * 1024
+    private const val MAX_ENTRIES = 65_536
+    // GTA2's largest data files (the audio banks and movies) are tens of megabytes.
+    private const val MAX_FILE_BYTES = 512L * 1024 * 1024
 
     fun isNsisInstaller(file: File): Boolean = findHeaderOffset(file) >= 0L
 
@@ -100,7 +110,7 @@ object NsisUnpacker {
             val dis = DataInputStream(BufferedInputStream(lzma, 64 * 1024))
 
             val hdrLen = Integer.reverseBytes(dis.readInt())
-            if (hdrLen <= 0 || hdrLen > 16 * 1024 * 1024) return Result.failure(IllegalStateException(UnpackError.INVALID_HEADER_SIZE.name))
+            if (hdrLen < COMMON_HEADER_BYTES || hdrLen > MAX_HEADER_BYTES) return Result.failure(IllegalStateException(UnpackError.INVALID_HEADER_SIZE.name))
             val hdr = ByteArray(hdrLen)
             dis.readFully(hdr)
 
@@ -110,6 +120,11 @@ object NsisUnpacker {
             val entriesOff = bb.getInt(4 + 2 * 8)
             val entriesNum = bb.getInt(4 + 2 * 8 + 4)
             val stringsOff = bb.getInt(4 + 3 * 8)
+            if (entriesNum !in 0..MAX_ENTRIES || entriesOff < 0 || entriesOff.toLong() + entriesNum.toLong() * ENTRY_BYTES > hdrLen ||
+                stringsOff !in 0 until hdrLen
+            ) {
+                return Result.failure(IllegalStateException(UnpackError.INVALID_ENTRY_TABLE.name))
+            }
             val stringsEnd = bb.getInt(4 + 4 * 8).let { if (it in (stringsOff + 1)..hdrLen) it else hdrLen }
             val strings = hdr.copyOfRange(stringsOff, stringsEnd)
 
@@ -118,8 +133,7 @@ object NsisUnpacker {
             var curSubDir = ""
 
             for (idx in 0 until entriesNum) {
-                val eOff = entriesOff + idx * 28
-                if (eOff + 28 > hdrLen) break
+                val eOff = entriesOff + idx * ENTRY_BYTES
                 val which = bb.getInt(eOff)
                 val p0 = bb.getInt(eOff + 4)
                 val p1 = bb.getInt(eOff + 8)
@@ -161,6 +175,7 @@ object NsisUnpacker {
                 }
                 val fileSize = Integer.reverseBytes(dis.readInt()).toLong() and 0xFFFFFFFFL
                 cursor += 4L
+                if (fileSize > MAX_FILE_BYTES) return Result.failure(IllegalStateException(UnpackError.FILE_TOO_LARGE.name))
 
                 val outFile = File(outDir, item.relPath)
                 outFile.parentFile?.mkdirs()

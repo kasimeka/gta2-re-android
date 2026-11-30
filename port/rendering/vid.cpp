@@ -110,11 +110,11 @@ SVideo* CC Vid_Init_SYS(HINSTANCE param1, u16 flags)
 
 void CC Vid_ShutDown_SYS(SVideo* v)
 {
-    free(v);
     if (v == gVideo)
     {
         gVideo = nullptr;
     }
+    free(v);
 }
 
 s32 CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32)

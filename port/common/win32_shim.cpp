@@ -24,7 +24,10 @@ std::map<std::string, WindowClass> gClasses;
 WNDPROC gWndProc = nullptr;
 HWND const kMainWindow = reinterpret_cast<HWND>(0x1000);
 bool gWindowAlive = false;
-LONG gWindowLongs[32] = {};
+// SetWindowLongA indices: the negative GWL_* fields down to GWL_USERDATA (-21) and the first window extra bytes.
+constexpr int kWindowLongMin = -32;
+constexpr int kWindowLongEnd = 32;
+LONG gWindowLongs[kWindowLongEnd - kWindowLongMin] = {};
 int gCursorCount = 0;
 bool gShown = false;
 FixedRing<MSG, kMaxMessages> gQueue;
@@ -341,7 +344,9 @@ BOOL GetClientRect(HWND, LPRECT r)
 }
 LONG SetWindowLongA(HWND, int index, LONG value)
 {
-    const int slot = (index + 32) & 31;
+    GTA2_ASSERT(index >= kWindowLongMin && index < kWindowLongEnd, "SetWindowLongA index %d outside %d..%d", index,
+                kWindowLongMin, kWindowLongEnd - 1);
+    const int slot = index - kWindowLongMin;
     const LONG old = gWindowLongs[slot];
     gWindowLongs[slot] = value;
     return old;

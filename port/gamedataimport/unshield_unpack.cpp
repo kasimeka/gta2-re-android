@@ -1,4 +1,7 @@
 // Native InstallShield SFX unpacker for GTA2 Rockstar Classics installer.
+#include "gamedataimport/unshield_unpack.h"
+
+#include <algorithm>
 #include <android/log.h>
 #include <cstdint>
 #include <cstdio>
@@ -67,13 +70,14 @@ bool eqIgnoreCase(const char* a, const char* b) {
 
 } // namespace
 
-extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir) {
-    if (!exePath || !outDir) return -1;
+std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackInstaller(const char* exePath,
+                                                                                        const char* outDir) {
+    GTA2_ASSERT(exePath && outDir, "installer or output path missing");
 
     FILE* f = fopen(exePath, "rb");
     if (!f) {
         LOGE("Failed to open installer: %s", exePath);
-        return -2;
+        return std::unexpected(UnpackError::InstallerUnreadable);
     }
 
     std::string cabDir = std::string(outDir) + "/.cabs_tmp";
@@ -90,13 +94,13 @@ extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir
     fclose(f);
     if (!ok) {
         LOGE("Failed to slice InstallShield CABs from %s", exePath);
-        return -3;
+        return std::unexpected(UnpackError::CabinetsTruncated);
     }
 
     Unshield* u = unshield_open(cab1Path.c_str());
     if (!u) {
         LOGE("unshield_open failed on %s", cab1Path.c_str());
-        return -4;
+        return std::unexpected(UnpackError::ArchiveUnreadable);
     }
 
     int groupCount = unshield_file_group_count(u);
@@ -118,19 +122,16 @@ extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir
             std::string rel;
             if (dname && dname[0]) {
                 rel = dname;
-                for (char& c : rel) {
-                    if (c == '\\') c = '/';
-                }
-                if (!rel.empty() && rel.back() != '/') rel.push_back('/');
+                if (rel.back() != '\\' && rel.back() != '/') rel.push_back('/');
             }
             rel += fname;
+            std::ranges::replace(rel, '\\', '/');
 
-            if (rel.size() < 5 ||
-                !((rel[0] == 'd' || rel[0] == 'D') &&
-                  (rel[1] == 'a' || rel[1] == 'A') &&
-                  (rel[2] == 't' || rel[2] == 'T') &&
-                  (rel[3] == 'a' || rel[3] == 'A') &&
-                  rel[4] == '/')) {
+            if (!IsBelowDataDir(rel)) {
+                continue;
+            }
+            if (HasParentComponent(rel)) {
+                LOGE("Skipping archive path that leaves the output folder: %s", rel.c_str());
                 continue;
             }
 
@@ -152,5 +153,8 @@ extern "C" int gta2_unpack_installer_exe(const char* exePath, const char* outDir
     rmdir(cabDir.c_str());
 
     LOGI("Extracted %d files into %s", extracted, outDir);
+    if (extracted == 0) {
+        return std::unexpected(UnpackError::NothingExtracted);
+    }
     return extracted;
 }

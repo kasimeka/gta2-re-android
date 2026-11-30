@@ -529,6 +529,7 @@ int gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va
 
 char* gta2_itoa(int value, char* buf, int radix)
 {
+    GTA2_ASSERT(radix >= 2 && radix <= 36, "itoa radix %d outside 2..36", radix);
     if (radix == 10)
     {
         sprintf(buf, "%d", value);

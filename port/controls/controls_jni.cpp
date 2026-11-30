@@ -2,7 +2,6 @@
 //
 // Keys and the stick arrive on the UI thread, which only queues them (gPending); the game's thread applies them at
 // the start of each refresh, so all input state below belongs to the game's thread and takes no lock.
-#include <algorithm>
 #include <android/log.h>
 #include <array>
 #include <atomic>
@@ -33,10 +32,6 @@ using Keyboard::KeyEvent;
 using Keyboard::Vk;
 
 constexpr const char* kClass = "com/gta2/android/controls/ControlsNative";
-constexpr Dik kDikUp{0xC8};
-constexpr Dik kDikDown{0xD0};
-constexpr Dik kDikLeft{0xCB};
-constexpr Dik kDikRight{0xCD};
 
 // Matches ControlMode ids in Kotlin.
 enum class ControlMode : int
@@ -73,37 +68,92 @@ constinit std::atomic<bool> gPendingOverflowed{false};
 // The analog stick drives the standard direction keys.
 std::optional<StickPosition> gStick;
 
+enum class Direction : uint8_t
+{
+    Left,
+    Right,
+    Up,
+    Down,
+};
+constexpr size_t kDirections = 4;
+
+struct DirectionCodes
+{
+    Dik dik;
+    Vk vk;
+};
+constexpr std::array<DirectionCodes, kDirections> kDirectionCodes = {{
+    {Dik{0xCB}, Vk{0x25}}, // Left
+    {Dik{0xCD}, Vk{0x27}}, // Right
+    {Dik{0xC8}, Vk{0x26}}, // Up
+    {Dik{0xD0}, Vk{0x28}}, // Down
+}};
+
+constexpr DirectionCodes CodesOf(Direction d)
+{
+    return kDirectionCodes[static_cast<size_t>(d)];
+}
+
+constexpr std::optional<Direction> DirectionOf(Dik dik)
+{
+    switch (dik.code)
+    {
+    case 0xCB:
+        return Direction::Left;
+    case 0xCD:
+        return Direction::Right;
+    case 0xC8:
+        return Direction::Up;
+    case 0xD0:
+        return Direction::Down;
+    default:
+        return std::nullopt;
+    }
+}
+
+constexpr bool DirectionTableAgrees()
+{
+    for (const Direction d : {Direction::Left, Direction::Right, Direction::Up, Direction::Down})
+    {
+        if (DirectionOf(CodesOf(d).dik) != d)
+        {
+            return false;
+        }
+    }
+    return true;
+}
+static_assert(DirectionTableAgrees(), "DirectionOf and kDirectionCodes disagree");
+
 // A direction key has two sources: the on-foot stick's synthesized turns and steps, and the overlay's own presses
 // (car steering and throttle, REV). The game sees it held while either holds it, so one releasing never drops the
 // other's press, as when walking forward into a car hands the stick's forward over to the overlay's throttle.
 struct DirectionKey
 {
-    Dik dik;
-    Vk vk;
     bool synth = false;
     bool pressed = false;
     bool sent = false;
 };
-std::array<DirectionKey, 4> gDirections = {{{kDikLeft, Vk{0x25}}, {kDikRight, Vk{0x27}}, {kDikUp, Vk{0x26}}, {kDikDown, Vk{0x28}}}};
+std::array<DirectionKey, kDirections> gDirections{};
+
+DirectionKey& StateOf(Direction d)
+{
+    return gDirections[static_cast<size_t>(d)];
+}
 
 constexpr bool HeldBy(const DirectionKey& k)
 {
     return k.synth || k.pressed;
 }
 
-DirectionKey* DirectionOf(Dik dik)
-{
-    const auto it = std::ranges::find(gDirections, dik.code, [](const DirectionKey& k) { return k.dik.code; });
-    return it == gDirections.end() ? nullptr : &*it;
-}
-
 // Sends the key's combined state to the game when it changed.
-void Sync(DirectionKey& k)
+void Sync(Direction d)
 {
+    DirectionKey& k = StateOf(d);
     if (HeldBy(k) != k.sent)
     {
         k.sent = HeldBy(k);
-        Keyboard::Apply({k.dik, k.vk, k.sent ? KeyAction::Down : KeyAction::Up, std::nullopt});
+        const DirectionCodes codes = CodesOf(d);
+        Keyboard::Apply({codes.dik, codes.vk, k.sent ? KeyAction::Down : KeyAction::Up, std::nullopt});
     }
 }
 
@@ -137,18 +187,17 @@ ControlMode CurrentControlMode()
 
 void SetSynthDirs(bool left, bool right, bool up)
 {
-    const std::array<std::pair<Dik, bool>, 3> wanted = {{{kDikLeft, left}, {kDikRight, right}, {kDikUp, up}}};
-    for (const auto& [dik, held] : wanted)
+    const std::array<std::pair<Direction, bool>, 3> wanted = {{{Direction::Left, left}, {Direction::Right, right}, {Direction::Up, up}}};
+    for (const auto& [direction, held] : wanted)
     {
-        DirectionKey& k = *DirectionOf(dik);
-        k.synth = held;
-        Sync(k);
+        StateOf(direction).synth = held;
+        Sync(direction);
     }
 }
 
 bool ReverseHeld()
 {
-    return DirectionOf(kDikDown)->pressed;
+    return StateOf(Direction::Down).pressed;
 }
 
 int WrapAngle(int angle)
@@ -195,10 +244,10 @@ void UpdateStick()
 
 void ApplyKey(const KeyEvent& event)
 {
-    if (DirectionKey* k = DirectionOf(event.dik))
+    if (const std::optional<Direction> direction = DirectionOf(event.dik))
     {
-        k->pressed = event.action == KeyAction::Down;
-        Sync(*k);
+        StateOf(*direction).pressed = event.action == KeyAction::Down;
+        Sync(*direction);
         return;
     }
     Keyboard::Apply(event);
@@ -233,10 +282,7 @@ void ReleaseAll()
 {
     DiscardPending();
     gStick.reset();
-    for (DirectionKey& k : gDirections)
-    {
-        k = {k.dik, k.vk};
-    }
+    gDirections = {};
     Keyboard::ReleaseAll();
 }
 
@@ -301,9 +347,15 @@ void SetControlsLayer(JNIEnv* env, jobject, jobject directBuffer, jint width, ji
 void SetControlsPressedLayer(JNIEnv* env, jobject, jobject directBuffer, jint left, jint top, jint width, jint height,
                              jfloatArray boxes, jint count, jint pressedMask)
 {
+    GTA2_ASSERT(count > 0 && count <= kMaxControlButtons, "button count %d outside 1..kMaxControlButtons", count);
+    const jint floats = count * 4;
+    GTA2_ASSERT(env->GetArrayLength(boxes) >= floats, "button boxes hold fewer than %d floats", floats);
     std::array<jfloat, 4 * kMaxControlButtons> kept{};
-    const jint floats = std::clamp(count, 0, kMaxControlButtons) * 4;
     env->GetFloatArrayRegion(boxes, 0, floats, kept.data());
+    if (env->ExceptionCheck())
+    {
+        return; // the pending exception surfaces in Kotlin when this returns
+    }
     gta2_gl_set_controls_pressed_layer(env->GetDirectBufferAddress(directBuffer), left, top, width, height, kept.data(),
                                        count, static_cast<uint32_t>(pressedMask));
 }

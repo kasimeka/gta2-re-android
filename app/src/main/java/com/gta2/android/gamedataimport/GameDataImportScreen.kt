@@ -22,6 +22,10 @@ import java.net.URL
 import java.util.zip.ZipInputStream
 
 private const val DEFAULT_INSTALLER_URL = "https://gtamp.com/GTA2/gta2-installer.exe"
+// Connections tried per download, resuming where the last one dropped.
+private const val MAX_DOWNLOAD_ATTEMPTS = 5
+// Folder levels copied below the picked data folder; GTA2's own data nests one level (data/audio).
+private const val MAX_COPY_DEPTH = 8
 
 /** The game folder holding GTA2's data, if a previous import or copy already put it in place. */
 fun findGameDataDir(context: Context): File? {
@@ -142,7 +146,7 @@ class GameDataImportScreen(
                 if (dlFile.exists()) dlFile.delete()
 
                 var attempt = 0
-                while (attempt < 5) {
+                while (attempt < MAX_DOWNLOAD_ATTEMPTS) {
                     attempt++
                     var conn: HttpURLConnection? = null
                     try {
@@ -193,7 +197,7 @@ class GameDataImportScreen(
                         }
                         break
                     } catch (e: Exception) {
-                        if (attempt >= 5) throw e
+                        if (attempt >= MAX_DOWNLOAD_ATTEMPTS) throw e
                     } finally {
                         conn?.disconnect()
                     }
@@ -248,22 +252,17 @@ class GameDataImportScreen(
 
                 if (installerExeToUnpack != null) {
                     activity.runOnUiThread { setupInfoText?.text = activity.getString(R.string.setup_unpacking_installer) }
-                    val count = if (NsisUnpacker.isNsisInstaller(installerExeToUnpack)) {
+                    val unpacked = if (NsisUnpacker.isNsisInstaller(installerExeToUnpack)) {
                         NsisUnpacker.unpack(installerExeToUnpack, targetGameDir) { n ->
                             activity.runOnUiThread {
                                 setupInfoText?.text = activity.resources.getQuantityString(R.plurals.setup_importing, n, n)
                             }
-                        }.getOrDefault(-1)
+                        }
                     } else {
-                        GameDataImportNative.unpackInstaller(
-                            installerExeToUnpack.absolutePath,
-                            targetGameDir.absolutePath
-                        )
+                        GameDataImportNative.unpackInstaller(installerExeToUnpack, targetGameDir)
                     }
                     installerExeToUnpack.delete()
-                    if (count <= 0) {
-                        throw IllegalStateException("Unpack returned $count")
-                    }
+                    check(unpacked.getOrThrow() > 0) { "the installer held no game data" }
                 }
 
                 activity.runOnUiThread {
@@ -329,7 +328,8 @@ class GameDataImportScreen(
                 targetDataDir.mkdirs()
                 var copied = 0
 
-                fun copyDir(docId: String, destDir: File) {
+                fun copyDir(docId: String, destDir: File, depth: Int) {
+                    check(depth <= MAX_COPY_DEPTH) { "folders nested deeper than $MAX_COPY_DEPTH levels" }
                     destDir.mkdirs()
                     val uri = DocumentsContract.buildChildDocumentsUriUsingTree(treeUri, docId)
                     activity.contentResolver.query(uri, projection, null, null, null)?.use { cursor ->
@@ -338,7 +338,7 @@ class GameDataImportScreen(
                             val name = cursor.getString(1) ?: continue
                             val mime = cursor.getString(2) ?: ""
                             if (mime == DocumentsContract.Document.MIME_TYPE_DIR) {
-                                copyDir(childId, File(destDir, name))
+                                copyDir(childId, File(destDir, name), depth + 1)
                             } else {
                                 val docUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, childId)
                                 val outFile = File(destDir, name)
@@ -359,7 +359,7 @@ class GameDataImportScreen(
                     }
                 }
 
-                copyDir(sourceDocId, targetDataDir)
+                copyDir(sourceDocId, targetDataDir, 0)
                 activity.runOnUiThread {
                     selectFolderBtn?.isEnabled = true
                     findGameDataDir(activity)?.let(onGameDataReady)
