@@ -8,72 +8,146 @@ import os
 import subprocess
 import sys
 import tempfile
-from pathlib import Path
+from dataclasses import dataclass
+from enum import Enum
+from pathlib import Path, PurePosixPath
+from typing import TYPE_CHECKING, assert_never
+
+if TYPE_CHECKING:
+    from collections.abc import Mapping
 
 
-def read_series(patches_dir: Path) -> list[Path]:
+class Action(Enum):
+    APPLY = "apply"
+    UNAPPLY = "unapply"
+    CHECK = "check"
+    LIST = "list"
+
+
+class Direction(Enum):
+    FORWARD = "apply"
+    REVERSE = "unapply"
+
+
+def git_args(direction: Direction) -> tuple[str, ...]:
+    match direction:
+        case Direction.FORWARD:
+            return ()
+        case Direction.REVERSE:
+            return ("-R",)
+        case _:
+            assert_never(direction)
+
+
+def summary(direction: Direction, count: int) -> str:
+    match direction:
+        case Direction.FORWARD:
+            return f"Applied {count} patches."
+        case Direction.REVERSE:
+            return f"Unapplied {count} patches."
+        case _:
+            assert_never(direction)
+
+
+@dataclass(frozen=True)
+class Show:
+    entries: tuple[PurePosixPath, ...]
+
+
+@dataclass(frozen=True)
+class Check:
+    entries: tuple[PurePosixPath, ...]
+
+
+@dataclass(frozen=True)
+class Patch:
+    entries: tuple[PurePosixPath, ...]
+    direction: Direction
+
+
+type Plan = Show | Check | Patch
+
+
+def parse_series(text: str) -> tuple[PurePosixPath, ...]:
+    """Series entries in order; `#` starts a comment, blank lines are skipped."""
+    lines = (raw.split("#", 1)[0].strip() for raw in text.splitlines())
+    return tuple(PurePosixPath(line) for line in lines if line)
+
+
+def plan(action: Action, entries: tuple[PurePosixPath, ...]) -> Plan:
+    match action:
+        case Action.LIST:
+            return Show(entries)
+        case Action.CHECK:
+            return Check(entries)
+        case Action.APPLY:
+            return Patch(entries, Direction.FORWARD)
+        case Action.UNAPPLY:
+            return Patch(entries[::-1], Direction.REVERSE)
+        case _:
+            assert_never(action)
+
+
+def read_series(patches_dir: Path) -> tuple[PurePosixPath, ...]:
     series_file = patches_dir / "series"
     if not series_file.is_file():
         sys.exit(f"Missing series file: {series_file}")
-    patches = []
-    for raw in series_file.read_text().splitlines():
-        line = raw.split("#", 1)[0].strip()
-        if not line:
-            continue
-        p = patches_dir / line
-        if not p.is_file():
-            sys.exit(f"Patch listed in series not found: {p}")
-        patches.append(p)
-    return patches
+    entries = parse_series(series_file.read_text())
+    missing = next((e for e in entries if not (patches_dir / e).is_file()), None)
+    if missing is not None:
+        sys.exit(f"Patch listed in series not found: {patches_dir / missing}")
+    return entries
 
 
-def git_apply(src_dir: Path, patch_path: Path, extra_args: list[str], env: dict[str, str] | None = None) -> None:
+def git_apply(src_dir: Path, patch_path: Path, extra_args: tuple[str, ...], env: Mapping[str, str] | None = None) -> None:
     cmd = ["git", "apply", "--whitespace=nowarn", *extra_args, str(patch_path.resolve())]
-    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env)
+    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env, check=False)
     if res.returncode != 0:
-        sys.stderr.write(f"FAILED: {' '.join(cmd)}\n{res.stderr}\n")
+        _ = sys.stderr.write(f"FAILED: {' '.join(cmd)}\n{res.stderr}\n")
         sys.exit(res.returncode)
 
 
-def check(src_dir: Path, patches_dir: Path, patches: list[Path]) -> None:
+def check(src_dir: Path, patches_dir: Path, entries: tuple[PurePosixPath, ...]) -> None:
     """Applies the series in order to a scratch index of the checked-out upstream commit; src_dir is not touched."""
     with tempfile.TemporaryDirectory() as scratch:
         env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
-        subprocess.run(["git", "read-tree", "HEAD"], cwd=src_dir, env=env, check=True)
-        for p in patches:
-            print(f"[check] {p.relative_to(patches_dir)}", flush=True)
-            git_apply(src_dir, p, ["--cached"], env)
-    print(f"All {len(patches)} patches apply cleanly in series.")
+        _ = subprocess.run(["git", "read-tree", "HEAD"], cwd=src_dir, env=env, check=True)
+        for e in entries:
+            print(f"[check] {e}", flush=True)
+            git_apply(src_dir, patches_dir / e, ("--cached",), env)
+    print(f"All {len(entries)} patches apply cleanly in series.")
 
 
-def main():
+def run(src_dir: Path, patches_dir: Path, steps: Plan) -> None:
+    match steps:
+        case Show(entries):
+            for e in entries:
+                print(e)
+        case Check(entries):
+            check(src_dir, patches_dir, entries)
+        case Patch(entries, direction):
+            for e in entries:
+                print(f"[{direction.value}] {e}")
+                git_apply(src_dir, patches_dir / e, git_args(direction))
+            print(summary(direction, len(entries)))
+        case _:
+            assert_never(steps)
+
+
+class Args(argparse.Namespace):
+    action: str = ""
+    src_dir: Path = Path()
+    patches_dir: Path = Path()
+
+
+def main() -> None:
     parser = argparse.ArgumentParser(description="Apply/unapply/check patch series on build/src")
-    parser.add_argument("action", choices=["apply", "unapply", "check", "list"])
-    parser.add_argument("src_dir", type=Path)
-    parser.add_argument("patches_dir", type=Path)
-    args = parser.parse_args()
+    _ = parser.add_argument("action", choices=[a.value for a in Action])
+    _ = parser.add_argument("src_dir", type=Path)
+    _ = parser.add_argument("patches_dir", type=Path)
+    args = parser.parse_args(namespace=Args())
 
-    patches = read_series(args.patches_dir)
-
-    if args.action == "list":
-        for p in patches:
-            print(p.relative_to(args.patches_dir))
-        return
-
-    if args.action == "check":
-        check(args.src_dir, args.patches_dir, patches)
-        return
-
-    commands = {
-        "apply": (patches, [], f"Applied {len(patches)} patches."),
-        "unapply": (list(reversed(patches)), ["-R"], f"Unapplied {len(patches)} patches."),
-    }
-    ordered, extra_args, summary = commands[args.action]
-    for p in ordered:
-        rel = p.relative_to(args.patches_dir)
-        print(f"[{args.action}] {rel}")
-        git_apply(args.src_dir, p, extra_args)
-    print(summary)
+    run(args.src_dir, args.patches_dir, plan(Action(args.action), read_series(args.patches_dir)))
 
 
 if __name__ == "__main__":

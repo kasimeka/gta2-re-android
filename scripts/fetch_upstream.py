@@ -1,93 +1,183 @@
 #!/usr/bin/env python3
 """Fetch or upgrade upstream CriminalRETeam/gta2_re into build/src (Chromium-style)."""
 
+from __future__ import annotations
+
 import argparse
+import dataclasses
 import json
+import re
 import subprocess
+import sys
+from dataclasses import dataclass
+from enum import Enum
 from pathlib import Path
+from typing import TYPE_CHECKING, assert_never, cast, override
+
+if TYPE_CHECKING:
+    from collections.abc import Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM_JSON = ROOT / "upstream.json"
 BUILD_SRC = ROOT / "build" / "src"
 CASE_ALIASES = ROOT / "build" / "case-aliases"
+COMPAT_DIR = ROOT / "port" / "compat"
+DEFAULT_BRANCH = "master"
+
+SOURCE_ALIASES: tuple[tuple[str, str], ...] = (("Fix16.hpp", "fix16.hpp"), ("Ang16.hpp", "ang16.hpp"))
+COMPAT_ALIASES: tuple[tuple[str, str], ...] = (
+    ("Windows.h", "windows.h"),
+    ("WINDOWS.H", "windows.h"),
+    ("Dinput.h", "dinput.h"),
+    ("DINPUT.H", "dinput.h"),
+    ("FSTREAM.H", "fstream.h"),
+    ("stdafx.h", "stdafx.h"),
+)
 
 
-def run(cmd, cwd=None):
+@dataclass(frozen=True)
+class CommitSha:
+    hex: str
+
+    def __post_init__(self) -> None:
+        if re.fullmatch(r"[0-9a-f]{40}", self.hex) is None:
+            msg = f"not a 40-hex commit SHA: {self.hex!r}"
+            raise ValueError(msg)
+
+    @override
+    def __str__(self) -> str:
+        return self.hex
+
+
+@dataclass(frozen=True)
+class Upstream:
+    repo: str
+    commit: CommitSha
+    branch: str
+
+    @classmethod
+    def from_json(cls, text: str) -> Upstream:
+        raw = cast("object", json.loads(text))
+        match raw:
+            case {"repo": str(repo), "commit": str(commit), "branch": str(branch)}:
+                return cls(repo, CommitSha(commit), branch)
+            case {"repo": str(), "commit": str(), "branch": object()}:
+                msg = '"branch" must be a string'
+                raise ValueError(msg)
+            case {"repo": str(repo), "commit": str(commit)}:
+                return cls(repo, CommitSha(commit), DEFAULT_BRANCH)
+            case _:
+                msg = 'expected {"repo": str, "commit": str, "branch"?: str}'
+                raise ValueError(msg)
+
+    def to_json(self) -> str:
+        return json.dumps({"repo": self.repo, "commit": str(self.commit), "branch": self.branch}, indent=2) + "\n"
+
+
+class Mode(Enum):
+    PINNED = "pinned"
+    UPGRADE = "upgrade"
+
+
+@dataclass(frozen=True)
+class Alias:
+    name: str
+    target: Path
+
+
+def fetch_ref(upstream: Upstream, mode: Mode) -> str:
+    match mode:
+        case Mode.PINNED:
+            return str(upstream.commit)
+        case Mode.UPGRADE:
+            return upstream.branch
+        case _:
+            assert_never(mode)
+
+
+def alias_plan(headers: Sequence[Path], compat: Sequence[Path]) -> tuple[Alias, ...]:
+    """Lowercase header aliases for Linux/Android toolchains, then fixed aliases; the first alias of a name wins."""
+    by_name = {h.name: h for h in headers}
+    compat_by_name = {c.name: c for c in compat}
+    candidates = (
+        *(Alias(h.name.lower(), h) for h in headers if h.name.lower() != h.name),
+        *(Alias(name, by_name[target]) for name, target in SOURCE_ALIASES if target in by_name),
+        *(Alias(name, compat_by_name[target]) for name, target in COMPAT_ALIASES if target in compat_by_name),
+    )
+    first: dict[str, Alias] = {}
+    for a in candidates:
+        _ = first.setdefault(a.name, a)
+    return tuple(first.values())
+
+
+def run(cmd: Sequence[str | Path], cwd: Path | None = None) -> None:
     print(f"+ {' '.join(str(c) for c in cmd)}")
-    subprocess.run(cmd, cwd=cwd, check=True)
+    _ = subprocess.run(cmd, cwd=cwd, check=True)
 
 
-def generate_case_aliases():
-    """Create lowercase header symlinks for Linux/Android toolchains."""
+def generate_case_aliases() -> None:
     src_dir = BUILD_SRC / "Source"
     if not src_dir.is_dir():
         return
+    headers = [*src_dir.glob("*.hpp"), *src_dir.glob("*.h")]
+    compat = [p for p in COMPAT_DIR.iterdir() if p.is_file()]
     CASE_ALIASES.mkdir(parents=True, exist_ok=True)
     for p in CASE_ALIASES.iterdir():
         if p.is_symlink() or p.is_file():
             p.unlink()
-    for pat in ("*.hpp", "*.h"):
-        for hdr in src_dir.glob(pat):
-            low = hdr.name.lower()
-            if low != hdr.name:
-                link = CASE_ALIASES / low
-                if not link.exists():
-                    link.symlink_to(hdr)
-    for alias, target in (("Fix16.hpp", "fix16.hpp"), ("Ang16.hpp", "ang16.hpp")):
-        t = src_dir / target
-        if t.exists():
-            link = CASE_ALIASES / alias
-            if not link.exists():
-                link.symlink_to(t)
-    compat_dir = ROOT / "port" / "compat"
-    for alias, target in (
-        ("Windows.h", compat_dir / "windows.h"),
-        ("WINDOWS.H", compat_dir / "windows.h"),
-        ("Dinput.h", compat_dir / "dinput.h"),
-        ("DINPUT.H", compat_dir / "dinput.h"),
-        ("FSTREAM.H", compat_dir / "fstream.h"),
-        ("stdafx.h", compat_dir / "stdafx.h"),
-    ):
-        if target.exists():
-            link = CASE_ALIASES / alias
-            if not link.exists():
-                link.symlink_to(target)
+    for alias in alias_plan(headers, compat):
+        link = CASE_ALIASES / alias.name
+        # Case-insensitive filesystems (macOS) fold names the plan keeps apart.
+        if not link.exists():
+            link.symlink_to(alias.target)
     print(f"Generated case aliases in {CASE_ALIASES}")
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Fetch upstream gta2_re source")
-    parser.add_argument("--upgrade", action="store_true", help="Fetch latest upstream master and update upstream.json")
-    parser.add_argument("--local-mirror", type=str, default=None, help="Optional local git repo for fast cloning")
-    args = parser.parse_args()
+def load_upstream() -> Upstream:
+    try:
+        return Upstream.from_json(UPSTREAM_JSON.read_text())
+    except ValueError as e:
+        sys.exit(f"{UPSTREAM_JSON}: {e}")
 
-    cfg = json.loads(UPSTREAM_JSON.read_text())
-    repo_url = args.local_mirror or cfg["repo"]
-    commit = cfg["commit"]
-    branch = cfg.get("branch", "master")
+
+class Args(argparse.Namespace):
+    upgrade: bool = False
+    local_mirror: str | None = None
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Fetch upstream gta2_re source")
+    _ = parser.add_argument("--upgrade", action="store_true", help="Fetch latest upstream master and update upstream.json")
+    _ = parser.add_argument("--local-mirror", type=str, default=None, help="Optional local git repo for fast cloning")
+    args = parser.parse_args(namespace=Args())
+    mode = Mode.UPGRADE if args.upgrade else Mode.PINNED
+
+    upstream = load_upstream()
+    source = args.local_mirror or "origin"
 
     BUILD_SRC.parent.mkdir(parents=True, exist_ok=True)
 
     if not (BUILD_SRC / ".git").exists():
-        run(["git", "init", str(BUILD_SRC)])
-        run(["git", "remote", "add", "origin", repo_url], cwd=BUILD_SRC)
+        run(["git", "init", BUILD_SRC])
+        run(["git", "remote", "add", "origin", upstream.repo], cwd=BUILD_SRC)
     else:
-        run(["git", "remote", "set-url", "origin", repo_url], cwd=BUILD_SRC)
+        run(["git", "remote", "set-url", "origin", upstream.repo], cwd=BUILD_SRC)
 
-    if args.upgrade:
-        run(["git", "fetch", "--depth", "1", "origin", branch], cwd=BUILD_SRC)
-        run(["git", "checkout", "--force", "FETCH_HEAD"], cwd=BUILD_SRC)
-        new_sha = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BUILD_SRC, text=True).strip()
-        cfg["commit"] = new_sha
-        UPSTREAM_JSON.write_text(json.dumps(cfg, indent=2) + "\n")
-        print(f"Upgraded upstream.json to {new_sha}")
-    else:
-        run(["git", "fetch", "--depth", "1", "origin", commit], cwd=BUILD_SRC)
-        run(["git", "checkout", "--force", "FETCH_HEAD"], cwd=BUILD_SRC)
-        run(["git", "clean", "-fdx"], cwd=BUILD_SRC)
+    run(["git", "fetch", "--depth", "1", source, fetch_ref(upstream, mode)], cwd=BUILD_SRC)
+    run(["git", "checkout", "--force", "FETCH_HEAD"], cwd=BUILD_SRC)
+    match mode:
+        case Mode.PINNED:
+            run(["git", "clean", "-fdx"], cwd=BUILD_SRC)
+        case Mode.UPGRADE:
+            new_sha = CommitSha(subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=BUILD_SRC, text=True).strip())
+            upstream = dataclasses.replace(upstream, commit=new_sha)
+            _ = UPSTREAM_JSON.write_text(upstream.to_json())
+            print(f"Upgraded upstream.json to {new_sha}")
+        case _:
+            assert_never(mode)
 
     generate_case_aliases()
-    print(f"Upstream ready at {BUILD_SRC} ({cfg['commit'][:10]})")
+    print(f"Upstream ready at {BUILD_SRC} ({str(upstream.commit)[:10]})")
 
 
 if __name__ == "__main__":
