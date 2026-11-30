@@ -11,6 +11,7 @@
 #include "3rdParty/mss.h"
 #include "common/gta2_assert.h"
 #include "common/normalise_path.h"
+#include "common/port_api.h"
 #include "sound/audio.h"
 #include "sound3d/sound3d.h"
 #include <stdlib.h>
@@ -22,8 +23,6 @@
 #include <cstdint>
 #include <optional>
 #include <utility>
-
-extern "C" double gta2_port_now_ms();
 
 namespace
 {

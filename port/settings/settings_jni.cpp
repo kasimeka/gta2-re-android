@@ -9,6 +9,7 @@
 
 #include "common/jni_registry.h"
 #include "common/overloaded.h"
+#include "common/port_api.h"
 #include "controls/controls.h"
 #include "game/game.h"
 #include "settings/game_registry.h"
@@ -20,9 +21,6 @@
 #include "root_sound.hpp"
 
 void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
-extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
-extern "C" void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
-extern "C" void gta2_port_reg_delete(const char* path, const char* name);
 
 namespace
 {

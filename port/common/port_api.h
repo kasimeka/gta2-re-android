@@ -1,4 +1,4 @@
-// Internal interfaces between the port's platform, input and render layers.
+// The shared Win32 shim and clock, as the port's slices call them.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -13,10 +13,20 @@ extern "C" {
 // win32_shim.cpp: game thread only; asserts the queue holds fewer than kMaxMessages.
 void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp);
 
-// exports.cpp: name -> renderer/video function, for GetProcAddress.
-FARPROC gta2_port_find_export(const char* name);
+// win32_shim.cpp: the in-memory registry the game reads.
+void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
+void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
+void gta2_port_reg_delete(const char* path, const char* name);
 
-// render: frames presented so far (the main loop yields after each one).
-uint32_t gta2_port_present_count();
+// crt_compat.cpp: monotonic milliseconds.
 double gta2_port_now_ms();
 }
+
+namespace Win32Shim
+{
+// Name -> function, for GetProcAddress on the game's renderer and video DLLs; nullptr if not exported.
+using ExportLookup = FARPROC (*)(const char* name);
+
+// Called once by the host at load, before the game can call GetProcAddress.
+void SetExportLookup(ExportLookup lookup);
+} // namespace Win32Shim

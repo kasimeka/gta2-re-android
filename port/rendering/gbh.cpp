@@ -22,7 +22,6 @@
 #include <utility>
 
 #include "gbh_graphics.hpp"
-#include "common/port_api.h"
 #include "rendering/content_table.h"
 #include "rendering/frame.h"
 #include "rendering/game_textures.h"

@@ -8,6 +8,9 @@
 
 namespace Jni
 {
+// Called once by JNI_OnLoad, before any slice registers.
+void Init(JavaVM* vm);
+
 JavaVM* Vm();
 
 // Returns the JNIEnv of the calling thread, or nullptr if it is not attached.

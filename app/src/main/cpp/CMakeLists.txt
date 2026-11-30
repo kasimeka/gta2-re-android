@@ -14,69 +14,32 @@ foreach(rel ${CORE_REL_SOURCES})
     endif()
 endforeach()
 
-# Port sources, one line per vertical slice (see port/). Lighting and dual-screen are optional features.
-set(PORT_SOURCES
-    common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp common/gta2_assert.cpp
-    game/game_jni.cpp game/game_thread.cpp
-    rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/frame_plan.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
-    hud/hud_jni.cpp
-    lighting/lighting_jni.cpp
-    sound/audio.cpp sound/wav.cpp sound/miles.cpp sound/sound_jni.cpp
-    movies/bink.cpp
-    controls/dinput.cpp controls/controls_jni.cpp
-    gamedataimport/unshield_unpack.cpp gamedataimport/gamedataimport_jni.cpp
-    settings/settings_jni.cpp
-)
-
-option(GTA2_ENABLE_FANCY_LIGHTING "Dynamic lighting and day/night cycle" ON)
-if(GTA2_ENABLE_FANCY_LIGHTING)
-    list(APPEND PORT_SOURCES lighting/day_night.cpp lighting/dynamic_lights.cpp)
-    set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=1")
-else()
-    set(GTA2_FANCY_LIGHTING_DEF "-DGTA2_FANCY_LIGHTING=0")
-endif()
-
-option(GTA2_ENABLE_DUAL_SCREEN "Portrait dual-screen HUD layout" ON)
-if(GTA2_ENABLE_DUAL_SCREEN)
-    list(APPEND PORT_SOURCES dualscreen/dual_screen.cpp dualscreen/dualscreen_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES dualscreen/dual_screen_off.cpp)
-endif()
-
-option(GTA2_ENABLE_SOUND_3D "3D sound: the game's 3D mode, spatialized for headphones when the system can" ON)
-if(GTA2_ENABLE_SOUND_3D)
-    list(APPEND PORT_SOURCES sound3d/sound3d.cpp sound3d/sound3d_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES sound3d/sound3d_off.cpp)
-endif()
+# Port sources: the host's registration list (jni_onload.cpp) plus every slice's port/<slice>/sources.cmake, which
+# appends its sources (relative to port/), any feature defines, include paths and link options, so adding a slice
+# touches only its own folder and the registration list.
+set(PORT_SOURCES jni_onload.cpp)
+set(PORT_DEFINES "")
+set(PORT_INCLUDES "")
+set(PORT_LINK_OPTIONS "")
+file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/*/sources.cmake")
+foreach(slice_list ${SLICE_SOURCE_LISTS})
+    include("${slice_list}")
+endforeach()
 
 # Patch-only feature (06-spawn-distance): no port sources, just the switch its #if reads.
 option(GTA2_ENABLE_WIDE_SPAWN "Cars and peds spawn and despawn well off screen" ON)
 if(GTA2_ENABLE_WIDE_SPAWN)
-    set(GTA2_WIDE_SPAWN_DEF "-DGTA2_WIDE_SPAWN=1")
+    list(APPEND PORT_DEFINES -DGTA2_WIDE_SPAWN=1)
 else()
-    set(GTA2_WIDE_SPAWN_DEF "-DGTA2_WIDE_SPAWN=0")
+    list(APPEND PORT_DEFINES -DGTA2_WIDE_SPAWN=0)
 endif()
 
 # Patch-only feature (08-birds-eye-camera); its runtime switch is a port setting, off by default.
 option(GTA2_ENABLE_BIRDS_EYE_CAMERA "Option to keep the camera zoomed out while driving" ON)
 if(GTA2_ENABLE_BIRDS_EYE_CAMERA)
-    set(GTA2_BIRDS_EYE_CAMERA_DEF "-DGTA2_BIRDS_EYE_CAMERA=1")
+    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=1)
 else()
-    set(GTA2_BIRDS_EYE_CAMERA_DEF "-DGTA2_BIRDS_EYE_CAMERA=0")
-endif()
-
-# Developer variant, not a feature: counts each thread's heap allocations and asserts there are none on the game
-# thread in steady play and in the audio callback (common/alloc_check.h).
-option(GTA2_ALLOC_CHECK "Count heap allocations per thread and assert none on hot paths" OFF)
-if(GTA2_ALLOC_CHECK)
-    list(APPEND PORT_SOURCES common/alloc_check.cpp)
-    set(GTA2_ALLOC_CHECK_DEF "-DGTA2_ALLOC_CHECK=1")
-    set(GTA2_ALLOC_CHECK_LINK
-        "-Wl,--wrap=malloc,--wrap=calloc,--wrap=realloc,--wrap=free,--wrap=posix_memalign,--wrap=aligned_alloc,--wrap=memalign")
-else()
-    set(GTA2_ALLOC_CHECK_DEF "-DGTA2_ALLOC_CHECK=0")
-    set(GTA2_ALLOC_CHECK_LINK "")
+    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=0)
 endif()
 
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
@@ -146,11 +109,8 @@ target_compile_options(gta2native PRIVATE
     -Wno-c++11-narrowing
     -Wno-address-of-temporary
     -Wno-dynamic-exception-spec
-    ${GTA2_FANCY_LIGHTING_DEF}
-    ${GTA2_WIDE_SPAWN_DEF}
-    ${GTA2_BIRDS_EYE_CAMERA_DEF}
-    ${GTA2_ALLOC_CHECK_DEF}
-    "-I${GTA2_PORT}/lighting"
+    ${PORT_DEFINES}
+    ${PORT_INCLUDES}
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen
@@ -175,7 +135,7 @@ target_link_options(gta2native PRIVATE
     -Wl,-O3
     -Wl,--exclude-libs,ALL
     "-Wl,--version-script=${GTA2_EXPORTS}"
-    ${GTA2_ALLOC_CHECK_LINK}
+    ${PORT_LINK_OPTIONS}
 )
 set_target_properties(gta2native PROPERTIES LINK_DEPENDS "${GTA2_EXPORTS}")
 
@@ -206,4 +166,3 @@ target_link_libraries(gta2native
 set(PORT_STRICT "-std=c++23;-Wall;-Wextra;-Wpedantic;-Werror;-UNDEBUG")
 set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
 set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "${PORT_STRICT}")
-set_source_files_properties("${GTA2_PORT}/rendering/exports.cpp" PROPERTIES COMPILE_OPTIONS "${PORT_STRICT};-Wno-cast-function-type-mismatch")

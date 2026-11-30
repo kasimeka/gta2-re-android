@@ -3,11 +3,12 @@
 //
 // Every entry is static_cast to the game's own function-pointer typedef, so a
 // signature mismatch fails the build instead of corrupting the call at run time.
+#include "rendering/exports.h"
+
 #include <string.h>
 
 #include "dma_video.hpp"
 #include "gbh_graphics.hpp"
-#include "common/port_api.h"
 
 extern "C" {
 void CC ConvertColourBank(BYTE*);
@@ -62,6 +63,9 @@ struct Export
     FARPROC fn;
 };
 
+// FARPROC is Win32's untyped function pointer: the game casts each entry back to its own typedef before calling.
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
 #define GBH(name, type) {#name, reinterpret_cast<FARPROC>(static_cast<type>(&name))}
 
 const Export kExports[] = {
@@ -131,9 +135,10 @@ const Export kExports[] = {
     GBH(Vid_SetGamma, T_Vid_SetGamma),
 };
 #undef GBH
+#pragma clang diagnostic pop
 } // namespace
 
-extern "C" FARPROC gta2_port_find_export(const char* name)
+FARPROC PortRendering::FindExport(const char* name)
 {
     for (const Export& e : kExports)
     {

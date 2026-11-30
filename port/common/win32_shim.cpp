@@ -32,6 +32,7 @@ LONG gWindowLongs[kWindowLongEnd - kWindowLongMin] = {};
 int gCursorCount = 0;
 bool gShown = false;
 FixedRing<MSG, kMaxMessages> gQueue;
+Win32Shim::ExportLookup gExportLookup = nullptr;
 
 std::string Lower(const char* s)
 {
@@ -263,7 +264,8 @@ BOOL FreeLibrary(HMODULE)
 }
 FARPROC GetProcAddress(HMODULE module, LPCSTR name)
 {
-    FARPROC p = gta2_port_find_export(name);
+    GTA2_ASSERT(gExportLookup != nullptr, "GetProcAddress(%s) before the host set the export lookup", name);
+    FARPROC p = gExportLookup(name);
     if (!p)
     {
         fprintf(stderr, "GetProcAddress(%p, %s): not exported by the port\n", static_cast<const void*>(module), name);
@@ -513,3 +515,9 @@ LONG RegDeleteValueA(HKEY key, LPCSTR name)
 }
 
 } // extern "C"
+
+void Win32Shim::SetExportLookup(ExportLookup lookup)
+{
+    GTA2_ASSERT(lookup != nullptr, "the host passed no export lookup");
+    gExportLookup = lookup;
+}
