@@ -1,0 +1,43 @@
+diff --git a/Source/sound_obj.cpp b/Source/sound_obj.cpp
+index 31d6045..6f11b3c 100644
+--- a/Source/sound_obj.cpp
++++ b/Source/sound_obj.cpp
+@@ -3632,12 +3632,17 @@ s32 sound_obj::AddSoundObject_419FA0(SoundObject* pSoundObj)
+                         switch (pEntSprite->GetType_416B40())
+                         {
+                             case sprite_types_enum::car_2: // note: sub eax, 2 added via switch case instead of if
+-                                SoundPosEntry* pNewObj = new SoundPosEntry();
++                            {
++                                // Each audio entity slot owns one entry (there is one sound_obj): a car's sound
++                                // allocates nothing.
++                                static SoundPosEntry sEntries[GTA2_COUNTOF(field_147C_audio_entities)];
++                                SoundPosEntry* pNewObj = &sEntries[idx];
+                                 field_147C_audio_entities[idx].field_8_pAlloc = pNewObj;
+                                 pNewObj->field_0_last_speed = kFpZero_674CD8;
+                                 pNewObj->field_8_unused = 0;
+                                 pNewObj->field_A_horn_pattern_idx = 0;
+                                 break;
++                            }
+                         }
+                     }
+                     break;
+@@ -3677,18 +3682,9 @@ void sound_obj::FreeSoundEntry_41A090(u32 idx)
+     switch (pSoundObj->field_0_object_type)
+     {
+         case SoundObjectTypeEnum::Sprite_1:
++            // A car's SoundPosEntry belongs to its slot (AddSoundObject_419FA0): nothing to free.
+             if (pSoundObj->field_C_pAny.pSprite)
+             {
+-                Sprite* pSprite = pSoundObj->field_C_pAny.pSprite;
+-                switch (pSprite->GetType_416B40())
+-                {
+-                    case sprite_types_enum::car_2:
+-                        if (field_147C_audio_entities[idx].field_8_pAlloc)
+-                        {
+-                            delete field_147C_audio_entities[idx].field_8_pAlloc;
+-                        }
+-                        break;
+-                }
+                 break;
+             }
+             // fall through
