@@ -252,16 +252,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.WEAPON_PREV -> circle(m.rx - u * 3.1f, m.by - u * 3.05f, m.rSmall)
         ButtonId.WEAPON_NEXT -> circle(m.rx - u * 1.55f, m.by - u * 3.35f, m.rSmall)
         // Portrait nests the small buttons like a honeycomb, each in the notch between two below it with the same gap:
-        // ESC between W+ and OPT, PAUSE between W- and W+, so the dual-screen controls panel stays short; landscape puts
+        // ESC between W- and W+, PAUSE between W+ and OPT, so the dual-screen controls panel stays short; landscape puts
         // them side by side at the bottom centre, clear of city names and corner HUDs.
         ButtonId.ESCAPE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.16f, m.jumpY - u * 2.4f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 2.68f, m.jumpY - u * 2.09f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 1.6f, m.bottomY, small)
             }
         ButtonId.PAUSE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 2.68f, m.jumpY - u * 2.09f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.16f, m.jumpY - u * 2.4f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
             }
         ButtonId.OPTIONS ->
@@ -269,8 +269,8 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
-        // The radio pair, smaller still: portrait FM+ in the notch between PAUSE and ESC, FM- outside between W- and
-        // PAUSE; landscape left of the bottom row (HORN crowds its right at large scales).
+        // The radio pair, smaller still: portrait FM+ in the notch between ESC and PAUSE, FM- outside between W- and
+        // ESC; landscape left of the bottom row (HORN crowds its right at large scales).
         ButtonId.RADIO_NEXT ->
             when (m.orientation) {
                 Orientation.PORTRAIT -> circle(m.jumpX - u * 2.08f, m.jumpY - u * 3.05f, m.rRadio)
