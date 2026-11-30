@@ -474,6 +474,7 @@ void Run()
         }
 #if GTA2_ALLOC_CHECK
         const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
+        AllocCheck::Forbid(played.value_or(0) >= kAllocWarmupRefreshes);
 #endif
         const double startMs = gta2_port_now_ms();
         if (++refreshes % kPaceLogEvery == 0)
@@ -486,11 +487,14 @@ void Run()
             shown = screen;
             CallStatic(env, gOnScreenShown, static_cast<jint>(screen));
         }
-        Swap(*egl, *target);
 #if GTA2_ALLOC_CHECK
+        // Swappy's swap allocates a sync-fence node per frame and frees it on its own thread; only the game's own
+        // refresh is checked.
+        AllocCheck::Forbid(false);
         played = NextPlayRefreshes(played, screen);
         CheckRefreshAllocations(played, AllocCheck::Since(allocsBefore, AllocCheck::ThisThread()));
 #endif
+        Swap(*egl, *target);
     }
 
     if (target)

@@ -21,6 +21,7 @@ struct Keys
 {
     pthread_key_t allocations;
     pthread_key_t frees;
+    pthread_key_t forbidden;
 };
 pthread_once_t gKeysOnce = PTHREAD_ONCE_INIT;
 Keys gKeys;
@@ -29,6 +30,7 @@ void CreateKeys()
 {
     GTA2_ASSERT(pthread_key_create(&gKeys.allocations, nullptr) == 0, "no pthread key for allocation counts");
     GTA2_ASSERT(pthread_key_create(&gKeys.frees, nullptr) == 0, "no pthread key for free counts");
+    GTA2_ASSERT(pthread_key_create(&gKeys.forbidden, nullptr) == 0, "no pthread key for the forbidden flag");
 }
 
 auto GetKeys() -> const Keys&
@@ -49,9 +51,12 @@ void Bump(pthread_key_t key)
     pthread_setspecific(key, reinterpret_cast<void*>(static_cast<uintptr_t>(Read(key) + 1)));
 }
 
+// Aborting inside the allocator puts the allocating caller in the crash's backtrace.
 void CountAllocation()
 {
-    Bump(GetKeys().allocations);
+    const Keys& keys = GetKeys();
+    GTA2_ASSERT(Read(keys.forbidden) == 0, "GTA2_ALLOC allocation inside a section that must not allocate");
+    Bump(keys.allocations);
 }
 
 void CountFree(const void* p)
@@ -69,6 +74,11 @@ auto ThisThread() -> Counts
 {
     const Keys& keys = GetKeys();
     return {.allocations = Read(keys.allocations), .frees = Read(keys.frees)};
+}
+
+void Forbid(bool forbidden)
+{
+    pthread_setspecific(GetKeys().forbidden, reinterpret_cast<void*>(static_cast<uintptr_t>(forbidden ? 1 : 0)));
 }
 
 void AssertNoneSince(Counts before, const char* where)

@@ -34,12 +34,17 @@ constexpr bool IsNone(Counts c)
 Counts ThisThread();
 // Asserts the calling thread made no allocator call since `before` (from ThisThread); `where` names the code.
 void AssertNoneSince(Counts before, const char* where);
+// While forbidden, any allocation by the calling thread aborts at the allocation itself.
+void Forbid(bool forbidden);
 #else
 inline Counts ThisThread()
 {
     return {};
 }
 inline void AssertNoneSince(Counts, const char*)
+{
+}
+inline void Forbid(bool)
 {
 }
 #endif
