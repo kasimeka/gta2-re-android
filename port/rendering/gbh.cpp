@@ -291,13 +291,13 @@ float gAmbientR = 255.0f, gAmbientG = 255.0f, gAmbientB = 255.0f;
 float gLightScale = 1.0f;
 bool gDrawingHud = false;
 
-struct Light
+struct SceneLight
 {
     u32 flags;
     float brightness, radius, radiusSq, invRadius, x, y, z, r, g, b;
     float dx, dy, width, beam, ceiling;
 };
-Light gLights[512];
+SceneLight gLights[512];
 u32 gLightCount = 0;
 bool gLastLightAdded = false;
 
@@ -520,7 +520,7 @@ s32 CC gbh_AddLight(SLight* l)
         gLastLightAdded = false;
         return -1;
     }
-    Light& d = gLights[gLightCount];
+    SceneLight& d = gLights[gLightCount];
     const float k = 1.0f / 255.0f;
     d.flags = l->field_0;
     d.brightness = (l->field_0 & 0xFF) * k;
@@ -550,7 +550,7 @@ extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
 {
     if (gLastLightAdded && gLightCount > 0)
     {
-        Light& l = gLights[gLightCount - 1];
+        SceneLight& l = gLights[gLightCount - 1];
         l.ceiling = l.z + 0.5f;
         if (width > 0.0f)
         {
@@ -576,7 +576,7 @@ void SyncGlLighting()
     const float cx = 0.5f * (gCamMinX + gCamMaxX), cy = 0.5f * (gCamMinY + gCamMaxY);
     for (u32 i = 0; i < gLightCount && i < 512; ++i)
     {
-        const Light& l = gLights[i];
+        const SceneLight& l = gLights[i];
         if ((l.flags & 0x30000) != 0x10000)
         {
             continue;
@@ -597,7 +597,7 @@ void SyncGlLighting()
     GLLight out[kMaxGlLights];
     for (int k = 0; k < n; ++k)
     {
-        const Light& l = gLights[cand[k].idx];
+        const SceneLight& l = gLights[cand[k].idx];
         out[k] = {l.x, l.y, l.z, l.radius, l.r * l.brightness, l.g * l.brightness, l.b * l.brightness,
                   l.dx, l.dy, l.width, l.beam, l.ceiling};
     }

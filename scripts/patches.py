@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
 """Chromium/ungoogled-chromium style patch series manager."""
 
+from __future__ import annotations
+
 import argparse
+import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -23,12 +27,23 @@ def read_series(patches_dir: Path) -> list[Path]:
     return patches
 
 
-def git_apply(src_dir: Path, patch_path: Path, extra_args: list[str]) -> None:
+def git_apply(src_dir: Path, patch_path: Path, extra_args: list[str], env: dict[str, str] | None = None) -> None:
     cmd = ["git", "apply", "--whitespace=nowarn", *extra_args, str(patch_path.resolve())]
-    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True)
+    res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env)
     if res.returncode != 0:
         sys.stderr.write(f"FAILED: {' '.join(cmd)}\n{res.stderr}\n")
         sys.exit(res.returncode)
+
+
+def check(src_dir: Path, patches_dir: Path, patches: list[Path]) -> None:
+    """Applies the series in order to a scratch index of the checked-out upstream commit; src_dir is not touched."""
+    with tempfile.TemporaryDirectory() as scratch:
+        env = {**os.environ, "GIT_INDEX_FILE": str(Path(scratch) / "index")}
+        subprocess.run(["git", "read-tree", "HEAD"], cwd=src_dir, env=env, check=True)
+        for p in patches:
+            print(f"[check] {p.relative_to(patches_dir)}", flush=True)
+            git_apply(src_dir, p, ["--cached"], env)
+    print(f"All {len(patches)} patches apply cleanly in series.")
 
 
 def main():
@@ -45,8 +60,11 @@ def main():
             print(p.relative_to(args.patches_dir))
         return
 
+    if args.action == "check":
+        check(args.src_dir, args.patches_dir, patches)
+        return
+
     commands = {
-        "check": (patches, ["--check"], f"All {len(patches)} patches apply cleanly."),
         "apply": (patches, [], f"Applied {len(patches)} patches."),
         "unapply": (list(reversed(patches)), ["-R"], f"Unapplied {len(patches)} patches."),
     }

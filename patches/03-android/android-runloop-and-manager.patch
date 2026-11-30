@@ -1,8 +1,16 @@
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 3b32dda..5d87ed6 100644
+index 3b32dda..fd3fb6f 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
-@@ -1569,174 +1569,9 @@ GUID IID_IDirectDrawSurface4_ = {0x0B2B8630, 0xAD35, 0x11D0, 0x8E, 0xA6, 0x00, 0
+@@ -30,6 +30,7 @@
+ #include <sys/types.h>
+ #include <sys/stat.h>
+ #include <windows.h>
++#include "game/win_main.h"
+ //#include <dmusics.h>
+ 
+ // for force links
+@@ -1569,174 +1570,9 @@ GUID IID_IDirectDrawSurface4_ = {0x0B2B8630, 0xAD35, 0x11D0, 0x8E, 0xA6, 0x00, 0
  MATCH_FUNC(0x4C4EC0)
  EXPORT void __stdcall GetDirectXVersion_4C4EC0(u32* pDXVer, u32* osKind)
  {
@@ -180,7 +188,7 @@ index 3b32dda..5d87ed6 100644
  }
  
  const char_type* kDefaultDllNames_626A00[2] = {"d3ddll.dll", "dmavideo.dll"};
-@@ -1929,9 +1764,13 @@ EXPORT void __stdcall ParseCommandLine_4DA320(char_type* pCommandLine)
+@@ -1929,9 +1765,14 @@ EXPORT void __stdcall ParseCommandLine_4DA320(char_type* pCommandLine)
  // The original passes an uninitialised lParam to PostMessageA, keep it for matching
  #pragma warning(push)
  #pragma warning(disable : 4700)
@@ -189,20 +197,39 @@ index 3b32dda..5d87ed6 100644
  MATCH_FUNC(0x5E4DE0)
  EXPORT void Start_GTA2Manager_5E4DE0()
  {
++#if GTA2_PORT
 +    gta2_port_open_manager_ui();
-+    return;
++#else
      ShowWindow(gHwnd_707F04, SW_SHOWMINNOACTIVE);
      HANDLE hMutex = OpenMutexA(MUTEX_ALL_ACCESS, FALSE, "GBH_BOB_MUTEX");
      if (hMutex)
-@@ -2381,6 +2220,7 @@ s32 __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR
+@@ -1960,6 +1801,7 @@ EXPORT void Start_GTA2Manager_5E4DE0()
+             FatalError_4A38C0(Gta2Error::Gta2ManagerLaunchError, "C:\\Splitting\\Gta2\\Source\\winmain.cpp", 136);
+         }
+     }
++#endif
+ }
+ #pragma warning(pop)
+ 
+@@ -2381,6 +2223,9 @@ s32 __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR
          UpdateWinXY_5D8E70();
          ApplyChangedScreenSettings_5D9690();
  
-+        return 0x7FFFFFFF;
++#if GTA2_PORT
++        return kGta2PortWinMainRunning;
++#else
          while (true)
          {
              MSG msg;
-@@ -2625,22 +2465,97 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
+@@ -2511,6 +2356,7 @@ s32 __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR
+                 }
+             }
+         }
++#endif
+ 
+     }
+     return 0;
+@@ -2625,22 +2471,97 @@ EXPORT bool __stdcall Start_NetworkGame_5E5A30(HINSTANCE hInstance)
      return bRet;
  }
  

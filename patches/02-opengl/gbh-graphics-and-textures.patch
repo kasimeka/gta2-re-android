@@ -18,13 +18,18 @@ index c03bf94..d2b4a94 100644
              // 64 256x256 pages of 64x64 8 bit tiles
              *p = pgbh_RegisterTexture(64, 64, gGtx_0x106C_703DD4->get_tile_4C2EB0(i), gGtx_0x106C_703DD4->get_phys_pal_5AA6F0(i), 0);
 diff --git a/Source/gbh_graphics.hpp b/Source/gbh_graphics.hpp
-index 68dc157..cba19a2 100644
+index 68dc157..7b66847 100644
 --- a/Source/gbh_graphics.hpp
 +++ b/Source/gbh_graphics.hpp
-@@ -6,24 +6,6 @@
- // and with it VC6 drops the EH frame of destructors that delete through an inline destructor
- // (DoorPool::~DoorPool). The original TUs had no STL there, so unless a TU already has <set>/<vector>, their
- // include guards are set and the two members get placeholder types.
+@@ -1,29 +1,6 @@
+ #pragma once
+ 
+ #include "Function.hpp"
+-// DmaVideo.hpp (GTA2Hax) includes <set> and <vector> for two members of its Renderer class, which no
+-// game code uses. Through them every TU that includes sprite.hpp got <new> and its throw() operator delete,
+-// and with it VC6 drops the EH frame of destructors that delete through an inline destructor
+-// (DoorPool::~DoorPool). The original TUs had no STL there, so unless a TU already has <set>/<vector>, their
+-// include guards are set and the two members get placeholder types.
 -#if !defined(_SET_) && !defined(_VECTOR_)
 -#define _SET_
 -#define _VECTOR_

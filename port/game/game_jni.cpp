@@ -14,6 +14,7 @@
 #include "controls/controls.h"
 #include "game/game.h"
 #include "game/game_thread.h"
+#include "game/win_main.h"
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
 #include "rendering/interpolation.h"
@@ -35,7 +36,6 @@ extern bool bDoFrontEnd_626B68;
 
 namespace
 {
-constexpr int kRunning = 0x7FFFFFFF;
 constexpr int kLoopContinues = -1;
 using PortGame::GameScreen;
 // The frontend updates on one call and draws on the next; by its fourth call after an update it always draws
@@ -203,7 +203,7 @@ int StartEngine(const std::string& gameDir)
 
     static char cmd[64] = "";
     const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
-    if (r != kRunning)
+    if (r != kGta2PortWinMainRunning)
     {
         LOGE("WinMain_5E53F0 exited early with %d", r);
         gExited = true;
