@@ -1,18 +1,20 @@
 // Dynamic lighting and day/night toggles (com.gta2.android.lighting).
 #include "common/jni_registry.h"
+
+#include <array>
 #include "lighting/lighting.hpp"
 #include <jni.h>
 
 namespace
 {
-void SetFancyLighting(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
+void SetFancyLighting(JNIEnv* /*unused*/, jobject /*unused*/, jboolean enabled)
 {
-    PortLighting::SetFancyLightingEnabled(on != 0);
+    PortLighting::SetFancyLightingEnabled(enabled != 0);
 }
 
-void SetDayNightCycle(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
+void SetDayNightCycle(JNIEnv* /*unused*/, jobject /*unused*/, jboolean enabled)
 {
-    PortLighting::SetDayNightCycleEnabled(on != 0);
+    PortLighting::SetDayNightCycleEnabled(enabled != 0);
 }
 } // namespace
 
@@ -20,10 +22,10 @@ namespace PortLighting
 {
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"setFancyLighting", "(Z)V", reinterpret_cast<void*>(SetFancyLighting)},
-        {"setDayNightCycle", "(Z)V", reinterpret_cast<void*>(SetDayNightCycle)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("setFancyLighting", "(Z)V", SetFancyLighting),
+        Jni::Native("setDayNightCycle", "(Z)V", SetDayNightCycle),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/lighting/LightingNative", kMethods);
 }
 } // namespace PortLighting

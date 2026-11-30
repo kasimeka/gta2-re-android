@@ -10,6 +10,7 @@
 #include <cstdarg>
 #include <windows.h>
 #include <android/log.h>
+#include <algorithm>
 #include <array>
 #include <map>
 #include <string>
@@ -17,6 +18,10 @@
 
 #include "common/fixed_ring.h"
 #include "common/port_api.h"
+#include "ImGuiDebug.hpp"
+
+// NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-avoid-c-arrays,bugprone-easily-swappable-parameters):
+// the Win32 C API: raw buffers, handles as integers, printf-style calls, fixed signatures
 
 namespace
 {
@@ -31,30 +36,44 @@ auto Classes() -> std::map<std::string, WindowClass>&
     return classes;
 }
 WNDPROC gWndProc = nullptr;
-HWND const kMainWindow = reinterpret_cast<HWND>(0x1000);
+// Fake handles the shim hands out: the game only compares and passes them back.
+const auto kMainWindow = reinterpret_cast<HWND>(0x1000);
+constexpr uintptr_t kMutexHandle = 0x2000;
+constexpr uintptr_t kD3dDllModule = 0x3001;
+constexpr uintptr_t kDmaVideoModule = 0x3002;
+constexpr uintptr_t kCursorHandle = 0x4000;
+constexpr uintptr_t kIconHandle = 0x4001;
+constexpr uintptr_t kScreenDc = 0x5000;
+// ShellExecute returns an HINSTANCE of at most 32 on failure.
+constexpr uintptr_t kShellExecuteFileNotFound = 2;
+// The desktop the game is told about.
+constexpr int kDesktopWidth = 1920;
+constexpr int kDesktopHeight = 1080;
+constexpr int kDesktopBits = 32;
+// The game window, the 640x480 reference size.
+constexpr int kRefWindowWidth = 640;
+constexpr int kRefWindowHeight = 480;
 bool gWindowAlive = false;
 // SetWindowLongA indices: the negative GWL_* fields down to GWL_USERDATA (-21) and the first window extra bytes.
 constexpr int kWindowLongMin = -32;
 constexpr int kWindowLongEnd = 32;
-LONG gWindowLongs[kWindowLongEnd - kWindowLongMin] = {};
+std::array<LONG, kWindowLongEnd - kWindowLongMin> gWindowLongs{};
 int gCursorCount = 0;
 bool gShown = false;
 FixedRing<MSG, kMaxMessages> gQueue;
 Win32Shim::ExportLookup gExportLookup = nullptr;
 
-auto Lower(const char* s) -> std::string
+auto Lower(const char* text) -> std::string
 {
-    std::string r = (s != nullptr) ? s : "";
-    for (char& c : r)
-    {
-        c = static_cast<char>(tolower(static_cast<unsigned char>(c)));
-    }
+    std::string r = (text != nullptr) ? text : "";
+    std::ranges::transform(
+        r, r.begin(), [](char character) { return static_cast<char>(tolower(static_cast<unsigned char>(character))); });
     return r;
 }
 
-auto Send(UINT msg, WPARAM wp, LPARAM lp) -> LRESULT
+auto Send(UINT msg, WPARAM wParam, LPARAM lParam) -> LRESULT
 {
-    return (gWndProc != nullptr) && gWindowAlive ? gWndProc(kMainWindow, msg, wp, lp) : 0;
+    return (gWndProc != nullptr) && gWindowAlive ? gWndProc(kMainWindow, msg, wParam, lParam) : 0;
 }
 
 struct RegValue
@@ -73,7 +92,9 @@ auto OpenKeys() -> std::map<uintptr_t, std::string>&
     static std::map<uintptr_t, std::string> openKeys;
     return openKeys;
 }
-uintptr_t gNextKey = 0x100;
+// Opened registry keys get handles from here up, below the predefined roots.
+constexpr uintptr_t kFirstOpenKey = 0x100;
+uintptr_t gNextKey = kFirstOpenKey;
 
 // The predefined roots' handles, HKEY_CLASSES_ROOT (0x80000000) onwards, and their path names.
 constexpr uintptr_t kFirstRootKey = 0x80000000;
@@ -86,24 +107,18 @@ auto RootName(HKEY root) -> std::string
     {
         return kRootNames[handle - kFirstRootKey];
     }
-    auto it = OpenKeys().find(handle);
-    return it != OpenKeys().end() ? it->second : std::string();
+    auto found = OpenKeys().find(handle);
+    return found != OpenKeys().end() ? found->second : std::string();
 }
 
 auto KeyPath(HKEY root, const char* sub) -> std::string
 {
     std::string path = RootName(root);
-    std::string s = Lower(sub);
-    for (char& c : s)
+    std::string key = Lower(sub);
+    std::ranges::replace(key, '/', '\\');
+    if (!key.empty())
     {
-        if (c == '/')
-        {
-            c = '\\';
-        }
-    }
-    if (!s.empty())
-    {
-        path += "\\" + s;
+        path += "\\" + key;
     }
     return path;
 }
@@ -142,15 +157,15 @@ void gta2_port_reg_delete(const char* path, const char* name)
     }
 }
 
-void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
+void gta2_port_post_message(UINT msg, WPARAM wParam, LPARAM lParam)
 {
-    MSG m = {};
-    m.hwnd = kMainWindow;
-    m.message = msg;
-    m.wParam = wp;
-    m.lParam = lp;
-    m.time = static_cast<DWORD>(gta2_port_now_ms());
-    const bool queued = gQueue.TryPush(m);
+    MSG message = {};
+    message.hwnd = kMainWindow;
+    message.message = msg;
+    message.wParam = wParam;
+    message.lParam = lParam;
+    message.time = static_cast<DWORD>(gta2_port_now_ms());
+    const bool queued = gQueue.TryPush(message);
     GTA2_ASSERT(queued, "message 0x%x past kMaxMessages (%zu): the game stopped reading its messages", msg,
                 kMaxMessages);
 }
@@ -167,14 +182,17 @@ void Sleep(DWORD /*unused*/)
 {
     // The engine runs one loop slice per GL frame and must not block; callers only use Sleep to yield.
 }
-auto QueryPerformanceCounter(LARGE_INTEGER* c) -> BOOL
+// The performance counter ticks in microseconds.
+constexpr double kCounterTicksPerMs = 1000.0;
+constexpr LONGLONG kCounterTicksPerSecond = 1000000;
+auto QueryPerformanceCounter(LARGE_INTEGER* counter) -> BOOL
 {
-    c->QuadPart = static_cast<LONGLONG>(gta2_port_now_ms() * 1000.0);
+    counter->QuadPart = static_cast<LONGLONG>(gta2_port_now_ms() * kCounterTicksPerMs);
     return TRUE;
 }
-auto QueryPerformanceFrequency(LARGE_INTEGER* f) -> BOOL
+auto QueryPerformanceFrequency(LARGE_INTEGER* frequency) -> BOOL
 {
-    f->QuadPart = 1000000;
+    frequency->QuadPart = kCounterTicksPerSecond;
     return TRUE;
 }
 auto GetLastError(void) -> DWORD
@@ -184,9 +202,9 @@ auto GetLastError(void) -> DWORD
 void SetLastError(DWORD /*unused*/)
 {
 }
-void OutputDebugStringA(LPCSTR s)
+void OutputDebugStringA(LPCSTR text)
 {
-    fprintf(stderr, "%s", s);
+    fprintf(stderr, "%s", text);
 }
 auto MessageBoxA(HWND /*unused*/, LPCSTR text, LPCSTR caption, UINT /*unused*/) -> int
 {
@@ -204,7 +222,7 @@ void CoUninitialize(void)
 }
 auto CreateMutexA(LPSECURITY_ATTRIBUTES /*unused*/, BOOL /*unused*/, LPCSTR /*unused*/) -> HANDLE
 {
-    return reinterpret_cast<HANDLE>(0x2000);
+    return reinterpret_cast<HANDLE>(kMutexHandle);
 }
 auto OpenMutexA(DWORD /*unused*/, BOOL /*unused*/, LPCSTR /*unused*/) -> HANDLE
 {
@@ -238,19 +256,19 @@ auto ShellExecuteA(HWND /*unused*/, LPCSTR /*unused*/, LPCSTR file, LPCSTR /*unu
                    INT /*unused*/) -> HINSTANCE
 {
     fprintf(stderr, "ShellExecute(%s) is not available on Android\n", (file != nullptr) ? file : "");
-    return reinterpret_cast<HINSTANCE>(2); // <= 32 means failure
+    return reinterpret_cast<HINSTANCE>(kShellExecuteFileNotFound);
 }
 auto wsprintfA(LPSTR buf, LPCSTR fmt, ...) -> int
 {
-    va_list ap;
-    va_start(ap, fmt);
-    const int n = vsprintf(buf, fmt, ap);
-    va_end(ap);
+    va_list args;
+    va_start(args, fmt);
+    const int n = vsprintf(buf, fmt, args);
+    va_end(args);
     return n;
 }
-auto wvsprintfA(LPSTR buf, LPCSTR fmt, va_list ap) -> int
+auto wvsprintfA(LPSTR buf, LPCSTR fmt, va_list args) -> int
 {
-    return vsprintf(buf, fmt, ap);
+    return vsprintf(buf, fmt, args);
 }
 
 auto LoadLibraryA(LPCSTR name) -> HMODULE
@@ -258,7 +276,7 @@ auto LoadLibraryA(LPCSTR name) -> HMODULE
     const std::string n = Lower(name);
     if (n == "d3ddll.dll" || n == "dmavideo.dll")
     {
-        return reinterpret_cast<HMODULE>(n == "d3ddll.dll" ? 0x3001 : 0x3002);
+        return reinterpret_cast<HMODULE>(n == "d3ddll.dll" ? kD3dDllModule : kDmaVideoModule);
     }
     fprintf(stderr, "LoadLibrary(%s): not available\n", name);
     return nullptr;
@@ -267,20 +285,20 @@ auto FreeLibrary(HMODULE /*unused*/) -> BOOL
 {
     return TRUE;
 }
-FARPROC GetProcAddress(HMODULE module, LPCSTR name)
+auto GetProcAddress(HMODULE module, LPCSTR name) -> FARPROC
 {
     GTA2_ASSERT(gExportLookup != nullptr, "GetProcAddress(%s) before the host set the export lookup", name);
-    FARPROC p = gExportLookup(name);
-    if (p == nullptr)
+    FARPROC proc = gExportLookup(name);
+    if (proc == nullptr)
     {
         fprintf(stderr, "GetProcAddress(%p, %s): not exported by the port\n", static_cast<const void*>(module), name);
     }
-    return p;
+    return proc;
 }
 
-auto RegisterClassA(const WNDCLASSA* wc) -> ATOM
+auto RegisterClassA(const WNDCLASSA* windowClass) -> ATOM
 {
-    Classes()[Lower(wc->lpszClassName)].proc = wc->lpfnWndProc;
+    Classes()[Lower(windowClass->lpszClassName)].proc = windowClass->lpfnWndProc;
     return 1;
 }
 auto CreateWindowExA(DWORD /*unused*/, LPCSTR cls, LPCSTR /*unused*/, DWORD /*unused*/, int /*unused*/, int /*unused*/,
@@ -342,8 +360,8 @@ auto SetWindowPos(HWND /*unused*/, HWND /*unused*/, int /*unused*/, int /*unused
 auto GetWindowRect(HWND /*unused*/, LPRECT r) -> BOOL
 {
     r->left = r->top = 0;
-    r->right = 640;
-    r->bottom = 480;
+    r->right = kRefWindowWidth;
+    r->bottom = kRefWindowHeight;
     return TRUE;
 }
 auto GetClientRect(HWND /*unused*/, LPRECT r) -> BOOL
@@ -354,7 +372,7 @@ auto SetWindowLongA(HWND /*unused*/, int index, LONG value) -> LONG
 {
     GTA2_ASSERT(index >= kWindowLongMin && index < kWindowLongEnd, "SetWindowLongA index %d outside %d..%d", index,
                 kWindowLongMin, kWindowLongEnd - 1);
-    const int slot = index - kWindowLongMin;
+    const auto slot = static_cast<size_t>(index - kWindowLongMin);
     const LONG old = gWindowLongs[slot];
     gWindowLongs[slot] = value;
     return old;
@@ -388,9 +406,9 @@ auto DispatchMessageA(const MSG* msg) -> LRESULT
 {
     return Send(msg->message, msg->wParam, msg->lParam);
 }
-auto PostMessageA(HWND /*unused*/, UINT msg, WPARAM wp, LPARAM lp) -> BOOL
+auto PostMessageA(HWND /*unused*/, UINT msg, WPARAM wParam, LPARAM lParam) -> BOOL
 {
-    gta2_port_post_message(msg, wp, lp);
+    gta2_port_post_message(msg, wParam, lParam);
     return TRUE;
 }
 void PostQuitMessage(int code)
@@ -404,19 +422,27 @@ auto ShowCursor(BOOL show) -> int
 }
 auto LoadCursorA(HINSTANCE /*unused*/, LPCSTR /*unused*/) -> HCURSOR
 {
-    return reinterpret_cast<HCURSOR>(0x4000);
+    return reinterpret_cast<HCURSOR>(kCursorHandle);
 }
 auto LoadIconA(HINSTANCE /*unused*/, LPCSTR /*unused*/) -> HICON
 {
-    return reinterpret_cast<HICON>(0x4001);
+    return reinterpret_cast<HICON>(kIconHandle);
 }
 auto GetSystemMetrics(int index) -> int
 {
-    return index == SM_CXSCREEN ? 1920 : index == SM_CYSCREEN ? 1080 : 0;
+    switch (index)
+    {
+    case SM_CXSCREEN:
+        return kDesktopWidth;
+    case SM_CYSCREEN:
+        return kDesktopHeight;
+    default:
+        return 0;
+    }
 }
 auto GetDC(HWND /*unused*/) -> HDC
 {
-    return reinterpret_cast<HDC>(0x5000);
+    return reinterpret_cast<HDC>(kScreenDc);
 }
 auto ReleaseDC(HWND /*unused*/, HDC /*unused*/) -> int
 {
@@ -427,19 +453,20 @@ auto GetDeviceCaps(HDC /*unused*/, int index) -> int
     switch (index)
     {
     case BITSPIXEL:
-        return 32;
+        return kDesktopBits;
     case HORZRES:
-        return 1920;
+        return kDesktopWidth;
     case VERTRES:
-        return 1080;
+        return kDesktopHeight;
+    default:
+        return 0;
     }
-    return 0;
 }
 
 auto RegOpenKeyExA(HKEY root, LPCSTR sub, DWORD /*unused*/, REGSAM /*unused*/, PHKEY out) -> LONG
 {
     const std::string path = KeyPath(root, sub);
-    if (Registry().contains(path) == 0u)
+    if (!Registry().contains(path))
     {
         return ERROR_FILE_NOT_FOUND;
     }
@@ -513,7 +540,7 @@ auto RegSetValueExA(HKEY key, LPCSTR name, DWORD /*unused*/, DWORD type, const B
 auto RegDeleteValueA(HKEY key, LPCSTR name) -> LONG
 {
     auto k = Registry().find(RootName(key));
-    if (k == Registry().end() || (k->second.erase(Lower(name)) == 0u))
+    if (k == Registry().end() || (k->second.erase(Lower(name)) == 0U))
     {
         return ERROR_FILE_NOT_FOUND;
     }
@@ -534,6 +561,8 @@ auto GetDriveTypeA(LPCSTR /*unused*/) -> UINT
     return 3; // DRIVE_FIXED
 }
 
+// WideCharToMultiByte keeps 7-bit ASCII only.
+constexpr wchar_t kAsciiMask = 0x7F;
 auto WideCharToMultiByte(UINT /*unused*/, DWORD /*unused*/, LPCWSTR src, int srcLen, LPSTR dst, int dstLen,
                          LPCSTR /*unused*/, LPBOOL /*unused*/) -> int
 {
@@ -546,7 +575,7 @@ auto WideCharToMultiByte(UINT /*unused*/, DWORD /*unused*/, LPCWSTR src, int src
     {
         if ((dst != nullptr) && dstLen > 0 && n < dstLen)
         {
-            dst[n] = static_cast<char>(src[n] & 0x7F);
+            dst[n] = static_cast<char>(src[n] & kAsciiMask);
         }
         ++n;
     }
@@ -578,3 +607,4 @@ void Win32Shim::SetExportLookup(ExportLookup lookup)
     GTA2_ASSERT(lookup != nullptr, "the host passed no export lookup");
     gExportLookup = lookup;
 }
+// NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-avoid-c-arrays,bugprone-easily-swappable-parameters)

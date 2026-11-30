@@ -7,6 +7,8 @@
 
 #include <3rdParty/GTA2Hax/d3ddll/d3ddll.hpp>
 #include <3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp>
+#include <algorithm>
+#include <array>
 #include <cstring>
 #include <windows.h>
 #include <types.hpp>
@@ -69,9 +71,14 @@ struct Export
 // FARPROC is Win32's untyped function pointer: the game casts each entry back to its own typedef before calling.
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wcast-function-type-mismatch"
-#define GBH(name, type) {#name, reinterpret_cast<FARPROC>(static_cast<type>(&name))}
+// NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast): GetProcAddress hands out every export as a FARPROC
+#define GBH(name, type)                                                                                                \
+    Export                                                                                                             \
+    {                                                                                                                  \
+        #name, reinterpret_cast<FARPROC>(static_cast<type>(&(name)))                                                   \
+    }
 
-const Export kExports[] = {
+const auto kExports = std::to_array<Export>({
     GBH(ConvertColourBank, T_ConvertColourBank),
     GBH(DrawLine, T_DrawLine),
     GBH(SetShadeTableA, T_SetShadeTableA),
@@ -136,19 +143,15 @@ const Export kExports[] = {
     GBH(Vid_SetDevice, T_Vid_SetDevice),
     GBH(Vid_WindowProc, T_Vid_WindowProc),
     GBH(Vid_SetGamma, T_Vid_SetGamma),
-};
+});
 #undef GBH
+// NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
 #pragma clang diagnostic pop
 } // namespace
 
-FARPROC PortRendering::FindExport(const char* name)
+auto PortRendering::FindExport(const char* name) -> FARPROC
 {
-    for (const Export& e : kExports)
-    {
-        if (strcmp(e.name, name) == 0)
-        {
-            return e.fn;
-        }
-    }
-    return nullptr;
+    const auto* const found =
+        std::ranges::find_if(kExports, [name](const Export& entry) { return strcmp(entry.name, name) == 0; });
+    return found == kExports.end() ? nullptr : found->fn;
 }

@@ -36,7 +36,7 @@ namespace PortInterp
 // Display-rate interpolation on (the default) or off (Kotlin's setting, Interpolation.setEnabled): the game's
 // loop (07-interpolation patch) then draws once per logic step, as the original.
 bool Enabled();
-void SetEnabled(bool on);
+void SetEnabled(bool enabled);
 
 // The most logic steps one refresh runs to catch up; further behind than that, stepping restarts from now (a load,
 // the app paused). The frontend's own catch-up (03-android frontend-frame-catch-up) uses the same bound.
@@ -50,6 +50,7 @@ class StepMs
     {
         return ms > 0 ? std::optional<StepMs>(StepMs(static_cast<uint32_t>(ms))) : std::nullopt;
     }
+    // cppcheck-suppress functionStatic ; false positive: it reads mMs
     constexpr uint32_t Ms() const
     {
         return mMs;
@@ -72,8 +73,8 @@ enum class Resync : uint8_t
 struct StepPlan
 {
     std::optional<uint32_t> restartAt; // the next step becomes due at this time, nothing left to draw from
-    uint32_t steps;
-    float alpha; // for gta2_interp_apply, once the steps ran
+    uint32_t steps{};
+    float alpha{}; // for gta2_interp_apply, once the steps ran
 };
 
 // now: when the frame will be on screen; nextStepAt: when the next logic step is due (gMatchStartTime_6F5A28). The

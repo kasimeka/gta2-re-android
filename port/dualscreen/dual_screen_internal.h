@@ -6,13 +6,13 @@
 
 namespace PortDualScreen
 {
-void SetEnabled(bool on);
+void SetEnabled(bool enabled);
 // HUD quadrant backgrounds in view pixels, top-left origin: left panel, then right panel.
 void SetPanels(float leftL, float leftT, float leftR, float leftB, float rightL, float rightT, float rightR,
                float rightB);
 void SetViewportHudScale(float scale);
 // Status bar and display cutout height at the top of the screen, in pixels.
-void SetTopInset(float px);
+void SetTopInset(float pixels);
 
 // Lowest HUD pixel drawn left and right of the quadrant split, in view pixels (top-left origin); none on a side
 // where nothing was drawn. Kept as a running maximum so bobbing or intermittent elements (the wanted-level cop

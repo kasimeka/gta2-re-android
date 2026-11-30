@@ -1,13 +1,15 @@
 // Interpolation on or off.
 #include "common/jni_registry.h"
+
+#include <array>
 #include "interpolation/interpolation.h"
 #include <jni.h>
 
 namespace
 {
-void SetInterpolation(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
+void SetInterpolation(JNIEnv* /*unused*/, jobject /*unused*/, jboolean enabled)
 {
-    PortInterp::SetEnabled(on != 0);
+    PortInterp::SetEnabled(enabled != 0);
 }
 } // namespace
 
@@ -15,9 +17,9 @@ namespace PortInterp
 {
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"setInterpolation", "(Z)V", reinterpret_cast<void*>(SetInterpolation)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("setInterpolation", "(Z)V", SetInterpolation),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/interpolation/InterpolationNative", kMethods);
 }
 } // namespace PortInterp

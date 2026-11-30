@@ -24,10 +24,12 @@ namespace GpuTimer
 {
 void InitGl()
 {
+    // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast): GL returns strings as GLubyte* and entry points untyped
     const auto* ext = reinterpret_cast<const char*>(glGetString(GL_EXTENSIONS));
     gGetQueryU64 = (ext != nullptr) && (strstr(ext, "GL_EXT_disjoint_timer_query") != nullptr)
                        ? reinterpret_cast<GetQueryObjectU64>(eglGetProcAddress("glGetQueryObjectui64vEXT"))
                        : nullptr;
+    // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast)
     gFrame = 0;
     gLastMs.reset();
     if (gGetQueryU64 != nullptr)
@@ -42,21 +44,22 @@ void Begin()
     {
         return;
     }
-    const GLuint q = gQueries[gFrame % gQueries.size()];
+    const GLuint query = gQueries[gFrame % gQueries.size()];
     if (gFrame >= gQueries.size())
     {
         GLuint available = 0;
-        glGetQueryObjectuiv(q, GL_QUERY_RESULT_AVAILABLE, &available);
+        glGetQueryObjectuiv(query, GL_QUERY_RESULT_AVAILABLE, &available);
         GLint disjoint = 0;
         glGetIntegerv(kGpuDisjoint, &disjoint);
-        if ((available != 0u) && (disjoint == 0))
+        if ((available != 0U) && (disjoint == 0))
         {
-            GLuint64 ns = 0;
-            gGetQueryU64(q, GL_QUERY_RESULT, &ns);
-            gLastMs = static_cast<double>(ns) / 1e6;
+            GLuint64 elapsedNs = 0;
+            gGetQueryU64(query, GL_QUERY_RESULT, &elapsedNs);
+            constexpr double kNsPerMs = 1e6;
+            gLastMs = static_cast<double>(elapsedNs) / kNsPerMs;
         }
     }
-    glBeginQuery(kTimeElapsed, q);
+    glBeginQuery(kTimeElapsed, query);
 }
 
 void End()

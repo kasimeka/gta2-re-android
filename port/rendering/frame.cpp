@@ -24,7 +24,7 @@ constexpr size_t kMaxFrameCommands = 8192;
 template <typename T, size_t N>
 struct FixedList
 {
-    std::array<T, N> items;
+    std::array<T, N> items{};
     size_t count = 0;
 
     auto Append(const T& value, const char* list) -> T&
@@ -98,16 +98,16 @@ void MarkUsed(std::optional<TextureId> texture)
 
 void Present(size_t which)
 {
-    const FrameLists& f = gLists[which];
+    const FrameLists& lists = gLists[which];
     const std::optional<HudRange> hud =
-        f.hud.cmdStart.transform([&](size_t start) { return HudRange{.start = start, .end = f.hud.cmdEnd}; });
-    gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which], hud);
+        lists.hud.cmdStart.transform([&](size_t start) { return HudRange{.start = start, .end = lists.hud.cmdEnd}; });
+    gta2_gl_present(lists.cmds.data(), lists.cmds.size(), lists.verts.data(), lists.verts.size(), gWidths[which], hud);
 }
 
 // The batch new vertices with this texture and blend join: the last command when it matches, else a new one.
-auto Batch(FrameLists& f, std::optional<TextureId> texture, Blend blend) -> FrameTriangles&
+auto Batch(FrameLists& lists, std::optional<TextureId> texture, Blend blend) -> FrameTriangles&
 {
-    if (FrameCommand* last = f.cmds.Last())
+    if (FrameCommand* last = lists.cmds.Last())
     {
         if (auto* t = std::get_if<FrameTriangles>(last); (t != nullptr) && t->texture == texture && t->blend == blend)
         {
@@ -115,8 +115,9 @@ auto Batch(FrameLists& f, std::optional<TextureId> texture, Blend blend) -> Fram
         }
     }
     MarkUsed(texture);
-    FrameCommand& added = f.cmds.Append(
-        FrameTriangles{.texture = texture, .blend = blend, .first = static_cast<uint32_t>(f.verts.count), .count = 0},
+    FrameCommand& added = lists.cmds.Append(
+        FrameTriangles{
+            .texture = texture, .blend = blend, .first = static_cast<uint32_t>(lists.verts.count), .count = 0},
         "commands");
     return std::get<FrameTriangles>(added);
 }
@@ -124,13 +125,13 @@ auto Batch(FrameLists& f, std::optional<TextureId> texture, Blend blend) -> Fram
 
 void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts)
 {
-    FrameLists& f = Recording();
-    FrameTriangles& batch = Batch(f, texture, blend);
+    FrameLists& lists = Recording();
+    FrameTriangles& batch = Batch(lists, texture, blend);
     for (const FrameVertex& v : verts)
     {
         FrameVertex placed = v;
         placed.x += gHudOffsetX;
-        f.verts.Append(placed, "vertices");
+        lists.verts.Append(placed, "vertices");
     }
     batch.count += static_cast<uint32_t>(verts.size());
 }
@@ -143,20 +144,20 @@ void gta2_frame_clear(uint8_t r, uint8_t g, uint8_t b, int32_t left, int32_t top
 
 void gta2_frame_mark_hud_start()
 {
-    FrameLists& f = Recording();
+    FrameLists& lists = Recording();
     // An ambient reset before anything is drawn starts no HUD.
-    if (!f.hud.cmdStart && f.cmds.count > 0)
+    if (!lists.hud.cmdStart && lists.cmds.count > 0)
     {
-        f.hud.cmdStart = f.cmds.count;
+        lists.hud.cmdStart = lists.cmds.count;
     }
 }
 
 void PortRendering::MarkHudEnd()
 {
-    FrameLists& f = Recording();
-    if (f.hud.cmdStart && !f.hud.cmdEnd)
+    FrameLists& lists = Recording();
+    if (lists.hud.cmdStart && !lists.hud.cmdEnd)
     {
-        f.hud.cmdEnd = f.cmds.count;
+        lists.hud.cmdEnd = lists.cmds.count;
     }
 }
 

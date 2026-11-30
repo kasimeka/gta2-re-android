@@ -13,6 +13,7 @@ namespace
 constexpr size_t kMaxAssertMessage = 512;
 } // namespace
 
+// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg,bugprone-easily-swappable-parameters): the printf-style C entry point
 extern "C" void gta2_assert_failed(const char* file, int line, const char* condition, const char* format, ...)
 {
     std::array<char, kMaxAssertMessage> message{};
@@ -22,3 +23,4 @@ extern "C" void gta2_assert_failed(const char* file, int line, const char* condi
     va_end(args);
     __android_log_assert(condition, "GTA2_ASSERT", "%s:%d: %s [%s]", file, line, message.data(), condition);
 }
+// NOLINTEND(cppcoreguidelines-pro-type-vararg,bugprone-easily-swappable-parameters)

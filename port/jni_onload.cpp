@@ -14,11 +14,13 @@
 #include "settings/settings.h"
 #include "sound/sound.h"
 #include "sound3d/sound3d.h"
+#include <algorithm>
+#include <array>
 #include <jni.h>
 
-extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* vm, void* /*unused*/) -> jint
+extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
 {
-    Jni::Init(vm);
+    Jni::Init(javaVm);
     Win32Shim::SetExportLookup(PortRendering::FindExport);
     JNIEnv* env = Jni::Env();
     if (env == nullptr)
@@ -26,7 +28,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* vm, void* /*unused*/) -> jint
         return JNI_ERR;
     }
     using Registrar = bool (*)(JNIEnv*);
-    constexpr Registrar kSlices[] = {
+    constexpr auto kSlices = std::to_array<Registrar>({
         PortGame::RegisterNatives,
         PortRendering::RegisterNatives,
         PortBirdsEyeCamera::RegisterNatives,
@@ -39,13 +41,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* vm, void* /*unused*/) -> jint
         PortControls::RegisterNatives,
         PortGameDataImport::RegisterNatives,
         PortSettings::RegisterNatives,
-    };
-    for (Registrar registerSlice : kSlices)
-    {
-        if (!registerSlice(env))
-        {
-            return JNI_ERR;
-        }
-    }
-    return JNI_VERSION_1_6;
+    });
+    const bool registered = std::ranges::all_of(kSlices, [env](Registrar registerSlice) { return registerSlice(env); });
+    return registered ? JNI_VERSION_1_6 : JNI_ERR;
 }

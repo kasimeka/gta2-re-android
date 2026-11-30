@@ -24,11 +24,17 @@ namespace
 SVideo* gVideo = nullptr;
 SVideoFunctions* gFuncs = nullptr;
 s32 gEnumIdx = 0;
-SVidVersion gVersion = {.mVersion = 0x3FE7AE14, .mVersionString = "GTA2 Android port video driver"};
+constexpr u32 kDriverVersion = 0x3FE7AE14;
+SVidVersion gVersion = {.mVersion = kDriverVersion, .mVersionString = "GTA2 Android port video driver"};
 constexpr s32 kModeId = 1;
 // The one mode the game sees: the 640x480 reference box, 16-bit.
 constexpr s32 kModeWidth = RefWidth::kMin;
 constexpr s32 kModeBits = 16;
+// Flag the original driver sets on every SVideo it creates.
+constexpr u16 kInitFlags = 0x200;
+// RGB 5:6:5 component widths, read by the Bink path.
+constexpr u32 kRgb565Wide = 6;
+constexpr u32 kRgb565Narrow = 5;
 // Read-only, handed out through the driver's non-const pointers: the game only reads the device's flags
 // (Vid_FindDevice_5D9290) and never asks for the mode.
 constexpr SDisplayMode kMode = {
@@ -71,7 +77,7 @@ void PortView::SetWidth(int32_t requested)
         return;
     }
     gViewWidth = width;
-    if ((gVideo != nullptr) && (gVideo->field_48_rect_right != 0u))
+    if ((gVideo != nullptr) && (gVideo->field_48_rect_right != 0U))
     {
         gVideo->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
     }
@@ -97,34 +103,39 @@ auto CC Vid_InitDLL(HINSTANCE /*unused*/, SVideoFunctions* funcs) -> s32
 
 auto CC Vid_Init_SYS(HINSTANCE param1, u16 flags) -> SVideo*
 {
+    // Ownership passes to the game, which hands the SVideo back to Vid_ShutDown_SYS.
+    // NOLINTNEXTLINE(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): a C struct of the driver API
     gVideo = static_cast<SVideo*>(calloc(1, sizeof(SVideo)));
+    GTA2_ASSERT(gVideo != nullptr, "SVideo allocation failed");
     gVideo->field_0 = 1;
-    gVideo->field_4_flags = flags | 0x200;
+    gVideo->field_4_flags = flags | kInitFlags;
     gVideo->field_14_display_mode_count_2_q = 1;
     gVideo->field_18_num_guids = 2;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the driver keeps the 32-bit HINSTANCE
     gVideo->field_78 = static_cast<u32>(reinterpret_cast<uintptr_t>(param1));
     gVideo->field_84_from_initDLL = gFuncs;
     gVideo->field_1C_num_display_modes = 1;
     return gVideo;
 }
 
-void CC Vid_ShutDown_SYS(SVideo* v)
+void CC Vid_ShutDown_SYS(SVideo* video)
 {
-    if (v == gVideo)
+    if (video == gVideo)
     {
         gVideo = nullptr;
     }
-    free(v);
+    free(video); // NOLINT(cppcoreguidelines-no-malloc,cppcoreguidelines-owning-memory): allocated by Vid_Init_SYS
 }
 
-auto CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32 /*unused*/) -> s32
+// cppcheck-suppress constParameterPointer ; the driver interface fixes the signature
+auto CC Vid_CheckMode(SVideo* video, s32 width, s32 height, s32 /*unused*/) -> s32
 {
-    return (v != nullptr) && width == kModeWidth && height == kRefRows ? kModeId : 0;
+    return (video != nullptr) && width == kModeWidth && height == kRefRows ? kModeId : 0;
 }
 
 auto CC Vid_FindDevice(SVideo* /*unused*/, s32 /*unused*/) -> SDevice*
 {
-    return const_cast<SDevice*>(&kDevice);
+    return const_cast<SDevice*>(&kDevice); // NOLINT(cppcoreguidelines-pro-type-const-cast): see kDevice
 }
 
 auto CC Vid_SetDevice(SVideo* /*unused*/, s32 /*unused*/) -> s32
@@ -132,43 +143,46 @@ auto CC Vid_SetDevice(SVideo* /*unused*/, s32 /*unused*/) -> s32
     return 0;
 }
 
-auto CC Vid_FindMode(SVideo* v, s32 modeId) -> SDisplayMode*
+// cppcheck-suppress constParameterPointer ; the driver interface fixes the signature
+auto CC Vid_FindMode(SVideo* video, s32 modeId) -> SDisplayMode*
 {
-    return (v != nullptr) && modeId == kModeId ? const_cast<SDisplayMode*>(&kMode) : nullptr;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-const-cast): see kMode
+    return (video != nullptr) && modeId == kModeId ? const_cast<SDisplayMode*>(&kMode) : nullptr;
 }
 
-auto CC Vid_FindFirstMode(SVideo* v, s32 /*unused*/) -> s32
+auto CC Vid_FindFirstMode(SVideo* video, s32 /*unused*/) -> s32
 {
     gEnumIdx = 0;
-    return Vid_FindNextMode(v);
+    return Vid_FindNextMode(video);
 }
 
-auto CC Vid_FindNextMode(SVideo* v) -> s32
+// cppcheck-suppress constParameterPointer ; the driver interface fixes the signature
+auto CC Vid_FindNextMode(SVideo* video) -> s32
 {
-    if ((v == nullptr) || gEnumIdx >= 1)
+    if ((video == nullptr) || gEnumIdx >= 1)
     {
         return 0;
     }
     return ++gEnumIdx;
 }
 
-auto CC Vid_SetMode(SVideo* v, HWND hwnd, s32 /*unused*/) -> s32
+auto CC Vid_SetMode(SVideo* video, HWND hwnd, s32 /*unused*/) -> s32
 {
-    if (v == nullptr)
+    if (video == nullptr)
     {
         return 1;
     }
-    v->field_8_found_width = kModeWidth;
-    v->field_C_found_height = kRefRows;
-    v->field_10_found_rgb_bit_count = kModeBits;
-    v->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
-    v->field_4C_rect_bottom = kRefRows;
-    v->field_5C = 5; // RGB 5:6:5 component widths, read by the Bink path
-    v->field_60_g = 6;
-    v->field_64_r = 5;
-    v->field_68_b = 5;
-    v->field_6C = 5;
-    v->field_4C0_hwnd = hwnd;
+    video->field_8_found_width = kModeWidth;
+    video->field_C_found_height = kRefRows;
+    video->field_10_found_rgb_bit_count = kModeBits;
+    video->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
+    video->field_4C_rect_bottom = kRefRows;
+    video->field_5C = kRgb565Narrow;
+    video->field_60_g = kRgb565Wide;
+    video->field_64_r = kRgb565Narrow;
+    video->field_68_b = kRgb565Narrow;
+    video->field_6C = kRgb565Narrow;
+    video->field_4C0_hwnd = hwnd;
     return 0;
 }
 
@@ -210,9 +224,9 @@ auto CC Vid_ClearScreen(SVideo* /*unused*/, u8 r, u8 g, u8 b, s32 left, s32 top,
 }
 
 // The game passes one value for all three channels (Frontend.cpp SetGamma_5D9910).
-auto CC Vid_SetGamma(SVideo* /*unused*/, f32 r, f32 /*unused*/, f32 /*unused*/) -> s32
+auto CC Vid_SetGamma(SVideo* /*unused*/, f32 gamma, f32 /*unused*/, f32 /*unused*/) -> s32
 {
-    gta2_gl_set_gamma(r);
+    gta2_gl_set_gamma(gamma);
     return 1;
 }
 

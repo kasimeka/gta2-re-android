@@ -1,4 +1,7 @@
 // Offline stubs for NetPlay and NetUi.
+// cppcheck-suppress-file functionStatic ; upstream declares these as members
+// NOLINTBEGIN(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init,cppcoreguidelines-pro-bounds-pointer-arithmetic):
+// upstream declares these classes and members
 #include <types.hpp>
 #include <windows.h>
 #include "NetUi.hpp"
@@ -54,11 +57,11 @@ auto NetPlay::CountActivePlayers_521350() -> s32
 {
     return 1;
 }
-void NetPlay::GetPlayerName_521100(wchar_t* out, u32 /*unused*/)
+void NetPlay::GetPlayerName_521100(wchar_t* Destination, u32 /*unused*/)
 {
-    if (out != nullptr)
+    if (Destination != nullptr)
     {
-        out[0] = 0;
+        Destination[0] = 0;
     }
 }
 auto NetPlay::ReceiveGameMessage_521890(Network_Buffer* /*unused*/, s32* /*unused*/, u32* /*unused*/) -> bool
@@ -87,3 +90,4 @@ auto NetPlay::SetProtoAndConnection_51DAE0(GUID* /*unused*/, Network_Buffer* /*u
 {
     return 0;
 }
+// NOLINTEND(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init,cppcoreguidelines-pro-bounds-pointer-arithmetic)

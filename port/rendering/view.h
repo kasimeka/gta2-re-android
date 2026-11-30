@@ -26,10 +26,12 @@ class RefWidth
         return RefWidth{std::clamp(requested, kMin, kMax) & ~1};
     }
 
+    // cppcheck-suppress functionStatic ; false positive: it reads mPixels
     constexpr int32_t Pixels() const
     {
         return mPixels;
     }
+    // cppcheck-suppress functionStatic ; false positive: it reads mPixels
     constexpr float Units() const
     {
         return static_cast<float>(mPixels);

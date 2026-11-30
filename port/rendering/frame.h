@@ -41,9 +41,9 @@ static_assert(sizeof(FrameVertex) == 40);
 struct FrameTriangles
 {
     std::optional<TextureId> texture;
-    Blend blend;
-    uint32_t first;
-    uint32_t count;
+    Blend blend{};
+    uint32_t first{};
+    uint32_t count{};
 };
 
 struct Rgb8
@@ -91,7 +91,7 @@ class ClearRect
 // Without a rect the whole viewport.
 struct FrameClear
 {
-    Rgb8 colour;
+    Rgb8 colour{};
     std::optional<ClearRect> rect;
 };
 

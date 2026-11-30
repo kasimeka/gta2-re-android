@@ -12,7 +12,7 @@ namespace GlProgram
 struct Define
 {
     std::string_view name;
-    int value;
+    int value{};
 };
 
 // src starts with "#version 300 es\n"; the defines go right after it (GLSL wants #version first), so array sizes in

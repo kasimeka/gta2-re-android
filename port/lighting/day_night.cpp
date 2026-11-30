@@ -18,9 +18,10 @@ bool sDayNightCycle = true;
 constexpr u32 kTicksPerMinute = 60000 / 33;
 constexpr u32 kDayMinutes = 12;
 
-auto SmoothStep(f32 from, f32 to, f32 x) -> f32
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): the day curve and tints, tuned by eye
+auto SmoothStep(f32 from, f32 until, f32 x) -> f32
 {
-    const f32 t = std::clamp((x - from) / (to - from), 0.0F, 1.0F);
+    const f32 t = std::clamp((x - from) / (until - from), 0.0F, 1.0F);
     return t * t * (3.0F - 2.0F * t);
 }
 
@@ -87,6 +88,7 @@ auto AmbientFor(NightAmbient nightAmbient, Clock clock) -> AmbientState
     }
     std::unreachable();
 }
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
 // Cycling needs the setting and a game to take the tick from.
 constexpr auto TimeOfDayFor(bool cycleEnabled, bool hasTick, bool duskLighting) -> TimeOfDay
@@ -150,8 +152,8 @@ auto NightAmount(Clock clock) -> float
 
 void SetAmbient(float ambient, bool duskLighting)
 {
-    const AmbientState s =
+    const AmbientState state =
         AmbientFor(NightAmbient::Parse(ambient).value_or(NightAmbient::Default()), ReadClock(duskLighting));
-    SceneLights::SetAmbient(s.rgb, s.lights);
+    SceneLights::SetAmbient(state.rgb, state.lights);
 }
 } // namespace PortLighting

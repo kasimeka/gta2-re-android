@@ -1,12 +1,16 @@
 // The game's thread (see game_thread.h).
 #include "game/game_thread.h"
-#include "common/alloc_check.h"
 #include "common/gta2_assert.h"
 #include "common/jni_registry.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
 #include "game/game.h"
 #include "game/win_main.h"
+#if GTA2_ALLOC_CHECK
+#include "common/alloc_check.h"
+
+#include <cinttypes>
+#endif
 
 #include <EGL/egl.h>
 #include <EGL/eglplatform.h>
@@ -32,8 +36,10 @@
 #include <thread>
 #include <variant>
 
+// NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GAME", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GAME", __VA_ARGS__)
+// NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
 {
@@ -107,6 +113,8 @@ void OnStartFrame(void* /*unused*/, int /*unused*/, int64_t desiredPresentationT
     gHavePresent.store(true, std::memory_order_release);
 }
 
+constexpr double kNsPerMs = 1e6;
+
 // None until Swappy reported a frame.
 auto PresentMs() -> std::optional<double>
 {
@@ -114,27 +122,29 @@ auto PresentMs() -> std::optional<double>
     {
         return std::nullopt;
     }
-    return static_cast<double>(gPresentNs.load(std::memory_order_relaxed)) / 1e6;
+    return static_cast<double>(gPresentNs.load(std::memory_order_relaxed)) / kNsPerMs;
 }
 
 const SwappyTracer kTracer{nullptr, nullptr, nullptr, nullptr, OnStartFrame, nullptr, nullptr};
 
-void Post(const Event& e)
+void Post(const Event& event)
 {
     {
         const std::lock_guard<std::mutex> lock(gMu);
         GTA2_ASSERT(gInbox.eventCount < kMaxEvents, "window events overflowed kMaxEvents");
-        gInbox.events[gInbox.eventCount++] = e;
+        gInbox.events[gInbox.eventCount++] = event;
     }
     gWake.notify_one();
 }
+
+constexpr uint64_t kNsPerSecond = 1'000'000'000;
 
 // The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
 constexpr auto SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs) -> uint64_t
 {
     return std::visit(Overloaded{
                           [&](GameThread::Uncapped) { return shortestRefreshNs; },
-                          [](GameThread::Fps f) { return uint64_t{1'000'000'000} / static_cast<uint64_t>(f.Value()); },
+                          [](GameThread::Fps fps) { return kNsPerSecond / static_cast<uint64_t>(fps.Value()); },
                       },
                       cap);
 }
@@ -145,8 +155,8 @@ class RefreshPeriods
   public:
     using Array = std::array<uint64_t, kMaxRefreshRates>;
     // reported is what Swappy returned: how many it wrote, or a negative error.
-    constexpr RefreshPeriods(const Array& ns, int reported)
-        : ns_(ns), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
+    constexpr RefreshPeriods(const Array& periodsNs, int reported)
+        : ns_(periodsNs), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
     {
     }
     [[nodiscard]] constexpr auto All() const -> std::span<const uint64_t>
@@ -172,14 +182,16 @@ constexpr auto FrameTimeMs(double nowMs, std::optional<double> presentMs) -> uin
     return static_cast<uint32_t>(believable ? *presentMs : nowMs);
 }
 
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 static_assert(FrameTimeMs(1000.0, std::nullopt) == 1000);
 static_assert(FrameTimeMs(1000.0, 1016.0) == 1016);
 static_assert(FrameTimeMs(1000.0, 1000.0 + kMaxAheadMs + 1.0) == 1000);
 static_assert(FrameTimeMs(1000.0, 990.0) == 1000);
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
 #if GTA2_ALLOC_CHECK
 // Refreshes shown in play in a row, the level loading in the first; none outside play.
-std::optional<uint64_t> NextPlayRefreshes(std::optional<uint64_t> played, PortGame::GameScreen screen)
+auto NextPlayRefreshes(std::optional<uint64_t> played, PortGame::GameScreen screen) -> std::optional<uint64_t>
 {
     switch (screen)
     {
@@ -233,7 +245,7 @@ auto InitEgl() -> std::optional<Egl>
 {
     Egl egl;
     egl.display = eglGetDisplay(EGL_DEFAULT_DISPLAY);
-    if (egl.display == EGL_NO_DISPLAY || (eglInitialize(egl.display, nullptr, nullptr) == 0u))
+    if (egl.display == EGL_NO_DISPLAY || (eglInitialize(egl.display, nullptr, nullptr) == 0U))
     {
         LOGE("eglInitialize failed: 0x%x", eglGetError());
         return std::nullopt;
@@ -253,7 +265,7 @@ auto InitEgl() -> std::optional<Egl>
                                                  0,
                                                  EGL_NONE};
     EGLint count = 0;
-    if ((eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) == 0u) || count < 1)
+    if ((eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) == 0U) || count < 1)
     {
         LOGE("eglChooseConfig found nothing: 0x%x", eglGetError());
         return std::nullopt;
@@ -294,15 +306,15 @@ void EndEgl(Egl& egl)
 // The window being drawn into.
 struct Target
 {
-    ANativeWindow* window;
+    ANativeWindow* window{};
     EGLSurface surface;
 };
 
 auto Attach(const Egl& egl, ANativeWindow* window) -> std::optional<Target>
 {
     ANativeWindow_setBuffersGeometry(window, 0, 0, egl.visual);
-    const EGLSurface surface = eglCreateWindowSurface(egl.display, egl.config, window, nullptr);
-    if (surface == EGL_NO_SURFACE || (eglMakeCurrent(egl.display, surface, surface, egl.context) == 0u))
+    auto* const surface = eglCreateWindowSurface(egl.display, egl.config, window, nullptr);
+    if (surface == EGL_NO_SURFACE || (eglMakeCurrent(egl.display, surface, surface, egl.context) == 0U))
     {
         LOGE("window surface failed: 0x%x", eglGetError());
         if (surface != EGL_NO_SURFACE)
@@ -325,8 +337,8 @@ void Detach(const Egl& egl, const Target& t)
 
 void CallStatic(JNIEnv* env, jmethodID method, jint arg)
 {
-    env->CallStaticVoidMethod(gGameNative, method, arg);
-    if (env->ExceptionCheck() != 0u)
+    env->CallStaticVoidMethod(gGameNative, method, arg); // NOLINT(cppcoreguidelines-pro-type-vararg): JNI
+    if (env->ExceptionCheck() != 0U)
     {
         env->ExceptionDescribe();
         env->ExceptionClear();
@@ -335,8 +347,8 @@ void CallStatic(JNIEnv* env, jmethodID method, jint arg)
 
 void RunTasks(JNIEnv* env)
 {
-    env->CallStaticVoidMethod(gGameNative, gRunTasks);
-    if (env->ExceptionCheck() != 0u)
+    env->CallStaticVoidMethod(gGameNative, gRunTasks); // NOLINT(cppcoreguidelines-pro-type-vararg): JNI
+    if (env->ExceptionCheck() != 0U)
     {
         env->ExceptionDescribe();
         env->ExceptionClear();
@@ -345,9 +357,9 @@ void RunTasks(JNIEnv* env)
 
 auto QueryRefreshPeriods() -> RefreshPeriods
 {
-    RefreshPeriods::Array ns{};
-    const int reported = SwappyGL_getSupportedRefreshPeriodsNS(ns.data(), kMaxRefreshRates);
-    return RefreshPeriods{ns, reported};
+    RefreshPeriods::Array periodsNs{};
+    const int reported = SwappyGL_getSupportedRefreshPeriodsNS(periodsNs.data(), kMaxRefreshRates);
+    return RefreshPeriods{periodsNs, reported};
 }
 
 auto ShortestRefreshNs(const RefreshPeriods& periods) -> uint64_t
@@ -370,20 +382,24 @@ void Swap(const Egl& egl, const Target& t)
 void LogPace(double refreshStartMs, const RefreshPeriods& periods)
 {
     const double ahead = PresentMs().value_or(refreshStartMs) - refreshStartMs;
-    std::array<char, 128> rates{};
+    constexpr size_t kMaxRatesText = 128;
+    std::array<char, kMaxRatesText> rates{};
     size_t used = 0;
     const std::span<const uint64_t> all = periods.All();
     for (size_t i = 0; i < all.size() && used < rates.size(); ++i)
     {
-        const int w = std::snprintf(rates.data() + used, rates.size() - used, "%s%.2f", (i != 0u) ? "," : "",
-                                    static_cast<double>(all[i]) / 1e6);
+        const std::span<char> rest = std::span(rates).subspan(used);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): printf-style, checked by -Wformat
+        const int w = std::snprintf(rest.data(), rest.size(), "%s%.2f", (i != 0U) ? "," : "",
+                                    static_cast<double>(all[i]) / kNsPerMs);
         used += static_cast<size_t>(std::max(w, 0));
     }
     LOGI("GTA2_PACE ahead=%.1fms interval=%.2fms refresh=%.2fms periods=[%s] swappy=%d", ahead,
-         static_cast<double>(SwappyGL_getSwapIntervalNS()) / 1e6,
-         static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / 1e6, rates.data(), SwappyGL_isEnabled() ? 1 : 0);
+         static_cast<double>(SwappyGL_getSwapIntervalNS()) / kNsPerMs,
+         static_cast<double>(SwappyGL_getRefreshPeriodNanos()) / kNsPerMs, rates.data(), SwappyGL_isEnabled() ? 1 : 0);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): the game thread's one loop, each step a guarded call
 void Run()
 {
     JNIEnv* env = nullptr;
@@ -406,32 +422,32 @@ void Run()
 #endif
     while (true)
     {
-        Inbox in;
+        Inbox inbox;
         {
             std::unique_lock<std::mutex> lock(gMu);
             gWake.wait(lock,
                        [&] { return gInbox.stop || gInbox.eventCount > 0 || gInbox.tasks || target.has_value(); });
-            in = gInbox;
+            inbox = gInbox;
             gInbox.eventCount = 0;
             gInbox.tasks = false;
             gInbox.capChange.reset();
         }
-        if (in.capChange)
+        if (inbox.capChange)
         {
-            cap = *in.capChange;
+            cap = *inbox.capChange;
         }
-        for (size_t i = 0; i < in.eventCount; ++i)
+        for (size_t i = 0; i < inbox.eventCount; ++i)
         {
             std::visit(Overloaded{
-                           [&](const SetWindowEvent& e) {
+                           [&](const SetWindowEvent& event) {
                                if (target)
                                {
                                    Detach(*egl, *target);
                                }
-                               target = Attach(*egl, e.window);
+                               target = Attach(*egl, event.window);
                            },
-                           [](const ResizeEvent& e) { PortGame::OnResize(e.width, e.height); },
-                           [&](const ClearWindowEvent& e) {
+                           [](const ResizeEvent& event) { PortGame::OnResize(event.width, event.height); },
+                           [&](const ClearWindowEvent& event) {
                                if (target)
                                {
                                    Detach(*egl, *target);
@@ -439,18 +455,18 @@ void Run()
                                }
                                {
                                    const std::lock_guard<std::mutex> lock(gMu);
-                                   gInbox.clearedTicket = e.ticket;
+                                   gInbox.clearedTicket = event.ticket;
                                }
                                gCleared.notify_all();
                            },
                        },
-                       in.events[i]);
+                       inbox.events[i]);
         }
-        if (in.stop)
+        if (inbox.stop)
         {
             break;
         }
-        if (in.tasks)
+        if (inbox.tasks)
         {
             RunTasks(env);
         }

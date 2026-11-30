@@ -80,9 +80,11 @@ bool sEnabled = true;
 unsigned sStepsSinceDraw = 1;
 unsigned sTotalSteps = 0;
 
-auto Sprites() -> Sprite*
+// Empty until the game has its sprite pool.
+auto Sprites() -> std::span<Sprite>
 {
-    return (gSpritePool_703818 != nullptr) ? gSpritePool_703818->field_0_pool.field_4_pool : nullptr;
+    return (gSpritePool_703818 != nullptr) ? std::span<Sprite>(gSpritePool_703818->field_0_pool.field_4_pool)
+                                           : std::span<Sprite>{};
 }
 
 auto ViewCamera() -> Camera*
@@ -92,33 +94,33 @@ auto ViewCamera() -> Camera*
                : nullptr;
 }
 
-auto PoseOf(const Sprite& s) -> Pose
+auto PoseOf(const Sprite& sprite) -> Pose
 {
-    return {.x = s.field_14_xy.x.mValue,
-            .y = s.field_14_xy.y.mValue,
-            .z = s.field_1C_zpos.mValue,
-            .rot = s.field_0_rotation.rValue,
-            .id = s.field_20_instance_id};
+    return {.x = sprite.field_14_xy.x.mValue,
+            .y = sprite.field_14_xy.y.mValue,
+            .z = sprite.field_1C_zpos.mValue,
+            .rot = sprite.field_0_rotation.rValue,
+            .id = sprite.field_20_instance_id};
 }
 
-auto Lerp(s32 from, s32 to, float alpha) -> s32
+auto Lerp(s32 from, s32 target, float alpha) -> s32
 {
-    return static_cast<s32>(std::lround(from + (static_cast<double>(to - from) * alpha)));
+    return static_cast<s32>(std::lround(from + (static_cast<double>(target - from) * alpha)));
 }
 
 // The shortest way round, in [-720, 720).
-auto TurnBetween(s32 from, s32 to) -> s32
+auto TurnBetween(s32 from, s32 target) -> s32
 {
-    return (((to - from) % kTurn + kTurn + kTurn / 2) % kTurn) - (kTurn / 2);
+    return (((target - from) % kTurn + kTurn + kTurn / 2) % kTurn) - (kTurn / 2);
 }
 
-void SetPose(Sprite& s, const Pose& p)
+void SetPose(Sprite& sprite, const Pose& pose)
 {
-    s.field_14_xy.x.mValue = p.x;
-    s.field_14_xy.y.mValue = p.y;
-    s.field_1C_zpos.mValue = p.z;
-    s.field_0_rotation.rValue = p.rot;
-    s.InvalidateZColAndBBoxes_59E7B0();
+    sprite.field_14_xy.x.mValue = pose.x;
+    sprite.field_14_xy.y.mValue = pose.y;
+    sprite.field_1C_zpos.mValue = pose.z;
+    sprite.field_0_rotation.rValue = pose.rot;
+    sprite.InvalidateZColAndBBoxes_59E7B0();
 }
 
 // Where a sprite is drawn alpha of the way from its place before the step to its place now; nothing for a sprite
@@ -155,16 +157,17 @@ auto CameraStepped(const CameraPos& before, const CameraPos& now) -> bool
 
 auto LerpCamera(const CameraPos& before, const CameraPos& now, float alpha) -> CameraPos
 {
-    CameraPos at = now;
-    at.field_0_x.mValue = Lerp(before.field_0_x.mValue, now.field_0_x.mValue, alpha);
-    at.field_4_y.mValue = Lerp(before.field_4_y.mValue, now.field_4_y.mValue, alpha);
-    at.field_8_z.mValue = Lerp(before.field_8_z.mValue, now.field_8_z.mValue, alpha);
-    at.field_C_zoom.mValue = Lerp(before.field_C_zoom.mValue, now.field_C_zoom.mValue, alpha);
-    return at;
+    CameraPos camera = now;
+    camera.field_0_x.mValue = Lerp(before.field_0_x.mValue, now.field_0_x.mValue, alpha);
+    camera.field_4_y.mValue = Lerp(before.field_4_y.mValue, now.field_4_y.mValue, alpha);
+    camera.field_8_z.mValue = Lerp(before.field_8_z.mValue, now.field_8_z.mValue, alpha);
+    camera.field_C_zoom.mValue = Lerp(before.field_C_zoom.mValue, now.field_C_zoom.mValue, alpha);
+    return camera;
 }
 
 using PortInterp::Plan;
 using PortInterp::Resync;
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 constexpr PortInterp::StepMs kStep33 = *PortInterp::StepMs::Of(33);
 static_assert(!PortInterp::StepMs::Of(0));
 static_assert(Plan(1000, 1000, kStep33, Resync::IfFarBehind).steps == 1 &&
@@ -179,18 +182,19 @@ static_assert(Plan(990, 1000, kStep33, Resync::IfFarBehind).steps == 0 &&
               Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69F);
 static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990U);
 static_assert(Plan(5, 0xFFFFFFF0U, kStep33, Resync::IfFarBehind).steps == 1);
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 } // namespace
 
 void gta2_interp_snapshot()
 {
     sSnapshot.reset();
-    Sprite* sprites = Sprites();
+    const std::span<Sprite> sprites = Sprites();
     Camera* camera = ViewCamera();
-    if ((sprites == nullptr) || (camera == nullptr))
+    if (sprites.empty() || (camera == nullptr))
     {
         return;
     }
-    std::transform(sprites, sprites + kNumSprites, sBefore.begin(), PoseOf);
+    std::ranges::transform(sprites, sBefore.begin(), PoseOf);
     size_t liveCount = 0;
     for (size_t i = 0; i < kNumSprites; ++i)
     {
@@ -212,8 +216,8 @@ void gta2_interp_apply(float alpha)
 {
     sSavedCount = 0;
     sSavedCamera.reset();
-    Sprite* sprites = Sprites();
-    if (!sSnapshot || (sprites == nullptr) || ViewCamera() != sSnapshot->camera)
+    const std::span<Sprite> sprites = Sprites();
+    if (!sSnapshot || sprites.empty() || ViewCamera() != sSnapshot->camera)
     {
         return;
     }
@@ -247,7 +251,7 @@ void gta2_interp_restore()
     }
     GTA2_ASSERT(sSavedCount <= sSaved.size(), "%zu saved poses past the pool's %zu", sSavedCount, sSaved.size());
     std::ranges::for_each(std::span(sSaved).first(sSavedCount) | std::views::reverse,
-                          [](const Saved& s) { SetPose(*s.sprite, s.pose); });
+                          [](const Saved& saved) { SetPose(*saved.sprite, saved.pose); });
     sSavedCount = 0;
 }
 
@@ -277,7 +281,7 @@ auto PortInterp::Enabled() -> bool
     return sEnabled;
 }
 
-void PortInterp::SetEnabled(bool on)
+void PortInterp::SetEnabled(bool enabled)
 {
-    sEnabled = on;
+    sEnabled = enabled;
 }

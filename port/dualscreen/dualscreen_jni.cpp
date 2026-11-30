@@ -4,6 +4,8 @@
 #include <optional>
 
 #include "common/jni_registry.h"
+
+#include <array>
 #include "dualscreen/dual_screen.h"
 #include "dualscreen/dual_screen_internal.h"
 
@@ -30,9 +32,9 @@ auto Same(const HudExtents& a, const HudExtents& b) -> bool
     return SameSide(a.left, b.left) && SameSide(a.right, b.right);
 }
 
-void SetEnabledNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean on)
+void SetEnabledNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean enabled)
 {
-    PortDualScreen::SetEnabled(on != 0);
+    PortDualScreen::SetEnabled(enabled != 0);
 }
 
 void SetPanelsNative(JNIEnv* /*unused*/, jobject /*unused*/, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB,
@@ -46,9 +48,9 @@ void SetViewportHudScaleNative(JNIEnv* /*unused*/, jobject /*unused*/, jfloat sc
     PortDualScreen::SetViewportHudScale(scale);
 }
 
-void SetTopInsetNative(JNIEnv* /*unused*/, jobject /*unused*/, jfloat px)
+void SetTopInsetNative(JNIEnv* /*unused*/, jobject /*unused*/, jfloat pixels)
 {
-    PortDualScreen::SetTopInset(px);
+    PortDualScreen::SetTopInset(pixels);
 }
 } // namespace
 
@@ -66,18 +68,19 @@ void AfterFrame(JNIEnv* env)
         return;
     }
     gSent = hud;
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): JNI calls Java methods through varargs
     env->CallStaticVoidMethod(gDualScreenClass, gOnHudContentChanged, hud.left.value_or(kNoHudBottom),
                               hud.right.value_or(kNoHudBottom));
 }
 
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"setEnabled", "(Z)V", reinterpret_cast<void*>(SetEnabledNative)},
-        {"setPanels", "(FFFFFFFF)V", reinterpret_cast<void*>(SetPanelsNative)},
-        {"setViewportHudScale", "(F)V", reinterpret_cast<void*>(SetViewportHudScaleNative)},
-        {"setTopInset", "(F)V", reinterpret_cast<void*>(SetTopInsetNative)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("setEnabled", "(Z)V", SetEnabledNative),
+        Jni::Native("setPanels", "(FFFFFFFF)V", SetPanelsNative),
+        Jni::Native("setViewportHudScale", "(F)V", SetViewportHudScaleNative),
+        Jni::Native("setTopInset", "(F)V", SetTopInsetNative),
+    });
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {
         return false;

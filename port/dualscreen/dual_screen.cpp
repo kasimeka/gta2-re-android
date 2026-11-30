@@ -43,9 +43,9 @@ struct DualSettings
 {
     // Sent by the Kotlin overlay; until then DefaultPanels splits the band under the world view.
     std::optional<Panels> panels;
-    float viewportHudScale;
+    float viewportHudScale{};
     // Status bar and display cutout height at the top of the screen, in pixels (from the activity's insets).
-    float topInsetPx;
+    float topInsetPx{};
 };
 
 // Where the game's HUD anchors itself in portrait dual-screen, from the viewport-HUD pass.
@@ -69,17 +69,23 @@ struct LowerHud
 struct DualFrame
 {
     FramePlan plan;
-    LowerHud hud;
+    LowerHud hud{};
     // Only when the frame has a viewport-HUD part.
     std::optional<HudAnchors> anchors;
 };
 
-auto DefaultPanels(SurfaceSize s) -> Panels
+// Until Kotlin sends its panels: both start halfway down, split at kPanelSplit of the width.
+constexpr float kPanelTop = 0.5F;
+constexpr float kPanelSplit = 0.42F;
+constexpr float kLeftPanelBottom = 0.8F;
+constexpr float kRightPanelBottom = 0.67F;
+
+auto DefaultPanels(SurfaceSize surface) -> Panels
 {
-    const auto w = static_cast<float>(s.W());
-    const auto h = static_cast<float>(s.H());
-    return {.left = {.left = 0.0F, .top = h * 0.5F, .right = w * 0.42F, .bottom = h * 0.8F},
-            .right = {.left = w * 0.42F, .top = h * 0.5F, .right = w, .bottom = h * 0.67F}};
+    const auto w = static_cast<float>(surface.W());
+    const auto h = static_cast<float>(surface.H());
+    return {.left = {.left = 0.0F, .top = h * kPanelTop, .right = w * kPanelSplit, .bottom = h * kLeftPanelBottom},
+            .right = {.left = w * kPanelSplit, .top = h * kPanelTop, .right = w, .bottom = h * kRightPanelBottom}};
 }
 
 // Same toning as the Kotlin panels (PanelStyle): toward grey, then darker.
@@ -88,53 +94,56 @@ constexpr auto Muted(float r, float g, float b) -> ClearColour
     constexpr float kSaturation = 0.4F;
     constexpr float kBrightness = 0.75F;
     const float luma = (0.299F * r) + (0.587F * g) + (0.114F * b);
-    const auto channel = [luma](float c) { return (luma + (c - luma) * kSaturation) * kBrightness / 255.0F; };
+    constexpr float kChannelMax = 255.0F;
+    const auto channel = [luma](float value) {
+        return (luma + (value - luma) * kSaturation) * kBrightness / kChannelMax;
+    };
     return {.r = channel(r), .g = channel(g), .b = channel(b)};
 }
 constexpr ClearColour kLeftPanelColour = Muted(110.0F, 34.0F, 48.0F);
 constexpr ClearColour kRightPanelColour = Muted(42.0F, 60.0F, 110.0F);
 
-auto WorldViewport(SurfaceSize s) -> GlRect
+auto WorldViewport(SurfaceSize surface) -> GlRect
 {
-    const int32_t h = std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(s.H()) * kWorldFraction)));
-    return {.x = 0, .y = s.H() - h, .w = s.W(), .h = h};
+    const int32_t h = std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(surface.H()) * kWorldFraction)));
+    return {.x = 0, .y = surface.H() - h, .w = surface.W(), .h = h};
 }
 
 // Reference rows the world viewport shows when the frame fills its width (more than 480 when it is tall).
-auto WorldViewRows(SurfaceSize s, const GlRect& world, float refW) -> float
+auto WorldViewRows(SurfaceSize surface, const GlRect& world, float refW) -> float
 {
-    return static_cast<float>(world.h) * refW / static_cast<float>(s.W());
+    return static_cast<float>(world.h) * refW / static_cast<float>(surface.W());
 }
 
 auto WorldView(float viewRows, float refW) -> ViewTransform
 {
     const float yOff = (viewRows - kRefH) * 0.5F;
-    return {.scaleX = 2.0F / refW,
-            .scaleY = -2.0F / viewRows,
+    return {.scaleX = kClipSpan / refW,
+            .scaleY = -kClipSpan / viewRows,
             .offsetX = -1.0F,
-            .offsetY = 1.0F - (2.0F * yOff / viewRows)};
+            .offsetY = 1.0F - (kClipSpan * yOff / viewRows)};
 }
 
 // Where the lower HUD is drawn: full reference space scaled to the width, just under the world view.
-auto HudViewport(SurfaceSize s, const GlRect& world, float refW) -> GlRect
+auto HudViewport(SurfaceSize surface, const GlRect& world, float refW) -> GlRect
 {
-    const float portraitScale = static_cast<float>(s.W()) / refW;
+    const float portraitScale = static_cast<float>(surface.W()) / refW;
     const int32_t hudH = std::max(1, static_cast<int32_t>(std::lround(kRefH * portraitScale)));
-    const int32_t padTop = std::max(4, static_cast<int32_t>(std::lround(static_cast<float>(s.H()) * 0.015F)));
+    const int32_t padTop = std::max(4, static_cast<int32_t>(std::lround(static_cast<float>(surface.H()) * 0.015F)));
     const int32_t hudY = std::max(0, world.y - hudH - padTop);
-    const int32_t padX = std::max(0, static_cast<int32_t>(std::lround(static_cast<float>(s.W()) * 0.03F)));
-    return {.x = padX, .y = hudY, .w = std::max(1, s.W() - 2 * padX), .h = hudH};
+    const int32_t padX = std::max(0, static_cast<int32_t>(std::lround(static_cast<float>(surface.W()) * 0.03F)));
+    return {.x = padX, .y = hudY, .w = std::max(1, surface.W() - 2 * padX), .h = hudH};
 }
 
 // A top-left-origin panel as a GL scissor box.
-auto ScissorOf(SurfaceSize s, const PanelRect& p) -> GlRect
+auto ScissorOf(SurfaceSize surface, const PanelRect& panel) -> GlRect
 {
-    const auto x = static_cast<int32_t>(std::lround(p.left));
-    const auto top = static_cast<int32_t>(std::lround(p.top));
-    const auto bottom = static_cast<int32_t>(std::lround(p.bottom));
+    const auto x = static_cast<int32_t>(std::lround(panel.left));
+    const auto top = static_cast<int32_t>(std::lround(panel.top));
+    const auto bottom = static_cast<int32_t>(std::lround(panel.bottom));
     return {.x = x,
-            .y = s.H() - bottom,
-            .w = std::max(0, static_cast<int32_t>(std::lround(p.right)) - x),
+            .y = surface.H() - bottom,
+            .w = std::max(0, static_cast<int32_t>(std::lround(panel.right)) - x),
             .h = std::max(0, bottom - top)};
 }
 
@@ -164,37 +173,38 @@ struct ViewportHud
 };
 
 // The viewport HUD (subtitles, zone names...) centred in the world view at its own scale.
-auto ViewportHudPass(SurfaceSize s, const GlRect& world, float refW, const DualSettings& settings) -> ViewportHud
+auto ViewportHudPass(SurfaceSize surface, const GlRect& world, float refW, const DualSettings& settings) -> ViewportHud
 {
-    const float portraitScale = static_cast<float>(s.W()) / refW;
+    const float portraitScale = static_cast<float>(surface.W()) / refW;
     const float viewH = static_cast<float>(world.h) / portraitScale;
     const float scale = settings.viewportHudScale;
     const float yOff = (viewH - kRefH * scale) * 0.5F;
-    return {.view = {.scaleX = (2.0F / refW) * scale,
-                     .scaleY = (-2.0F / viewH) * scale,
+    return {.view = {.scaleX = (kClipSpan / refW) * scale,
+                     .scaleY = (-kClipSpan / viewH) * scale,
                      .offsetX = -scale,
-                     .offsetY = 1.0F - (2.0F * yOff / viewH)},
+                     .offsetY = 1.0F - (kClipSpan * yOff / viewH)},
             .anchors = {.bottomGapRef = yOff / scale, .topLift = (yOff - settings.topInsetPx / portraitScale) / scale}};
 }
 
 // The world in the top half, the HUD panels and the lower HUD under it, the viewport HUD over the world again.
 // None when the frame is not a portrait one with a HUD.
-auto PlanDual(const FrameInputs& in, const DualSettings& settings) -> std::optional<DualFrame>
+auto PlanDual(const FrameInputs& inputs, const DualSettings& settings) -> std::optional<DualFrame>
 {
-    const std::optional<CmdRange> hud = HudCommands(in.hud, in.cmds.size());
-    if (!in.surface.Portrait() || !hud)
+    const std::optional<CmdRange> hud = HudCommands(inputs.hud, inputs.cmds.size());
+    if (!inputs.surface.Portrait() || !hud)
     {
         return std::nullopt;
     }
-    const SurfaceSize s = in.surface;
-    const float refW = in.refWidth.Units();
-    const size_t cmdCount = in.cmds.size();
-    const GlRect world = WorldViewport(s);
-    const GlRect fit = FitViewport(s, in.refWidth);
-    const float viewRows = WorldViewRows(s, world, refW);
-    const GlRect hudVp = HudViewport(s, world, refW);
-    const ViewTransform hudView{.scaleX = 2.0F / refW, .scaleY = -2.0F / kRefH, .offsetX = -1.0F, .offsetY = 1.0F};
-    const Panels panels = settings.panels.value_or(DefaultPanels(s));
+    const SurfaceSize surface = inputs.surface;
+    const float refW = inputs.refWidth.Units();
+    const size_t cmdCount = inputs.cmds.size();
+    const GlRect world = WorldViewport(surface);
+    const GlRect fit = FitViewport(surface, inputs.refWidth);
+    const float viewRows = WorldViewRows(surface, world, refW);
+    const GlRect hudVp = HudViewport(surface, world, refW);
+    const ViewTransform hudView{
+        .scaleX = kClipSpan / refW, .scaleY = -kClipSpan / kRefH, .offsetX = -1.0F, .offsetY = 1.0F};
+    const Panels panels = settings.panels.value_or(DefaultPanels(surface));
     const CmdRange none{.first = hud->first, .end = hud->first};
 
     FramePlan plan(
@@ -207,18 +217,18 @@ auto PlanDual(const FrameInputs& in, const DualSettings& settings) -> std::optio
               .cmds = {.first = 0, .end = hud->first}})
         .Add({.viewport = hudVp,
               .view = hudView,
-              .scissor = ScissorOf(s, panels.left),
+              .scissor = ScissorOf(surface, panels.left),
               .clear = kLeftPanelColour,
               .cmds = none})
         .Add({.viewport = hudVp,
               .view = hudView,
-              .scissor = ScissorOf(s, panels.right),
+              .scissor = ScissorOf(surface, panels.right),
               .clear = kRightPanelColour,
               .cmds = none})
         // HUD content is clipped to the area covered by both quadrants.
         .Add({.viewport = hudVp,
               .view = hudView,
-              .scissor = ScissorOf(s, Union(panels.left, panels.right)),
+              .scissor = ScissorOf(surface, Union(panels.left, panels.right)),
               .clear = std::nullopt,
               .cmds = *hud});
     const LowerHud lower{.cmds = *hud, .viewport = hudVp, .splitPx = panels.left.right};
@@ -226,7 +236,7 @@ auto PlanDual(const FrameInputs& in, const DualSettings& settings) -> std::optio
     {
         return DualFrame{.plan = plan, .hud = lower, .anchors = std::nullopt};
     }
-    const ViewportHud vpHud = ViewportHudPass(s, world, refW, settings);
+    const ViewportHud vpHud = ViewportHudPass(surface, world, refW, settings);
     plan.Add({.viewport = world,
               .view = vpHud.view,
               .scissor = world,
@@ -252,7 +262,7 @@ auto Merge(const HudExtents& a, const HudExtents& b) -> HudExtents
 // How far down the lower HUD's draws reach left and right of its panels' split, in view pixels. The right side
 // reaches at least reservedRightRef (reference rows) once anything is drawn there.
 auto MeasureHud(std::span<const FrameCommand> cmds, std::span<const FrameVertex> verts, const LowerHud& lower,
-                SurfaceSize s, float refW, std::optional<float> reservedRightRef) -> HudExtents
+                SurfaceSize surface, float refW, std::optional<float> reservedRightRef) -> HudExtents
 {
     const CmdRange range = lower.cmds;
     const GlRect& hud = lower.viewport;
@@ -274,11 +284,11 @@ auto MeasureHud(std::span<const FrameCommand> cmds, std::span<const FrameVertex>
             }
         }
     };
-    for (const FrameCommand& c : cmds.subspan(range.first, range.end - range.first))
+    for (const FrameCommand& command : cmds.subspan(range.first, range.end - range.first))
     {
-        std::visit(Overloaded{reach, [](const FrameClear&) {}}, c);
+        std::visit(Overloaded{reach, [](const FrameClear&) {}}, command);
     }
-    const auto hudTop = static_cast<float>(s.H() - hud.y - hud.h);
+    const auto hudTop = static_cast<float>(surface.H() - hud.y - hud.h);
     const auto toPixels = [&](float y) { return hudTop + (y * static_cast<float>(hud.h) / kRefH); };
     const auto reserved = [&](float y) { return std::max(y, reservedRightRef.value_or(y)); };
     return {.left = left.transform(toPixels), .right = right.transform(reserved).transform(toPixels)};
@@ -307,9 +317,9 @@ void ReserveHudRightBottom(float y)
     gReservedRightRef = y;
 }
 
-void SetTopInset(float px)
+void SetTopInset(float pixels)
 {
-    gSettings.topInsetPx = px > 0.0F ? px : 0.0F;
+    gSettings.topInsetPx = pixels > 0.0F ? pixels : 0.0F;
 }
 
 auto Active() -> bool
@@ -327,13 +337,13 @@ auto ViewportHudBottomGap() -> float
     return Active() ? gAnchors.bottomGapRef : 0.0F;
 }
 
-void SetEnabled(bool on)
+void SetEnabled(bool enabled)
 {
-    if (gEnabled != on)
+    if (gEnabled != enabled)
     {
         ResetHudContent();
     }
-    gEnabled = on;
+    gEnabled = enabled;
 }
 
 void ResetHudContent()
@@ -365,21 +375,21 @@ auto MeasuredHud() -> HudExtents
 }
 } // namespace PortDualScreen
 
-auto FrameLayout::Plan(const FrameInputs& in) -> FramePlan
+auto FrameLayout::Plan(const FrameInputs& inputs) -> FramePlan
 {
-    if (gMeasured && gMeasured->surface != in.surface)
+    if (gMeasured && gMeasured->surface != inputs.surface)
     {
         PortDualScreen::ResetHudContent();
     }
-    const std::optional<DualFrame> dual = gEnabled ? PlanDual(in, gSettings) : std::optional<DualFrame>{};
+    const std::optional<DualFrame> dual = gEnabled ? PlanDual(inputs, gSettings) : std::optional<DualFrame>{};
     if (!dual)
     {
-        return SingleScreenLayout(in);
+        return SingleScreenLayout(inputs);
     }
     gAnchors = dual->anchors.value_or(gAnchors);
     const HudExtents measured =
-        MeasureHud(in.cmds, in.verts, dual->hud, in.surface, in.refWidth.Units(), gReservedRightRef);
+        MeasureHud(inputs.cmds, inputs.verts, dual->hud, inputs.surface, inputs.refWidth.Units(), gReservedRightRef);
     gMeasured =
-        Measured{.surface = in.surface, .extents = Merge(gMeasured ? gMeasured->extents : HudExtents{}, measured)};
+        Measured{.surface = inputs.surface, .extents = Merge(gMeasured ? gMeasured->extents : HudExtents{}, measured)};
     return dual->plan;
 }

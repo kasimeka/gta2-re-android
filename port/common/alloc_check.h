@@ -44,6 +44,7 @@ inline Counts ThisThread()
 inline void AssertNoneSince(Counts, const char*)
 {
 }
+// cppcheck-suppress unusedFunction ; its callers are compiled only in the allocation-check variant
 inline void Forbid(bool)
 {
 }

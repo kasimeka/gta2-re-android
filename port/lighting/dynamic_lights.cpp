@@ -11,6 +11,7 @@
 #include "lighting/day_night.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <array>
 #include <cstddef>
 #include <enums.hpp>
@@ -64,7 +65,7 @@ constexpr f32 kMaxRadius = static_cast<f32>(SceneLights::kMaxRadiusSteps) / kRad
 constexpr f32 kCullMargin = 2.0F;
 
 // A light of the given radius, colour and level; none when its level is 0 or below.
-auto LightAt(WorldPos at, f32 radius, s32 level, u32 colour, SceneLights::Shape shape, std::optional<f32> ceiling)
+auto LightAt(WorldPos pos, f32 radius, s32 level, u32 colour, SceneLights::Shape shape, std::optional<f32> ceiling)
     -> std::optional<Light>
 {
     if (level <= 0)
@@ -72,25 +73,28 @@ auto LightAt(WorldPos at, f32 radius, s32 level, u32 colour, SceneLights::Shape 
         return std::nullopt;
     }
     GTA2_ASSERT(radius >= 0.0F && radius <= kMaxRadius, "light radius %f past kMaxRadius", static_cast<double>(radius));
-    return Light{.x = at.x,
-                 .y = at.y,
-                 .z = at.z,
+    return Light{.x = pos.x,
+                 .y = pos.y,
+                 .z = pos.z,
                  .radius = SceneLights::RadiusFromSteps(static_cast<u32>(radius * kRadiusSteps)),
                  .colour = SceneLights::ColourAt(colour, std::min(static_cast<u32>(level), SceneLights::kMaxLevel)),
                  .shape = shape,
                  .ceiling = ceiling};
 }
 
-auto PointLight(WorldPos at, f32 radius, s32 level, u32 colour) -> std::optional<Light>
+auto PointLight(WorldPos pos, f32 radius, s32 level, u32 colour) -> std::optional<Light>
 {
-    return LightAt(at, radius, level, colour, SceneLights::Point{}, std::nullopt);
+    return LightAt(pos, radius, level, colour, SceneLights::Point{}, std::nullopt);
 }
 
-auto BeamLight(WorldPos at, f32 radius, s32 level, u32 colour, SceneLights::Beam beam) -> std::optional<Light>
+auto BeamLight(WorldPos pos, f32 radius, s32 level, u32 colour, SceneLights::Beam beam) -> std::optional<Light>
 {
-    return LightAt(at, radius, level, colour, beam, at.z + kBeamCeilingAbove);
+    return LightAt(pos, radius, level, colour, beam, pos.z + kBeamCeilingAbove);
 }
 
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers,bugprone-easily-swappable-parameters):
+// light tuning: hash constants, radii in blocks, 0-255 levels and colours, tuned by eye; seeds and steps are named at
+// each call
 auto Hash01(u32 seed, u32 i) -> f32
 {
     u32 h = (seed * 0x9E3779B1U) ^ (i * 0x85EBCA77U);
@@ -103,9 +107,9 @@ auto Hash01(u32 seed, u32 i) -> f32
 auto Noise01(u32 seed, f32 t) -> f32
 {
     const u32 i = static_cast<u32>(t);
-    const f32 f = t - static_cast<f32>(i);
+    const f32 frac = t - static_cast<f32>(i);
     const f32 a = Hash01(seed, i);
-    return a + ((Hash01(seed, i + 1) - a) * f * f * (3.0F - 2.0F * f));
+    return a + ((Hash01(seed, i + 1) - a) * frac * frac * (3.0F - 2.0F * frac));
 }
 
 auto Flame(u32 seed, u32 step) -> f32
@@ -118,7 +122,7 @@ auto Flame(u32 seed, u32 step) -> f32
 
 // Each lamp is its own beam. Its bit is a sprite overlay ("delta") bit: set means that lamp is drawn lit, and damage
 // clears it, so a broken lamp leaves its side dark.
-enum class Lamp
+enum class Lamp : uint8_t
 {
     Head,
     Brake,
@@ -137,15 +141,15 @@ constexpr std::array<LampSpot, 4> kLampSpots{{
 }};
 
 // A lit lamp's beam: headlights grow with the night, brake lights stay as they are.
-auto LampLight(WorldPos at, Facing beam, Lamp lamp, f32 night) -> std::optional<Light>
+auto LampLight(WorldPos pos, Facing beam, Lamp lamp, f32 night) -> std::optional<Light>
 {
     const SceneLights::Beam shape{.dx = beam.x, .dy = beam.y, .width = kLampBeamWidth};
     switch (lamp)
     {
     case Lamp::Head:
-        return BeamLight(at, 1.2F + (1.8F * night), static_cast<s32>(80.0F * night), kHalogen, shape);
+        return BeamLight(pos, 1.2F + (1.8F * night), static_cast<s32>(80.0F * night), kHalogen, shape);
     case Lamp::Brake:
-        return BeamLight(at, 0.45F, 80, kRed, shape);
+        return BeamLight(pos, 0.45F, 80, kRed, shape);
     }
     std::unreachable();
 }
@@ -162,10 +166,10 @@ auto CarLamps(WorldPos centre, Facing facing, u32 overlayBits, f32 night) -> Lig
             return std::nullopt;
         }
         const f32 dir = spot.along > 0.0F ? 1.0F : -1.0F;
-        const WorldPos at{.x = centre.x + (facing.x * spot.along) + (right.x * spot.side),
-                          .y = centre.y + (facing.y * spot.along) + (right.y * spot.side),
-                          .z = centre.z};
-        return LampLight(at, {.x = facing.x * dir, .y = facing.y * dir}, spot.lamp, night);
+        const WorldPos pos{.x = centre.x + (facing.x * spot.along) + (right.x * spot.side),
+                           .y = centre.y + (facing.y * spot.along) + (right.y * spot.side),
+                           .z = centre.z};
+        return LampLight(pos, {.x = facing.x * dir, .y = facing.y * dir}, spot.lamp, night);
     });
     return lights;
 }
@@ -194,42 +198,45 @@ struct ElectricArc
 };
 using Glow = std::variant<MuzzleFlash, FlameStream, ElectricArc>;
 
-auto GlowOf(const Particle_4C& p, const Sprite& sprite) -> std::optional<Glow>
+auto GlowOf(const Particle_4C& particle, const Sprite& sprite) -> std::optional<Glow>
 {
-    switch (p.field_38_state)
+    switch (particle.field_38_state)
     {
     case kMuzzleFlashState:
     case kMuzzleFlashOtherState:
         return MuzzleFlash{.facing = {.x = Ang16::sine_40F500(sprite.field_0_rotation).ToFloat(),
                                       .y = Ang16::cosine_40F520(sprite.field_0_rotation).ToFloat()},
-                           .step = p.field_46_sub_state};
+                           .step = particle.field_46_sub_state};
     case kFlameStreamState:
         return FlameStream{};
     case kElectricArcState:
-        if (p.field_2E_initial_counter == 0)
+        if (particle.field_2E_initial_counter == 0)
         {
             return std::nullopt;
         }
-        return ElectricArc{.counter = p.field_2C_counter, .initialCounter = p.field_2E_initial_counter};
+        return ElectricArc{.counter = particle.field_2C_counter, .initialCounter = particle.field_2E_initial_counter};
     default:
         return std::nullopt;
     }
 }
 
-auto ParticleLights(WorldPos at, u32 seed, const Glow& glow, u32 step) -> LightSet<2>
+auto ParticleLights(WorldPos pos, u32 seed, const Glow& glow, u32 step) -> LightSet<2>
 {
     return std::visit(
         Overloaded{
-            [&](const MuzzleFlash& m) -> LightSet<2> {
-                const s32 level = 220 - (45 * m.step);
-                return {BeamLight(at, 2.6F, level, kFire, {.dx = m.facing.x, .dy = m.facing.y, .width = 0.25F}),
-                        PointLight(at, 0.9F, level / 2, kFire)};
+            [&](const MuzzleFlash& flash) -> LightSet<2> {
+                const s32 level = 220 - (45 * flash.step);
+                return {
+                    BeamLight(pos, 2.6F, level, kFire, {.dx = flash.facing.x, .dy = flash.facing.y, .width = 0.25F}),
+                    PointLight(pos, 0.9F, level / 2, kFire)};
             },
             [&](FlameStream) -> LightSet<2> {
-                return {PointLight(at, 1.2F, static_cast<s32>(40 * Flame(seed, step)), kFire), std::nullopt};
+                return {PointLight(pos, 1.2F, static_cast<s32>(40 * Flame(seed, step)), kFire), std::nullopt};
             },
-            [&](const ElectricArc& e) -> LightSet<2> {
-                return {PointLight(at, 1.2F, static_cast<s32>(30 * Flame(seed, step) * e.counter / e.initialCounter),
+            [&](const ElectricArc& arc) -> LightSet<2> {
+                return {PointLight(pos, 1.2F,
+                                   static_cast<s32>(30 * Flame(seed, step) * static_cast<f32>(arc.counter) /
+                                                    static_cast<f32>(arc.initialCounter)),
                                    kElectric),
                         std::nullopt};
             },
@@ -238,7 +245,7 @@ auto ParticleLights(WorldPos at, u32 seed, const Glow& glow, u32 step) -> LightS
 }
 
 // explosionType: Explosion::field_10_type; timer: its field_1A_timer.
-auto ExplosionLight(WorldPos at, s32 explosionType, u16 timer, u32 seed, u32 step) -> std::optional<Light>
+auto ExplosionLight(WorldPos pos, s32 explosionType, u16 timer, u32 seed, u32 step) -> std::optional<Light>
 {
     switch (explosionType)
     {
@@ -250,7 +257,7 @@ auto ExplosionLight(WorldPos at, s32 explosionType, u16 timer, u32 seed, u32 ste
     {
         const f32 k = Flame(seed, step);
         const u32 g = static_cast<u32>(0x80 + (0x38 * (Flame(seed + 4, step) - 0.6F)));
-        return PointLight(at, 2.3F + (0.3F * k), static_cast<s32>(160 * k), 0xFFFF0000U | (g << 8) | 0x28U);
+        return PointLight(pos, 2.3F + (0.3F * k), static_cast<s32>(160 * k), 0xFFFF0000U | (g << 8) | 0x28U);
     }
     case explosion_type::small_18:
     case explosion_type::item_19:
@@ -259,11 +266,16 @@ auto ExplosionLight(WorldPos at, s32 explosionType, u16 timer, u32 seed, u32 ste
     case explosion_type::building_225_23:
     case explosion_type::building_135_24:
     case explosion_type::building_315_25:
-        return timer > 70 ? PointLight(at, 3.5F, 220, kBlast) : std::nullopt;
+        return timer > 70 ? PointLight(pos, 3.5F, 220, kBlast) : std::nullopt;
     default:
         return std::nullopt;
     }
 }
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers,bugprone-easily-swappable-parameters)
+
+// Particles' and explosions' noise seeds lie this far apart, past the offsets Flame and its callers add.
+constexpr u32 kParticleSeedStride = 8;
+constexpr u32 kExplosionSeedStride = 8;
 
 auto PositionOf(const Sprite& sprite) -> WorldPos
 {
@@ -283,6 +295,7 @@ void AddLights(std::span<const std::optional<Light>> lights)
 }
 } // namespace
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one short guarded pass per game pool
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting)
 {
     if (!IsFancyLightingEnabled())
@@ -306,34 +319,36 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLi
             {
                 continue;
             }
-            const WorldPos at = PositionOf(*pSprite);
-            if (!area.Contains(at.x, at.y))
+            const WorldPos pos = PositionOf(*pSprite);
+            if (!area.Contains(pos.x, pos.y))
             {
                 continue;
             }
             const Facing facing{.x = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat(),
                                 .y = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat()};
-            AddLights(CarLamps(at, facing, pCar->field_8_damaged_areas.GetRaw_4A5190(), night));
+            AddLights(CarLamps(pos, facing, pCar->field_8_damaged_areas.GetRaw_4A5190(), night));
         }
     }
 
     if (gParticle_4C_Pool_6FD5E4 != nullptr)
     {
-        for (Particle_4C* p = gParticle_4C_Pool_6FD5E4->GetFirstUsed_4B8FD0(); p != nullptr; p = p->mpNext)
+        for (const Particle_4C* particle = gParticle_4C_Pool_6FD5E4->GetFirstUsed_4B8FD0(); particle != nullptr;
+             particle = particle->mpNext)
         {
-            const Sprite* pSprite = p->field_30_pOwnSprite;
+            const Sprite* pSprite = particle->field_30_pOwnSprite;
             if (pSprite == nullptr)
             {
                 continue;
             }
-            const WorldPos at = PositionOf(*pSprite);
-            if (!area.Contains(at.x, at.y))
+            const WorldPos pos = PositionOf(*pSprite);
+            if (!area.Contains(pos.x, pos.y))
             {
                 continue;
             }
-            if (const std::optional<Glow> glow = GlowOf(*p, *pSprite))
+            if (const std::optional<Glow> glow = GlowOf(*particle, *pSprite))
             {
-                AddLights(ParticleLights(at, static_cast<u32>(p->field_0_id) * 8U, *glow, clock.tick));
+                AddLights(ParticleLights(pos, static_cast<u32>(particle->field_0_id) * kParticleSeedStride, *glow,
+                                         clock.tick));
             }
         }
     }
@@ -347,18 +362,18 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLi
             {
                 continue;
             }
-            const Explosion& ex = pool.field_0_explosions[i];
-            if ((ex.field_14_pObj2C == nullptr) || (ex.field_14_pObj2C->field_4_sprite == nullptr))
+            const Explosion& explosion = pool.field_0_explosions[i];
+            if ((explosion.field_14_pObj2C == nullptr) || (explosion.field_14_pObj2C->field_4_sprite == nullptr))
             {
                 continue;
             }
-            const WorldPos at = PositionOf(*ex.field_14_pObj2C->field_4_sprite);
-            if (!area.Contains(at.x, at.y))
+            const WorldPos pos = PositionOf(*explosion.field_14_pObj2C->field_4_sprite);
+            if (!area.Contains(pos.x, pos.y))
             {
                 continue;
             }
-            if (const std::optional<Light> light =
-                    ExplosionLight(at, ex.field_10_type, ex.field_1A_timer, i * 8U, clock.tick))
+            if (const std::optional<Light> light = ExplosionLight(
+                    pos, explosion.field_10_type, explosion.field_1A_timer, i * kExplosionSeedStride, clock.tick))
             {
                 SceneLights::Add(*light);
             }

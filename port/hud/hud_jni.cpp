@@ -5,6 +5,8 @@
 
 #include "Game.hpp"
 #include "common/jni_registry.h"
+
+#include <array>
 #include "dualscreen/dual_screen.h"
 #include "hud/hud.h"
 #include "rendering/view.h"
@@ -41,9 +43,9 @@ auto Scale() -> float
 
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"setHudScale", "(F)V", reinterpret_cast<void*>(SetHudScale)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("setHudScale", "(F)V", SetHudScale),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/hud/HudNative", kMethods);
 }
 } // namespace PortHud

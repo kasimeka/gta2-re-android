@@ -35,7 +35,7 @@ int gta2_wcscmp(const wchar_t* a, const wchar_t* b);
 size_t gta2_wcstombs(char* d, const wchar_t* s, size_t n);
 size_t gta2_mbstowcs(wchar_t* d, const char* s, size_t n);
 /* MSVC wide printf into a buffer of capacity wide chars (the terminator included); asserts the text fits. */
-int gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list ap);
+int gta2_vswprintf_bounded(wchar_t* buf, size_t capacity, const wchar_t* fmt, va_list callerArgs);
 wchar_t* gta2_itow(int value, wchar_t* buf, int radix);
 char* gta2_itoa(int value, char* buf, int radix);
 char* gta2_strupr(char* s);
@@ -48,7 +48,7 @@ int gta2_remove(const char* path);
 struct _stat : stat
 {
 };
-int _stat(const char* path, struct _stat* st);
+int _stat(const char* path, struct _stat* out);
 
 /* MSVC's non-conforming swprintf takes no size; every caller writes into an array, whose size bounds the output. */
 template <size_t N>

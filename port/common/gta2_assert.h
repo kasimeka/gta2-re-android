@@ -16,6 +16,8 @@ __attribute__((noreturn, cold, format(printf, 4, 5))) void gta2_assert_failed(co
 }
 #endif
 
+// NOLINTBEGIN(cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
 #define GTA2_ASSERT(condition, ...)                                                                                    \
     (__builtin_expect(!!(condition), 1) ? (void)0                                                                      \
                                         : gta2_assert_failed(__FILE_NAME__, __LINE__, #condition, __VA_ARGS__))
+// NOLINTEND(cppcoreguidelines-pro-type-vararg)

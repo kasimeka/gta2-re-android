@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <numeric>
 #include <span>
 #include <utility>
@@ -39,12 +40,12 @@ struct LightCells
 // The shader's three vec4 arrays per light, in the layout glUniform4fv takes.
 struct LightUniforms
 {
-    std::array<float, kMaxGlLights * 4> posRad{};
-    std::array<float, kMaxGlLights * 4> colDx{};
-    std::array<float, kMaxGlLights * 4> dyWbc{};
+    std::array<float, static_cast<size_t>(kMaxGlLights * 4)> posRad{};
+    std::array<float, static_cast<size_t>(kMaxGlLights * 4)> colDx{};
+    std::array<float, static_cast<size_t>(kMaxGlLights * 4)> dyWbc{};
 };
 
-static_assert(kMaxGlLights < 255, "light numbers + 1 must fit a grid slot's byte");
+static_assert(kMaxGlLights < std::numeric_limits<uint8_t>::max(), "light numbers + 1 must fit a grid slot's byte");
 
 auto BuildLightCells(std::span<const Light> lights) -> LightCells
 {
@@ -54,12 +55,15 @@ auto BuildLightCells(std::span<const Light> lights) -> LightCells
         return g;
     }
     const auto extent = [&](auto pick) {
-        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9F, -1e9F}, [&](auto acc, const Light& l) {
-            return std::pair{std::min(acc.first, pick(l) - l.radius), std::max(acc.second, pick(l) + l.radius)};
-        });
+        return std::accumulate(lights.begin(), lights.end(),
+                               std::pair{std::numeric_limits<float>::max(), std::numeric_limits<float>::lowest()},
+                               [&](auto acc, const Light& light) {
+                                   return std::pair{std::min(acc.first, pick(light) - light.radius),
+                                                    std::max(acc.second, pick(light) + light.radius)};
+                               });
     };
-    const auto [minX, maxX] = extent([](const Light& l) { return l.x; });
-    const auto [minY, maxY] = extent([](const Light& l) { return l.y; });
+    const auto [minX, maxX] = extent([](const Light& light) { return light.x; });
+    const auto [minY, maxY] = extent([](const Light& light) { return light.y; });
     const float cellSize = std::max(1.0F, std::max(maxX - minX, maxY - minY) / LightGrid::kCells);
     g.originX = minX;
     g.originY = minY;
@@ -71,15 +75,18 @@ auto BuildLightCells(std::span<const Light> lights) -> LightCells
     };
     for (size_t i = 0; i < lights.size(); ++i)
     {
-        const Light& l = lights[i];
-        for (int cy = cellOf(l.y - l.radius, minY, cellsY); cy <= cellOf(l.y + l.radius, minY, cellsY); ++cy)
+        const Light& light = lights[i];
+        for (int cy = cellOf(light.y - light.radius, minY, cellsY); cy <= cellOf(light.y + light.radius, minY, cellsY);
+             ++cy)
         {
-            for (int cx = cellOf(l.x - l.radius, minX, g.cellsX); cx <= cellOf(l.x + l.radius, minX, g.cellsX); ++cx)
+            for (int cx = cellOf(light.x - light.radius, minX, g.cellsX);
+                 cx <= cellOf(light.x + light.radius, minX, g.cellsX); ++cx)
             {
-                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * LightGrid::kCells + static_cast<size_t>(cx)) *
-                                         LightGrid::kSlots];
-                uint8_t* free = std::find(cell, cell + LightGrid::kSlots, uint8_t{0});
-                if (free != cell + LightGrid::kSlots)
+                const std::span<uint8_t> cell = std::span(g.slots).subspan(
+                    (static_cast<size_t>(cy) * LightGrid::kCells + static_cast<size_t>(cx)) * LightGrid::kSlots,
+                    LightGrid::kSlots);
+                const auto free = std::ranges::find(cell, uint8_t{0});
+                if (free != cell.end())
                 {
                     *free = static_cast<uint8_t>(i + 1);
                 }
@@ -117,13 +124,15 @@ auto PackLightUniforms(std::span<const Light> lights) -> LightUniforms
     LightUniforms u;
     for (size_t i = 0; i < lights.size(); ++i)
     {
-        const Light& l = lights[i];
-        const BeamUniform beam = BeamUniformOf(l.shape);
-        const size_t at = i * 4;
-        u.posRad[at] = l.x, u.posRad[at + 1] = l.y, u.posRad[at + 2] = l.z, u.posRad[at + 3] = l.radius;
-        u.colDx[at] = l.colour.r, u.colDx[at + 1] = l.colour.g, u.colDx[at + 2] = l.colour.b, u.colDx[at + 3] = beam.dx;
-        u.dyWbc[at] = beam.dy, u.dyWbc[at + 1] = beam.width, u.dyWbc[at + 2] = beam.beam;
-        u.dyWbc[at + 3] = l.ceiling.value_or(kNoCeiling);
+        const Light& light = lights[i];
+        const BeamUniform beam = BeamUniformOf(light.shape);
+        const size_t offset = i * 4;
+        u.posRad[offset] = light.x, u.posRad[offset + 1] = light.y, u.posRad[offset + 2] = light.z,
+        u.posRad[offset + 3] = light.radius;
+        u.colDx[offset] = light.colour.r, u.colDx[offset + 1] = light.colour.g, u.colDx[offset + 2] = light.colour.b,
+        u.colDx[offset + 3] = beam.dx;
+        u.dyWbc[offset] = beam.dy, u.dyWbc[offset + 1] = beam.width, u.dyWbc[offset + 2] = beam.beam;
+        u.dyWbc[offset + 3] = light.ceiling.value_or(kNoCeiling);
     }
     return u;
 }
@@ -176,23 +185,23 @@ auto BuildGl(GLuint program) -> Gl
             .grid = glGetUniformLocation(program, "uLightGrid")};
 }
 
-void Apply(const Gl& gl)
+void Apply(const Gl& state)
 {
-    glUniform3f(gl.ambient, gAmbient.r, gAmbient.g, gAmbient.b);
-    glUniform1f(gl.lightScale, gLightScale);
-    glUniform1i(gl.lightCount, gLightCount);
+    glUniform3f(state.ambient, gAmbient.r, gAmbient.g, gAmbient.b);
+    glUniform1f(state.lightScale, gLightScale);
+    glUniform1i(state.lightCount, gLightCount);
     if (gCellsDirty)
     {
-        UploadCells(gl.cellsTex);
+        UploadCells(state.cellsTex);
     }
-    glUniform4f(gl.grid, gCells.originX, gCells.originY, gCells.cellsPerBlock, static_cast<float>(gCells.cellsX));
+    glUniform4f(state.grid, gCells.originX, gCells.originY, gCells.cellsPerBlock, static_cast<float>(gCells.cellsX));
     if (gLightCount == 0)
     {
         return;
     }
-    glUniform4fv(gl.posRad, gLightCount, gUniforms.posRad.data());
-    glUniform4fv(gl.colDx, gLightCount, gUniforms.colDx.data());
-    glUniform4fv(gl.dyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
+    glUniform4fv(state.posRad, gLightCount, gUniforms.posRad.data());
+    glUniform4fv(state.colDx, gLightCount, gUniforms.colDx.data());
+    glUniform4fv(state.dyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
 }
 
 auto Count() -> int
@@ -219,6 +228,7 @@ void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<
     // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; crowding is logged.
     if (cells.dropped > 0 && gCells.dropped == 0)
     {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
         __android_log_print(ANDROID_LOG_WARN, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",
                             cells.dropped, LightGrid::kSlots);
     }

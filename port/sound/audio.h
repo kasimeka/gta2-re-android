@@ -180,8 +180,8 @@ static_assert(FramesAt(Ms{UINT32_MAX}, 48000) == Frames{UINT32_MAX});
 struct PcmView
 {
     std::span<const uint8_t> bytes;
-    Bits bits;
-    Layout layout;
+    Bits bits{};
+    Layout layout{};
 
     [[nodiscard]] constexpr Frames Length() const
     {
@@ -234,10 +234,10 @@ static_assert(std::holds_alternative<Forever>(*NextPass(Forever{})));
 
 struct Sound
 {
-    PcmView pcm;
-    uint32_t rateHz;
+    PcmView pcm{};
+    uint32_t rateHz{};
     LoopCount plays;
-    Loop loop;
+    Loop loop{};
 };
 
 void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix);

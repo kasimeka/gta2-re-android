@@ -27,7 +27,7 @@ struct Gl
 // A new GL context, with the scene program linked: the grid uploaded as it stands.
 Gl BuildGl(GLuint program);
 // With the scene program in use: the frame's ambient, lights and grid.
-void Apply(const Gl& gl);
+void Apply(const Gl& state);
 // Lights in this frame (GTA2_PERF).
 int Count();
 } // namespace LightGrid

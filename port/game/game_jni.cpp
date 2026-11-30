@@ -17,6 +17,7 @@
 #include "common/jni_registry.h"
 
 #include <array>
+#include <cstddef>
 #include "common/normalise_path.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
@@ -49,7 +50,7 @@ constexpr int kMaxFrontendSlices = 4;
 constexpr double kHitchMs = 25.0;
 
 // The app's side: in front, or paused (in the background, or a dialog over the game).
-enum class Activity
+enum class Activity : uint8_t
 {
     Active,
     Paused,
@@ -76,13 +77,14 @@ using Engine = std::variant<NotStarted, StartFailed, Running, Exited>;
 
 constexpr auto WithActivity(const Engine& engine, Activity activity) -> Engine
 {
-    return std::visit(Overloaded{
-                          [&](NotStarted) -> Engine { return NotStarted{activity}; },
-                          [&](StartFailed failed) -> Engine { return StartFailed{.error = failed.error, .activity = activity}; },
-                          [&](Running) -> Engine { return Running{activity}; },
-                          [](Exited exited) -> Engine { return exited; },
-                      },
-                      engine);
+    return std::visit(
+        Overloaded{
+            [&](NotStarted) -> Engine { return NotStarted{activity}; },
+            [&](StartFailed failed) -> Engine { return StartFailed{.error = failed.error, .activity = activity}; },
+            [&](Running) -> Engine { return Running{activity}; },
+            [](Exited exited) -> Engine { return exited; },
+        },
+        engine);
 }
 
 // After a start was tried from NotStarted or StartFailed. Running and Exited never try to start (StartEngine).
@@ -183,8 +185,10 @@ constexpr auto FindHitch(const RefreshTimes& last, const RefreshTimes& now) -> s
     return Hitch{.gapMs = gapMs, .workMs = now.endMs - now.startMs, .outsideMs = now.startMs - last.endMs};
 }
 
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 static_assert(!FindHitch({.startMs = 0.0, .endMs = 5.0}, {.startMs = kHitchMs, .endMs = kHitchMs + 5.0}));
 static_assert(FindHitch({.startMs = 0.0, .endMs = 5.0}, {.startMs = 30.0, .endMs = 35.0})->outsideMs == 25.0);
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
 Engine gEngine = NotStarted{Activity::Active};
 // The last played refresh; none after a pause, the menus or a start.
@@ -208,8 +212,11 @@ auto BootGame(const std::string& gameDir) -> StartResult
 
     // Writable: ParseCommandLine_4DA320 upper-cases it in place. The instance handle only reaches the port's own Win32,
     // DirectInput and video functions, which ignore it; 0x400000 is GTA2.exe's image base, never null.
-    static char cmd[64] = "";
-    const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(0x400000), nullptr, cmd, SW_SHOWNORMAL);
+    constexpr size_t kCommandLineChars = 64;
+    constexpr uintptr_t kImageBase = 0x400000;
+    static std::array<char, kCommandLineChars> cmd{};
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr): a Win32 HINSTANCE
+    const int r = WinMain_5E53F0(reinterpret_cast<HINSTANCE>(kImageBase), nullptr, cmd.data(), SW_SHOWNORMAL);
     if (r != kGta2PortWinMainRunning)
     {
         LOGE("WinMain_5E53F0 exited early with %d", r);
@@ -356,6 +363,7 @@ auto Refresh(JNIEnv* env) -> GameScreen
     {
         if (const std::optional<Hitch> hitch = FindHitch(*gLastRefresh, now))
         {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
             __android_log_print(ANDROID_LOG_INFO, "GTA2_HITCH", "gap=%.1fms work=%.1fms outside=%.1fms steps=%u",
                                 hitch->gapMs, hitch->workMs, hitch->outsideMs, gta2_interp_total_steps() - stepsBefore);
         }
@@ -407,7 +415,6 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("resume", "()V", ResumeNative),
         Jni::Native("shutdown", "()V", ShutdownNative),
     });
-    return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods.data(),
-                                static_cast<int>(kMethods.size()));
+    return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods);
 }
 } // namespace PortGame

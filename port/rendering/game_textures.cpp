@@ -59,7 +59,9 @@ struct ContextTextures
 // All zero until used, so they stay in .bss.
 Pool gPool;
 std::array<TextureSize, Pool::kSlots> gSizes{};
-alignas(16) std::array<uint8_t, kKeptBytes> gKept{};
+// 16-byte aligned for the memcpy of whole textures.
+constexpr size_t kKeptAlign = 16;
+alignas(kKeptAlign) std::array<uint8_t, kKeptBytes> gKept{};
 std::optional<ContextTextures> gGl;
 int gPendingCount = 0;
 
@@ -73,9 +75,9 @@ auto Kept(uint32_t slot, TextureSize size) -> std::span<uint8_t>
     return std::span(gKept).subspan(KeptOffset(slot), size.Bytes());
 }
 
-void UploadNow(ContextTextures& gl, uint32_t slot)
+void UploadNow(ContextTextures& textures, uint32_t slot)
 {
-    std::optional<GLuint>& name = gl.names[slot];
+    std::optional<GLuint>& name = textures.names[slot];
     if (!name)
     {
         GLuint fresh = 0;
@@ -92,18 +94,19 @@ void UploadNow(ContextTextures& gl, uint32_t slot)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
-void UploadLiveWithoutName(ContextTextures& gl)
+void UploadLiveWithoutName(ContextTextures& textures)
 {
     for (uint32_t slot = 0; slot < Pool::kSlots; ++slot)
     {
-        if (gPool.At(slot) && !gl.names[slot])
+        if (gPool.At(slot) && !textures.names[slot])
         {
-            UploadNow(gl, slot);
+            UploadNow(textures, slot);
         }
     }
     gPendingCount = 0;
 }
 
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 namespace Checks
 {
 constexpr TextureClassSpecs kTiny{{
@@ -126,9 +129,9 @@ constexpr auto EvictsOnlyFramesOutOfFlight() -> bool
         return false;
     }
     pool.MarkUsed(b->id, {11});
-    const auto c = pool.Acquire(TextureClass::Small, {12});
-    return c && c->evicted == a->id && !pool.Live(a->id) && pool.Live(b->id) && pool.Live(c->id) &&
-           c->id.slot == a->id.slot && c->id.generation != a->id.generation;
+    const auto acquired = pool.Acquire(TextureClass::Small, {12});
+    return acquired && acquired->evicted == a->id && !pool.Live(a->id) && pool.Live(b->id) && pool.Live(acquired->id) &&
+           acquired->id.slot == a->id.slot && acquired->id.generation != a->id.generation;
 }
 static_assert(EvictsOnlyFramesOutOfFlight());
 
@@ -154,6 +157,7 @@ static_assert(GameTextures::PalettedClassFor({.w = 128, .h = 128}) == TextureCla
 static_assert(GameTextures::PalettedClassFor({.w = 256, .h = 256}) == TextureClass::Large);
 static_assert(!GameTextures::PalettedClassFor({.w = 257, .h = 256}));
 } // namespace Checks
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 } // namespace
 
 namespace GameTextures
@@ -189,15 +193,15 @@ void FlushPending()
     }
 }
 
-auto Create(TextureClass c, TextureSize size, std::span<const uint8_t> rgba) -> Pool::Acquired
+auto Create(TextureClass textureClass, TextureSize size, std::span<const uint8_t> rgba) -> Pool::Acquired
 {
     GTA2_ASSERT(size.w > 0 && size.h > 0 && rgba.size() == size.Bytes(), "texture %ux%u given %zu bytes", size.w,
                 size.h, rgba.size());
-    GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(c)].maxBytes, "texture %ux%u too big for class %d", size.w,
-                size.h, static_cast<int>(c));
-    const std::optional<Pool::Acquired> acquired = gPool.Acquire(c, Now());
+    GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(textureClass)].maxBytes,
+                "texture %ux%u too big for class %d", size.w, size.h, static_cast<int>(textureClass));
+    const std::optional<Pool::Acquired> acquired = gPool.Acquire(textureClass, Now());
     GTA2_ASSERT(acquired.has_value(), "texture class %d full: all %u slots drawn by the last two frames",
-                static_cast<int>(c), kClasses[static_cast<size_t>(c)].slots);
+                static_cast<int>(textureClass), kClasses[static_cast<size_t>(textureClass)].slots);
     const uint32_t slot = acquired->id.slot;
     gSizes[slot] = size;
     std::ranges::copy(rgba, Kept(slot, size).begin());
@@ -212,42 +216,42 @@ auto Create(TextureClass c, TextureSize size, std::span<const uint8_t> rgba) -> 
     return *acquired;
 }
 
-void Release(TextureId id)
+void Release(TextureId textureId)
 {
-    if (!gPool.Live(id))
+    if (!gPool.Live(textureId))
     {
         return;
     }
     if (gGl)
     {
-        std::optional<GLuint>& name = gGl->names[id.slot];
+        std::optional<GLuint>& name = gGl->names[textureId.slot];
         if (name)
         {
             glDeleteTextures(1, &*name);
             name.reset();
         }
     }
-    gPool.Release(id);
+    gPool.Release(textureId);
 }
 
-auto Live(TextureId id) -> bool
+auto Live(TextureId textureId) -> bool
 {
-    return gPool.Live(id);
+    return gPool.Live(textureId);
 }
 
-void MarkUsed(TextureId id)
+void MarkUsed(TextureId textureId)
 {
-    gPool.MarkUsed(id, Now());
+    gPool.MarkUsed(textureId, Now());
 }
 
-auto GlName(std::optional<TextureId> id) -> GLuint
+auto GlName(std::optional<TextureId> textureId) -> GLuint
 {
     GTA2_ASSERT(gGl.has_value(), "game texture drawn without a GL context");
-    const ContextTextures& gl = *gGl;
-    if (!id || !gPool.Live(*id))
+    const ContextTextures& textures = *gGl;
+    if (!textureId || !gPool.Live(*textureId))
     {
-        return gl.white;
+        return textures.white;
     }
-    return gl.names[id->slot].value_or(gl.white);
+    return textures.names[textureId->slot].value_or(textures.white);
 }
 } // namespace GameTextures

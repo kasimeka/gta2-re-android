@@ -4,9 +4,11 @@
 #include <algorithm>
 #include <android/log.h>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdio>
 #include <expected>
+#include <optional>
 #ifdef fopen
 #undef fopen
 #endif
@@ -14,15 +16,19 @@
 #include <string_view>
 #include <strings.h>
 #include <sys/stat.h>
+#include <sys/types.h>
 #include <unistd.h>
 #include <vector>
 
 extern "C" {
+// cppcheck-suppress missingInclude ; vendored C library, analysed on its own terms
 #include "libunshield.h"
 }
 
+// NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_UNPACK", __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_UNPACK", __VA_ARGS__)
+// NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
 {
@@ -30,8 +36,8 @@ namespace
 struct EmbeddedFile
 {
     std::string_view name;
-    long offset;
-    size_t length;
+    long offset{};
+    size_t length{};
 };
 
 // Where the official Rockstar Classics GTA2.exe keeps its InstallShield header and cabinets.
@@ -42,7 +48,9 @@ constexpr std::array<EmbeddedFile, 3> kEmbeddedFiles{{
 }};
 constexpr std::string_view kFirstCabinet = "data1.cab";
 
-constexpr size_t kCopyChunkBytes = 256 * 1024;
+constexpr size_t kCopyChunkBytes = size_t{256} * 1024;
+
+constexpr mode_t kDirMode = 0775;
 
 void MakeDirs(const std::string& path)
 {
@@ -50,34 +58,35 @@ void MakeDirs(const std::string& path)
     {
         if (path[i] == '/')
         {
-            mkdir(path.substr(0, i).c_str(), 0775);
+            mkdir(path.substr(0, i).c_str(), kDirMode);
         }
     }
-    mkdir(path.c_str(), 0775);
+    mkdir(path.c_str(), kDirMode);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the embedded file table names offset and length
 auto CopySlice(FILE* src, long offset, size_t length, const std::string& dstPath) -> bool
 {
     if (fseek(src, offset, SEEK_SET) != 0)
     {
         return false;
     }
-    FILE* dst = fopen(dstPath.c_str(), "wb");
+    FILE* dst = fopen(dstPath.c_str(), "wb"); // NOLINT(cppcoreguidelines-owning-memory): stdio, closed below
     if (dst == nullptr)
     {
         return false;
     }
     std::vector<uint8_t> buf(kCopyChunkBytes);
     size_t remaining = length;
-    bool ok = true;
-    while (ok && remaining > 0)
+    bool copied = true;
+    while (copied && remaining > 0)
     {
-        const size_t rd = fread(buf.data(), 1, std::min(remaining, buf.size()), src);
-        ok = rd > 0 && fwrite(buf.data(), 1, rd, dst) == rd;
-        remaining -= rd;
+        const size_t got = fread(buf.data(), 1, std::min(remaining, buf.size()), src);
+        copied = got > 0 && fwrite(buf.data(), 1, got, dst) == got;
+        remaining -= got;
     }
     fclose(dst);
-    return ok;
+    return copied;
 }
 
 auto IsExecutablesGroup(const char* name) -> bool
@@ -89,6 +98,39 @@ auto CabPath(const std::string& cabDir, std::string_view name) -> std::string
 {
     return cabDir + "/" + std::string(name);
 }
+
+// The archive file's path below the output folder, or nothing when it is not game data to extract.
+auto ExtractPath(Unshield* u, int index) -> std::optional<std::string>
+{
+    const char* fname = unshield_file_name(u, index);
+    const int dirIdx = unshield_file_directory(u, index);
+    const char* dname = (dirIdx >= 0) ? unshield_directory_name(u, dirIdx) : "";
+    if ((fname == nullptr) || (*fname == 0))
+    {
+        return std::nullopt;
+    }
+    std::string rel;
+    if ((dname != nullptr) && (*dname != 0))
+    {
+        rel = dname;
+        if (rel.back() != '\\' && rel.back() != '/')
+        {
+            rel.push_back('/');
+        }
+    }
+    rel += fname;
+    std::ranges::replace(rel, '\\', '/');
+    if (!PortGameDataImport::IsBelowDataDir(rel))
+    {
+        return std::nullopt;
+    }
+    if (PortGameDataImport::HasParentComponent(rel))
+    {
+        LOGE("Skipping archive path that leaves the output folder: %s", rel.c_str());
+        return std::nullopt;
+    }
+    return rel;
+}
 } // namespace
 
 auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir)
@@ -96,8 +138,8 @@ auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir
 {
     GTA2_ASSERT(exePath && outDir, "installer or output path missing");
 
-    FILE* f = fopen(exePath, "rb");
-    if (f == nullptr)
+    FILE* file = fopen(exePath, "rb"); // NOLINT(cppcoreguidelines-owning-memory): stdio, closed below
+    if (file == nullptr)
     {
         LOGE("Failed to open installer: %s", exePath);
         return std::unexpected(UnpackError::InstallerUnreadable);
@@ -105,10 +147,10 @@ auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir
 
     const std::string cabDir = std::string(outDir) + "/.cabs_tmp";
     MakeDirs(cabDir);
-    const bool sliced = std::ranges::all_of(kEmbeddedFiles, [&](const EmbeddedFile& e) {
-        return CopySlice(f, e.offset, e.length, CabPath(cabDir, e.name));
+    const bool sliced = std::ranges::all_of(kEmbeddedFiles, [&](const EmbeddedFile& embedded) {
+        return CopySlice(file, embedded.offset, embedded.length, CabPath(cabDir, embedded.name));
     });
-    fclose(f);
+    fclose(file);
     if (!sliced)
     {
         LOGE("Failed to slice InstallShield CABs from %s", exePath);
@@ -126,9 +168,9 @@ auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir
     const int groupCount = unshield_file_group_count(u);
     int extracted = 0;
 
-    for (int g = 0; g < groupCount; ++g)
+    for (int group = 0; group < groupCount; ++group)
     {
-        UnshieldFileGroup* grp = unshield_file_group_get(u, g);
+        const UnshieldFileGroup* grp = unshield_file_group_get(u, group);
         if ((grp == nullptr) || !IsExecutablesGroup(grp->name))
         {
             continue;
@@ -139,37 +181,12 @@ auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir
             {
                 continue;
             }
-            const char* fname = unshield_file_name(u, i);
-            const int dirIdx = unshield_file_directory(u, i);
-            const char* dname = (dirIdx >= 0) ? unshield_directory_name(u, dirIdx) : "";
-            if ((fname == nullptr) || (fname[0] == 0))
+            const std::optional<std::string> rel = ExtractPath(u, i);
+            if (!rel)
             {
                 continue;
             }
-
-            std::string rel;
-            if ((dname != nullptr) && (dname[0] != 0))
-            {
-                rel = dname;
-                if (rel.back() != '\\' && rel.back() != '/')
-                {
-                    rel.push_back('/');
-                }
-            }
-            rel += fname;
-            std::ranges::replace(rel, '\\', '/');
-
-            if (!IsBelowDataDir(rel))
-            {
-                continue;
-            }
-            if (HasParentComponent(rel))
-            {
-                LOGE("Skipping archive path that leaves the output folder: %s", rel.c_str());
-                continue;
-            }
-
-            const std::string fullPath = std::string(outDir) + "/" + rel;
+            const std::string fullPath = std::string(outDir) + "/" + *rel;
             const size_t slash = fullPath.rfind('/');
             if (slash != std::string::npos)
             {
@@ -183,9 +200,9 @@ auto PortGameDataImport::UnpackInstaller(const char* exePath, const char* outDir
     }
 
     unshield_close(u);
-    for (const EmbeddedFile& e : kEmbeddedFiles)
+    for (const EmbeddedFile& embedded : kEmbeddedFiles)
     {
-        remove(CabPath(cabDir, e.name).c_str());
+        remove(CabPath(cabDir, embedded.name).c_str());
     }
     rmdir(cabDir.c_str());
 

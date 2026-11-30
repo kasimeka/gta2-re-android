@@ -1,5 +1,7 @@
 // Master volume for the AAudio mixer.
 #include "common/jni_registry.h"
+
+#include <array>
 #include <jni.h>
 #include "sound/sound.h"
 
@@ -15,9 +17,9 @@ namespace PortSound
 {
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"setMasterVolume", "(I)V", reinterpret_cast<void*>(SetMasterVolume)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("setMasterVolume", "(I)V", SetMasterVolume),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/sound/SoundNative", kMethods);
 }
 } // namespace PortSound

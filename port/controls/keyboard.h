@@ -23,9 +23,9 @@ enum class KeyAction : uint8_t
 };
 struct KeyEvent
 {
-    Dik dik;
-    Vk vk;
-    KeyAction action;
+    Dik dik{};
+    Vk vk{};
+    KeyAction action{};
     std::optional<char16_t> typed; // the character the key types, sent as WM_CHAR with a press
 };
 

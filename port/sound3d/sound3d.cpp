@@ -2,6 +2,7 @@
 #include "sound/sound.h"
 
 #include <algorithm>
+#include <iterator>
 #include <array>
 #include <cmath>
 #include <cstdint>
@@ -59,7 +60,13 @@ constexpr std::array<RingSpeaker, 6> kRing = {{
     {.speaker = Speaker::FC, .angle = 2.0F * kPi},
 }};
 
+// A quarter turn: constant-power pans sweep cos/sin across it.
+constexpr float kHalfPi = kPi / 2.0F;
+// Each of a constant-power pair's two powers when centred.
+constexpr float kHalfPower = 0.5F;
+
 // Inverse distance falloff as DirectSound3D does it: full within minDist, held at its quietest beyond maxDist.
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): the distance model's own three distances, named at each call
 auto Falloff(float distance, float minDist, float maxDist) -> float
 {
     const float near = std::max(minDist, kMinNearDist);
@@ -69,14 +76,14 @@ auto Falloff(float distance, float minDist, float maxDist) -> float
 // Constant-power pan of one source between the two speakers either side of azimuth (0 ahead, clockwise).
 auto Surround(float azimuth) -> Pans
 {
-    const auto* const next =
-        std::find_if(kRing.begin() + 1, kRing.end(), [azimuth](const RingSpeaker& s) { return azimuth <= s.angle; });
-    const RingSpeaker& to = next == kRing.end() ? kRing.back() : *next;
-    const RingSpeaker& from = *(next == kRing.end() ? kRing.end() - 2 : next - 1);
-    const float t = (azimuth - from.angle) / (to.angle - from.angle);
+    const auto* const next = std::find_if(kRing.begin() + 1, kRing.end(),
+                                          [azimuth](const RingSpeaker& speaker) { return azimuth <= speaker.angle; });
+    const RingSpeaker& towards = next == kRing.end() ? kRing.back() : *next;
+    const RingSpeaker& from = *std::prev(next == kRing.end() ? std::prev(kRing.end()) : next);
+    const float t = (azimuth - from.angle) / (towards.angle - from.angle);
     Pans g{};
-    GainOf(g, from.speaker) += std::cos(t * kPi / 2.0F);
-    GainOf(g, to.speaker) += std::sin(t * kPi / 2.0F);
+    GainOf(g, from.speaker) += std::cos(t * kHalfPi);
+    GainOf(g, towards.speaker) += std::sin(t * kHalfPi);
     return g;
 }
 
@@ -85,8 +92,8 @@ auto Stereo(float azimuth) -> Pans
     const float side = std::sin(azimuth); // -1 left .. 1 right
     const float behind = std::cos(azimuth) < 0.0F ? kStereoBehind : 1.0F;
     Pans g{};
-    GainOf(g, Speaker::FL) = std::sqrt(0.5F * (1.0F - side)) * behind;
-    GainOf(g, Speaker::FR) = std::sqrt(0.5F * (1.0F + side)) * behind;
+    GainOf(g, Speaker::FL) = std::sqrt(kHalfPower * (1.0F - side)) * behind;
+    GainOf(g, Speaker::FR) = std::sqrt(kHalfPower * (1.0F + side)) * behind;
     return g;
 }
 
@@ -112,8 +119,9 @@ auto Place(const PortAudio::Source3d& source, Volume volume, OutputLayout layout
     const float onListener = std::clamp(1.0F - (distance / kOnListener), 0.0F, 1.0F);
     const float level = volume.Gain() * Falloff(distance, source.minDist, source.maxDist);
     SpeakerGains out{};
-    std::transform(placed.begin(), placed.end(), centre.begin(), out.begin(),
-                   [&](float p, float c) { return UnitGain::Of(level * (p + (c - p) * onListener)); });
+    std::ranges::transform(placed, centre, out.begin(), [&](float placedGain, float centreGain) {
+        return UnitGain::Of(level * (placedGain + (centreGain - placedGain) * onListener));
+    });
     return out;
 }
 } // namespace

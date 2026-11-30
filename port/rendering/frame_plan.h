@@ -48,6 +48,9 @@ struct GlRect
     int32_t x, y, w, h;
 };
 
+// GL clip space runs from -1 to 1.
+inline constexpr float kClipSpan = 2.0F;
+
 // The vertex shader's uView: clip position = reference position * scale + offset.
 struct ViewTransform
 {
@@ -64,7 +67,7 @@ struct CmdRange
 // Where a frame's HUD sits in its commands: from start, up to end when the frame marked one.
 struct HudRange
 {
-    size_t start;
+    size_t start{};
     std::optional<size_t> end;
 };
 
@@ -76,13 +79,13 @@ struct ClearColour
 
 struct FramePass
 {
-    GlRect viewport;
-    ViewTransform view;
+    GlRect viewport{};
+    ViewTransform view{};
     // Without one the scissor test is off.
     std::optional<GlRect> scissor;
     // Applied to the scissor box (the whole surface without one) before the pass draws.
     std::optional<ClearColour> clear;
-    CmdRange cmds;
+    CmdRange cmds{};
 };
 
 // Where clear commands' reference rects land: an origin and reference-to-pixel scales.

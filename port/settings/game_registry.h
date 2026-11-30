@@ -46,8 +46,8 @@ using RegistryValue = std::variant<DWORD, const char*>;
 
 struct RegistryDefault
 {
-    RegistryKey key;
-    const char* name;
+    RegistryKey key{};
+    const char* name{};
     RegistryValue value;
 };
 

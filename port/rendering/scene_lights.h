@@ -46,8 +46,8 @@ using Shape = std::variant<Point, Beam>;
 
 struct Light
 {
-    float x, y, z, radius;
-    Rgb colour;
+    float x{}, y{}, z{}, radius{};
+    Rgb colour{};
     Shape shape;
     // The height above which it fades out; without one it lights every height.
     std::optional<float> ceiling;

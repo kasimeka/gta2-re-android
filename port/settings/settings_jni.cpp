@@ -62,29 +62,29 @@ struct Remove
 using RegistryChange = std::variant<DWORD, Remove>;
 struct RegistryWrite
 {
-    RegistryKey key;
-    const char* name;
+    RegistryKey key{};
+    const char* name{};
     RegistryChange change;
 };
 constexpr std::size_t kGameOptionWrites = 9;
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
 // later reads (3D sound, volumes) take them from there.
-constexpr auto RegistryWrites(const GameOptions& o) -> std::array<RegistryWrite, kGameOptionWrites>
+constexpr auto RegistryWrites(const GameOptions& options) -> std::array<RegistryWrite, kGameOptionWrites>
 {
     return {{
-        {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{o.duskLighting}},
-        {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{o.explodingScores}},
-        {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{o.maxFrameRate}},
-        {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{o.showPlayerNames}},
-        {.key = RegistryKey::Option, .name = "text_speed", .change = DWORD{o.textSpeed}},
-        {.key = RegistryKey::Screen, .name = "gamma", .change = static_cast<DWORD>(o.gamma)},
-        {.key = RegistryKey::Sound, .name = "SFXVol", .change = DWORD{o.sfxVolume}},
-        {.key = RegistryKey::Sound, .name = "CDVol", .change = DWORD{o.musicVolume}},
+        {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{options.duskLighting}},
+        {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{options.explodingScores}},
+        {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{options.maxFrameRate}},
+        {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{options.showPlayerNames}},
+        {.key = RegistryKey::Option, .name = "text_speed", .change = DWORD{options.textSpeed}},
+        {.key = RegistryKey::Screen, .name = "gamma", .change = static_cast<DWORD>(options.gamma)},
+        {.key = RegistryKey::Sound, .name = "SFXVol", .change = DWORD{options.sfxVolume}},
+        {.key = RegistryKey::Sound, .name = "CDVol", .change = DWORD{options.musicVolume}},
         // 3D sound is on when the value exists at all, whatever it holds.
         {.key = RegistryKey::Sound,
          .name = "do_3d_sound",
-         .change = o.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
+         .change = options.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
     }};
 }
 static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
@@ -122,24 +122,24 @@ void Write(const RegistryWrite& w)
 }
 
 // Applies everything to the running game, which itself only reads most of these at start-up.
-void ApplyToRunningGame(const GameOptions& o)
+void ApplyToRunningGame(const GameOptions& options)
 {
     Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, dusk lighting, exploding scores
-    SetGamma_5D9910(o.gamma);
-    gRoot_sound_66B038.SetSfxVol_40F0B0(o.sfxVolume);
-    gRoot_sound_66B038.SetCDVol_40F0F0(o.musicVolume);
+    SetGamma_5D9910(options.gamma);
+    gRoot_sound_66B038.SetSfxVol_40F0B0(options.sfxVolume);
+    gRoot_sound_66B038.SetCDVol_40F0F0(options.musicVolume);
     // Switching 3D sound reallocates every sound channel, cutting off what plays (a car's engine), and without a 3D
     // provider it falls back and reallocates again on every apply: only switch it when the setting changes.
-    if (gApplied3dSound != o.sound3d)
+    if (gApplied3dSound != options.sound3d)
     {
-        gApplied3dSound = o.sound3d;
-        gRoot_sound_66B038.Set3DSound_40F160(static_cast<char_type>(o.sound3d));
-        bDo_3d_sound_67D6C2 = o.sound3d;
+        gApplied3dSound = options.sound3d;
+        gRoot_sound_66B038.Set3DSound_40F160(static_cast<char_type>(options.sound3d));
+        bDo_3d_sound_67D6C2 = options.sound3d;
     }
-    bShow_player_names_67D54C = o.showPlayerNames;
+    bShow_player_names_67D54C = options.showPlayerNames;
     if (gHud_2B00_706620 != nullptr)
     {
-        gHud_2B00_706620->field_13C4_text_speed = o.textSpeed;
+        gHud_2B00_706620->field_13C4_text_speed = options.textSpeed;
     }
 }
 
@@ -169,7 +169,7 @@ void PortSettings::OpenGameSettings()
     }
     PortControls::ReleaseAllKeys();
     PortGame::Pause();
-    env->CallStaticVoidMethod(gSettingsClass, gOnOpenGameSettings);
+    env->CallStaticVoidMethod(gSettingsClass, gOnOpenGameSettings); // NOLINT(cppcoreguidelines-pro-type-vararg): JNI
 }
 
 namespace PortSettings
@@ -193,17 +193,17 @@ struct WriteValue
 
 void SeedRegistryDefaults()
 {
-    for (const RegistryDefault& d : kRegistryDefaults)
+    for (const RegistryDefault& entry : kRegistryDefaults)
     {
-        std::visit(WriteValue{.path = PathOf(d.key), .name = d.name}, d.value);
+        std::visit(WriteValue{.path = PathOf(entry.key), .name = entry.name}, entry.value);
     }
 }
 
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"applyGameOptions", "(ZZZZIIIIZ)V", reinterpret_cast<void*>(ApplyGameOptions)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("applyGameOptions", "(ZZZZIIIIZ)V", ApplyGameOptions),
+    });
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {
         return false;

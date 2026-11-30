@@ -97,12 +97,13 @@ step "Kotlin (detekt, every rule)"
 gradle detekt
 
 # missingIncludeSystem and checkersReport are notes about cppcheck's own run, not findings. Upstream is analysed too,
-# so unusedFunction sees its calls into the port, but only port/ is reported.
+# so unusedFunction sees its calls into the port, but only port/ is reported. port_prefix.h is force-included as in the
+# build: without it upstream headers such as mss.h stop the preprocessor and whole files go unanalysed.
 step "C++ static analysis of port/ (cppcheck)"
 mkdir -p build/cppcheck
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
-  '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' \
+  '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' --include=port/compat/port_prefix.h \
   -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_SOUND_3D=1 \
   -DGTA2_ALLOC_CHECK=0 -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source

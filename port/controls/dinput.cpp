@@ -60,10 +60,11 @@ DWORD gSequence = 0;
 
 void PushKeyEvent(Keyboard::Dik dik, BYTE state)
 {
-    const DIDEVICEOBJECTDATA e = {dik.code, state, static_cast<DWORD>(gta2_port_now_ms()), ++gSequence};
-    if (!gKeyEvents.TryPush(e) && !gKeyEventsOverflowed)
+    const DIDEVICEOBJECTDATA entry = {dik.code, state, static_cast<DWORD>(gta2_port_now_ms()), ++gSequence};
+    if (!gKeyEvents.TryPush(entry) && !gKeyEventsOverflowed)
     {
         gKeyEventsOverflowed = true;
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
         __android_log_print(
             ANDROID_LOG_INFO, "GTA2_INPUT",
             "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
@@ -71,7 +72,7 @@ void PushKeyEvent(Keyboard::Dik dik, BYTE state)
     }
 }
 
-enum class Kind
+enum class Kind : uint8_t
 {
     Keyboard,
     Mouse
@@ -98,7 +99,7 @@ class PortDevice final : public IDirectInputDevice2A
     auto Release() -> ULONG override
     {
         const ULONG r = --mRefs;
-        if (r == 0u)
+        if (r == 0U)
         {
             delete this;
         }
@@ -167,11 +168,15 @@ class PortDevice final : public IDirectInputDevice2A
         {
             for (DWORD i = 0; i < n; ++i)
             {
-                memcpy(reinterpret_cast<BYTE*>(out) + (i * objSize), &gKeyEvents[i], sizeof(DIDEVICEOBJECTDATA));
+                // DirectInput's records are sized by the caller.
+                // NOLINTBEGIN(cppcoreguidelines-pro-type-reinterpret-cast,cppcoreguidelines-pro-bounds-pointer-arithmetic)
+                memcpy(reinterpret_cast<BYTE*>(out) + static_cast<size_t>(i * objSize), &gKeyEvents[i],
+                       sizeof(DIDEVICEOBJECTDATA));
+                // NOLINTEND(cppcoreguidelines-pro-type-reinterpret-cast,cppcoreguidelines-pro-bounds-pointer-arithmetic)
             }
         }
         *inOut = n;
-        if ((flags & DIGDD_PEEK) != 0u)
+        if ((flags & DIGDD_PEEK) != 0U)
         {
             return gKeyEventsOverflowed ? DI_BUFFEROVERFLOW : DI_OK;
         }
@@ -200,8 +205,10 @@ class PortDevice final : public IDirectInputDevice2A
         memset(info, 0, sizeof(*info));
         info->dwSize = sizeof(*info);
         info->dwDevType = mKind == Kind::Keyboard ? DIDEVTYPE_KEYBOARD : DIDEVTYPE_MOUSE;
+        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-array-to-pointer-decay): DirectInput's fixed C string fields
         strcpy(info->tszInstanceName, mKind == Kind::Keyboard ? "Keyboard" : "Mouse");
         strcpy(info->tszProductName, info->tszInstanceName);
+        // NOLINTEND(cppcoreguidelines-pro-bounds-array-to-pointer-decay)
         return DI_OK;
     }
     auto RunControlPanel(HWND /*unused*/, DWORD /*unused*/) -> HRESULT override
@@ -276,12 +283,12 @@ class PortDirectInput final : public IDirectInputA
     {
         if (SameGuid(guid, GUID_SysKeyboard))
         {
-            *out = new PortDevice(Kind::Keyboard);
+            *out = new PortDevice(Kind::Keyboard); // NOLINT(cppcoreguidelines-owning-memory): COM: Release deletes it
             return DI_OK;
         }
         if (SameGuid(guid, GUID_SysMouse))
         {
-            *out = new PortDevice(Kind::Mouse);
+            *out = new PortDevice(Kind::Mouse); // NOLINT(cppcoreguidelines-owning-memory): COM: Release deletes it
             return DI_OK;
         }
         *out = nullptr;
@@ -334,11 +341,11 @@ void Apply(const KeyEvent& event)
     {
         gLatched[event.dik.code] = kKeyDown;
     }
-    const LPARAM lp = 1 | (static_cast<LPARAM>(event.dik.code) << 16) | (down ? 0 : (3U << 30));
-    gta2_port_post_message(down ? WM_KEYDOWN : WM_KEYUP, event.vk.code, lp);
+    const LPARAM lParam = 1 | (static_cast<LPARAM>(event.dik.code) << 16) | (down ? 0 : (3U << 30));
+    gta2_port_post_message(down ? WM_KEYDOWN : WM_KEYUP, event.vk.code, lParam);
     if (down && event.typed)
     {
-        gta2_port_post_message(WM_CHAR, *event.typed, lp);
+        gta2_port_post_message(WM_CHAR, *event.typed, lParam);
     }
 }
 
@@ -346,7 +353,7 @@ void ReleaseAll()
 {
     for (size_t sc = 1; sc < kNumScanCodes; ++sc)
     {
-        if (gKeys[sc] != 0u)
+        if (gKeys[sc] != 0U)
         {
             gKeys[sc] = 0;
             PushKeyEvent(Dik{static_cast<uint8_t>(sc)}, 0);

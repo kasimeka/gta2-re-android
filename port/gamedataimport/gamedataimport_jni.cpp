@@ -1,5 +1,7 @@
 // Unpacks the InstallShield installer into the game data folder.
 #include "common/jni_registry.h"
+
+#include <array>
 #include "gamedataimport/gamedataimport.h"
 #include "gamedataimport/unshield_unpack.h"
 
@@ -28,10 +30,9 @@ namespace PortGameDataImport
 {
 auto RegisterNatives(JNIEnv* env) -> bool
 {
-    static const JNINativeMethod kMethods[] = {
-        {"unpackInstaller", "(Ljava/lang/String;Ljava/lang/String;[I)Z",
-         reinterpret_cast<void*>(UnpackInstallerNative)},
-    };
+    static const auto kMethods = std::to_array({
+        Jni::Native("unpackInstaller", "(Ljava/lang/String;Ljava/lang/String;[I)Z", UnpackInstallerNative),
+    });
     return Jni::RegisterNatives(env, "com/gta2/android/gamedataimport/GameDataImportNative", kMethods);
 }
 } // namespace PortGameDataImport

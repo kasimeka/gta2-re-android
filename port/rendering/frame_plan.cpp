@@ -19,20 +19,21 @@ auto FitViewport(SurfaceSize surface, RefWidth refWidth) -> GlRect
     return {.x = (surface.W() - fitW) / 2, .y = (surface.H() - fitH) / 2, .w = fitW, .h = fitH};
 }
 
-auto SingleScreenLayout(const FrameInputs& in) -> FramePlan
+auto SingleScreenLayout(const FrameInputs& inputs) -> FramePlan
 {
-    return SingleScreenPlan(in.surface, in.refWidth, in.cmds.size());
+    return SingleScreenPlan(inputs.surface, inputs.refWidth, inputs.cmds.size());
 }
 
 auto SingleScreenPlan(SurfaceSize surface, RefWidth refWidth, size_t cmdCount) -> FramePlan
 {
     const float refW = refWidth.Units();
-    const GlRect vp = FitViewport(surface, refWidth);
-    const ClearSpace clears{
-        .viewport = vp, .scaleX = static_cast<float>(vp.w) / refW, .scaleY = static_cast<float>(vp.h) / kRefH};
+    const GlRect viewport = FitViewport(surface, refWidth);
+    const ClearSpace clears{.viewport = viewport,
+                            .scaleX = static_cast<float>(viewport.w) / refW,
+                            .scaleY = static_cast<float>(viewport.h) / kRefH};
     FramePlan plan(clears, kRefH);
-    plan.Add({.viewport = vp,
-              .view = {.scaleX = 2.0F / refW, .scaleY = -2.0F / kRefH, .offsetX = -1.0F, .offsetY = 1.0F},
+    plan.Add({.viewport = viewport,
+              .view = {.scaleX = kClipSpan / refW, .scaleY = -kClipSpan / kRefH, .offsetX = -1.0F, .offsetY = 1.0F},
               .scissor = std::nullopt,
               .clear = std::nullopt,
               .cmds = {.first = 0, .end = cmdCount}});

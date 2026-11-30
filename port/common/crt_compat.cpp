@@ -32,7 +32,8 @@
 
 #include "common/normalise_path.h"
 
-// NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-owning-memory,bugprone-easily-swappable-parameters): the C runtime's interface: raw strings and buffers, printf-style calls, handles the caller owns, fixed signatures
+// NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic,cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr,cppcoreguidelines-pro-type-vararg,modernize-use-std-print,cppcoreguidelines-pro-bounds-array-to-pointer-decay,cppcoreguidelines-owning-memory,bugprone-easily-swappable-parameters):
+// the C runtime's interface: raw strings and buffers, printf-style calls, handles the caller owns, fixed signatures
 
 #undef fopen
 #undef fclose
@@ -167,19 +168,19 @@ using Count = std::variant<int, FromArgument>;
 
 struct Directive
 {
-    std::array<char, kMaxFlags + 1> flags; // NUL-terminated
+    std::array<char, kMaxFlags + 1> flags{}; // NUL-terminated
     Count width;
     std::optional<Count> precision;
-    Length length;
-    wchar_t conversion;
-    Argument argument;
+    Length length{};
+    wchar_t conversion{};
+    Argument argument{};
 };
 
 template <typename T>
 struct Parsed
 {
-    T value;
-    const wchar_t* next;
+    T value{};
+    const wchar_t* next{};
 };
 
 constexpr auto IsDigit(wchar_t character) -> bool
@@ -219,7 +220,7 @@ constexpr auto ParseLength(const wchar_t* cursor) -> Parsed<Length>
         return {.value = Length::Short, .next = cursor + 1};
     case L'l':
         return cursor[1] == L'l' ? Parsed<Length>{.value = Length::LongLong, .next = cursor + 2}
-                            : Parsed<Length>{.value = Length::Long, .next = cursor + 1};
+                                 : Parsed<Length>{.value = Length::Long, .next = cursor + 1};
     case L'w':
         return {.value = Length::Long, .next = cursor + 1};
     default:
@@ -634,8 +635,7 @@ auto gta2_port_now_ms() -> double
 
 } // extern "C"
 
-// Called by winmain.cpp; cppcheck mistakes it for unused because MSVC's _stat is also a struct.
-// cppcheck-suppress unusedFunction
+// Called by winmain.cpp.
 auto _stat(const char* path, struct _stat* out) -> int
 {
     PathBuffer norm;
@@ -680,7 +680,8 @@ extern "C" auto _findfirst(const char* pattern, struct _finddata_t* data) -> int
     {
         while (dirent* entry = readdir(dir))
         {
-            if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0) && fnmatch(mask, entry->d_name, 0) == 0)
+            if ((strcmp(entry->d_name, ".") != 0) && (strcmp(entry->d_name, "..") != 0) &&
+                fnmatch(mask, entry->d_name, 0) == 0)
             {
                 search->names.emplace_back(entry->d_name);
             }

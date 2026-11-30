@@ -63,7 +63,7 @@ class TexturePool
 
     struct Acquired
     {
-        TextureId id;
+        TextureId id{};
         // The live texture whose slot was taken: its owner forgets it.
         std::optional<TextureId> evicted;
     };

@@ -4,11 +4,13 @@
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstring>
 #include <expected>
 #include <optional>
 #include <span>
+#include <string_view>
 #include <utility>
 
 namespace PortAudio::Wav
@@ -18,20 +20,22 @@ namespace
 // Chunks walked in a header before giving up on finding fmt and data.
 constexpr int kMaxChunks = 64;
 
-constexpr auto U16At(std::span<const uint8_t> bytes, size_t at) -> uint32_t
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): RIFF/WAVE and IMA ADPCM layouts and
+// test data
+constexpr auto U16At(std::span<const uint8_t> bytes, size_t offset) -> uint32_t
 {
-    return bytes[at] | uint32_t{bytes[at + 1]} << 8;
+    return bytes[offset] | uint32_t{bytes[offset + 1]} << 8;
 }
 
-constexpr auto U32At(std::span<const uint8_t> bytes, size_t at) -> uint32_t
+constexpr auto U32At(std::span<const uint8_t> bytes, size_t offset) -> uint32_t
 {
-    return U16At(bytes, at) | U16At(bytes, at + 2) << 16;
+    return U16At(bytes, offset) | U16At(bytes, offset + 2) << 16;
 }
 
-constexpr auto TagAt(std::span<const uint8_t> bytes, size_t at, const char (&tag)[5]) -> bool
+constexpr auto TagAt(std::span<const uint8_t> bytes, size_t offset, std::string_view tag) -> bool
 {
-    return std::ranges::equal(bytes.subspan(at, 4), std::span{tag}.first(4), {}, {},
-                              [](char c) { return static_cast<uint8_t>(c); });
+    return std::ranges::equal(bytes.subspan(offset, tag.size()), tag, {}, {},
+                              [](char character) { return static_cast<uint8_t>(character); });
 }
 
 struct Fmt
@@ -71,7 +75,7 @@ constexpr auto ImaBlockFrames(uint32_t blockAlign, Layout layout) -> uint32_t
     std::unreachable();
 }
 static_assert(ImaBlockFrames(kMaxUnitBytes, Layout::Mono) <= kMaxUnitSamples);
-static_assert(ImaBlockFrames(kMaxUnitBytes, Layout::Stereo) * 2 <= kMaxUnitSamples);
+static_assert(size_t{ImaBlockFrames(kMaxUnitBytes, Layout::Stereo)} * 2 <= kMaxUnitSamples);
 
 constexpr auto InfoOf(const Fmt& fmt, DataChunk data) -> std::expected<Info, Error>
 {
@@ -120,6 +124,7 @@ constexpr auto InfoOf(const Fmt& fmt, DataChunk data) -> std::expected<Info, Err
     return std::unexpected(Error::Encoding);
 }
 
+// NOLINTNEXTLINE(readability-function-cognitive-complexity): one walk over the chunks with each check in file order
 constexpr auto ParseHeader(std::span<const uint8_t> header, Bytes fileSize) -> std::expected<Info, Error>
 {
     if (header.size() < 12 || !TagAt(header, 0, "RIFF") || !TagAt(header, 8, "WAVE"))
@@ -128,27 +133,27 @@ constexpr auto ParseHeader(std::span<const uint8_t> header, Bytes fileSize) -> s
     }
     std::optional<Fmt> fmt;
     std::optional<DataChunk> data;
-    uint64_t at = 12;
+    uint64_t offset = 12;
     for (int chunk = 0; !fmt || !data; ++chunk)
     {
         if (chunk == kMaxChunks)
         {
             return std::unexpected(Error::TooManyChunks);
         }
-        if (at + 8 > fileSize.n)
+        if (offset + 8 > fileSize.n)
         {
             return std::unexpected(fmt ? Error::NoData : Error::NoFmt);
         }
-        if (at + 8 > header.size())
+        if (offset + 8 > header.size())
         {
             return std::unexpected(Error::HeaderTooLong);
         }
-        const uint32_t size = U32At(header, at + 4);
-        const uint64_t body = at + 8;
+        const uint32_t size = U32At(header, offset + 4);
+        const uint64_t body = offset + 8;
         // body <= fileSize, a uint32_t.
         const auto present = static_cast<uint32_t>(std::min<uint64_t>(size, fileSize.n - body));
         const bool truncated = present < size;
-        if (TagAt(header, at, "fmt "))
+        if (TagAt(header, offset, "fmt "))
         {
             if (truncated)
             {
@@ -164,7 +169,7 @@ constexpr auto ParseHeader(std::span<const uint8_t> header, Bytes fileSize) -> s
             }
             fmt = FmtAt(header.subspan(body, 16));
         }
-        else if (TagAt(header, at, "data"))
+        else if (TagAt(header, offset, "data"))
         {
             // Many tools write a data size past the file's end: the bytes present play.
             data = DataChunk{.offset = Bytes{static_cast<uint32_t>(body)},
@@ -176,7 +181,7 @@ constexpr auto ParseHeader(std::span<const uint8_t> header, Bytes fileSize) -> s
             return std::unexpected(Error::ChunkPastEnd);
         }
         // A chunk past the end ends the walk at the next check.
-        at = body + size + (size & 1);
+        offset = body + size + (size & 1);
     }
     return InfoOf(*fmt, *data);
 }
@@ -194,13 +199,17 @@ struct TestHeader
 constexpr auto HeaderFor(const TestHeader& t) -> std::array<uint8_t, 44>
 {
     std::array<uint8_t, 44> h{};
-    const auto put = [&h](size_t at, uint32_t v, size_t n) {
+    // NOLINTNEXTLINE(bugprone-easily-swappable-parameters): test helper, every call names its fields
+    const auto put = [&h](size_t offset, uint32_t v, size_t n) {
         for (size_t i = 0; i < n; ++i)
         {
-            h[at + i] = static_cast<uint8_t>(v >> (8 * i));
+            h[offset + i] = static_cast<uint8_t>(v >> (8 * i));
         }
     };
-    const auto tag = [&h](size_t at, const char (&s)[5]) { std::ranges::copy(std::span{s}.first(4), h.begin() + at); };
+    const auto tag = [&h](size_t offset, std::string_view name) {
+        std::ranges::transform(name, std::span(h).subspan(offset).begin(),
+                               [](char character) { return static_cast<uint8_t>(character); });
+    };
     tag(0, "RIFF");
     put(4, 36 + t.dataBytes, 4);
     tag(8, "WAVE");
@@ -288,9 +297,9 @@ struct ImaChannel
     int stepIdx; // 0..88
 };
 
-inline auto ImaStep(uint8_t nibble, ImaChannel& c) -> int16_t
+inline auto ImaStep(uint8_t nibble, ImaChannel& channel) -> int16_t
 {
-    const int step = kImaStepTable[static_cast<size_t>(c.stepIdx)];
+    const int step = kImaStepTable[static_cast<size_t>(channel.stepIdx)];
     int diff = step >> 3;
     if ((nibble & 1) != 0)
     {
@@ -304,9 +313,10 @@ inline auto ImaStep(uint8_t nibble, ImaChannel& c) -> int16_t
     {
         diff += step;
     }
-    c.predictor = std::clamp((nibble & 8) != 0 ? c.predictor - diff : c.predictor + diff, -32768, 32767);
-    c.stepIdx = std::clamp(c.stepIdx + kImaIndexTable[nibble & 0xF], 0, 88);
-    return static_cast<int16_t>(c.predictor);
+    channel.predictor =
+        std::clamp((nibble & 8) != 0 ? channel.predictor - diff : channel.predictor + diff, -32768, 32767);
+    channel.stepIdx = std::clamp(channel.stepIdx + kImaIndexTable[nibble & 0xF], 0, 88);
+    return static_cast<int16_t>(channel.predictor);
 }
 
 // Decodes one IMA ADPCM block (at least 4 bytes per channel) into out, interleaved; returns the samples written.
@@ -315,11 +325,11 @@ auto DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int
     const size_t channels = ChannelsOf(layout);
     std::array<ImaChannel, 2> state{};
     size_t n = 0;
-    for (size_t c = 0; c < channels; ++c)
+    for (size_t channel = 0; channel < channels; ++channel)
     {
-        const auto p = static_cast<int16_t>(U16At(block, c * 4));
-        state[c] = {.predictor = p, .stepIdx = std::clamp<int>(block[(c * 4) + 2], 0, 88)};
-        out[n++] = p;
+        const auto predictor = static_cast<int16_t>(U16At(block, channel * 4));
+        state[channel] = {.predictor = predictor, .stepIdx = std::clamp<int>(block[(channel * 4) + 2], 0, 88)};
+        out[n++] = predictor;
     }
     const std::span<const uint8_t> body = block.subspan(channels * 4);
     switch (layout)
@@ -332,13 +342,13 @@ auto DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int
         }
         break;
     case Layout::Stereo:
-        for (size_t g = 0; g + 8 <= body.size(); g += 8)
+        for (size_t group = 0; group + 8 <= body.size(); group += 8)
         {
             // Four bytes of left nibbles, then four of right: eight frames.
             for (size_t i = 0; i < 4; ++i)
             {
-                const uint8_t left = body[g + i];
-                const uint8_t right = body[g + 4 + i];
+                const uint8_t left = body[group + i];
+                const uint8_t right = body[group + 4 + i];
                 out[n + (i * 4)] = ImaStep(left & 0xF, state[0]);
                 out[n + (i * 4) + 2] = ImaStep(left >> 4, state[0]);
                 out[n + (i * 4) + 1] = ImaStep(right & 0xF, state[1]);
@@ -350,6 +360,7 @@ auto DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int
     }
     return n;
 }
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 } // namespace
 
 auto Describe(Error error) -> const char*

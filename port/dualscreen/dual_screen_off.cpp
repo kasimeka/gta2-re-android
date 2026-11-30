@@ -4,9 +4,9 @@
 #include "rendering/frame_plan.h"
 #include <jni.h>
 
-auto FrameLayout::Plan(const FrameInputs& in) -> FramePlan
+auto FrameLayout::Plan(const FrameInputs& inputs) -> FramePlan
 {
-    return SingleScreenLayout(in);
+    return SingleScreenLayout(inputs);
 }
 
 namespace PortDualScreen

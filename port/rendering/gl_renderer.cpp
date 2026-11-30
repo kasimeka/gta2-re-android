@@ -22,7 +22,7 @@
 #include <cstddef>
 #include <optional>
 #include <span>
-#include <time.h>
+#include <time.h> // NOLINT(modernize-deprecated-headers): clock_gettime is POSIX, not in <ctime>
 #include <string>
 #include <type_traits>
 #include <variant>
@@ -30,7 +30,9 @@
 #include "common/overloaded.h"
 #include "rendering/view.h"
 
+// NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
+// NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
 {
@@ -135,8 +137,8 @@ struct VertexRing
 {
     std::array<GLuint, kVertexRing> vaos;
     std::array<GLuint, kVertexRing> vbos;
-    std::array<size_t, kVertexRing> bytes; // each buffer's size
-    size_t slot;                           // the buffer last written
+    std::array<size_t, kVertexRing> bytes{}; // each buffer's size
+    size_t slot{};                           // the buffer last written
 };
 
 // The scene's GL objects in one context, built whole once the program links.
@@ -147,24 +149,33 @@ struct Scene
     GLint locBlend;
     GLint locGamma;
     LightGrid::Gl lights;
-    VertexRing ring;
+    VertexRing ring{};
 };
 
 // Presents between GTA2_PERF lines when nothing is slow.
 constexpr unsigned kPerfLogEvery = 120;
+// Frames whose own work takes longer are logged at once.
+constexpr double kSlowFrameMs = 8.0;
 
 std::optional<Scene> gScene;
 float gGamma = 1.0F;
-SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
+constexpr float kMinGamma = 0.3F;
+constexpr float kMaxGamma = 3.0F;
+// Until the first surface arrives.
+constexpr int kStartWidth = 1280;
+constexpr int kStartHeight = 720;
+SurfaceSize gSurface = SurfaceSize::Of(kStartWidth, kStartHeight);
 unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 // Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
 float gViewRows = kRefH;
 
 auto NowMs() -> double
 {
-    timespec ts{};
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return (static_cast<double>(ts.tv_sec) * 1000.0) + (static_cast<double>(ts.tv_nsec) / 1e6);
+    timespec stamp{};
+    clock_gettime(CLOCK_MONOTONIC, &stamp);
+    constexpr double kMsPerSecond = 1000.0;
+    constexpr double kNsPerMs = 1e6;
+    return (static_cast<double>(stamp.tv_sec) * kMsPerSecond) + (static_cast<double>(stamp.tv_nsec) / kNsPerMs);
 }
 
 // Where a present's CPU time went (GTA2_PERF): until the first clear of the window (the driver takes a free buffer
@@ -180,6 +191,8 @@ struct PresentTimes
 void VertexAttrib(GLuint location, GLint size, GLenum type, GLboolean normalised, size_t offset)
 {
     glEnableVertexAttribArray(location);
+    // GL takes buffer offsets as pointers.
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast,performance-no-int-to-ptr)
     glVertexAttribPointer(location, size, type, normalised, sizeof(FrameVertex), reinterpret_cast<void*>(offset));
 }
 
@@ -193,6 +206,7 @@ auto BuildVertexRing() -> VertexRing
     {
         glBindVertexArray(ring.vaos[slot]);
         glBindBuffer(GL_ARRAY_BUFFER, ring.vbos[slot]);
+        // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): the shader's attribute layout
         VertexAttrib(0, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, x));
         VertexAttrib(1, 1, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, w));
         VertexAttrib(2, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, u));
@@ -200,6 +214,7 @@ auto BuildVertexRing() -> VertexRing
         VertexAttrib(4, 3, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, wx));
         // Not normalised: the shader reads the LitKind's own value as a float.
         VertexAttrib(5, 1, GL_UNSIGNED_INT, GL_FALSE, offsetof(FrameVertex, lit));
+        // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
     }
     return ring;
 }
@@ -244,28 +259,32 @@ void ApplyBlend(GLint locBlend, Blend blend)
     }
 }
 
-auto Channel(uint8_t c) -> float
+auto Channel(uint8_t value) -> float
 {
-    return static_cast<float>(c) / 255.0F;
+    constexpr float kChannelMax = 255.0F;
+    return static_cast<float>(value) / kChannelMax;
 }
 
 // A clear command: its rect (reference space) scissored, or the whole viewport without one.
-void Clear(const FrameClear& c, const ClearSpace& space)
+void Clear(const FrameClear& clear, const ClearSpace& space)
 {
-    const GlRect& vp = space.viewport;
-    glClearColor(Channel(c.colour.r), Channel(c.colour.g), Channel(c.colour.b), 1.0F);
-    if (!c.rect)
+    const GlRect& viewport = space.viewport;
+    glClearColor(Channel(clear.colour.r), Channel(clear.colour.g), Channel(clear.colour.b), 1.0F);
+    if (!clear.rect)
     {
         glClear(GL_COLOR_BUFFER_BIT);
         return;
     }
-    const ClearRect& r = *c.rect;
-    const int sx = vp.x + static_cast<int>(std::floor(static_cast<float>(r.Left()) * space.scaleX));
-    const int sy = vp.y + vp.h - static_cast<int>(std::ceil(static_cast<float>(r.Bottom()) * space.scaleY));
-    const int sw = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Right() - r.Left()) * space.scaleX)));
-    const int sh = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Bottom() - r.Top()) * space.scaleY)));
+    const ClearRect& r = *clear.rect;
+    const int scissorX = viewport.x + static_cast<int>(std::floor(static_cast<float>(r.Left()) * space.scaleX));
+    const int scissorY =
+        viewport.y + viewport.h - static_cast<int>(std::ceil(static_cast<float>(r.Bottom()) * space.scaleY));
+    const int scissorW =
+        std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Right() - r.Left()) * space.scaleX)));
+    const int scissorH =
+        std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Bottom() - r.Top()) * space.scaleY)));
     glEnable(GL_SCISSOR_TEST);
-    glScissor(sx, sy, sw, sh);
+    glScissor(scissorX, scissorY, scissorW, scissorH);
     glClear(GL_COLOR_BUFFER_BIT);
     glDisable(GL_SCISSOR_TEST);
 }
@@ -322,11 +341,11 @@ void DrawPass(const Scene& scene, const FramePass& pass, std::span<const FrameCo
     glUniform4f(scene.locView, pass.view.scaleX, pass.view.scaleY, pass.view.offsetX, pass.view.offsetY);
     GTA2_ASSERT(pass.cmds.first <= pass.cmds.end && pass.cmds.end <= cmds.size(),
                 "pass commands %zu..%zu past the frame's %zu", pass.cmds.first, pass.cmds.end, cmds.size());
-    for (const FrameCommand& c : cmds.subspan(pass.cmds.first, pass.cmds.end - pass.cmds.first))
+    for (const FrameCommand& command : cmds.subspan(pass.cmds.first, pass.cmds.end - pass.cmds.first))
     {
         std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, scene.locBlend, bound); },
                               [&](const FrameClear& clear) { Clear(clear, clears); }},
-                   c);
+                   command);
     }
 }
 
@@ -436,8 +455,9 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     // Waiting for a buffer is where a paced frame idles, so a slow frame is one whose own work took long.
     const double workMs = times.doneMs - times.acquiredMs;
     gPresentsSincePerfLog = (gPresentsSincePerfLog + 1) % kPerfLogEvery;
-    if (workMs > 8.0 || pendingTexCount > 0 || gPresentsSincePerfLog == 0)
+    if (workMs > kSlowFrameMs || pendingTexCount > 0 || gPresentsSincePerfLog == 0)
     {
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
                             "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
                             "texUp=%d",
@@ -449,5 +469,5 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 
 void gta2_gl_set_gamma(float gamma)
 {
-    gGamma = std::clamp(gamma, 0.3F, 3.0F);
+    gGamma = std::clamp(gamma, kMinGamma, kMaxGamma);
 }

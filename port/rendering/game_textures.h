@@ -58,7 +58,7 @@ void FlushPending();
 
 // Asserts the class has room: every slot of it in use by the last two frames means its bound is too small. An
 // evicted texture's slot and GL name carry the new one.
-Pool::Acquired Create(TextureClass c, TextureSize size, std::span<const uint8_t> rgba);
+Pool::Acquired Create(TextureClass textureClass, TextureSize size, std::span<const uint8_t> rgba);
 void Release(TextureId id);
 bool Live(TextureId id);
 // Drawn by the frame being recorded: not evicted until two presents later.
