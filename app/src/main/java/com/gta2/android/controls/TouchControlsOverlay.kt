@@ -21,15 +21,15 @@ import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
 import com.gta2.android.dualscreen.PanelStyle
-import kotlin.math.abs
-import kotlin.math.hypot
-import kotlin.math.min
 
 /**
  * Context-aware multi-touch virtual gamepad overlay for GTA2:
- * - MODE_MENU (0): Clean D-Pad + OK / BACK + OPT
- * - MODE_ON_FOOT (1): 2D 8-way stick (or horizontal steer + GO/REV when disabled) + FIRE/JUMP/CAR/HORN/W-/W+
- * - MODE_IN_CAR (2): Horizontal Dreamcast steer slider + GAS/BRK/HBRK/EXIT/FIRE/HORN/W-/W+
+ * - menus: Clean D-Pad + OK / BACK + OPT
+ * - on foot: 2D 8-way stick (or horizontal steer + GO/REV when disabled) + FIRE/JUMP/CAR/HORN/W-/W+
+ * - in a car: Horizontal Dreamcast steer slider + GAS/BRK/HBRK/EXIT/FIRE/HORN/W-/W+
+ *
+ * The layout, hit tests and stick maths are pure (ControlsLayout, TouchButtons, StickInput); this view gathers
+ * touches, sends what changed, and hands the look to the renderer.
  */
 // Only ever created in code, never inflated from XML.
 @SuppressLint("ViewConstructor")
@@ -38,133 +38,35 @@ class TouchControlsOverlay(
     private val onOpenSettings: () -> Unit
 ) : View(context) {
 
+    private var config = OverlayConfig.DEFAULT
+    private var pad = Pad.MENU
 
-    var overlayAlpha: Float = 0.30f
-        set(value) {
-            field = value.coerceIn(0.15f, 1.0f)
-            redrawAll()
-        }
+    // Null until the view has a size.
+    private var layout: ControlsLayout? = null
 
-    var controlsScale: Float = 0.75f
-        set(value) {
-            field = value.coerceIn(0.40f, 1.30f)
-            if (width > 0 && height > 0) {
-                layoutControls(width, height)
-            }
-            redrawAll()
-        }
+    // How far the compact strip moved to centre on its dual-screen panel.
+    private var stripShift = 0f
 
-    var modern8WayWalk: Boolean = true
-        set(value) {
-            if (field != value) {
-                field = value
-                releaseStick()
-                redrawAll()
-            }
-        }
+    private sealed interface StickTouch {
+        data object Idle : StickTouch
 
-    var controlMode: ControlMode = ControlMode.MENU
-        set(value) {
-            if (field != value) {
-                val prev = field
-                field = value
-                if (prev == ControlMode.MENU || value == ControlMode.MENU) {
-                    releaseAll()
-                } else if (stickPointerId != -1) {
-                    if (value == ControlMode.IN_CAR) {
-                        ControlsNative.setStick(0f, 0f, false)
-                    }
-                    updateStick(lastStickTouchX, lastStickTouchY)
-                }
-                redrawAll()
-            }
-        }
-
-    private data class ActionButton(
-        val id: String,
-        val label: String,
-        val dik: Int,
-        val vk: Int,
-        val ch: Int = 0,
-        val isSettings: Boolean = false,
-        val tintR: Int = 20,
-        val tintG: Int = 20,
-        val tintB: Int = 28,
-        var cx: Float = 0f,
-        var cy: Float = 0f,
-        var r: Float = 0f,
-        // Half-size of a rectangular button; 0 means round (radius r).
-        var halfW: Float = 0f,
-        var halfH: Float = 0f,
-        var pressed: Boolean = false,
-        // Menu D-pad buttons show an arrow instead of their label.
-        val arrow: ArrowDirection? = null
-    ) {
-        val extentX: Float get() = if (halfW > 0f) halfW else r
-        val extentY: Float get() = if (halfW > 0f) halfH else r
+        /** One per pointer id, made up front: a touch must not allocate. */
+        class Held(val pointer: Int) : StickTouch
     }
 
-    private val menuButtons = arrayOf(
-        ActionButton("m_up", "^", InputMapper.DIK_UP, 0x26, arrow = ArrowDirection.UP),
-        ActionButton("m_down", "v", InputMapper.DIK_DOWN, 0x28, arrow = ArrowDirection.DOWN),
-        ActionButton("m_left", "<", InputMapper.DIK_LEFT, 0x25, arrow = ArrowDirection.LEFT),
-        ActionButton("m_right", ">", InputMapper.DIK_RIGHT, 0x27, arrow = ArrowDirection.RIGHT),
-        ActionButton("m_ok", "OK", InputMapper.DIK_RETURN, 0x0D, 13, tintR = 20, tintG = 90, tintB = 40),
-        ActionButton("m_back", "BACK", InputMapper.DIK_ESCAPE, 0x1B, 27, tintR = 110, tintG = 28, tintB = 28),
-        ActionButton("m_cfg", "OPT", 0, 0, 0, isSettings = true)
-    )
+    private val heldBy = Array(MAX_POINTERS) { StickTouch.Held(it) }
+    private var stick: StickTouch = StickTouch.Idle
 
-    private val gameButtons = arrayOf(
-        ActionButton("go", "GO", InputMapper.DIK_UP, 0x26, tintR = 20, tintG = 90, tintB = 40),
-        ActionButton("rev", "REV", InputMapper.DIK_DOWN, 0x28, tintR = 110, tintG = 28, tintB = 28),
-        ActionButton("fire", "FIRE", InputMapper.DIK_LCONTROL, 0x11, tintR = 130, tintG = 65, tintB = 18),
-        ActionButton("jump", "JUMP", InputMapper.DIK_SPACE, 0x20, 32),
-        ActionButton("car", "CAR", InputMapper.DIK_RETURN, 0x0D, 13, tintR = 25, tintG = 65, tintB = 115),
-        ActionButton("horn", "HORN", InputMapper.DIK_TAB, 0x09, 9),
-        ActionButton("wprev", "W-", InputMapper.DIK_Z, 0x5A, 'z'.code),
-        ActionButton("wnext", "W+", InputMapper.DIK_X, 0x58, 'x'.code),
-        ActionButton("esc", "ESC", InputMapper.DIK_ESCAPE, 0x1B, 27),
-        // F6: the game's pause toggle (Player::Hud_Controls).
-        ActionButton("pause", "PAUSE", InputMapper.DIK_F6, 0x75),
-        ActionButton("cfg", "OPT", 0, 0, 0, isSettings = true)
-    )
-
-    // The button sets a mode shows, built once (a touch must not allocate).
-    private val compactButtons = gameButtons.filter { it.id != "go" && it.id != "rev" }.toTypedArray()
-    private val walkButtons = gameButtons.filter { it.id != "go" }.toTypedArray()
-    private val noButtons = emptyArray<ActionButton>()
-    private val stripButtons = gameButtons.filter { it.id in COMPACT_STRIP_IDS }.toTypedArray()
-    private val thumbButtons = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.toTypedArray()
-
-    // Left stick geometry
-    private var stickCx = 0f
-    private var stickCy = 0f
-    private var stickRadius = 0f
-    private var stickHalfW = 0f
-    private var stickHalfH = 0f
-    private var knobX = 0f
-    private var knobY = 0f
-    private var stickPointerId = -1
-    private var lastStickTouchX = 0f
-    private var lastStickTouchY = 0f
+    // Where the stick's pointer last was; read only while it is held.
+    private var stickAt = Point(0f, 0f)
+    private var knob = Point(0f, 0f)
+    private var drive = StickDrive.RELEASED
     private val trackRect = RectF()
 
-    var portraitCompactLayout: Boolean = false
-        set(value) {
-            if (field != value) {
-                field = value
-                if (width > 0 && height > 0) layoutControls(width, height)
-                redrawAll()
-            }
-        }
-
-    private var dirLeft = false
-    private var dirRight = false
-    private var dirUp = false
-    private var dirDown = false
+    private var held = HeldButtons.NONE
 
     // The button each pointer id holds down, indexed by pointer id.
-    private val buttonPointers = arrayOfNulls<ActionButton>(MAX_POINTERS)
+    private val buttonPointers = arrayOfNulls<ButtonId>(MAX_POINTERS)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -176,6 +78,7 @@ class TouchControlsOverlay(
         color = Color.WHITE
         isFakeBoldText = true
     }
+    private val bevelPx = (3f * resources.displayMetrics.density).coerceAtLeast(2f)
 
     /** The game's own lettering and HUD graphics, once loaded from the player's style file; null = plain look. */
     var gameStyle: GameStyle? = null
@@ -187,32 +90,6 @@ class TouchControlsOverlay(
     private val spritePaint = Paint().apply { isFilterBitmap = false }
     private val spriteDst = RectF()
     private val ringOval = RectF()
-
-    var dualScreenEnabled: Boolean = false
-        set(value) {
-            if (field != value) {
-                field = value
-                redrawAll()
-            }
-        }
-
-    var portraitScheme: ControlScheme = ControlScheme.CLASSIC
-        set(value) {
-            if (field != value) {
-                field = value
-                if (width > 0 && height > 0) layoutControls(width, height)
-                redrawAll()
-            }
-        }
-
-    var landscapeScheme: ControlScheme = ControlScheme.CLASSIC
-        set(value) {
-            if (field != value) {
-                field = value
-                if (width > 0 && height > 0) layoutControls(width, height)
-                redrawAll()
-            }
-        }
 
     // Laid out again only when the controls' layout or the HUD content changed.
     private val panels = DualScreenPanels()
@@ -237,6 +114,32 @@ class TouchControlsOverlay(
         if (hudContentPosted.compareAndSet(false, true)) post(applyHudContent)
     }
 
+    /** The player's settings for the controls. */
+    internal fun configure(next: OverlayConfig) {
+        val walkChanged = next.walk != config.walk
+        config = next
+        relayout()
+        if (walkChanged) releaseStick()
+        redrawAll()
+    }
+
+    /** The game switched control modes. */
+    fun onControlMode(mode: ControlMode) {
+        val next = Pad.of(mode)
+        when (onModeChange(pad, next)) {
+            ModeChange.KEEP -> return
+            ModeChange.RELEASE_ALL -> {
+                pad = next
+                releaseAll()
+            }
+            ModeChange.REAIM_STICK -> {
+                pad = next
+                if (stick is StickTouch.Held) aimStick()
+            }
+        }
+        redrawAll()
+    }
+
     private fun setHudContent(content: HudContent) {
         if (content == hudContent) return
         hudContent = content
@@ -244,169 +147,54 @@ class TouchControlsOverlay(
         if (showsDualScreenPanels()) redrawAll()
     }
 
-    private fun showsDualScreenPanels(): Boolean = dualScreenEnabled && height > width && controlMode != ControlMode.MENU
+    private fun orientation(): Orientation = Orientation.of(width, height)
 
-    private fun isPortraitCompact(): Boolean =
-        if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
+    private fun scheme(): ControlScheme = config.scheme(orientation())
 
-    private fun use2DStick(): Boolean =
-        (controlMode == ControlMode.ON_FOOT && modern8WayWalk) ||
-            (controlMode == ControlMode.IN_CAR && isPortraitCompact())
+    private fun stickKind(): StickKind = stickKind(pad, config.walk, scheme())
 
-    private fun activeButtons(): Array<ActionButton> {
-        if (controlMode == ControlMode.MENU) return menuButtons
-        if (isPortraitCompact()) return compactButtons
-        // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
-        if (controlMode == ControlMode.ON_FOOT && modern8WayWalk) return walkButtons
-        return gameButtons
+    private fun shown(): Array<ButtonId> = shownButtons(pad, config.walk, scheme())
+
+    private fun showsDualScreenPanels(): Boolean = when (config.portraitPanels) {
+        PortraitPanels.OFF -> false
+        PortraitPanels.DUAL_SCREEN -> when (orientation()) {
+            Orientation.LANDSCAPE -> false
+            Orientation.PORTRAIT -> when (pad) {
+                Pad.MENU -> false
+                Pad.ON_FOOT, Pad.IN_CAR -> true
+            }
+        }
     }
-
-    private val inCarLabels = mapOf(
-        "go" to "GAS",
-        "jump" to "HBRK",
-        "car" to "EXIT"
-    )
-
-    private fun displayLabel(b: ActionButton): String =
-        if (controlMode == ControlMode.IN_CAR) inCarLabels[b.id] ?: b.label else b.label
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        layoutControls(w, h)
+        relayout()
         redrawAll()
     }
 
-    private fun layoutControls(w: Int, h: Int) {
-        val unit = (min(w, h) / 10f) * controlsScale
-
-        // Left stick (shifted up and inward from bottom-left corner)
-        stickRadius = unit * 1.85f
-        stickHalfW = unit * 2.15f
-        stickHalfH = unit * 1.05f
-        stickCx = unit * 3.15f
-        stickCy = h - unit * 2.85f
-        if (stickPointerId == -1) {
-            knobX = stickCx
-            knobY = stickCy
-        }
-        trackRect.set(
-            stickCx - stickHalfW,
-            stickCy - stickHalfH,
-            stickCx + stickHalfW,
-            stickCy + stickHalfH
-        )
-
-        val rBig = unit * 0.96f
-        val rMed = unit * 0.82f
-        val rSmall = unit * 0.64f
-        val rx = w - unit * 2.05f
-        val by = h - unit * 2.05f
-
-        fun setGameBtn(id: String, cx: Float, cy: Float, r: Float) {
-            gameButtons.first { it.id == id }.apply {
-                this.cx = cx; this.cy = cy; this.r = r; halfW = 0f; halfH = 0f
-            }
-        }
-        fun setMenuBtn(id: String, cx: Float, cy: Float, r: Float) {
-            menuButtons.first { it.id == id }.apply {
-                this.cx = cx; this.cy = cy; this.r = r; halfW = 0f; halfH = 0f
-            }
-        }
-
-        // Gameplay buttons
-        setGameBtn("go", rx, by, rBig)
-        setGameBtn("rev", rx - unit * 2.15f, by + unit * 0.2f, rMed)
-        setGameBtn("fire", rx - unit * 1.55f, by - unit * 1.75f, rMed)
-        val jumpX = rx + unit * 0.15f
-        val jumpY = by - unit * 2.15f
-        setGameBtn("jump", jumpX, jumpY, rMed * 0.92f)
-        setGameBtn("car", rx - unit * 3.45f, by - unit * 1.35f, rMed * 0.92f)
-        setGameBtn("horn", rx - unit * 4.05f, by + unit * 0.25f, rSmall)
-        setGameBtn("wprev", rx - unit * 3.1f, by - unit * 3.05f, rSmall)
-        setGameBtn("wnext", rx - unit * 1.55f, by - unit * 3.35f, rSmall)
-        val isPortrait = h > w
-        val bottomY = h - unit * 1.15f
-        if (isPortraitCompact()) {
-            // 2D thumb stick centered in bottom panel (0.77..1.00)
-            stickRadius = unit * 1.95f
-            stickCx = w * 0.30f
-            stickCy = h * 0.885f
-            if (stickPointerId == -1) {
-                knobX = stickCx
-                knobY = stickCy
-            }
-
-            // Tight arc of 3 big action buttons cleanly inside bottom panel
-            setGameBtn("fire", w * 0.77f, h * 0.92f, rBig * 1.05f)
-            setGameBtn("car", w * 0.63f, h * 0.84f, rMed * 0.96f)
-            setGameBtn("jump", w * 0.85f, h * 0.835f, rMed * 0.96f)
-
-            // Utility strip sits directly on top of the thumb controls' panel
-            val thumbsTop = minOf(stickCy - stickRadius, gameButtons.filter { it.id in COMPACT_THUMB_IDS }.minOf { it.cy - it.r })
-            val rStrip = rSmall * 0.78f
-            val stripHalfH = rStrip
-            val stripY = thumbsTop - unit * PANEL_PAD_UNITS * 2f - stripHalfH
-            COMPACT_STRIP_ORDER.forEachIndexed { i, id ->
-                setGameBtn(id, w * (i + 0.5f) / COMPACT_STRIP_ORDER.size, stripY, rStrip)
-            }
-            // Rectangles fit their labels better than circles in this narrow row; sized from the control
-            // unit like everything else, so they follow the touch-controls scale.
-            for (b in gameButtons) {
-                if (b.id in COMPACT_STRIP_IDS) {
-                    b.halfW = rStrip * 1.5f
-                    b.halfH = stripHalfH
-                }
-            }
-        } else if (isPortrait) {
-            // In portrait, stack OPT, ESC and PAUSE on the right above JUMP
-            setGameBtn("cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
-            setGameBtn("esc", jumpX, jumpY - unit * 3.55f, rSmall * 0.88f)
-            setGameBtn("pause", jumpX, jumpY - unit * 5.15f, rSmall * 0.88f)
-        } else {
-            // ESC, PAUSE and OPT side by side at bottom centre, clear of city names and corner HUDs
-            setGameBtn("esc", w * 0.5f - unit * 1.6f, bottomY, rSmall * 0.88f)
-            setGameBtn("pause", w * 0.5f, bottomY, rSmall * 0.88f)
-            setGameBtn("cfg", w * 0.5f + unit * 1.6f, bottomY, rSmall * 0.88f)
-        }
-
-        // Menu D-pad + OK/BACK
-        val dCx = unit * 3.1f
-        val dCy = h - unit * 2.85f
-        val dStep = unit * 1.35f
-        setMenuBtn("m_up", dCx, dCy - dStep, rMed * 0.92f)
-        setMenuBtn("m_down", dCx, dCy + dStep, rMed * 0.92f)
-        setMenuBtn("m_left", dCx - dStep, dCy, rMed * 0.92f)
-        setMenuBtn("m_right", dCx + dStep, dCy, rMed * 0.92f)
-        setMenuBtn("m_ok", rx, by - unit * 0.4f, rBig)
-        setMenuBtn("m_back", rx - unit * 2.1f, by + unit * 0.1f, rMed)
-        if (isPortrait) {
-            setMenuBtn("m_cfg", jumpX, jumpY - unit * 1.95f, rSmall * 0.88f)
-        } else {
-            setMenuBtn("m_cfg", w * 0.5f + unit * 0.8f, bottomY, rSmall * 0.88f)
-        }
-
-        textPaint.textSize = unit * 0.40f
+    private fun relayout() {
+        if (width <= 0 || height <= 0) return
+        val next = layoutControls(width, height, config.scale, scheme())
+        layout = next
+        stripShift = 0f
+        val s = next.stick
+        trackRect.set(s.track.x - s.halfW, s.track.y - s.halfH, s.track.x + s.halfW, s.track.y + s.halfH)
+        if (stick is StickTouch.Idle) knob = s.centre
+        textPaint.textSize = next.unit * LABEL_UNITS
         panelsStale = true
     }
 
-    // Panel colours are toned toward grey and darkened so they sit quietly next to the game at night.
-    private fun muted(r: Int, g: Int, b: Int): Int {
-        val luma = 0.299f * r + 0.587f * g + 0.114f * b
-        fun channel(c: Int) = ((luma + (c - luma) * PANEL_SATURATION) * PANEL_BRIGHTNESS).toInt().coerceIn(0, 255)
-        return Color.argb(255, channel(r), channel(g), channel(b))
-    }
-
-    private fun drawGta2Panel(canvas: Canvas, box: Box, fillColor: Int, hiColor: Int, loColor: Int) {
-        val b = (3f * resources.displayMetrics.density).coerceAtLeast(2f)
-        fillPaint.color = fillColor
+    private fun drawGta2Panel(canvas: Canvas, box: Box, look: PanelLook) {
+        val b = bevelPx
+        fillPaint.color = look.fill
         canvas.drawRect(box.left, box.top, box.right, box.bottom, fillPaint)
 
         // GTA2 PC-style 3D metallic bevel (top/left highlight, bottom/right shadow)
-        fillPaint.color = hiColor
+        fillPaint.color = look.highlight
         canvas.drawRect(box.left, box.top, box.right, box.top + b, fillPaint)
         canvas.drawRect(box.left, box.top, box.left + b, box.bottom, fillPaint)
 
-        fillPaint.color = loColor
+        fillPaint.color = look.shadow
         canvas.drawRect(box.left, box.bottom - b, box.right, box.bottom, fillPaint)
         canvas.drawRect(box.right - b, box.top, box.right, box.bottom, fillPaint)
 
@@ -417,66 +205,66 @@ class TouchControlsOverlay(
     }
 
     /** [buttons]' boxes into [out]: left, top, right, bottom per button. */
-    private fun writeButtonBoxes(buttons: Array<ActionButton>, out: FloatArray) {
+    private fun writeButtonBoxes(layout: ControlsLayout, buttons: Array<ButtonId>, out: FloatArray) {
         check(buttons.size * 4 <= out.size) { "${buttons.size} buttons, room for ${out.size / 4}" }
         for (i in buttons.indices) {
-            val b = buttons[i]
-            out[i * 4] = b.cx - b.extentX
-            out[i * 4 + 1] = b.cy - b.extentY
-            out[i * 4 + 2] = b.cx + b.extentX
-            out[i * 4 + 3] = b.cy + b.extentY
+            val p = layout[buttons[i]]
+            val cy = p.centreY(stripShift)
+            out[i * 4] = p.cx - p.shape.extentX
+            out[i * 4 + 1] = cy - p.shape.extentY
+            out[i * 4 + 2] = p.cx + p.shape.extentX
+            out[i * 4 + 3] = cy + p.shape.extentY
         }
     }
 
-    private fun includeButtons(box: Box, buttons: Array<ActionButton>): Box {
-        for (b in buttons) box.include(b.cx - b.extentX, b.cy - b.extentY, b.cx + b.extentX, b.cy + b.extentY)
+    private fun includeButtons(layout: ControlsLayout, box: Box, buttons: Array<ButtonId>): Box {
+        for (id in buttons) {
+            val p = layout[id]
+            val cy = p.centreY(stripShift)
+            box.include(p.cx - p.shape.extentX, cy - p.shape.extentY, p.cx + p.shape.extentX, cy + p.shape.extentY)
+        }
         return box
     }
 
     /** The box holding all of [buttons] (at least one), in [out]. */
-    private fun boundsOf(buttons: Array<ActionButton>, out: Box): Box {
+    private fun boundsOf(layout: ControlsLayout, buttons: Array<ButtonId>, out: Box): Box {
         check(buttons.isNotEmpty()) { "bounds of no buttons" }
-        val first = buttons[0]
-        out.set(first.cx - first.extentX, first.cy - first.extentY, first.cx + first.extentX, first.cy + first.extentY)
-        return includeButtons(out, buttons)
+        val p = layout[buttons[0]]
+        val cy = p.centreY(stripShift)
+        out.set(p.cx - p.shape.extentX, cy - p.shape.extentY, p.cx + p.shape.extentX, cy + p.shape.extentY)
+        return includeButtons(layout, out, buttons)
     }
 
-    private fun hits(b: ActionButton, x: Float, y: Float): Boolean =
-        if (b.halfW > 0f) abs(x - b.cx) <= b.halfW * 1.15f && abs(y - b.cy) <= b.halfH * 1.25f else hypot(x - b.cx, y - b.cy) <= b.r * 1.25f
-
     // Panels wrap the controls they hold, so they follow the touch-controls scale.
-    private fun layOutPanels(w: Float, h: Float) {
-        val unit = (min(w, h) / 10f) * controlsScale
-        val pad = unit * PANEL_PAD_UNITS
-        stickBounds.set(stickCx - stickRadius, stickCy - stickRadius, stickCx + stickRadius, stickCy + stickRadius)
-        if (isPortraitCompact()) {
-            val strip = boundsOf(stripButtons, buttonsBounds)
-            val thumbs = includeButtons(stickBounds, thumbButtons)
-            DualScreenLayout.compact(w, h, pad, strip.bottom - strip.top, thumbs, hudContent, panels)
-            // The strip sheet may grow; keep its buttons centred in it.
-            val stripCy = (panels.firstSheet.top + panels.firstSheet.bottom) / 2f
-            for (b in stripButtons) b.cy = stripCy
-        } else {
-            // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
-            stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
-            DualScreenLayout.classic(w, h, pad, stickBounds, boundsOf(gameButtons, buttonsBounds), hudContent, panels)
+    private fun layOutPanels(layout: ControlsLayout, w: Float, h: Float) {
+        val padPx = layout.unit * PANEL_PAD_UNITS
+        val s = layout.stick
+        stripShift = 0f
+        stickBounds.set(s.centre.x - s.radius, s.centre.y - s.radius, s.centre.x + s.radius, s.centre.y + s.radius)
+        when (layout.scheme) {
+            ControlScheme.COMPACT -> {
+                val strip = boundsOf(layout, COMPACT_STRIP, buttonsBounds)
+                val stripCentre = (strip.top + strip.bottom) / 2f
+                val thumbs = includeButtons(layout, stickBounds, COMPACT_THUMBS)
+                DualScreenLayout.compact(w, h, padPx, strip.bottom - strip.top, thumbs, hudContent, panels)
+                // The strip sheet may grow; keep its buttons centred in it.
+                stripShift = (panels.firstSheet.top + panels.firstSheet.bottom) / 2f - stripCentre
+            }
+            ControlScheme.CLASSIC -> {
+                // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
+                stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
+                val buttons = boundsOf(layout, GAME_BUTTONS, buttonsBounds)
+                DualScreenLayout.classic(w, h, padPx, stickBounds, buttons, hudContent, panels)
+            }
         }
     }
 
     private fun drawDualScreenPanels(canvas: Canvas) {
         // HUD quadrant fills are cleared in GL behind the HUD; only their bevels are drawn here.
-        drawGta2Panel(canvas, panels.hudLeft, Color.TRANSPARENT, muted(255, 120, 110), muted(40, 6, 10))
-        drawGta2Panel(canvas, panels.hudRight, Color.TRANSPARENT, muted(110, 160, 255), muted(6, 14, 40))
-        drawSheet(canvas, panels.firstSheet, panels.firstSheetStyle)
-        drawSheet(canvas, panels.buttonsSheet, PanelStyle.BUTTONS)
-    }
-
-    private fun drawSheet(canvas: Canvas, box: Box, style: PanelStyle) {
-        when (style) {
-            PanelStyle.STICK -> drawGta2Panel(canvas, box, muted(22, 74, 90), muted(95, 190, 210), muted(6, 26, 34))
-            PanelStyle.BUTTONS -> drawGta2Panel(canvas, box, muted(46, 53, 69), muted(135, 148, 175), muted(18, 22, 30))
-            PanelStyle.STRIP -> drawGta2Panel(canvas, box, muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24))
-        }
+        drawGta2Panel(canvas, panels.hudLeft, PanelLook.HUD_LEFT)
+        drawGta2Panel(canvas, panels.hudRight, PanelLook.HUD_RIGHT)
+        drawGta2Panel(canvas, panels.firstSheet, PanelLook.of(panels.firstSheetStyle))
+        drawGta2Panel(canvas, panels.buttonsSheet, PanelLook.BUTTONS)
     }
 
     // The game's renderer draws the controls over each frame (port/rendering/controls_layer.h): this view only takes
@@ -497,7 +285,7 @@ class TouchControlsOverlay(
     private val uploads = ControlsLayerUploads(onFreedAfterRefusal = Runnable { post(redrawTask) })
 
     // The buttons the renderer's pressed layer holds, in its box order, and the mask last sent for them.
-    private var publishedButtons = noButtons
+    private var publishedButtons = NO_BUTTONS
     private var sentPressedMask = 0
 
     /** Runs a call on the game's thread (GameThread.post). */
@@ -514,43 +302,53 @@ class TouchControlsOverlay(
         post(publishTask)
     }
 
+    // Lays out, then draws, then pushes: the dual-screen panels place the compact strip before anything is drawn.
     private fun publishLayer() {
         val toGameThread = onGameThread ?: return
+        val layout = layout ?: return
         if (width <= 0 || height <= 0) return
         // While both uploads wait for the game's thread, the uploads ask for this redraw again once one is taken.
         val upload = uploads.claim() ?: return
         val w = width
         val h = height
-        val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
-        base.eraseColor(Color.TRANSPARENT)
         // The renderer takes new HUD quadrants with the look drawn around them, on its own thread.
-        if (isVisible && showsDualScreenPanels() && panelsStale) {
-            layOutPanels(w.toFloat(), h.toFloat())
-            panelsStale = false
-            upload.keepHudPanels(panels.hudLeft, panels.hudRight)
+        if (isVisible && showsDualScreenPanels()) {
+            if (panelsStale) {
+                layOutPanels(layout, w.toFloat(), h.toFloat())
+                panelsStale = false
+                upload.keepHudPanels(panels.hudLeft, panels.hudRight)
+            } else {
+                upload.keepHudPanelsAsSent()
+            }
         } else {
+            stripShift = 0f
+            panelsStale = true
             upload.keepHudPanelsAsSent()
         }
+
+        val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
+        base.eraseColor(Color.TRANSPARENT)
         if (isVisible) {
             releasedCanvas.setBitmap(base)
-            drawBase(releasedCanvas, pressedLook = false)
+            drawBase(releasedCanvas, layout, Look.RELEASED)
         }
         upload.keepReleased(base)
 
-        // After the layout above: the dual-screen layout places the strip buttons.
-        val buttons = if (isVisible) activeButtons() else noButtons
-        writeButtonBoxes(buttons, buttonBoxes)
+        val buttons = if (isVisible) shown() else NO_BUTTONS
+        writeButtonBoxes(layout, buttons, buttonBoxes)
         val region = upload.region
         if (region.fill(buttonBoxes, buttons.size, BUTTON_OUTLINE_PX, w, h)) {
             publishedButtons = buttons
             val look = pressedBitmap(region.width, region.height)
             look.eraseColor(Color.TRANSPARENT)
             pressedCanvas.setBitmap(look)
-            pressedCanvas.withTranslation(-region.left.toFloat(), -region.top.toFloat()) { drawBase(this, pressedLook = true) }
+            pressedCanvas.withTranslation(-region.left.toFloat(), -region.top.toFloat()) {
+                drawBase(this, layout, Look.PRESSED)
+            }
             sentPressedMask = pressedMask()
             upload.keepPressed(look, sentPressedMask)
         } else {
-            publishedButtons = noButtons
+            publishedButtons = NO_BUTTONS
             sentPressedMask = 0
             upload.keepNoPressed()
         }
@@ -572,7 +370,7 @@ class TouchControlsOverlay(
     private fun pressedMask(): Int {
         var mask = 0
         for (i in publishedButtons.indices) {
-            if (publishedButtons[i].pressed) mask = mask or (1 shl i)
+            if (publishedButtons[i] in held) mask = mask or (1 shl i)
         }
         return mask
     }
@@ -586,84 +384,121 @@ class TouchControlsOverlay(
     }
 
     private fun syncKnob() {
-        if (!isVisible || controlMode == ControlMode.MENU) {
+        val layout = layout
+        if (!isVisible || layout == null) {
             ControlsNative.hideControlsKnob()
             return
         }
-        val a = (overlayAlpha * 255).toInt()
-        val color = Color.argb((a * 0.85f).toInt(), 255, 196, 40)
-        val cy = if (use2DStick()) knobY else stickCy
-        val r = if (use2DStick()) stickRadius * 0.40f else stickHalfH * 0.72f
-        if (r > 0f) ControlsNative.setControlsKnob(knobX, cy, r, color) else ControlsNative.hideControlsKnob()
+        val r = when (stickKind()) {
+            StickKind.NONE -> 0f
+            StickKind.ANALOG, StickKind.KEYS -> discKnobRadius(layout.stick)
+            StickKind.SLIDER -> sliderKnobRadius(layout.stick)
+        }
+        if (r > 0f) {
+            val color = Color.argb((alpha255() * 0.85f).toInt(), 255, 196, 40)
+            ControlsNative.setControlsKnob(knob.x, knob.y, r, color)
+        } else {
+            ControlsNative.hideControlsKnob()
+        }
     }
+
+    private fun alpha255(): Int = (config.opacity * 255).toInt()
 
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
         redrawAll()
     }
 
-    /** Everything but the knob; buttons all pressed when [pressedLook], else all released. */
-    private fun drawBase(canvas: Canvas, pressedLook: Boolean) {
+    /** Everything but the knob, with every button in [look]. */
+    private fun drawBase(canvas: Canvas, layout: ControlsLayout, look: Look) {
         if (showsDualScreenPanels()) drawDualScreenPanels(canvas)
-        val a = (overlayAlpha * 255).toInt()
-
-        if (controlMode != ControlMode.MENU) {
-            fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
-            strokePaint.color = Color.argb(a, 220, 220, 240)
-
-            if (use2DStick()) {
-                canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
-                drawBevelRing(canvas, stickCx, stickCy, stickRadius, a)
-                repeat(4) { quarter ->
-                    drawArrow(canvas, stickCx, stickCy, quarter * 90f, stickRadius * 0.76f, stickRadius * 0.3f, a, fallback = null)
+        val a = alpha255()
+        val s = layout.stick
+        val c = s.centre
+        when (stickKind()) {
+            StickKind.NONE -> Unit
+            StickKind.ANALOG, StickKind.KEYS -> {
+                setStickPaints(a)
+                canvas.drawCircle(c.x, c.y, s.radius, fillPaint)
+                drawBevelRing(canvas, c.x, c.y, s.radius, a)
+                for (i in ArrowDirection.entries.indices) {
+                    drawArrow(canvas, c.x, c.y, ArrowDirection.entries[i], s.radius * 0.76f, s.radius * 0.3f, a, Fallback.NONE)
                 }
-            } else {
-                canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
-                canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, strokePaint)
+            }
+            StickKind.SLIDER -> {
+                setStickPaints(a)
+                canvas.drawRoundRect(trackRect, s.halfH, s.halfH, fillPaint)
+                canvas.drawRoundRect(trackRect, s.halfH, s.halfH, strokePaint)
 
-                val arrowInset = stickHalfW - stickHalfH * 0.65f
-                drawArrow(canvas, stickCx, stickCy, 270f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = "<")
-                drawArrow(canvas, stickCx, stickCy, 90f, arrowInset, stickHalfH * 0.7f, (a * 0.75f).toInt(), fallback = ">")
+                val arrowInset = s.halfW - s.halfH * 0.65f
+                val arrowAlpha = (a * 0.75f).toInt()
+                drawArrow(canvas, c.x, c.y, ArrowDirection.LEFT, arrowInset, s.halfH * 0.7f, arrowAlpha, Fallback.GLYPH)
+                drawArrow(canvas, c.x, c.y, ArrowDirection.RIGHT, arrowInset, s.halfH * 0.7f, arrowAlpha, Fallback.GLYPH)
             }
         }
 
-        for (b in activeButtons()) {
-            drawButton(canvas, b, a, pressedLook)
+        for (id in shown()) {
+            drawButton(canvas, layout, id, a, look)
         }
     }
 
-    private fun drawButton(canvas: Canvas, b: ActionButton, a: Int, pressed: Boolean) {
-        val rect = b.halfW > 0f
-        val halfW = b.extentX
-        val halfH = b.extentY
-        val corner = halfH * 0.35f
+    private fun setStickPaints(a: Int) {
+        fillPaint.color = Color.argb((a * 0.35f).toInt(), 20, 20, 28)
+        strokePaint.color = Color.argb(a, 220, 220, 240)
+    }
+
+    private fun drawButton(canvas: Canvas, layout: ControlsLayout, id: ButtonId, a: Int, look: Look) {
+        val p = layout[id]
+        val shape = p.shape
+        val cx = p.cx
+        val cy = p.centreY(stripShift)
+        val halfW = shape.extentX
+        val halfH = shape.extentY
+        spriteDst.set(cx - halfW, cy - halfH, cx + halfW, cy + halfH)
         val face = gameStyle?.pressedFace
-        spriteDst.set(b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH)
-        if (pressed && face != null) {
+        if (look == Look.PRESSED && face != null) {
             spritePaint.alpha = a
             canvas.drawBitmap(face, null, spriteDst, spritePaint)
         } else {
-            fillPaint.color = if (pressed) Color.argb(a, 255, 180, 30) else Color.argb((a * 0.55f).toInt(), b.tintR, b.tintG, b.tintB)
-            if (rect) canvas.drawRoundRect(spriteDst, corner, corner, fillPaint) else canvas.drawCircle(b.cx, b.cy, b.r, fillPaint)
+            fillPaint.color = when (look) {
+                Look.PRESSED -> Color.argb(a, 255, 180, 30)
+                Look.RELEASED -> ((a * 0.55f).toInt() shl 24) or id.tint
+            }
+            when (shape) {
+                is Shape.Circle -> canvas.drawCircle(cx, cy, shape.r, fillPaint)
+                is Shape.Rect -> canvas.drawRoundRect(spriteDst, halfH * 0.35f, halfH * 0.35f, fillPaint)
+            }
         }
-        if (rect) drawBevelRect(canvas, b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH, a) else drawBevelRing(canvas, b.cx, b.cy, b.r, a)
+        when (shape) {
+            is Shape.Circle -> drawBevelRing(canvas, cx, cy, shape.r, a)
+            is Shape.Rect -> drawBevelRect(canvas, cx - halfW, cy - halfH, cx + halfW, cy + halfH, a)
+        }
 
-        val label = displayLabel(b)
-        val arrow = b.arrow
-        if (arrow != null) {
-            drawArrow(canvas, b.cx, b.cy, arrow.degrees, 0f, halfH * 0.9f, a, fallback = label)
-            return
-        }
-        val font = gameStyle?.labelFont
-        if (font != null) {
-            // Fill most of the button without touching its edge, and keep the label more opaque than the
-            // button so it stays readable at low opacity settings.
-            val maxHeight = halfH * if (rect) 1.3f else 0.8f
-            val maxWidth = halfW * if (rect) 1.85f else 1.75f
-            font.drawFitted(canvas, label, b.cx, b.cy, maxWidth, maxHeight, (a * 1.4f).toInt().coerceAtMost(255))
-        } else {
-            textPaint.alpha = a
-            canvas.drawText(label, b.cx, b.cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+        when (val label = id.face) {
+            is ButtonFace.Arrow -> drawArrow(canvas, cx, cy, label.direction, 0f, halfH * 0.9f, a, Fallback.GLYPH)
+            is ButtonFace.Label -> {
+                val text = when (pad) {
+                    Pad.IN_CAR -> label.inCar
+                    Pad.MENU, Pad.ON_FOOT -> label.text
+                }
+                val font = gameStyle?.labelFont
+                if (font != null) {
+                    // Fill most of the button without touching its edge, and keep the label more opaque than the
+                    // button so it stays readable at low opacity settings.
+                    val maxWidth = when (shape) {
+                        is Shape.Circle -> halfW * 1.75f
+                        is Shape.Rect -> halfW * 1.85f
+                    }
+                    val maxHeight = when (shape) {
+                        is Shape.Circle -> halfH * 0.8f
+                        is Shape.Rect -> halfH * 1.3f
+                    }
+                    font.drawFitted(canvas, text, cx, cy, maxWidth, maxHeight, (a * 1.4f).toInt().coerceAtMost(255))
+                } else {
+                    textPaint.alpha = a
+                    canvas.drawText(text, cx, cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+                }
+            }
         }
     }
 
@@ -685,16 +520,30 @@ class TouchControlsOverlay(
         canvas.drawArc(ringOval, 315f, 180f, false, strokePaint)
     }
 
-    /** The HUD arrow sprite [distance] from the centre, pointing [angle] degrees clockwise from up. */
-    private fun drawArrow(canvas: Canvas, cx: Float, cy: Float, angle: Float, distance: Float, height: Float, a: Int, fallback: String?) {
+    /** The HUD arrow sprite [distance] from the centre, pointing [direction]. */
+    private fun drawArrow(
+        canvas: Canvas,
+        cx: Float,
+        cy: Float,
+        direction: ArrowDirection,
+        distance: Float,
+        height: Float,
+        a: Int,
+        fallback: Fallback
+    ) {
+        val angle = direction.degrees
         val arrow = gameStyle?.arrow
         if (arrow == null) {
-            if (fallback == null) return
-            val rad = Math.toRadians(angle.toDouble())
-            val x = cx + distance * kotlin.math.sin(rad).toFloat()
-            val y = cy - distance * kotlin.math.cos(rad).toFloat()
-            textPaint.alpha = a
-            canvas.drawText(fallback, x, y - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+            when (fallback) {
+                Fallback.NONE -> Unit
+                Fallback.GLYPH -> {
+                    val rad = Math.toRadians(angle.toDouble())
+                    val x = cx + distance * kotlin.math.sin(rad).toFloat()
+                    val y = cy - distance * kotlin.math.cos(rad).toFloat()
+                    textPaint.alpha = a
+                    canvas.drawText(direction.glyph, x, y - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
+                }
+            }
             return
         }
         val width = height * arrow.width / arrow.height
@@ -715,56 +564,51 @@ class TouchControlsOverlay(
         val idx = event.actionIndex
         val pid = event.getPointerId(idx)
         check(pid in 0 until MAX_POINTERS) { "pointer id $pid, the overlay tracks 0 until $MAX_POINTERS" }
+        val layout = layout ?: return true
 
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = event.getX(idx)
                 val y = event.getY(idx)
-                val hitBtn = activeButtons().firstOrNull { hits(it, x, y) }
-                if (hitBtn != null) {
-                    if (hitBtn.isSettings) {
-                        performClick()
-                    } else {
-                        hitBtn.pressed = true
-                        buttonPointers[pid] = hitBtn
-                        ControlsNative.setKey(hitBtn.dik, hitBtn.vk, true, hitBtn.ch)
-                        syncPressed()
+                val id = buttonAt(shown(), layout, stripShift, x, y)
+                if (id != null) {
+                    when (val pressed = id.action) {
+                        ButtonAction.OpenSettings -> performClick()
+                        is ButtonAction.Key -> holdButton(id, pressed.key, pid)
                     }
                     return true
                 }
-                val stickMaxX = if (isPortraitCompact()) width * 0.56f else width * 0.45f
-                val stickMinY = if (isPortraitCompact()) height * 0.72f else height * 0.25f
-                if (controlMode != ControlMode.MENU && stickPointerId == -1 && x < stickMaxX && y > stickMinY) {
-                    stickPointerId = pid
-                    lastStickTouchX = x
-                    lastStickTouchY = y
-                    updateStick(x, y)
+                if (stick is StickTouch.Idle && stickKind() != StickKind.NONE && layout.stickZone.contains(x, y)) {
+                    stick = heldBy[pid]
+                    stickAt = Point(x, y)
+                    aimStick()
                     syncKnob()
                     return true
                 }
             }
 
             MotionEvent.ACTION_MOVE -> {
-                if (stickPointerId != -1 && controlMode != ControlMode.MENU) {
-                    val pIdx = event.findPointerIndex(stickPointerId)
+                val s = stick
+                if (s is StickTouch.Held && stickKind() != StickKind.NONE) {
+                    val pIdx = event.findPointerIndex(s.pointer)
                     if (pIdx >= 0) {
-                        lastStickTouchX = event.getX(pIdx)
-                        lastStickTouchY = event.getY(pIdx)
-                        updateStick(lastStickTouchX, lastStickTouchY)
+                        stickAt = Point(event.getX(pIdx), event.getY(pIdx))
+                        aimStick()
                         syncKnob() // only the knob moved: the overlay itself is not redrawn
                     }
                 }
             }
 
             MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
-                if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
+                val s = stick
+                if (action == MotionEvent.ACTION_CANCEL || (s is StickTouch.Held && s.pointer == pid)) {
                     releaseStick()
                 }
-                val btn = buttonPointers[pid]
-                if (btn != null) {
+                val id = buttonPointers[pid]
+                if (id != null) {
                     buttonPointers[pid] = null
-                    btn.pressed = false
-                    ControlsNative.setKey(btn.dik, btn.vk, false, btn.ch)
+                    held -= id
+                    ControlsNative.keyUp(keyOf(id))
                     syncPressed()
                 }
                 if (action == MotionEvent.ACTION_CANCEL) {
@@ -775,87 +619,91 @@ class TouchControlsOverlay(
         return true
     }
 
-    private fun releaseStick() {
-        stickPointerId = -1
-        knobX = stickCx
-        knobY = stickCy
-        setSteer(false, false)
-        setThrottle(false, false)
-        ControlsNative.setStick(0f, 0f, false)
-        syncKnob()
+    private fun holdButton(id: ButtonId, key: GameKey, pid: Int) {
+        held += id
+        buttonPointers[pid] = id
+        ControlsNative.keyDown(key)
+        syncPressed()
     }
 
-    private fun setThrottle(up: Boolean, down: Boolean) {
-        if (up != dirUp) {
-            dirUp = up
-            ControlsNative.setKey(InputMapper.DIK_UP, 0x26, up, 0)
+    private fun keyOf(id: ButtonId): GameKey = when (val action = id.action) {
+        is ButtonAction.Key -> action.key
+        ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
+    }
+
+    /** The stick's pointer is at [stickAt]: move the knob and send what changed. */
+    private fun aimStick() {
+        val stickGeometry = layout?.stick ?: return
+        val kind = stickKind()
+        knob = stickKnob(kind, stickGeometry, stickAt)
+        val next = stickDrive(kind, stickGeometry, stickAt)
+        ControlsNative.changeDirection(drive.direction, next.direction)
+        when (next.analog) {
+            Analog.KNOB -> {
+                val n = stickGeometry.normalised(knob)
+                ControlsNative.setStick(n.x, n.y, true)
+            }
+            Analog.OFF -> when (drive.analog) {
+                Analog.KNOB -> ControlsNative.setStick(0f, 0f, false)
+                Analog.OFF -> Unit
+            }
         }
-        if (down != dirDown) {
-            dirDown = down
-            ControlsNative.setKey(InputMapper.DIK_DOWN, 0x28, down, 0)
-        }
+        drive = next
+    }
+
+    private fun releaseStick() {
+        stick = StickTouch.Idle
+        layout?.let { knob = it.stick.centre }
+        ControlsNative.changeDirection(drive.direction, Direction.NONE)
+        drive = StickDrive.RELEASED
+        ControlsNative.setStick(0f, 0f, false)
+        syncKnob()
     }
 
     fun releaseAll() {
         releaseStick()
         for (pid in buttonPointers.indices) {
-            val b = buttonPointers[pid] ?: continue
+            val id = buttonPointers[pid] ?: continue
             buttonPointers[pid] = null
-            b.pressed = false
-            ControlsNative.setKey(b.dik, b.vk, false, b.ch)
+            ControlsNative.keyUp(keyOf(id))
         }
+        held = HeldButtons.NONE
         syncPressed()
     }
+}
 
-    private fun updateStick(x: Float, y: Float) {
-        if (use2DStick()) {
-            val dx = x - stickCx
-            val dy = y - stickCy
-            val dist = hypot(dx, dy)
-            val clamped = min(dist, stickRadius)
-            if (dist > 1e-3f) {
-                knobX = stickCx + dx / dist * clamped
-                knobY = stickCy + dy / dist * clamped
-                val nx = (knobX - stickCx) / stickRadius
-                val ny = (knobY - stickCy) / stickRadius
-                if (controlMode == ControlMode.IN_CAR && isPortraitCompact()) {
-                    setSteer(nx < -0.22f, nx > 0.22f)
-                    setThrottle(ny < -0.22f, ny > 0.28f)
-                } else {
-                    setThrottle(false, false)
-                    ControlsNative.setStick(nx, ny, true)
-                }
-            } else {
-                knobX = stickCx
-                knobY = stickCy
-                setSteer(false, false)
-                setThrottle(false, false)
-                ControlsNative.setStick(0f, 0f, false)
-            }
-        } else {
-            val maxOffset = stickHalfW - stickHalfH * 0.72f
-            val dx = (x - stickCx).coerceIn(-maxOffset, maxOffset)
-            knobX = stickCx + dx
-            knobY = stickCy
+/** Which look the buttons are drawn in. */
+private enum class Look { RELEASED, PRESSED }
 
-            val dead = maxOffset * 0.20f
-            setSteer(left = dx < -dead, right = dx > dead)
-        }
-    }
+/** What an arrow shows without the game's arrow sprite. */
+private enum class Fallback { NONE, GLYPH }
 
-    private fun setSteer(left: Boolean, right: Boolean) {
-        if (left != dirLeft) {
-            dirLeft = left
-            ControlsNative.setKey(InputMapper.DIK_LEFT, 0x25, left, 0)
-        }
-        if (right != dirRight) {
-            dirRight = right
-            ControlsNative.setKey(InputMapper.DIK_RIGHT, 0x27, right, 0)
+/** A dual-screen panel's colours, toned toward grey and darkened so they sit quietly next to the game at night. */
+private enum class PanelLook(val fill: Int, val highlight: Int, val shadow: Int) {
+    // HUD quadrant fills are cleared in GL.
+    HUD_LEFT(Color.TRANSPARENT, muted(255, 120, 110), muted(40, 6, 10)),
+    HUD_RIGHT(Color.TRANSPARENT, muted(110, 160, 255), muted(6, 14, 40)),
+    STICK(muted(22, 74, 90), muted(95, 190, 210), muted(6, 26, 34)),
+    BUTTONS(muted(46, 53, 69), muted(135, 148, 175), muted(18, 22, 30)),
+    STRIP(muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24));
+
+    companion object {
+        fun of(style: PanelStyle): PanelLook = when (style) {
+            PanelStyle.STICK -> STICK
+            PanelStyle.BUTTONS -> BUTTONS
+            PanelStyle.STRIP -> STRIP
         }
     }
 }
 
-private const val PANEL_PAD_UNITS = 0.55f
+// Not private: the enum's entries call it, and lint refuses synthetic accessors.
+internal fun muted(r: Int, g: Int, b: Int): Int {
+    val luma = 0.299f * r + 0.587f * g + 0.114f * b
+    fun channel(c: Int) = ((luma + (c - luma) * PANEL_SATURATION) * PANEL_BRIGHTNESS).toInt().coerceIn(0, 255)
+    return Color.argb(255, channel(r), channel(g), channel(b))
+}
+
+private val NO_BUTTONS = emptyArray<ButtonId>()
 
 // MotionEvent pointer ids run 0..31 (frameworks/native's MAX_POINTER_ID).
 private const val MAX_POINTERS = 32
@@ -863,12 +711,6 @@ private const val MAX_POINTERS = 32
 // How far a button's outline reaches past its box (bevel strokes are 3 px wide, centred on the edge).
 private const val BUTTON_OUTLINE_PX = 2f
 
-/** Where a menu D-pad button's arrow points, in degrees clockwise from up. */
-private enum class ArrowDirection(val degrees: Float) { UP(0f), RIGHT(90f), DOWN(180f), LEFT(270f) }
-
+private const val LABEL_UNITS = 0.40f
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
-// Left to right along the compact layout's utility strip.
-private val COMPACT_STRIP_ORDER = listOf("esc", "pause", "cfg", "horn", "wprev", "wnext")
-private val COMPACT_STRIP_IDS = COMPACT_STRIP_ORDER.toSet()
-private val COMPACT_THUMB_IDS = setOf("fire", "car", "jump")

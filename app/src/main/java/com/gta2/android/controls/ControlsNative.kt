@@ -11,6 +11,22 @@ internal object ControlsNative {
     /** A key press or release (DIK scan code, VK code, typed character or 0), queued for the game. UI thread only. */
     external fun setKey(scancode: Int, vk: Int, down: Boolean, ch: Int)
 
+    fun keyDown(key: GameKey) = setKey(key.dik, key.vk, true, key.ch)
+
+    fun keyUp(key: GameKey) = setKey(key.dik, key.vk, false, key.ch)
+
+    /** Releases the direction keys [from] holds that [to] doesn't, then presses the ones it adds. UI thread only. */
+    fun changeDirection(from: Direction, to: Direction) {
+        if (from.throttle != to.throttle) {
+            from.throttle.key?.let(::keyUp)
+            to.throttle.key?.let(::keyDown)
+        }
+        if (from.steer != to.steer) {
+            from.steer.key?.let(::keyUp)
+            to.steer.key?.let(::keyDown)
+        }
+    }
+
     /** Releases every key and the stick, dropping queued input. Game thread (post it with GameThread.post). */
     external fun releaseAllKeys()
 

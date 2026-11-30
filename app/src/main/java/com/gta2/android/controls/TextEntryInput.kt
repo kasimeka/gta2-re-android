@@ -15,22 +15,23 @@ import android.view.inputmethod.InputMethodManager
  */
 // Only ever created in code, never inflated from XML.
 @Suppress("ViewConstructor")
-internal class TextEntryInput(context: Context, private val onKey: (InputMapper.KeyBinding) -> Unit) : View(context) {
+internal class TextEntryInput(context: Context, private val onKey: (GameKey) -> Unit) : View(context) {
     init {
         isFocusable = true
         isFocusableInTouchMode = true
     }
 
-    /** Shows or hides the system keyboard. */
-    fun setActive(active: Boolean) {
+    /** Shows the system keyboard. */
+    fun show() {
         val ime = context.getSystemService(InputMethodManager::class.java) ?: return
-        if (active) {
-            requestFocus()
-            ime.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
-        } else {
-            ime.hideSoftInputFromWindow(windowToken, 0)
-            clearFocus()
-        }
+        requestFocus()
+        ime.showSoftInput(this, InputMethodManager.SHOW_IMPLICIT)
+    }
+
+    fun hide() {
+        val ime = context.getSystemService(InputMethodManager::class.java) ?: return
+        ime.hideSoftInputFromWindow(windowToken, 0)
+        clearFocus()
     }
 
     override fun onCheckIsTextEditor(): Boolean = true
@@ -48,15 +49,15 @@ internal class TextEntryInput(context: Context, private val onKey: (InputMapper.
             }
 
             override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
-                repeat(beforeLength.coerceAtLeast(1)) { onKey(TextKeys.backspace) }
+                repeat(beforeLength.coerceAtLeast(1)) { onKey(GameKey.BACKSPACE) }
                 return true
             }
 
             override fun sendKeyEvent(event: KeyEvent): Boolean {
                 if (event.action != KeyEvent.ACTION_DOWN) return true
                 when (event.keyCode) {
-                    KeyEvent.KEYCODE_DEL -> onKey(TextKeys.backspace)
-                    KeyEvent.KEYCODE_ENTER -> onKey(TextKeys.enter)
+                    KeyEvent.KEYCODE_DEL -> onKey(GameKey.BACKSPACE)
+                    KeyEvent.KEYCODE_ENTER -> onKey(GameKey.RETURN)
                     else -> {
                         val code = event.unicodeChar
                         if (code > 0) TextKeys.forChar(code.toChar())?.let(onKey)
@@ -66,7 +67,7 @@ internal class TextEntryInput(context: Context, private val onKey: (InputMapper.
             }
 
             override fun performEditorAction(actionCode: Int): Boolean {
-                onKey(TextKeys.enter)
+                onKey(GameKey.RETURN)
                 return true
             }
         }

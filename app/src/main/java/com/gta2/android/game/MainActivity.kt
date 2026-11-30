@@ -22,8 +22,11 @@ import com.gta2.android.controls.ControlMode
 import com.gta2.android.controls.ControlsNative
 import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
+import com.gta2.android.controls.OverlayConfig
+import com.gta2.android.controls.PortraitPanels
 import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
+import com.gta2.android.controls.WalkStick
 import com.gta2.android.dualscreen.DualScreenNative
 import com.gta2.android.dualscreen.TopInset
 import com.gta2.android.gamedataimport.GameDataImportScreen
@@ -153,7 +156,7 @@ class MainActivity : AppCompatActivity() {
 
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
                 GameNative.surfaceChanged(width, height)
-                touchOverlay?.controlsScale = touchScale(width, height)
+                touchOverlay?.configure(overlayConfig(settings, width, height))
                 val s = settings
                 GameThread.post { updateViewWidth(s, width, height) }
                 applyFrameCap()
@@ -182,13 +185,16 @@ class MainActivity : AppCompatActivity() {
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { touchOverlay?.gameStyle = style } }
         // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
         val textInput = TextEntryInput(this) { key ->
-            ControlsNative.setKey(key.dik, key.vk, true, key.ch)
-            ControlsNative.setKey(key.dik, key.vk, false, key.ch)
+            ControlsNative.keyDown(key)
+            ControlsNative.keyUp(key)
         }
         ControlsNative.controlModeListener = { mode ->
             runOnUiThread {
-                touchOverlay?.controlMode = if (mode == ControlMode.TEXT_ENTRY) ControlMode.MENU else mode
-                textInput.setActive(mode == ControlMode.TEXT_ENTRY)
+                touchOverlay?.onControlMode(mode)
+                when (mode) {
+                    ControlMode.TEXT_ENTRY -> textInput.show()
+                    ControlMode.MENU, ControlMode.ON_FOOT, ControlMode.IN_CAR -> textInput.hide()
+                }
                 showStatusBarForTyping(mode == ControlMode.TEXT_ENTRY)
             }
         }
@@ -229,8 +235,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    internal fun touchScale(surfaceW: Int, surfaceH: Int): Float =
-        (if (surfaceW > surfaceH) settings.landscapeTouchScale else settings.portraitTouchScale) / 100f
+    internal fun overlayConfig(s: GameSettings, surfaceW: Int, surfaceH: Int): OverlayConfig {
+        val landscape = surfaceW > surfaceH
+        return OverlayConfig(
+            opacity = (if (landscape) s.landscapeTouchOpacity else s.portraitTouchOpacity) / 100f,
+            scale = (if (landscape) s.landscapeTouchScale else s.portraitTouchScale) / 100f,
+            walk = if (s.modern8WayWalk) WalkStick.EIGHT_WAY else WalkStick.STEER_SLIDER,
+            portraitScheme = s.portraitScheme,
+            landscapeScheme = s.landscapeScheme,
+            portraitPanels = if (BuildConfig.DUAL_SCREEN && s.portraitDualScreen) PortraitPanels.DUAL_SCREEN else PortraitPanels.OFF
+        )
+    }
 
     /** The game's view for the surface's size, with settings [s]. On the game's thread. */
     internal fun updateViewWidth(s: GameSettings, surfaceW: Int, surfaceH: Int) {
@@ -306,12 +321,7 @@ class MainActivity : AppCompatActivity() {
         applySpatialization()
         touchOverlay?.apply {
             visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-            overlayAlpha = (if (viewW > viewH) s.landscapeTouchOpacity else s.portraitTouchOpacity) / 100f
-            controlsScale = (if (viewW > viewH) s.landscapeTouchScale else s.portraitTouchScale) / 100f
-            modern8WayWalk = s.modern8WayWalk
-            portraitScheme = s.portraitScheme
-            landscapeScheme = s.landscapeScheme
-            dualScreenEnabled = dualScreen
+            configure(overlayConfig(s, viewW, viewH))
         }
     }
 
