@@ -70,8 +70,14 @@ report_html.py -i play.data -o play.html
 
 For memory, record a heap profile with Perfetto's heapprofd and open it in [ui.perfetto.dev](https://ui.perfetto.dev).
 
-To check that gameplay and audio never allocate memory, build with `-Pgta2.allocCheck=true`. That build stops the
-game and logs the reason if they do.
+To find where gameplay and audio allocate memory, build with `-Pgta2.allocCheck=true`. That build stops the game
+if the audio callback allocates. During play it logs each place that allocates once, with a backtrace; turn the log
+into readable stacks with:
+
+```bash
+adb logcat -d -s GTA2_ALLOC > alloc.log
+python3 scripts/alloc_sites.py app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a/libgta2native.so alloc.log
+```
 
 ## Checks
 

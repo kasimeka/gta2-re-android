@@ -34,8 +34,10 @@ constexpr bool IsNone(Counts c)
 Counts ThisThread();
 // Asserts the calling thread made no allocator call since `before` (from ThisThread); `where` names the code.
 void AssertNoneSince(Counts before, const char* where);
-// While forbidden, any allocation by the calling thread aborts at the allocation itself.
-void Forbid(bool forbidden);
+// While watched, each allocation the calling thread makes is logged with its backtrace the first time its call
+// stack is seen (GTA2_ALLOC site lines, symbolized by scripts/alloc_sites.py), and the thread carries on. Only one
+// thread watches at a time.
+void Watch(bool watched);
 #else
 inline Counts ThisThread()
 {
@@ -45,7 +47,7 @@ inline void AssertNoneSince(Counts, const char*)
 {
 }
 // cppcheck-suppress unusedFunction ; its callers are compiled only in the allocation-check variant
-inline void Forbid(bool)
+inline void Watch(bool)
 {
 }
 #endif
