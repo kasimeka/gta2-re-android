@@ -21,7 +21,7 @@ set(PORT_SOURCES
     rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
     hud/hud_jni.cpp
     lighting/lighting_jni.cpp
-    sound/audio.cpp sound/miles.cpp sound/sound_jni.cpp
+    sound/audio.cpp sound/wav.cpp sound/miles.cpp sound/sound_jni.cpp
     movies/bink.cpp
     controls/dinput.cpp controls/controls_jni.cpp
     gamedataimport/unshield_unpack.cpp gamedataimport/gamedataimport_jni.cpp

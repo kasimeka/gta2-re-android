@@ -79,15 +79,19 @@ class HandlePool
     std::array<std::optional<T>, N> mSlots;
 };
 
+using PortAudio::Bytes;
+using PortAudio::Frames;
+
 struct Sample
 {
     const void* data = nullptr;
-    U32 len = 0;
+    Bytes len{0};
     S32 rate = 22050;
     S32 format = DIG_F_MONO_16;
     S32 loops = 1;
-    S32 loopStart = 0;
-    S32 loopEnd = -1;
+    // Miles' loop block, in bytes of the PCM; no end loops to the PCM's end.
+    Bytes loopStart{0};
+    std::optional<Bytes> loopEnd = std::nullopt;
     S32 volume = 127;
     S32 pan = 64;
     // Wall-clock time of the last start, until stopped.
@@ -143,6 +147,21 @@ StreamId IdOf(HSTREAM h)
     return StreamPool::IdOf(h);
 }
 
+PortAudio::Bits BitsOf(const Sample& s)
+{
+    return (s.format & DIG_F_16BITS_MASK) ? PortAudio::Bits::Sixteen : PortAudio::Bits::Eight;
+}
+
+PortAudio::Layout LayoutOf(const Sample& s)
+{
+    return (s.format & DIG_F_STEREO_MASK) ? PortAudio::Layout::Stereo : PortAudio::Layout::Mono;
+}
+
+uint32_t BytesPerFrame(const Sample& s)
+{
+    return PortAudio::BytesPerFrame(BitsOf(s), LayoutOf(s));
+}
+
 U32 Status(const Sample& s, double nowMs)
 {
     if (!s.startedMs)
@@ -153,8 +172,8 @@ U32 Status(const Sample& s, double nowMs)
     {
         return SMP_PLAYING; // loops until ended
     }
-    const int bytesPerFrame = ((s.format & DIG_F_16BITS_MASK) ? 2 : 1) * ((s.format & DIG_F_STEREO_MASK) ? 2 : 1);
-    const double ms = s.rate > 0 ? 1000.0 * s.len / (static_cast<double>(s.rate) * bytesPerFrame) * s.loops : 0;
+    const Frames length = PortAudio::FramesIn(s.len, BytesPerFrame(s));
+    const double ms = s.rate > 0 ? 1000.0 * length.n / s.rate * s.loops : 0;
     return nowMs - *s.startedMs < ms ? SMP_PLAYING : SMP_DONE;
 }
 
@@ -187,10 +206,21 @@ PortAudio::Plays PlaysOf(S32 loops)
 
 PortAudio::PcmView PcmOf(const Sample& s)
 {
-    return {{static_cast<const uint8_t*>(s.data), s.data ? s.len : 0},
-            (s.format & DIG_F_16BITS_MASK) ? PortAudio::Bits::Sixteen : PortAudio::Bits::Eight,
-            (s.format & DIG_F_STEREO_MASK) ? PortAudio::Layout::Stereo : PortAudio::Layout::Mono};
+    return {{static_cast<const uint8_t*>(s.data), s.data ? s.len.n : 0}, BitsOf(s), LayoutOf(s)};
 }
+
+// Miles' loop block in frames of a PCM `length` long (nullopt when empty). Offsets out of range fall back to Miles'
+// defaults: the start to 0, the end (none, 0 or past the PCM) to the PCM's end.
+constexpr std::optional<PortAudio::Loop> LoopOf(Frames length, Frames start, std::optional<Frames> end)
+{
+    const Frames e = end && *end > Frames{0} && *end <= length ? *end : length;
+    const Frames s = start < e ? start : Frames{0};
+    return e > Frames{0} ? std::optional{PortAudio::Loop{s, e}} : std::nullopt;
+}
+static_assert(LoopOf(Frames{100}, Frames{10}, std::nullopt)->end == Frames{100});
+static_assert(LoopOf(Frames{100}, Frames{10}, Frames{200})->end == Frames{100});
+static_assert(LoopOf(Frames{100}, Frames{60}, Frames{50})->start == Frames{0});
+static_assert(!LoopOf(Frames{0}, Frames{0}, std::nullopt));
 
 void Start(SampleId id)
 {
@@ -198,17 +228,14 @@ void Start(SampleId id)
     s.startedMs = gta2_port_now_ms();
     const PortAudio::PcmView pcm = PcmOf(s);
     const std::optional<uint32_t> rate = RateHz(s.rate);
-    const uint32_t frames = pcm.Frames();
-    if (!rate || frames == 0)
+    const uint32_t bytesPerFrame = BytesPerFrame(s);
+    const auto frames = [bytesPerFrame](Bytes bytes) { return PortAudio::FramesIn(bytes, bytesPerFrame); };
+    const std::optional<PortAudio::Loop> loop = LoopOf(pcm.Length(), frames(s.loopStart), s.loopEnd.transform(frames));
+    if (!rate || !loop)
     {
         return;
     }
-    // Miles' loop block, in frames here; an end of -1 (or past the data) is the sample's end.
-    const auto end = static_cast<uint32_t>(s.loopEnd);
-    const auto start = static_cast<uint32_t>(s.loopStart);
-    const uint32_t loopEnd = s.loopEnd > 0 && end <= frames ? end : frames;
-    const uint32_t loopStart = s.loopStart >= 0 && start < loopEnd ? start : 0;
-    PortAudio::StartSample(VoiceOf(id), {pcm, *rate, PlaysOf(s.loops), loopStart, loopEnd}, MixOf(s));
+    PortAudio::StartSample(VoiceOf(id), {pcm, *rate, PlaysOf(s.loops), *loop}, MixOf(s));
 }
 
 void Stop(SampleId id)
@@ -235,6 +262,13 @@ void Release(SampleId id)
 {
     PortAudio::StopSample(VoiceOf(id));
     gSamples.Release(id);
+}
+
+// Miles byte offsets; an end of -1 is the PCM's end.
+void SetLoopBlock(Sample& s, S32 start, S32 end)
+{
+    s.loopStart = Bytes{static_cast<uint32_t>(std::max<S32>(start, 0))};
+    s.loopEnd = end < 0 ? std::nullopt : std::optional{Bytes{static_cast<uint32_t>(end)}};
 }
 
 void Tune(StreamId id)
@@ -314,9 +348,9 @@ void AILCALL AIL_set_sample_address(HSAMPLE S, void FAR* start, U32 len)
 {
     Sample& s = gSamples.At(IdOf(S));
     s.data = start;
-    s.len = len;
-    s.loopStart = 0;
-    s.loopEnd = -1;
+    s.len = Bytes{len};
+    s.loopStart = Bytes{0};
+    s.loopEnd.reset();
 }
 void AILCALL AIL_set_sample_type(HSAMPLE S, S32 format, U32)
 {
@@ -343,9 +377,7 @@ void AILCALL AIL_set_sample_loop_count(HSAMPLE S, S32 count)
 }
 void AILCALL AIL_set_sample_loop_block(HSAMPLE S, S32 start, S32 end)
 {
-    Sample& s = gSamples.At(IdOf(S));
-    s.loopStart = start;
-    s.loopEnd = end;
+    SetLoopBlock(gSamples.At(IdOf(S)), start, end);
 }
 void AILCALL AIL_start_sample(HSAMPLE S)
 {
@@ -404,7 +436,7 @@ S32 AILCALL AIL_set_3D_sample_info(H3DSAMPLE S, AILSOUNDINFO FAR* info)
 {
     Sample& s = gSamples.At(IdOf(S));
     s.data = info->data_ptr;
-    s.len = info->data_len;
+    s.len = Bytes{info->data_len};
     s.rate = info->rate;
     s.format = (info->bits == 16 ? DIG_F_16BITS_MASK : 0) | (info->channels == 2 ? DIG_F_STEREO_MASK : 0);
     return 1;
@@ -425,9 +457,7 @@ void AILCALL AIL_set_3D_sample_loop_count(H3DSAMPLE S, U32 loops)
 }
 void AILCALL AIL_set_3D_sample_loop_block(H3DSAMPLE S, S32 start, S32 end)
 {
-    Sample& s = gSamples.At(IdOf(S));
-    s.loopStart = start;
-    s.loopEnd = end;
+    SetLoopBlock(gSamples.At(IdOf(S)), start, end);
 }
 void AILCALL AIL_set_3D_sample_float_distances(H3DSAMPLE S, F32 maxDist, F32 minDist, F32, F32)
 {
@@ -489,17 +519,17 @@ void AILCALL AIL_set_stream_loop_count(HSTREAM s, S32 count)
 }
 void AILCALL AIL_set_stream_ms_position(HSTREAM s, S32 ms)
 {
-    PortAudio::SeekStream(VoiceOf(IdOf(s)), static_cast<uint32_t>(std::max<S32>(ms, 0)));
+    PortAudio::SeekStream(VoiceOf(IdOf(s)), PortAudio::Ms{static_cast<uint32_t>(std::max<S32>(ms, 0))});
 }
 void AILCALL AIL_stream_ms_position(HSTREAM s, S32 FAR* total, S32 FAR* current)
 {
     if (total)
     {
-        *total = static_cast<S32>(PortAudio::StreamLengthMs(VoiceOf(IdOf(s))));
+        *total = static_cast<S32>(PortAudio::StreamLength(VoiceOf(IdOf(s))).n);
     }
     if (current)
     {
-        *current = static_cast<S32>(PortAudio::StreamPositionMs(VoiceOf(IdOf(s))));
+        *current = static_cast<S32>(PortAudio::StreamPosition(VoiceOf(IdOf(s))).n);
     }
 }
 void AILCALL AIL_set_stream_playback_rate(HSTREAM s, S32 rate)

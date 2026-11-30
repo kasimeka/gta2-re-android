@@ -2,11 +2,14 @@
 // through a lock-free ring. Sample PCM is borrowed from the game's sound bank; stream PCM is decoded by the game
 // thread, a chunk at a time, into a fixed ring per stream voice.
 #pragma once
+#include <algorithm>
 #include <array>
+#include <compare>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <utility>
 #include <variant>
 
 extern "C" {
@@ -52,6 +55,24 @@ using Mix = std::variant<Stereo, SpeakerGains>;
 // Miles volume 0..127 and pan 0 (left) .. 64 (centre) .. 127 (right).
 Stereo Panned(int volume, int pan);
 
+// Sizes and offsets of PCM data.
+struct Bytes
+{
+    uint32_t n;
+    constexpr auto operator<=>(const Bytes&) const = default;
+};
+// Positions and lengths in PCM: a frame is one sample of each channel.
+struct Frames
+{
+    uint32_t n;
+    constexpr auto operator<=>(const Frames&) const = default;
+};
+struct Ms
+{
+    uint32_t n;
+    constexpr auto operator<=>(const Ms&) const = default;
+};
+
 enum class Bits : uint8_t
 {
     Eight, // unsigned
@@ -63,6 +84,63 @@ enum class Layout : uint8_t
     Stereo, // interleaved left, right
 };
 
+constexpr uint32_t ChannelsOf(Layout layout)
+{
+    switch (layout)
+    {
+    case Layout::Mono:
+        return 1;
+    case Layout::Stereo:
+        return 2;
+    }
+    std::unreachable();
+}
+
+constexpr uint32_t BytesPerSample(Bits bits)
+{
+    switch (bits)
+    {
+    case Bits::Eight:
+        return 1;
+    case Bits::Sixteen:
+        return 2;
+    }
+    std::unreachable();
+}
+
+constexpr uint32_t BytesPerFrame(Bits bits, Layout layout)
+{
+    return BytesPerSample(bits) * ChannelsOf(layout);
+}
+
+// The whole frames in `bytes`: a partial frame at the end is dropped.
+constexpr Frames FramesIn(Bytes bytes, uint32_t bytesPerFrame)
+{
+    return {bytes.n / bytesPerFrame};
+}
+
+constexpr Bytes BytesOf(Frames frames, uint32_t bytesPerFrame)
+{
+    return {frames.n * bytesPerFrame};
+}
+
+// The frame played `ms` into a sound at rateHz (> 0); saturates at the largest frame.
+constexpr Frames FramesAt(Ms ms, uint32_t rateHz)
+{
+    return {static_cast<uint32_t>(std::min<uint64_t>(uint64_t{ms.n} * rateHz / 1000, UINT32_MAX))};
+}
+
+// When `frames` have played at rateHz (> 0), rounded down; saturates at the largest time.
+constexpr Ms MsAt(Frames frames, uint32_t rateHz)
+{
+    return {static_cast<uint32_t>(std::min<uint64_t>(uint64_t{frames.n} * 1000 / rateHz, UINT32_MAX))};
+}
+
+static_assert(FramesIn(Bytes{7}, 2) == Frames{3});
+static_assert(FramesAt(Ms{1500}, 22050) == Frames{33075});
+static_assert(MsAt(Frames{33075}, 22050) == Ms{1500});
+static_assert(FramesAt(Ms{UINT32_MAX}, 48000) == Frames{UINT32_MAX});
+
 // PCM the mixer reads in place; its owner keeps it alive and unchanged until the voice playing it is stopped and
 // Sync() has returned.
 struct PcmView
@@ -71,7 +149,17 @@ struct PcmView
     Bits bits;
     Layout layout;
 
-    [[nodiscard]] uint32_t Frames() const;
+    [[nodiscard]] constexpr Frames Length() const
+    {
+        return FramesIn(Bytes{static_cast<uint32_t>(bytes.size())}, BytesPerFrame(bits, layout));
+    }
+};
+
+// After its first pass a looping sound replays frames [start, end): start < end <= its PCM's length.
+struct Loop
+{
+    Frames start;
+    Frames end;
 };
 
 // How many times a sound plays through.
@@ -85,9 +173,7 @@ struct Sound
     PcmView pcm;
     uint32_t rateHz;
     Plays plays;
-    // Frames; after its first pass a looping sound replays [loopStart, loopEnd).
-    uint32_t loopStart;
-    uint32_t loopEnd;
+    Loop loop;
 };
 
 void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix);
@@ -95,17 +181,17 @@ void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix);
 void TuneSample(SampleVoice voice, std::optional<uint32_t> rateHz, const Mix& mix);
 void StopSample(SampleVoice voice);
 
-// Opens a WAV file (PCM or IMA ADPCM) on a closed stream voice, stopped at its start, with its first chunk decoded;
-// false when it can't be read. Allocates nothing.
+// Opens a mono or stereo WAV file (8- or 16-bit PCM, or IMA ADPCM) on a closed stream voice, stopped at its start,
+// with its first chunk decoded; false (and a log line) when it can't be read or played. Allocates nothing.
 [[nodiscard]] bool OpenStream(StreamVoice voice, const char* path);
 void CloseStream(StreamVoice voice);
 void PlayStream(StreamVoice voice, Plays plays);
 void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, float volume);
-// Waits for the mixing pass in progress (see Sync), then decodes from the new position.
-void SeekStream(StreamVoice voice, uint32_t ms);
+// Waits for the mixing pass in progress (see Sync), then decodes from the new position (the end, if past it).
+void SeekStream(StreamVoice voice, Ms position);
 [[nodiscard]] bool StreamPlaying(StreamVoice voice);
-[[nodiscard]] uint32_t StreamLengthMs(StreamVoice voice);
-[[nodiscard]] uint32_t StreamPositionMs(StreamVoice voice);
+[[nodiscard]] Ms StreamLength(StreamVoice voice);
+[[nodiscard]] Ms StreamPosition(StreamVoice voice);
 
 // Returns once the mixer has applied every command sent so far and is not mixing: PCM of voices stopped before the
 // call is no longer read. Waits at most for the mixing pass in progress.

@@ -1,5 +1,6 @@
 // Native Android AAudio mixer for GTA2 (SFX samples + PCM / IMA ADPCM WAV streams).
 #include "sound/audio.h"
+#include "sound/wav.h"
 #include "common/alloc_check.h"
 #include "common/gta2_assert.h"
 #include "common/spsc_ring.h"
@@ -31,15 +32,10 @@ constexpr size_t kMaxAudioCommands = 1024;
 constexpr uint32_t kMaxStreamFrames = 65536;
 static_assert((kMaxStreamFrames & (kMaxStreamFrames - 1)) == 0, "the ring slot is the frame & (capacity - 1)");
 // Frames decoded on opening or seeking a stream, before the next refresh tops it up.
-constexpr uint32_t kStreamLeadFrames = 8192;
+constexpr Frames kStreamLeadFrames{8192};
 // Frames decoded per stream per refresh: more than a stream plays in a 30 Hz refresh at 2x speed and 48 kHz.
-constexpr uint32_t kMaxPumpFrames = 4096;
-// Bytes read from a WAV at a time: one IMA ADPCM block, or a run of PCM frames.
-constexpr uint32_t kMaxReadBytes = 4096;
-// What one read decodes to, at most: an IMA ADPCM mono block of kMaxReadBytes.
-constexpr size_t kMaxUnitSamples = 8192;
-// Chunks looked at in a WAV header before giving up on finding its data.
-constexpr int kMaxWavChunks = 64;
+constexpr Frames kMaxPumpFrames{4096};
+static_assert(Wav::kMaxUnitSamples <= kMaxStreamFrames, "a whole unit fits in an empty stream buffer");
 
 enum class Transport : uint8_t
 {
@@ -47,26 +43,13 @@ enum class Transport : uint8_t
     Playing,
 };
 
-constexpr size_t ChannelsOf(Layout layout)
-{
-    switch (layout)
-    {
-    case Layout::Mono:
-        return 1;
-    case Layout::Stereo:
-        return 2;
-    }
-    std::unreachable();
-}
-
 // What the audio thread plays on a sample voice.
 struct SampleTrack
 {
     PcmView pcm;
     uint32_t rateHz;
     Plays plays;
-    uint32_t loopStart;
-    uint32_t loopEnd;
+    Loop loop;
     Mix mix;
     double frame; // fractional: stepped by rateHz / the output's rate
     Transport transport;
@@ -171,32 +154,13 @@ AAudioStream* gOutStream = nullptr;
 std::atomic<int> gOutRate{48000};
 int gOutChannels = 2; // of the open stream; set before it opens (gta2_audio_set_output_channels)
 
-enum class Encoding : uint8_t
-{
-    Pcm8, // unsigned
-    Pcm16,
-    ImaAdpcm,
-};
-
-struct WavFormat
-{
-    Encoding encoding;
-    Layout layout;
-    uint32_t rateHz;
-    off_t dataOffset;
-    uint32_t totalFrames; // > 0
-    // A read unit: one IMA ADPCM block or a run of PCM frames, decoded whole; the last one may be short.
-    uint32_t unitFrames;
-    uint32_t unitBytes;
-};
-
 // Game thread only.
 struct StreamFile
 {
     int fd;
-    WavFormat format;
-    uint32_t baseFrame; // the file frame at timeline frame 0
-    uint32_t nextFrame; // the file frame decoded next
+    Wav::Info info;
+    Frames baseFrame; // the file frame at timeline frame 0
+    Frames nextFrame; // the file frame decoded next
     Plays plays;        // passes left, the one being decoded included
     // The stream as the game thread last left it, until the audio thread has applied command `seq`.
     uint64_t seq;
@@ -241,7 +205,7 @@ float SampleAt(const uint8_t* bytes, size_t i)
 {
     if constexpr (B == Bits::Eight)
     {
-        return (static_cast<int>(bytes[i]) - 128) * (1.0f / 128.0f);
+        return Wav::Pcm16Of(bytes[i]) * (1.0f / 32768.0f);
     }
     else
     {
@@ -291,7 +255,7 @@ void MixFrames(SampleTrack& t, const Gains& gains, float* mix, int frames, int n
     const uint8_t* bytes = t.pcm.bytes.data();
     for (int i = 0; i < frames; ++i)
     {
-        if (static_cast<uint32_t>(t.frame) >= t.loopEnd)
+        if (static_cast<uint32_t>(t.frame) >= t.loop.end.n)
         {
             const std::optional<Plays> next = NextPass(t.plays);
             if (!next)
@@ -300,9 +264,9 @@ void MixFrames(SampleTrack& t, const Gains& gains, float* mix, int frames, int n
                 return;
             }
             t.plays = *next;
-            t.frame = t.loopStart;
+            t.frame = t.loop.start.n;
         }
-        // In range: loopStart < loopEnd <= the PCM's frames, checked when the track was set.
+        // In range: the loop lies in the PCM, checked when the track was set.
         const auto [l, r] = FrameAt<B, L>(bytes, static_cast<uint32_t>(t.frame));
         AddFrame(mix + static_cast<ptrdiff_t>(i) * nch, l, r, gains, nch);
         t.frame += step;
@@ -388,10 +352,10 @@ void MixStream(StreamTrack& t, const StreamBuffer& b, PublishedStream& p, float*
     }
 }
 
-void AssertLoop(const PcmView& pcm, uint32_t loopStart, uint32_t loopEnd)
+void AssertLoop(const PcmView& pcm, Loop loop)
 {
-    GTA2_ASSERT(loopStart < loopEnd && loopEnd <= pcm.Frames(), "loop [%u, %u) outside %u frames", loopStart, loopEnd,
-                pcm.Frames());
+    GTA2_ASSERT(loop.start < loop.end && loop.end <= pcm.Length(), "loop [%u, %u) outside %u frames", loop.start.n,
+                loop.end.n, pcm.Length().n);
 }
 
 template <class... Fs>
@@ -404,9 +368,8 @@ void Apply(const Command& command)
 {
     std::visit(Overloaded{
                    [](const Cmd::StartSample& c) {
-                       gSampleTracks[Index(c.voice)] =
-                           SampleTrack{c.sound.pcm,     c.sound.rateHz, c.sound.plays, c.sound.loopStart,
-                                       c.sound.loopEnd, c.mix,          0.0,           Transport::Playing};
+                       gSampleTracks[Index(c.voice)] = SampleTrack{
+                           c.sound.pcm, c.sound.rateHz, c.sound.plays, c.sound.loop, c.mix, 0.0, Transport::Playing};
                    },
                    [](const Cmd::TuneSample& c) {
                        if (std::optional<SampleTrack>& t = gSampleTracks[Index(c.voice)])
@@ -568,217 +531,37 @@ StreamState Current(StreamVoice voice)
     return {p.transport.load(std::memory_order_relaxed), p.frame.load(std::memory_order_relaxed)};
 }
 
-// IMA ADPCM tables
-constexpr std::array<int, 16> kImaIndexTable = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
-constexpr std::array<int, 89> kImaStepTable = {
-    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
-    31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-    130,   143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
-    544,   598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
-    9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
-
-struct ImaChannel
+// The WAV's format, or nullopt (logged) when it can't be read or played. Game thread only.
+std::optional<Wav::Info> ReadInfo(int fd, const char* path)
 {
-    int predictor;
-    int stepIdx; // 0..88
-};
-
-inline int16_t ImaStep(uint8_t nibble, ImaChannel& c)
-{
-    const int step = kImaStepTable[static_cast<size_t>(c.stepIdx)];
-    int diff = step >> 3;
-    if (nibble & 1) diff += step >> 2;
-    if (nibble & 2) diff += step >> 1;
-    if (nibble & 4) diff += step;
-    c.predictor = std::clamp((nibble & 8) != 0 ? c.predictor - diff : c.predictor + diff, -32768, 32767);
-    c.stepIdx = std::clamp(c.stepIdx + kImaIndexTable[nibble & 0xF], 0, 88);
-    return static_cast<int16_t>(c.predictor);
-}
-
-constexpr uint32_t ImaBlockFrames(uint32_t blockAlign, Layout layout)
-{
-    switch (layout)
-    {
-    case Layout::Mono:
-        return 1 + (blockAlign - 4) * 2; // a header frame, then two per byte
-    case Layout::Stereo:
-        return 1 + (blockAlign - 8) / 8 * 8; // a header frame, then eight per 8-byte group (4 left, 4 right)
-    }
-    std::unreachable();
-}
-static_assert(ImaBlockFrames(kMaxReadBytes, Layout::Mono) <= kMaxUnitSamples);
-static_assert(ImaBlockFrames(kMaxReadBytes, Layout::Stereo) * 2 <= kMaxUnitSamples);
-static_assert(kMaxUnitSamples <= kMaxStreamFrames, "a whole unit fits in an empty stream buffer");
-
-// Decodes one IMA ADPCM block into out (interleaved); returns the samples written.
-size_t DecodeImaBlock(std::span<const uint8_t> block, Layout layout, std::span<int16_t, kMaxUnitSamples> out)
-{
-    const size_t channels = ChannelsOf(layout);
-    std::array<ImaChannel, 2> state{};
-    size_t n = 0;
-    for (size_t c = 0; c < channels; ++c)
-    {
-        int16_t p = 0;
-        std::memcpy(&p, block.data() + c * 4, 2);
-        state[c] = {p, std::clamp<int>(block[c * 4 + 2], 0, 88)};
-        out[n++] = p;
-    }
-    const std::span<const uint8_t> body = block.subspan(channels * 4);
-    switch (layout)
-    {
-    case Layout::Mono:
-        for (const uint8_t byte : body)
-        {
-            out[n++] = ImaStep(byte & 0xF, state[0]);
-            out[n++] = ImaStep(byte >> 4, state[0]);
-        }
-        break;
-    case Layout::Stereo:
-        for (size_t g = 0; g + 8 <= body.size(); g += 8)
-        {
-            // Four bytes of left nibbles, then four of right: eight frames.
-            for (size_t i = 0; i < 4; ++i)
-            {
-                const uint8_t left = body[g + i];
-                const uint8_t right = body[g + 4 + i];
-                out[n + i * 4] = ImaStep(left & 0xF, state[0]);
-                out[n + i * 4 + 2] = ImaStep(left >> 4, state[0]);
-                out[n + i * 4 + 1] = ImaStep(right & 0xF, state[1]);
-                out[n + i * 4 + 3] = ImaStep(right >> 4, state[1]);
-            }
-            n += 16;
-        }
-        break;
-    }
-    return n;
-}
-
-// Decodes one read unit into out (interleaved 16-bit); returns the samples written.
-size_t DecodeUnit(const WavFormat& format, std::span<const uint8_t> bytes, std::span<int16_t, kMaxUnitSamples> out)
-{
-    switch (format.encoding)
-    {
-    case Encoding::Pcm8:
-        std::ranges::transform(bytes, out.begin(),
-                               [](uint8_t b) { return static_cast<int16_t>((static_cast<int>(b) - 128) << 8); });
-        return bytes.size();
-    case Encoding::Pcm16:
-        std::memcpy(out.data(), bytes.data(), bytes.size() & ~size_t{1});
-        return bytes.size() / 2;
-    case Encoding::ImaAdpcm:
-        return DecodeImaBlock(bytes, format.layout, out);
-    }
-    std::unreachable();
-}
-
-struct FmtChunk
-{
-    uint16_t audioFormat;
-    uint16_t channels;
-    uint32_t rateHz;
-    uint16_t blockAlign;
-    uint16_t bitsPerSample;
-};
-
-std::optional<WavFormat> FormatOf(const FmtChunk& fmt, off_t dataOffset, uint32_t dataBytes)
-{
-    if (fmt.channels == 0 || fmt.channels > 2 || fmt.rateHz == 0)
-    {
-        return std::nullopt;
-    }
-    const Layout layout = fmt.channels == 1 ? Layout::Mono : Layout::Stereo;
-    const auto format = [&](Encoding encoding, uint32_t totalFrames, uint32_t unitFrames,
-                            uint32_t unitBytes) -> std::optional<WavFormat> {
-        if (totalFrames == 0)
-        {
-            return std::nullopt;
-        }
-        return WavFormat{encoding, layout, fmt.rateHz, dataOffset, totalFrames, unitFrames, unitBytes};
-    };
-    if (fmt.audioFormat == 1 && (fmt.bitsPerSample == 8 || fmt.bitsPerSample == 16))
-    {
-        const uint32_t bytesPerFrame = fmt.channels * fmt.bitsPerSample / 8u;
-        const uint32_t unitFrames = kMaxReadBytes / bytesPerFrame;
-        return format(fmt.bitsPerSample == 8 ? Encoding::Pcm8 : Encoding::Pcm16, dataBytes / bytesPerFrame, unitFrames,
-                      unitFrames * bytesPerFrame);
-    }
-    if (fmt.audioFormat == 0x11 && fmt.blockAlign >= 4u * fmt.channels && fmt.blockAlign <= kMaxReadBytes)
-    {
-        const uint32_t blockFrames = ImaBlockFrames(fmt.blockAlign, layout);
-        return format(Encoding::ImaAdpcm, dataBytes / fmt.blockAlign * blockFrames, blockFrames, fmt.blockAlign);
-    }
-    return std::nullopt;
-}
-
-struct Unit
-{
-    off_t offset; // in the file
-    uint32_t bytes;
-    uint32_t firstFrame;
-    uint32_t frames;
-};
-
-// The read unit holding a file frame below format.totalFrames.
-Unit UnitAt(const WavFormat& format, uint32_t frame)
-{
-    const uint32_t index = frame / format.unitFrames;
-    const uint32_t first = index * format.unitFrames;
-    const uint32_t frames = std::min(format.unitFrames, format.totalFrames - first);
-    const uint32_t bytes = format.encoding == Encoding::ImaAdpcm ? format.unitBytes
-                                                                 : frames * (format.unitBytes / format.unitFrames);
-    return {format.dataOffset + static_cast<off_t>(index) * format.unitBytes, bytes, first, frames};
-}
-
-template <size_t N>
-bool ReadAt(int fd, std::array<uint8_t, N>& out, off_t offset)
-{
-    return pread(fd, out.data(), N, offset) == static_cast<ssize_t>(N);
-}
-
-std::optional<WavFormat> ReadFormat(int fd)
-{
+    static std::array<uint8_t, Wav::kMaxHeaderBytes> header;
     struct stat st{};
-    std::array<uint8_t, 12> riff{};
-    if (fstat(fd, &st) != 0 || !ReadAt(fd, riff, 0) || std::memcmp(riff.data(), "RIFF", 4) != 0 ||
-        std::memcmp(riff.data() + 8, "WAVE", 4) != 0)
+    if (fstat(fd, &st) != 0 || st.st_size > off_t{UINT32_MAX})
     {
+        LOGE("%s: no size, or past 4 GB", path);
         return std::nullopt;
     }
-    const off_t size = st.st_size;
-    FmtChunk fmt{1, 1, 22050, 2, 16};
-    std::optional<std::pair<off_t, uint32_t>> data;
-    off_t off = 12;
-    for (int chunk = 0; chunk < kMaxWavChunks && off + 8 <= size; ++chunk)
+    const Bytes fileSize{static_cast<uint32_t>(st.st_size)};
+    const size_t wanted = std::min<size_t>(header.size(), fileSize.n);
+    if (pread(fd, header.data(), wanted, 0) != static_cast<ssize_t>(wanted))
     {
-        std::array<uint8_t, 8> head{};
-        if (!ReadAt(fd, head, off))
-        {
-            break;
-        }
-        uint32_t csz = 0;
-        std::memcpy(&csz, head.data() + 4, 4);
-        csz = static_cast<uint32_t>(std::min<off_t>(csz, size - off - 8));
-        std::array<uint8_t, 16> body{};
-        if (std::memcmp(head.data(), "fmt ", 4) == 0 && csz >= 16 && ReadAt(fd, body, off + 8))
-        {
-            std::memcpy(&fmt.audioFormat, body.data(), 2);
-            std::memcpy(&fmt.channels, body.data() + 2, 2);
-            std::memcpy(&fmt.rateHz, body.data() + 4, 4);
-            std::memcpy(&fmt.blockAlign, body.data() + 12, 2);
-            std::memcpy(&fmt.bitsPerSample, body.data() + 14, 2);
-        }
-        else if (std::memcmp(head.data(), "data", 4) == 0)
-        {
-            data.emplace(off + 8, csz);
-        }
-        off += 8 + csz + (csz & 1);
-    }
-    if (!data)
-    {
+        LOGE("%s: header read failed", path);
         return std::nullopt;
     }
-    return FormatOf(fmt, data->first, data->second);
+    const std::expected<Wav::Info, Wav::Error> info = Wav::Parse(std::span{header}.first(wanted), fileSize);
+    if (!info)
+    {
+        LOGE("%s: refused, %s", path, Wav::Describe(info.error()));
+        return std::nullopt;
+    }
+    static bool loggedTruncated = false;
+    if (info->dataExtent == Wav::Extent::Truncated && !loggedTruncated)
+    {
+        LOGI("%s: data chunk runs past the end of the file, playing the %u frames present (logged once)", path,
+             info->length.n);
+        loggedTruncated = true;
+    }
+    return *info;
 }
 
 // Copies whole frames into the ring from timeline frame `frame` on, wrapping at its end.
@@ -792,10 +575,10 @@ void WriteRing(std::span<int16_t> ring, uint64_t frame, std::span<const int16_t>
 
 // Decodes whole read units into the stream's buffer, from its next file frame, until at least `frames` were added
 // (one unit may overshoot), the buffer is full, or the stream has no passes left.
-void Decode(StreamVoice voice, StreamFile& f, uint32_t frames)
+void Decode(StreamVoice voice, StreamFile& f, Frames frames)
 {
-    static std::array<uint8_t, kMaxReadBytes> bytes;
-    static std::array<int16_t, kMaxUnitSamples> samples;
+    static std::array<uint8_t, Wav::kMaxUnitBytes> bytes;
+    static std::array<int16_t, Wav::kMaxUnitSamples> samples;
     const size_t index = Index(voice);
     StreamBuffer& b = gStreamBuffers[index];
     if (b.complete.load(std::memory_order_relaxed))
@@ -803,12 +586,12 @@ void Decode(StreamVoice voice, StreamFile& f, uint32_t frames)
         return;
     }
     const uint64_t played = gPublished[index].frame.load(std::memory_order_acquire);
-    const size_t channels = ChannelsOf(f.format.layout);
+    const size_t channels = ChannelsOf(f.info.layout);
     uint64_t written = b.written.load(std::memory_order_relaxed);
     // Each pass adds at least one frame or starts the next pass, so this ends.
-    for (uint32_t added = 0; added < frames;)
+    for (uint32_t added = 0; added < frames.n;)
     {
-        if (f.nextFrame >= f.format.totalFrames)
+        if (f.nextFrame >= f.info.length)
         {
             const std::optional<Plays> next = NextPass(f.plays);
             if (!next)
@@ -817,41 +600,36 @@ void Decode(StreamVoice voice, StreamFile& f, uint32_t frames)
                 return;
             }
             f.plays = *next;
-            f.nextFrame = 0;
+            f.nextFrame = Frames{0};
         }
-        const Unit unit = UnitAt(f.format, f.nextFrame);
-        const uint32_t skip = f.nextFrame - unit.firstFrame;
-        const uint32_t count = unit.frames - skip;
+        const Wav::Unit unit = Wav::UnitAt(f.info, f.nextFrame);
+        const uint32_t skip = f.nextFrame.n - unit.first.n;
+        const uint32_t count = unit.length.n - skip;
         // min: a stream faster than the output may have stepped past `written` while it ran dry.
         if (kMaxStreamFrames - (written - std::min(played, written)) < count)
         {
             return;
         }
-        GTA2_ASSERT(unit.bytes <= kMaxReadBytes, "stream read unit of %u bytes past kMaxReadBytes", unit.bytes);
-        if (pread(f.fd, bytes.data(), unit.bytes, unit.offset) != static_cast<ssize_t>(unit.bytes))
+        GTA2_ASSERT(unit.size.n <= Wav::kMaxUnitBytes, "stream read unit of %u bytes past kMaxUnitBytes",
+                    unit.size.n);
+        if (pread(f.fd, bytes.data(), unit.size.n, off_t{unit.offset.n}) != static_cast<ssize_t>(unit.size.n))
         {
-            LOGE("Stream voice %zu: read failed at frame %u of %u, ending it", index, f.nextFrame,
-                 f.format.totalFrames);
+            LOGE("Stream voice %zu: read failed at frame %u of %u, ending it", index, f.nextFrame.n,
+                 f.info.length.n);
             b.complete.store(true, std::memory_order_release);
             return;
         }
-        const size_t decoded = DecodeUnit(f.format, std::span{bytes}.first(unit.bytes), samples);
-        GTA2_ASSERT(decoded == size_t{unit.frames} * channels, "stream unit decoded to %zu samples, expected %zu",
-                    decoded, size_t{unit.frames} * channels);
+        const size_t decoded = Wav::Decode(f.info, std::span{bytes}.first(unit.size.n), samples);
+        GTA2_ASSERT(decoded == size_t{unit.length.n} * channels, "stream unit decoded to %zu samples, expected %zu",
+                    decoded, size_t{unit.length.n} * channels);
         WriteRing(b.pcm, written, std::span{samples}.subspan(skip * channels, count * channels), channels);
         written += count;
         b.written.store(written, std::memory_order_release);
-        f.nextFrame += count;
+        f.nextFrame = Frames{f.nextFrame.n + count};
         added += count;
     }
 }
 } // namespace
-
-uint32_t PcmView::Frames() const
-{
-    const size_t bytesPerSample = bits == Bits::Eight ? 1 : 2;
-    return static_cast<uint32_t>(bytes.size() / (bytesPerSample * ChannelsOf(layout)));
-}
 
 Stereo Panned(int volume, int pan)
 {
@@ -862,7 +640,7 @@ Stereo Panned(int volume, int pan)
 
 void StartSample(SampleVoice voice, const Sound& sound, const Mix& mix)
 {
-    AssertLoop(sound.pcm, sound.loopStart, sound.loopEnd);
+    AssertLoop(sound.pcm, sound.loop);
     GTA2_ASSERT(sound.rateHz > 0, "sample started at 0 Hz");
     Push(Cmd::StartSample{voice, sound, mix});
 }
@@ -886,8 +664,8 @@ bool OpenStream(StreamVoice voice, const char* path)
     {
         return false;
     }
-    const std::optional<WavFormat> format = ReadFormat(fd);
-    if (!format)
+    const std::optional<Wav::Info> info = ReadInfo(fd, path);
+    if (!info)
     {
         close(fd);
         return false;
@@ -898,9 +676,9 @@ bool OpenStream(StreamVoice voice, const char* path)
     b.written.store(0, std::memory_order_relaxed);
     b.complete.store(false, std::memory_order_relaxed);
     StreamFile& f = gFiles[index].emplace(
-        StreamFile{fd, *format, 0, 0, Plays{uint32_t{1}}, 0, StreamState{Transport::Stopped, 0}});
+        StreamFile{fd, *info, Frames{0}, Frames{0}, Plays{uint32_t{1}}, 0, StreamState{Transport::Stopped, 0}});
     Decode(voice, f, kStreamLeadFrames);
-    f.seq = Push(Cmd::LoadStream{voice, format->layout, format->rateHz});
+    f.seq = Push(Cmd::LoadStream{voice, info->layout, info->rateHz});
     return true;
 }
 
@@ -933,12 +711,11 @@ void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, float volume)
     Push(Cmd::TuneStream{voice, rateHz, Stereo{volume, volume}});
 }
 
-void SeekStream(StreamVoice voice, uint32_t ms)
+void SeekStream(StreamVoice voice, Ms position)
 {
     StreamFile& f = Opened(voice);
     const size_t index = Index(voice);
-    const auto target =
-        static_cast<uint32_t>(std::min<uint64_t>(uint64_t{ms} * f.format.rateHz / 1000, f.format.totalFrames));
+    const Frames target = std::min(FramesAt(position, f.info.rateHz), f.info.length);
     // The buffered frames are from the old position: restart the timeline while the callback can't read it.
     WithMixer([index] {
         if (std::optional<StreamTrack>& t = gStreamTracks[index])
@@ -958,13 +735,13 @@ bool StreamPlaying(StreamVoice voice)
     return Current(voice).transport == Transport::Playing;
 }
 
-uint32_t StreamLengthMs(StreamVoice voice)
+Ms StreamLength(StreamVoice voice)
 {
     const StreamFile& f = Opened(voice);
-    return static_cast<uint32_t>(uint64_t{f.format.totalFrames} * 1000 / f.format.rateHz);
+    return MsAt(f.info.length, f.info.rateHz);
 }
 
-uint32_t StreamPositionMs(StreamVoice voice)
+Ms StreamPosition(StreamVoice voice)
 {
     const StreamFile& f = Opened(voice);
     const StreamState now = Current(voice);
@@ -972,8 +749,9 @@ uint32_t StreamPositionMs(StreamVoice voice)
     const bool ended = b.complete.load(std::memory_order_relaxed) &&
                        now.frame >= b.written.load(std::memory_order_relaxed);
     // Every pass is the whole file, so the timeline maps onto it modulo its length.
-    const uint64_t frame = ended ? f.format.totalFrames : (f.baseFrame + now.frame) % f.format.totalFrames;
-    return static_cast<uint32_t>(frame * 1000 / f.format.rateHz);
+    const Frames frame =
+        ended ? f.info.length : Frames{static_cast<uint32_t>((f.baseFrame.n + now.frame) % f.info.length.n)};
+    return MsAt(frame, f.info.rateHz);
 }
 
 void Sync()
