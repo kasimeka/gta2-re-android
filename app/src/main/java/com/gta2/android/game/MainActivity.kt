@@ -16,35 +16,34 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.gta2.android.birdseyecamera.BirdsEyeCameraNative
+import com.gta2.android.birdseyecamera.BirdsEyeCamera
 import com.gta2.android.common.Feature
 import com.gta2.android.common.SurfaceSize
 import com.gta2.android.controls.ControlMode
-import com.gta2.android.controls.ControlsNative
+import com.gta2.android.controls.Controls
 import com.gta2.android.controls.GameStyle
 import com.gta2.android.controls.GamepadInput
 import com.gta2.android.controls.TextEntryInput
 import com.gta2.android.controls.TouchControlsOverlay
-import com.gta2.android.dualscreen.DualScreenNative
-import com.gta2.android.dualscreen.TopInset
+import com.gta2.android.dualscreen.DualScreen
 import com.gta2.android.gamedataimport.FolderPicker
 import com.gta2.android.gamedataimport.GameDataSwapDialog
 import com.gta2.android.gamedataimport.commitPendingImports
 import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.gamedataimport.showFirstRunImport
-import com.gta2.android.hud.HudNative
-import com.gta2.android.lighting.LightingNative
+import com.gta2.android.hud.Hud
+import com.gta2.android.interpolation.Interpolation
+import com.gta2.android.lighting.Lighting
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
 import com.gta2.android.rendering.FrameCap
-import com.gta2.android.rendering.RenderingNative
+import com.gta2.android.rendering.Rendering
 import com.gta2.android.settings.GameSettings
+import com.gta2.android.settings.Settings
 import com.gta2.android.settings.SettingsDialog
-import com.gta2.android.settings.SettingsNative
 import com.gta2.android.settings.SettingsStore
-import com.gta2.android.sound.SoundNative
-import com.gta2.android.sound3d.Sound3dNative
-import com.gta2.android.sound3d.Spatialization
+import com.gta2.android.sound.Sound
+import com.gta2.android.sound3d.Sound3d
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -97,8 +96,8 @@ class MainActivity : AppCompatActivity() {
             setBackgroundColor(Color.BLACK)
         }
         setContentView(rootLayout)
-        TopInset.track(rootLayout, GameThread::post)
-        spatializationTracking = Spatialization.track(this) { if (engineRunning()) applySpatialization() }
+        DualScreen.trackTopInset(rootLayout, GameThread::post)
+        spatializationTracking = Sound3d.track(this) { if (engineRunning()) applySpatialization() }
 
         commitPendingImports(this)
         val gameDir = findGameDataDir(this)
@@ -216,11 +215,8 @@ class MainActivity : AppCompatActivity() {
         session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED)
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { overlay.gameStyle = style } }
         // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
-        val textInput = TextEntryInput(this) { key ->
-            ControlsNative.keyDown(key)
-            ControlsNative.keyUp(key)
-        }
-        ControlsNative.controlModeListener = { mode ->
+        val textInput = TextEntryInput(this)
+        Controls.controlModeListener = { mode ->
             runOnUiThread {
                 overlay.onControlMode(mode)
                 when (mode) {
@@ -235,8 +231,8 @@ class MainActivity : AppCompatActivity() {
                 }
             }
         }
-        DualScreenNative.hudContentListener = overlay.hudContentListener
-        SettingsNative.openGameSettingsListener = {
+        DualScreen.hudContentListener = overlay.hudContentListener
+        Settings.openGameSettingsListener = {
             runOnUiThread { openSettingsDialog(SettingsDialog.Tab.GAME) }
         }
         rootLayout.addView(surfaceView)
@@ -258,7 +254,7 @@ class MainActivity : AppCompatActivity() {
         }
         game.overlay.releaseAll()
         GameThread.post {
-            ControlsNative.releaseAllKeys()
+            Controls.releaseAllKeys()
             GameNative.pause()
         }
         SettingsDialog.show(
@@ -269,7 +265,7 @@ class MainActivity : AppCompatActivity() {
             onDismiss = {
                 updateGame { it.copy(settingsDialog = SettingsDialogState.CLOSED) }
                 GameThread.post {
-                    ControlsNative.releaseAllKeys()
+                    Controls.releaseAllKeys()
                     GameNative.resume()
                 }
             }
@@ -302,8 +298,7 @@ class MainActivity : AppCompatActivity() {
         val s = settings
         SettingsStore.save(settingsFile, s)
         val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, runningSurfaceSize())
-        val topInset = TopInset.px
-        GameThread.post { applyNative(config, topInset) }
+        GameThread.post { applyNative(config) }
         applySpatialization()
         when (val game = session) {
             Session.NoGame -> Unit
@@ -315,31 +310,30 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** On the game's thread. */
-    private fun applyNative(config: NativeConfig, topInset: Float) {
-        RenderingNative.setInterpolation(config.interpolation)
-        BirdsEyeCameraNative.setCameraHeight(config.cameraHeight)
-        HudNative.setHudEdges(true)
-        DualScreenNative.setEnabled(config.dualScreen)
-        DualScreenNative.setViewportHudScale(config.viewportHudScale)
-        DualScreenNative.setTopInset(topInset)
-        SoundNative.setMasterVolume(config.masterVolume)
-        LightingNative.setFancyLighting(config.fancyLighting)
-        LightingNative.setDayNightCycle(config.dayNightCycle)
-        SettingsNative.applyGameOptions(config.options)
+    private fun applyNative(config: NativeConfig) {
+        Interpolation.setEnabled(config.interpolation)
+        BirdsEyeCamera.setCameraHeight(config.cameraHeight)
+        Hud.setHudEdges(true)
+        DualScreen.setEnabled(config.dualScreen)
+        DualScreen.setViewportHudScale(config.viewportHudScale)
+        Sound.setMasterVolume(config.masterVolume)
+        Lighting.setFancyLighting(config.fancyLighting)
+        Lighting.setDayNightCycle(config.dayNightCycle)
+        Settings.applyGameOptions(config.options)
         config.view?.let(::applyView)
     }
 
     /** On the game's thread. */
     internal fun applyView(view: ViewConfig) {
-        RenderingNative.setCameraZoom(view.zoom)
-        HudNative.setHudScale(view.hudScale)
-        RenderingNative.setViewWidth(view.refWidth)
+        Rendering.setCameraZoom(view.zoom)
+        Hud.setHudScale(view.hudScale)
+        Rendering.setViewWidth(view.refWidth)
     }
 
     /** 3D sound in 5.1 for the system to spatialize when it can (headphones), otherwise in stereo. */
     private fun applySpatialization() {
-        val spatialized = settings.do3dSound && Spatialization.canSpatialize(this)
-        GameThread.post { Sound3dNative.setSpatialized(spatialized) }
+        val spatialized = settings.do3dSound && Sound3d.canSpatialize(this)
+        GameThread.post { Sound3d.setSpatialized(spatialized) }
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean =
@@ -354,7 +348,7 @@ class MainActivity : AppCompatActivity() {
     override fun onPause() {
         super.onPause()
         GameThread.post {
-            ControlsNative.releaseAllKeys()
+            Controls.releaseAllKeys()
             GameNative.pause()
         }
     }
