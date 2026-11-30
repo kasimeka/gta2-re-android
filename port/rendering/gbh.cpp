@@ -83,6 +83,12 @@ std::optional<u32> PaletteIdOf(const u16* data565)
     return id;
 }
 
+// The game's palette ids are s32; only 0..kMaxPalettes-1 name a slot.
+std::optional<u32> PaletteSlot(s32 id)
+{
+    return id >= 0 && id < kMaxPalettes ? std::optional(static_cast<u32>(id)) : std::nullopt;
+}
+
 const Palette* RegisteredPalette(std::optional<u32> palId)
 {
     if (!palId)
@@ -218,7 +224,7 @@ std::optional<TextureId> UploadPaletted(STexture* t)
         {
             const u8 idx = row[x];
             const u32 rgb = pal ? pal[idx * kPaletteStride] : (idx * 0x010101u);
-            u8* o = &gConvert[(static_cast<size_t>(y) * w + x) * 4];
+            u8* o = &gConvert[(static_cast<size_t>(y) * static_cast<size_t>(w) + static_cast<size_t>(x)) * 4];
             o[0] = (rgb >> 16) & 0xFF;
             o[1] = (rgb >> 8) & 0xFF;
             o[2] = rgb & 0xFF;
@@ -246,13 +252,14 @@ TextureId UploadImage(STexture* t, const u8* src)
     const int w = t->field_E_width, h = t->field_10_height;
     const TextureSize size{static_cast<u16>(w), static_cast<u16>(h)};
     GTA2_ASSERT(w > 0 && h > 0 && size.Bytes() <= gConvert.size(), "image %dx%d larger than the screen", w, h);
-    for (int y = 0; y < h; ++y)
+    const size_t width = size.w, height = size.h;
+    for (size_t y = 0; y < height; ++y)
     {
-        for (int x = 0; x < w; ++x)
+        for (size_t x = 0; x < width; ++x)
         {
             u16 p;
-            memcpy(&p, src + (static_cast<size_t>(y) * w + x) * 2, 2);
-            u8* o = &gConvert[(static_cast<size_t>(h - 1 - y) * w + x) * 4];
+            memcpy(&p, src + (y * width + x) * 2, 2);
+            u8* o = &gConvert[((height - 1 - y) * width + x) * 4];
             o[0] = static_cast<u8>(((p >> 10) & 31) * 255 / 31);
             o[1] = static_cast<u8>(((p >> 5) & 31) * 255 / 31);
             o[2] = static_cast<u8>((p & 31) * 255 / 31);
@@ -803,7 +810,8 @@ void CC gbh_EndLevel()
 
 u32 CC gbh_RegisterPalette(s32 id, DWORD* data)
 {
-    if (id < 0 || id >= kMaxPalettes)
+    const std::optional<u32> slot = PaletteSlot(id);
+    if (!slot)
     {
         return 0;
     }
@@ -819,32 +827,31 @@ u32 CC gbh_RegisterPalette(s32 id, DWORD* data)
             *p = 0x10000; // keeps other black entries opaque
         }
     }
-    Palette& pal = gPalettes[id].emplace();
-    const u32 id32 = static_cast<u32>(id);
-    memcpy(pal.block.data(), &id32, sizeof(id32));
+    Palette& pal = gPalettes[*slot].emplace();
+    memcpy(pal.block.data(), &*slot, sizeof(*slot));
     pal.original = data;
     u16* data565 = pal.Data565();
     for (int i = 0; i < kPaletteColours; ++i)
     {
         data565[i] = data565[kPaletteColours + i] = ToRGB565(data[i * kPaletteStride]);
     }
-    return static_cast<u32>(id);
+    return *slot;
 }
 void CC gbh_FreePalette(s32 id)
 {
-    if (id >= 0 && id < kMaxPalettes)
+    if (const std::optional<u32> slot = PaletteSlot(id))
     {
-        gPalettes[id].reset();
+        gPalettes[*slot].reset();
     }
 }
 
 STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, char_type)
 {
     STexture* t = NewTexture(width, height, data);
-    if (palId >= 0 && palId < kMaxPalettes)
+    if (const std::optional<u32> slot = PaletteSlot(palId))
     {
-        t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].has_value());
-        t->field_18_pPaltData = gPalettes[palId] ? gPalettes[palId]->Data565() : nullptr;
+        t->field_12_bPalIsValid = static_cast<u8>(gPalettes[*slot].has_value());
+        t->field_18_pPaltData = gPalettes[*slot] ? gPalettes[*slot]->Data565() : nullptr;
     }
     // Lazy GPU upload on first Draw() so loading 30,000+ style remap textures
     // does not stall or exhaust GLES texture memory on Android.
@@ -852,12 +859,13 @@ STexture* CC gbh_RegisterTexture(s32 width, s32 height, BYTE* data, s32 palId, c
 }
 void CC gbh_AssignPalette(STexture* t, s32 palId)
 {
-    if (palId < 0 || palId >= kMaxPalettes)
+    const std::optional<u32> slot = PaletteSlot(palId);
+    if (!slot)
     {
         return;
     }
-    t->field_18_pPaltData = gPalettes[palId] ? gPalettes[palId]->Data565() : nullptr;
-    t->field_12_bPalIsValid = static_cast<u8>(gPalettes[palId].has_value());
+    t->field_18_pPaltData = gPalettes[*slot] ? gPalettes[*slot]->Data565() : nullptr;
+    t->field_12_bPalIsValid = static_cast<u8>(gPalettes[*slot].has_value());
     if (!(t->field_13_flags & 1))
     {
         t->field_1C_ptr = nullptr;
@@ -926,7 +934,12 @@ s32 CC gbh_LoadImage(SImage* img)
 }
 s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x, s32 y)
 {
-    if (index < 0 || static_cast<u32>(index) >= gImageCount || !gImages[index])
+    if (index < 0 || static_cast<u32>(index) >= gImageCount)
+    {
+        return -1;
+    }
+    const std::optional<Image>& image = gImages[static_cast<u32>(index)];
+    if (!image)
     {
         return -1;
     }
@@ -935,14 +948,14 @@ s32 CC gbh_BlitImage(s32 index, s32 left, s32 top, s32 right, s32 bottom, s32 x,
     const float xs[4] = {0, w, w, 0}, ys[4] = {0, 0, h, h};
     for (int i = 0; i < 4; ++i)
     {
-        v[i].x = x + xs[i];
-        v[i].y = y + ys[i];
+        v[i].x = static_cast<float>(x) + xs[i];
+        v[i].y = static_cast<float>(y) + ys[i];
         v[i].z = v[i].w = 1.0f;
-        v[i].u = left + xs[i];
-        v[i].v = top + ys[i];
+        v[i].u = static_cast<float>(left) + xs[i];
+        v[i].v = static_cast<float>(top) + ys[i];
         v[i].diff = 0xFFFFFFFF;
     }
-    Draw({kUseVertexDiffuse}, gImages[index]->tex, v, 4, 0xFF);
+    Draw({kUseVertexDiffuse}, image->tex, v, 4, 0xFF);
     return 0;
 }
 

@@ -39,10 +39,10 @@ class Volume
     static constexpr int kSilent = 0;
     static constexpr int kFull = 127;
 
-    // Values out of range clamp, as Miles does.
-    static constexpr Volume Of(int miles)
+    // Values out of range clamp, as Miles does. Long: Miles' S32 is long on LP64.
+    static constexpr Volume Of(long miles)
     {
-        return Volume{static_cast<uint8_t>(std::clamp(miles, kSilent, kFull))};
+        return Volume{static_cast<uint8_t>(std::clamp<long>(miles, kSilent, kFull))};
     }
     static constexpr Volume Full()
     {

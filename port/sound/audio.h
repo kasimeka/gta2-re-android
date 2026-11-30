@@ -25,10 +25,10 @@ class Pan
     static constexpr int kCentre = 64;
     static constexpr int kRight = 127;
 
-    // Values out of range clamp, as Miles does.
-    static constexpr Pan Of(int miles)
+    // Values out of range clamp, as Miles does. Long: Miles' S32 is long on LP64.
+    static constexpr Pan Of(long miles)
     {
-        return Pan{static_cast<uint8_t>(std::clamp(miles, kLeft, kRight))};
+        return Pan{static_cast<uint8_t>(std::clamp<long>(miles, kLeft, kRight))};
     }
     static constexpr Pan Centre()
     {

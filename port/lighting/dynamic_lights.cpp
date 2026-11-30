@@ -107,7 +107,8 @@ f32 Noise01(u32 seed, f32 t)
 
 f32 Flame(u32 seed, u32 step)
 {
-    const f32 v = 0.5f * Noise01(seed, step / 9.0f) + 0.3f * Noise01(seed + 1, step / 4.0f) + 0.2f * Noise01(seed + 2, step / 1.7f);
+    const f32 t = static_cast<f32>(step);
+    const f32 v = 0.5f * Noise01(seed, t / 9.0f) + 0.3f * Noise01(seed + 1, t / 4.0f) + 0.2f * Noise01(seed + 2, t / 1.7f);
     return 0.6f + 0.8f * v;
 }
 

@@ -70,7 +70,7 @@ RefWidth PortView::SetWidth(int32_t requested)
     gViewWidth = width;
     if (gVideo && gVideo->field_48_rect_right)
     {
-        gVideo->field_48_rect_right = gViewWidth.Pixels();
+        gVideo->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
     }
     if (gGame_0x40_67E008)
     {
@@ -159,7 +159,7 @@ s32 CC Vid_SetMode(SVideo* v, HWND hwnd, s32)
     v->field_8_found_width = kModeWidth;
     v->field_C_found_height = kRefRows;
     v->field_10_found_rgb_bit_count = kModeBits;
-    v->field_48_rect_right = gViewWidth.Pixels();
+    v->field_48_rect_right = static_cast<u32>(gViewWidth.Pixels());
     v->field_4C_rect_bottom = kRefRows;
     v->field_5C = 5; // RGB 5:6:5 component widths, read by the Bink path
     v->field_60_g = 6;

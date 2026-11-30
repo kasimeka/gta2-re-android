@@ -102,6 +102,13 @@ constexpr SampleFormat FormatOf(S32 format)
             (format & DIG_F_STEREO_MASK) ? Layout::Stereo : Layout::Mono};
 }
 
+// Miles' U32 is 32 bits on Win32 but unsigned long here; a length past that never came from the game's 32-bit data.
+Bytes BytesOf(U32 len)
+{
+    GTA2_ASSERT(len <= UINT32_MAX, "Miles sample length %lu past 32 bits", len);
+    return Bytes{static_cast<uint32_t>(len)};
+}
+
 // A Miles rate, nullopt when not positive: the sample does not play.
 std::optional<uint32_t> RateHz(S32 rate)
 {
@@ -379,7 +386,7 @@ void AILCALL AIL_set_sample_address(HSAMPLE S, void FAR* start, U32 len)
 {
     Sample& s = gSamples.At(IdOf(S));
     s.data = start;
-    s.len = Bytes{len};
+    s.len = BytesOf(len);
     s.loopStart = Bytes{0};
     s.loopEnd.reset();
 }
@@ -467,8 +474,8 @@ S32 AILCALL AIL_set_3D_sample_info(H3DSAMPLE S, AILSOUNDINFO FAR* info)
 {
     Sample& s = gSamples.At(IdOf(S));
     s.data = info->data_ptr;
-    s.len = Bytes{info->data_len};
-    s.rateHz = RateHz(info->rate);
+    s.len = BytesOf(info->data_len);
+    s.rateHz = RateHz(static_cast<S32>(info->rate));
     s.format = {info->bits == 16 ? Bits::Sixteen : Bits::Eight, info->channels == 2 ? Layout::Stereo : Layout::Mono};
     return 1;
 }

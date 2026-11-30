@@ -131,6 +131,10 @@ android {
         }
         release {
             signingConfig = signingConfigs.findByName("release")
+            ndk {
+                // Full native symbols go into app bundles for Play's crash and ANR stacks.
+                debugSymbolLevel = "FULL"
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -158,7 +162,11 @@ android {
         checkAllWarnings = true
         checkReleaseBuilds = true
         explainIssues = true
-        disable += setOf("ChromeOsAbiSupport", "ConvertToWebp", "IconLauncherShape")
+        disable += setOf(
+            "ChromeOsAbiSupport", // the native library is arm64-only on purpose; x86 ChromeOS is not a target
+            "ConvertToWebp", // the one 4 KB launcher PNG would gain nothing as WebP
+            "IconLauncherShape" // the launcher icon is the game's own artwork, not a Material shape
+        )
     }
 
     externalNativeBuild {

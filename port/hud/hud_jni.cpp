@@ -27,7 +27,7 @@ void SetHudScale(JNIEnv*, jobject, jfloat scale)
     gScale = clamped;
     if (gGame_0x40_67E008)
     {
-        gGame_0x40_67E008->SetScreenSize_4B8E00(PortView::Width().Pixels(), kRefRows);
+        gGame_0x40_67E008->SetScreenSize_4B8E00(static_cast<u32>(PortView::Width().Pixels()), kRefRows);
     }
 }
 

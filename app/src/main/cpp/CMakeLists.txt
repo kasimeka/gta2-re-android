@@ -36,6 +36,44 @@ endif()
 
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 
+# Code generation shared by every target. Optimisation only in release builds; frame pointers always, so simpleperf
+# and crash unwinding walk the stack through optimised code.
+set(GTA2_OPTIMISED "$<CONFIG:Release,RelWithDebInfo>")
+add_library(gta2_codegen INTERFACE)
+target_compile_options(gta2_codegen INTERFACE
+    "$<${GTA2_OPTIMISED}:-O3;-flto=thin>"
+    -fno-omit-frame-pointer
+    -ffunction-sections
+    -fdata-sections
+    -fvisibility=hidden
+    "$<$<COMPILE_LANGUAGE:CXX>:-fvisibility-inlines-hidden;-fno-exceptions;-fno-rtti>"
+)
+
+# Flags upstream and port must agree on, because both read the same structs and strings.
+add_library(gta2_abi INTERFACE)
+target_compile_options(gta2_abi INTERFACE
+    -fshort-wchar # wchar_t is 2 bytes as on Win32: GXT text and upstream struct layouts depend on it
+    -fsigned-char # char is signed as on x86 MSVC, which upstream's char arithmetic assumes
+    -mms-bitfields # MSVC bit-field and struct layout, which upstream structs and save data assume
+)
+
+# Headers, feature switches and the forced prefix both halves compile against.
+add_library(gta2_game_headers INTERFACE)
+target_include_directories(gta2_game_headers SYSTEM INTERFACE
+    "${GTA2_PORT}/compat"
+    "${GTA2_CORE}/Source"
+    "${GTA2_CORE}"
+    "${GTA2_ALIASES}"
+)
+target_include_directories(gta2_game_headers INTERFACE "${GTA2_PORT}")
+target_compile_options(gta2_game_headers INTERFACE
+    -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
+    -fdeclspec # and __declspec attributes
+    ${PORT_DEFINES}
+    ${PORT_INCLUDES}
+    -include "${GTA2_PORT}/compat/port_prefix.h"
+)
+
 set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
 set(UNSHIELD_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/unshield")
 
@@ -63,68 +101,56 @@ target_include_directories(unshield PUBLIC
     "${UNSHIELD_DIR}/lib/md5"
 )
 target_compile_options(unshield PRIVATE
-    -O3
-    -flto=thin
-    -fshort-wchar
-    -fomit-frame-pointer
-    -ffunction-sections
-    -fdata-sections
-    -fvisibility=hidden
     -w
+    -fshort-wchar # ThinLTO refuses to link modules whose wchar_t sizes differ
     -DHAVE_CONFIG_H
     -include "${UNSHIELD_CONFIG_DIR}/lib/unshield_config.h"
 )
-target_link_libraries(unshield z)
+target_link_libraries(unshield PRIVATE gta2_codegen z)
 
-add_library(gta2native SHARED ${CORE_SOURCES} ${PORT_SOURCES})
-
-target_include_directories(gta2native SYSTEM PRIVATE
-    "${GTA2_PORT}/compat"
-    "${GTA2_CORE}/Source"
-    "${GTA2_CORE}"
-    "${GTA2_ALIASES}"
-)
-target_include_directories(gta2native PRIVATE
-    "${GTA2_PORT}"
-)
-
-target_compile_options(gta2native PRIVATE
-    -std=gnu++17
-    -fsigned-char
+# Upstream: MSVC-era C++17 with its legacy flags, warnings off and NDEBUG (its asserts stay off: untested against what
+# the original game relies on). An object library, not an archive, so its bitcode joins the port's in one ThinLTO link.
+add_library(gta2_core OBJECT ${CORE_SOURCES})
+set_target_properties(gta2_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+target_link_libraries(gta2_core PRIVATE gta2_codegen gta2_abi gta2_game_headers)
+target_compile_options(gta2_core PRIVATE
+    -w
+    -fno-strict-return # upstream non-void functions fall off their end; strict return would make that unreachable
+    -Wno-c++11-narrowing # MSVC accepted narrowing brace initialisers; clang makes them errors, which -w leaves on
+    -Wno-address-of-temporary # likewise for upstream taking the address of a temporary
+    -Wno-dynamic-exception-spec # likewise for upstream throw() specifications, ill-formed in C++17
     -U_FORTIFY_SOURCE
-    -D_FORTIFY_SOURCE=0
-    -fshort-wchar
-    -mms-bitfields
-    -fno-strict-return
-    -fms-extensions
-    -fdeclspec
-    -Wno-c++11-narrowing
-    -Wno-address-of-temporary
-    -Wno-dynamic-exception-spec
-    ${PORT_DEFINES}
-    ${PORT_INCLUDES}
+    -D_FORTIFY_SOURCE=0 # upstream's MSVC-era string and memory calls were never run under fortify checks
     -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
-    -fno-builtin-wcslen
-    -O3
-    -flto=thin
-    -fomit-frame-pointer
-    -ffunction-sections
-    -fdata-sections
-    -fvisibility=hidden
-    -fvisibility-inlines-hidden
-    -fno-exceptions
-    -fno-rtti
-    -include "${GTA2_PORT}/compat/port_prefix.h"
+    -fno-builtin-wcslen # every wcslen must reach crt_compat's 2-byte version, never clang's builtin
+)
+
+# Port: strict C++23, warnings as errors, assert() on.
+add_library(gta2native SHARED ${PORT_SOURCES} $<TARGET_OBJECTS:gta2_core>)
+set_target_properties(gta2native PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
+target_link_libraries(gta2native PRIVATE gta2_codegen gta2_abi gta2_game_headers)
+target_compile_options(gta2native PRIVATE
+    -Wall
+    -Wextra
+    -Wpedantic
+    -Werror
+    -Wconversion
+    -Wsign-conversion
+    -Wshadow
+    -Wold-style-cast
+    -Wcast-qual
+    -Wnull-dereference
+    -Wimplicit-fallthrough
+    -Wundef
+    -UNDEBUG
 )
 
 set(GTA2_EXPORTS "${CMAKE_CURRENT_LIST_DIR}/libgta2native.map")
 target_link_options(gta2native PRIVATE
-    -flto=thin
+    "$<${GTA2_OPTIMISED}:-flto=thin;-Wl,--icf=safe;-Wl,-O3>"
     -Wl,--gc-sections
-    -Wl,--icf=safe
     -Wl,--as-needed
-    -Wl,-O3
     -Wl,--exclude-libs,ALL
     "-Wl,--version-script=${GTA2_EXPORTS}"
     ${PORT_LINK_OPTIONS}
@@ -142,7 +168,7 @@ set_target_properties(swappy_static PROPERTIES
     INTERFACE_INCLUDE_DIRECTORIES "${GTA2_SWAPPY_DIR}/include"
 )
 
-target_link_libraries(gta2native
+target_link_libraries(gta2native PRIVATE
     swappy_static
     unshield
     z
@@ -152,9 +178,3 @@ target_link_libraries(gta2native
     log
     android
 )
-
-# Upstream sources keep the target's gnu++17 with warnings off and NDEBUG (their asserts stay off: untested against
-# what the original game relies on); the port's own code is strict C++23 with assert() on.
-set(PORT_STRICT "-std=c++23;-Wall;-Wextra;-Wpedantic;-Werror;-UNDEBUG")
-set_source_files_properties(${CORE_SOURCES} PROPERTIES COMPILE_OPTIONS "-w")
-set_source_files_properties(${PORT_SOURCES} PROPERTIES COMPILE_OPTIONS "${PORT_STRICT}")

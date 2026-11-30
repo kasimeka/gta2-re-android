@@ -12,7 +12,7 @@
 static double monotonic_now_ms() {
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ts.tv_sec * 1000.0 + ts.tv_nsec * 1e-6;
+    return static_cast<double>(ts.tv_sec) * 1000.0 + static_cast<double>(ts.tv_nsec) * 1e-6;
 }
 #include <fnmatch.h>
 #include <io.h>
@@ -535,14 +535,15 @@ char* gta2_itoa(int value, char* buf, int radix)
         sprintf(buf, "%d", value);
         return buf;
     }
+    const unsigned base = static_cast<unsigned>(radix);
     unsigned v = static_cast<unsigned>(value);
     char tmp[40];
     int n = 0;
     do
     {
-        const unsigned d = v % radix;
+        const unsigned d = v % base;
         tmp[n++] = static_cast<char>(d < 10 ? '0' + d : 'a' + d - 10);
-        v /= radix;
+        v /= base;
     } while (v);
     for (int i = 0; i < n; ++i)
     {

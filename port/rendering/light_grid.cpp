@@ -74,7 +74,7 @@ LightCells BuildLightCells(std::span<const Light> lights)
         {
             for (int cx = cellOf(l.x - l.radius, minX, g.cellsX); cx <= cellOf(l.x + l.radius, minX, g.cellsX); ++cx)
             {
-                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * LightGrid::kCells + cx) * LightGrid::kSlots];
+                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * LightGrid::kCells + static_cast<size_t>(cx)) * LightGrid::kSlots];
                 uint8_t* free = std::find(cell, cell + LightGrid::kSlots, uint8_t{0});
                 if (free != cell + LightGrid::kSlots)
                 {
