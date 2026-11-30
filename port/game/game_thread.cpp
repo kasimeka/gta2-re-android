@@ -1,5 +1,6 @@
 // The game's thread (see game_thread.h).
 #include "game/game_thread.h"
+#include "common/alloc_check.h"
 #include "common/gta2_assert.h"
 #include "common/jni_registry.h"
 #include "common/overloaded.h"

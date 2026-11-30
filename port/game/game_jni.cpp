@@ -407,6 +407,7 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("resume", "()V", ResumeNative),
         Jni::Native("shutdown", "()V", ShutdownNative),
     });
-    return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods);
+    return Jni::RegisterNatives(env, "com/gta2/android/game/GameNative", kMethods.data(),
+                                static_cast<int>(kMethods.size()));
 }
 } // namespace PortGame

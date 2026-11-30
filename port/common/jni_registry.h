@@ -25,6 +25,13 @@ bool RegisterNatives(JNIEnv* env, const char* className, const JNINativeMethod (
     return RegisterNatives(env, className, methods, static_cast<int>(N));
 }
 
+// JNINativeMethod holds every native as a void*: the one place a function pointer becomes one.
+template <typename Fn>
+constexpr auto Native(const char* name, const char* signature, Fn* function) -> JNINativeMethod
+{
+    return {.name = name, .signature = signature, .fnPtr = reinterpret_cast<void*>(function)}; // NOLINT(cppcoreguidelines-pro-type-reinterpret-cast)
+}
+
 // Global reference to `className`, for slices that call back into Kotlin. Returns nullptr on failure.
 jclass GlobalClass(JNIEnv* env, const char* className);
 
