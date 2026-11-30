@@ -20,7 +20,12 @@ struct WindowClass
 {
     WNDPROC proc = nullptr;
 };
-std::map<std::string, WindowClass> gClasses;
+// Built on first use, like Registry(): upstream global constructors may reach the shim before this file's globals exist.
+std::map<std::string, WindowClass>& Classes()
+{
+    static std::map<std::string, WindowClass> classes;
+    return classes;
+}
 WNDPROC gWndProc = nullptr;
 HWND const kMainWindow = reinterpret_cast<HWND>(0x1000);
 bool gWindowAlive = false;
@@ -53,8 +58,17 @@ struct RegValue
     DWORD type = REG_NONE;
     std::vector<BYTE> data;
 };
-std::map<std::string, std::map<std::string, RegValue>> gRegistry;
-std::map<uintptr_t, std::string> gOpenKeys;
+// Built on first use: upstream global constructors (cSampleManager) call the registry before this file's globals exist.
+std::map<std::string, std::map<std::string, RegValue>>& Registry()
+{
+    static std::map<std::string, std::map<std::string, RegValue>> registry;
+    return registry;
+}
+std::map<uintptr_t, std::string>& OpenKeys()
+{
+    static std::map<uintptr_t, std::string> openKeys;
+    return openKeys;
+}
 uintptr_t gNextKey = 0x100;
 
 // The predefined roots' handles, HKEY_CLASSES_ROOT (0x80000000) onwards, and their path names.
@@ -68,8 +82,8 @@ std::string RootName(HKEY root)
     {
         return kRootNames[handle - kFirstRootKey];
     }
-    auto it = gOpenKeys.find(handle);
-    return it != gOpenKeys.end() ? it->second : std::string();
+    auto it = OpenKeys().find(handle);
+    return it != OpenKeys().end() ? it->second : std::string();
 }
 
 std::string KeyPath(HKEY root, const char* sub)
@@ -93,7 +107,7 @@ std::string KeyPath(HKEY root, const char* sub)
 HKEY NewHandle(const std::string& path)
 {
     const uintptr_t h = gNextKey++;
-    gOpenKeys[h] = path;
+    OpenKeys()[h] = path;
     return reinterpret_cast<HKEY>(h);
 }
 } // namespace
@@ -102,14 +116,14 @@ extern "C" {
 
 void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value)
 {
-    RegValue& v = gRegistry[Lower(path)][Lower(name)];
+    RegValue& v = Registry()[Lower(path)][Lower(name)];
     v.type = REG_DWORD;
     v.data.assign(reinterpret_cast<BYTE*>(&value), reinterpret_cast<BYTE*>(&value) + 4);
 }
 
 void gta2_port_reg_set_string(const char* path, const char* name, const char* value)
 {
-    RegValue& v = gRegistry[Lower(path)][Lower(name)];
+    RegValue& v = Registry()[Lower(path)][Lower(name)];
     v.type = REG_SZ;
     v.data.assign(value, value + strlen(value) + 1);
 }
@@ -117,8 +131,8 @@ void gta2_port_reg_set_string(const char* path, const char* name, const char* va
 // Some settings are flags by presence alone (the game's "do_3d_sound"), so turning them off removes them.
 void gta2_port_reg_delete(const char* path, const char* name)
 {
-    auto key = gRegistry.find(Lower(path));
-    if (key != gRegistry.end())
+    auto key = Registry().find(Lower(path));
+    if (key != Registry().end())
     {
         key->second.erase(Lower(name));
     }
@@ -259,12 +273,12 @@ FARPROC GetProcAddress(HMODULE module, LPCSTR name)
 
 ATOM RegisterClassA(const WNDCLASSA* wc)
 {
-    gClasses[Lower(wc->lpszClassName)].proc = wc->lpfnWndProc;
+    Classes()[Lower(wc->lpszClassName)].proc = wc->lpfnWndProc;
     return 1;
 }
 HWND CreateWindowExA(DWORD, LPCSTR cls, LPCSTR, DWORD, int, int, int, int, HWND, HMENU, HINSTANCE, LPVOID)
 {
-    gWndProc = gClasses[Lower(cls)].proc;
+    gWndProc = Classes()[Lower(cls)].proc;
     gWindowAlive = true;
     Send(WM_CREATE, 0, 0);
     return kMainWindow;
@@ -415,7 +429,7 @@ int GetDeviceCaps(HDC, int index)
 LONG RegOpenKeyExA(HKEY root, LPCSTR sub, DWORD, REGSAM, PHKEY out)
 {
     const std::string path = KeyPath(root, sub);
-    if (!gRegistry.count(path))
+    if (!Registry().count(path))
     {
         return ERROR_FILE_NOT_FOUND;
     }
@@ -429,8 +443,8 @@ LONG RegOpenKeyA(HKEY root, LPCSTR sub, PHKEY out)
 LONG RegCreateKeyExA(HKEY root, LPCSTR sub, DWORD, LPSTR, DWORD, REGSAM, LPSECURITY_ATTRIBUTES, PHKEY out, LPDWORD disp)
 {
     const std::string path = KeyPath(root, sub);
-    const bool existed = gRegistry.count(path) != 0;
-    gRegistry[path];
+    const bool existed = Registry().count(path) != 0;
+    Registry()[path];
     *out = NewHandle(path);
     if (disp)
     {
@@ -440,13 +454,13 @@ LONG RegCreateKeyExA(HKEY root, LPCSTR sub, DWORD, LPSTR, DWORD, REGSAM, LPSECUR
 }
 LONG RegCloseKey(HKEY key)
 {
-    gOpenKeys.erase(reinterpret_cast<uintptr_t>(key));
+    OpenKeys().erase(reinterpret_cast<uintptr_t>(key));
     return ERROR_SUCCESS;
 }
 LONG RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD, LPDWORD type, LPBYTE data, LPDWORD size)
 {
-    auto k = gRegistry.find(RootName(key));
-    if (k == gRegistry.end())
+    auto k = Registry().find(RootName(key));
+    if (k == Registry().end())
     {
         return ERROR_FILE_NOT_FOUND;
     }
@@ -480,15 +494,15 @@ LONG RegQueryValueExA(HKEY key, LPCSTR name, LPDWORD, LPDWORD type, LPBYTE data,
 }
 LONG RegSetValueExA(HKEY key, LPCSTR name, DWORD, DWORD type, const BYTE* data, DWORD size)
 {
-    RegValue& v = gRegistry[RootName(key)][Lower(name)];
+    RegValue& v = Registry()[RootName(key)][Lower(name)];
     v.type = type;
     v.data.assign(data, data + size);
     return ERROR_SUCCESS;
 }
 LONG RegDeleteValueA(HKEY key, LPCSTR name)
 {
-    auto k = gRegistry.find(RootName(key));
-    if (k == gRegistry.end() || !k->second.erase(Lower(name)))
+    auto k = Registry().find(RootName(key));
+    if (k == Registry().end() || !k->second.erase(Lower(name)))
     {
         return ERROR_FILE_NOT_FOUND;
     }
