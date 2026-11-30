@@ -13,14 +13,16 @@ enum class PanelStyle {
 }
 
 /**
- * Background panels for portrait dual-screen, filled in place by [DualScreen]'s layouts; the HUD boxes also go to the
- * native renderer.
+ * Background panels for portrait dual-screen, filled in place by [DualScreen]'s layouts; the HUD
+ * boxes also go to the native renderer.
  */
 class DualScreenPanels {
     val hudLeft = Box()
     val hudRight = Box()
 
-    /** The stick's sheet left of the buttons' (classic), or the utility strip above them (compact). */
+    /**
+     * The stick's sheet left of the buttons' (classic), or the utility strip above them (compact).
+     */
     val firstSheet = Box()
     var firstSheetStyle = PanelStyle.STICK
         internal set
@@ -29,8 +31,9 @@ class DualScreenPanels {
 }
 
 /**
- * Lowest drawn HUD pixel on one side of the quadrant split, in view pixels, or none while nothing is drawn there. An
- * optional without the boxing a `Float?` costs: NaN, never a measured row, stands for none, and only [fold] reads it.
+ * How far below the panels' top the lowest drawn HUD pixel on one side of the quadrant split is, in
+ * view pixels, or none while nothing is drawn there. An optional without the boxing a `Float?`
+ * costs: NaN, never a measured row, stands for none, and only [fold] reads it.
  */
 @JvmInline
 value class HudBottom @PublishedApi internal constructor(@PublishedApi internal val px: Float) {

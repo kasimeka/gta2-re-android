@@ -14,9 +14,9 @@ void SetViewportHudScale(float scale);
 // Status bar and display cutout height at the top of the screen, in pixels.
 void SetTopInset(float pixels);
 
-// Lowest HUD pixel drawn left and right of the quadrant split, in view pixels (top-left origin); none on a side
-// where nothing was drawn. Kept as a running maximum so bobbing or intermittent elements (the wanted-level cop
-// heads) never move the layout.
+// How far below the panels' top the lowest HUD pixel drawn left and right of the quadrant split is, in view pixels;
+// none on a side where nothing was drawn. Kept as a running maximum so bobbing or intermittent elements (the
+// wanted-level cop heads) never move the layout.
 struct HudExtents
 {
     std::optional<float> left;

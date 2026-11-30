@@ -21,8 +21,8 @@ namespace
 {
 constexpr float kMinViewportHudScale = 0.5F;
 constexpr float kMaxViewportHudScale = 1.5F;
-// The share of the surface's height the world view takes, at the top.
-constexpr float kWorldFraction = 0.50F;
+// The share of the surface's height the world view takes at the top at least: the panels under it take at most half.
+constexpr float kMinWorldFraction = 0.50F;
 
 // A HUD quadrant background in view pixels, top-left origin.
 struct PanelRect
@@ -64,6 +64,8 @@ struct LowerHud
     CmdRange cmds;
     GlRect viewport;
     float splitPx;
+    // The panels' top in view pixels (top-left origin), the world view's bottom.
+    float bandTopPx;
 };
 
 struct DualFrame
@@ -103,9 +105,12 @@ constexpr auto Muted(float r, float g, float b) -> ClearColour
 constexpr ClearColour kLeftPanelColour = Muted(110.0F, 34.0F, 48.0F);
 constexpr ClearColour kRightPanelColour = Muted(42.0F, 60.0F, 110.0F);
 
-auto WorldViewport(SurfaceSize surface) -> GlRect
+// The world view fills the surface down to the panels, which Kotlin sizes to the controls and HUD they hold.
+auto WorldViewport(SurfaceSize surface, const Panels& panels) -> GlRect
 {
-    const int32_t h = std::max(1, static_cast<int32_t>(std::lround(static_cast<float>(surface.H()) * kWorldFraction)));
+    const auto surfaceH = static_cast<float>(surface.H());
+    const float top = std::clamp(std::min(panels.left.top, panels.right.top), surfaceH * kMinWorldFraction, surfaceH);
+    const int32_t h = std::max(1, static_cast<int32_t>(std::lround(top)));
     return {.x = 0, .y = surface.H() - h, .w = surface.W(), .h = h};
 }
 
@@ -186,7 +191,7 @@ auto ViewportHudPass(SurfaceSize surface, const GlRect& world, float refW, const
             .anchors = {.bottomGapRef = yOff / scale, .topLift = (yOff - settings.topInsetPx / portraitScale) / scale}};
 }
 
-// The world in the top half, the HUD panels and the lower HUD under it, the viewport HUD over the world again.
+// The world at the top, the HUD panels and the lower HUD under it, the viewport HUD over the world again.
 // None when the frame is not a portrait one with a HUD.
 auto PlanDual(const FrameInputs& inputs, const DualSettings& settings) -> std::optional<DualFrame>
 {
@@ -198,13 +203,13 @@ auto PlanDual(const FrameInputs& inputs, const DualSettings& settings) -> std::o
     const SurfaceSize surface = inputs.surface;
     const float refW = inputs.refWidth.Units();
     const size_t cmdCount = inputs.cmds.size();
-    const GlRect world = WorldViewport(surface);
+    const Panels panels = settings.panels.value_or(DefaultPanels(surface));
+    const GlRect world = WorldViewport(surface, panels);
     const GlRect fit = FitViewport(surface, inputs.refWidth);
     const float viewRows = WorldViewRows(surface, world, refW);
     const GlRect hudVp = HudViewport(surface, world, refW);
     const ViewTransform hudView{
         .scaleX = kClipSpan / refW, .scaleY = -kClipSpan / kRefH, .offsetX = -1.0F, .offsetY = 1.0F};
-    const Panels panels = settings.panels.value_or(DefaultPanels(surface));
     const CmdRange none{.first = hud->first, .end = hud->first};
 
     FramePlan plan(
@@ -231,7 +236,8 @@ auto PlanDual(const FrameInputs& inputs, const DualSettings& settings) -> std::o
               .scissor = ScissorOf(surface, Union(panels.left, panels.right)),
               .clear = std::nullopt,
               .cmds = *hud});
-    const LowerHud lower{.cmds = *hud, .viewport = hudVp, .splitPx = panels.left.right};
+    const LowerHud lower{
+        .cmds = *hud, .viewport = hudVp, .splitPx = panels.left.right, .bandTopPx = static_cast<float>(world.h)};
     if (hud->end == cmdCount)
     {
         return DualFrame{.plan = plan, .hud = lower, .anchors = std::nullopt};
@@ -259,8 +265,9 @@ auto Merge(const HudExtents& a, const HudExtents& b) -> HudExtents
     return {.left = Max(a.left, b.left), .right = Max(a.right, b.right)};
 }
 
-// How far down the lower HUD's draws reach left and right of its panels' split, in view pixels. The right side
-// reaches at least reservedRightRef (reference rows) once anything is drawn there.
+// How far below the panels' top the lower HUD's draws reach left and right of its panels' split, in view pixels; the
+// panels' height follows from it, so it must not depend on where they start. The right side reaches at least
+// reservedRightRef (reference rows) once anything is drawn there.
 auto MeasureHud(std::span<const FrameCommand> cmds, std::span<const FrameVertex> verts, const LowerHud& lower,
                 SurfaceSize surface, float refW, std::optional<float> reservedRightRef) -> HudExtents
 {
@@ -289,7 +296,7 @@ auto MeasureHud(std::span<const FrameCommand> cmds, std::span<const FrameVertex>
         std::visit(Overloaded{reach, [](const FrameClear&) {}}, command);
     }
     const auto hudTop = static_cast<float>(surface.H() - hud.y - hud.h);
-    const auto toPixels = [&](float y) { return hudTop + (y * static_cast<float>(hud.h) / kRefH); };
+    const auto toPixels = [&](float y) { return hudTop - lower.bandTopPx + (y * static_cast<float>(hud.h) / kRefH); };
     const auto reserved = [&](float y) { return std::max(y, reservedRightRef.value_or(y)); };
     return {.left = left.transform(toPixels), .right = right.transform(reserved).transform(toPixels)};
 }
