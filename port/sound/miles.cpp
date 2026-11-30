@@ -1,13 +1,13 @@
 // Miles Sound System calls used by the game (55 of them), over the port's AAudio
 // mixer (sound/audio.cpp).
 //
-// Effects: the game points samples at PCM inside its loaded sound bank; on
-// start the bytes and parameters go to the mixer, which plays them.
+// Effects: the game points samples at PCM inside its loaded sound bank; each
+// handle owns a mixer voice, which plays that PCM in place.
 // Status ("is it still playing?") is answered here from the sample's real
 // duration on the wall clock, so game logic keeps the original pacing even
 // while the mixer is paused.
 // Streams (speech, radio, music) are IMA ADPCM WAV files decoded and played
-// by the mixer; their status and position come from there.
+// by the mixer on a stream voice; their status and position come from there.
 #include "3rdParty/mss.h"
 #include "common/normalise_path.h"
 #include "sound/audio.h"
@@ -15,7 +15,10 @@
 #include <stdlib.h>
 #include <string.h>
 
+#include <algorithm>
 #include <array>
+#include <optional>
+#include <type_traits>
 
 extern "C" double gta2_port_now_ms();
 
@@ -25,6 +28,7 @@ namespace
 {
 struct Sample
 {
+    PortAudio::SampleVoice voice;
     const void* data = nullptr;
     U32 len = 0;
     S32 rate = 22050;
@@ -46,6 +50,7 @@ struct Sample
 
 struct Stream
 {
+    PortAudio::StreamVoice voice;
     S32 loops = 1;
     S32 rate = 22050;
     S32 volume = 127;
@@ -54,11 +59,6 @@ struct Stream
 double Now()
 {
     return gta2_port_now_ms();
-}
-
-int Id(const void* p)
-{
-    return static_cast<int>(reinterpret_cast<intptr_t>(p));
 }
 
 U32 Status(const Sample* s)
@@ -81,30 +81,59 @@ bool Playing(const Sample* s)
     return Status(s) == SMP_PLAYING;
 }
 
-void Place(const Sample* s)
+static_assert(std::is_same_v<PortSound3d::SpeakerGains, PortAudio::SpeakerGains>);
+
+PortAudio::Mix MixOf(const Sample* s)
 {
-    const PortSound3d::SpeakerGains gains =
-        PortSound3d::Place(s->x, s->z, s->minDist, s->maxDist, s->volume, gta2_audio_output_channels());
-    gta2_audio_sample_place(Id(s), gains.data());
+    if (s->is3d)
+    {
+        return PortSound3d::Place(s->x, s->z, s->minDist, s->maxDist, s->volume, gta2_audio_output_channels());
+    }
+    return PortAudio::Panned(s->volume, s->pan);
+}
+
+std::optional<uint32_t> RateHz(S32 rate)
+{
+    return rate > 0 ? std::optional<uint32_t>{static_cast<uint32_t>(rate)} : std::nullopt;
+}
+
+// Miles loop count: 0 loops until ended.
+PortAudio::Plays PlaysOf(S32 loops)
+{
+    return loops == 0 ? PortAudio::Plays{PortAudio::Forever{}} : PortAudio::Plays{static_cast<uint32_t>(std::max<S32>(loops, 1))};
+}
+
+PortAudio::PcmView PcmOf(const Sample* s)
+{
+    return {{static_cast<const uint8_t*>(s->data), s->data ? s->len : 0},
+            (s->format & DIG_F_16BITS_MASK) ? PortAudio::Bits::Sixteen : PortAudio::Bits::Eight,
+            (s->format & DIG_F_STEREO_MASK) ? PortAudio::Layout::Stereo : PortAudio::Layout::Mono};
 }
 
 void Start(Sample* s)
 {
     s->startMs = Now();
     s->stopped = false;
-    gta2_audio_sample_start(Id(s), s->data, static_cast<int>(s->len), s->rate, s->format, s->loops, s->loopStart, s->loopEnd,
-                         s->volume, s->pan);
-    if (s->is3d)
+    const PortAudio::PcmView pcm = PcmOf(s);
+    const std::optional<uint32_t> rate = RateHz(s->rate);
+    const uint32_t frames = pcm.Frames();
+    if (!rate || frames == 0)
     {
-        Place(s);
+        return;
     }
+    // Miles' loop block, in frames here; an end of -1 (or past the data) is the sample's end.
+    const auto end = static_cast<uint32_t>(s->loopEnd);
+    const auto start = static_cast<uint32_t>(s->loopStart);
+    const uint32_t loopEnd = s->loopEnd > 0 && end <= frames ? end : frames;
+    const uint32_t loopStart = s->loopStart >= 0 && start < loopEnd ? start : 0;
+    PortAudio::StartSample(s->voice, {pcm, *rate, PlaysOf(s->loops), loopStart, loopEnd}, MixOf(s));
 }
 
 void Stop(Sample* s)
 {
     if (Playing(s))
     {
-        gta2_audio_sample_stop(Id(s));
+        PortAudio::StopSample(s->voice);
     }
     s->stopped = true;
 }
@@ -113,17 +142,29 @@ void Update(Sample* s)
 {
     if (Playing(s))
     {
-        gta2_audio_sample_update(Id(s), s->volume, s->pan, s->rate);
-        if (s->is3d)
-        {
-            Place(s);
-        }
+        PortAudio::TuneSample(s->voice, RateHz(s->rate), MixOf(s));
     }
+}
+
+void Release(Sample* s)
+{
+    PortAudio::ReleaseSampleVoice(s->voice);
+    delete s;
 }
 
 Sample* AsSample(void* h)
 {
     return static_cast<Sample*>(h);
+}
+
+Stream* AsStream(HSTREAM h)
+{
+    return reinterpret_cast<Stream*>(h);
+}
+
+void Tune(const Stream* s)
+{
+    PortAudio::TuneStream(s->voice, RateHz(s->rate), std::clamp<S32>(s->volume, 0, 127) / 127.0f);
 }
 
 int gDriver;
@@ -151,6 +192,7 @@ void FAR* AILCALL AIL_mem_alloc_lock(U32 size)
 }
 void AILCALL AIL_mem_free_lock(void FAR* p)
 {
+    PortAudio::Sync(); // the sound bank: no voice reads it any more
     free(p);
 }
 S32 AILCALL AIL_waveOutOpen(HDIGDRIVER FAR* drvr, LPHWAVEOUT FAR*, S32, LPWAVEFORMAT)
@@ -179,19 +221,18 @@ void AILCALL AIL_set_digital_master_volume(HDIGDRIVER, S32 volume)
 // 2D samples
 HSAMPLE AILCALL AIL_allocate_sample_handle(HDIGDRIVER)
 {
-    return reinterpret_cast<HSAMPLE>(new Sample());
+    return reinterpret_cast<HSAMPLE>(new Sample{.voice = PortAudio::AcquireSampleVoice()});
 }
 void AILCALL AIL_release_sample_handle(HSAMPLE S)
 {
     if (!S) return;
-    Stop(AsSample(S));
-    delete AsSample(S);
+    Release(AsSample(S));
 }
 void AILCALL AIL_init_sample(HSAMPLE S)
 {
     if (!S) return;
     Stop(AsSample(S));
-    *AsSample(S) = Sample();
+    *AsSample(S) = Sample{.voice = AsSample(S)->voice};
 }
 void AILCALL AIL_set_sample_address(HSAMPLE S, void FAR* start, U32 len)
 {
@@ -275,14 +316,11 @@ void AILCALL AIL_set_3D_provider_preference(HPROVIDER, C8 FAR*, void FAR*)
 }
 H3DSAMPLE AILCALL AIL_allocate_3D_sample_handle(HPROVIDER)
 {
-    Sample* s = new Sample();
-    s->is3d = true;
-    return reinterpret_cast<H3DSAMPLE>(s);
+    return reinterpret_cast<H3DSAMPLE>(new Sample{.voice = PortAudio::AcquireSampleVoice(), .is3d = true});
 }
 void AILCALL AIL_release_3D_sample_handle(H3DSAMPLE S)
 {
-    Stop(reinterpret_cast<Sample*>(S));
-    delete reinterpret_cast<Sample*>(S);
+    Release(reinterpret_cast<Sample*>(S));
 }
 S32 AILCALL AIL_set_3D_sample_info(H3DSAMPLE S, AILSOUNDINFO FAR* info)
 {
@@ -345,65 +383,62 @@ HSTREAM AILCALL AIL_open_stream(HDIGDRIVER, char FAR* filename, S32)
 {
     std::array<char, kMaxPath> path;
     NormalisePath(filename, path);
-    Stream* s = new Stream();
-    if (!gta2_audio_stream_open(Id(s), path.data()))
+    const std::optional<PortAudio::StreamVoice> voice = PortAudio::OpenStream(path.data());
+    if (!voice)
     {
-        delete s;
         return nullptr; // missing or unreadable file: the game handles a null stream
     }
-    return reinterpret_cast<HSTREAM>(s);
+    return reinterpret_cast<HSTREAM>(new Stream{.voice = *voice});
 }
 void AILCALL AIL_close_stream(HSTREAM s)
 {
-    gta2_audio_stream_close(Id(s));
-    delete reinterpret_cast<Stream*>(s);
+    PortAudio::CloseStream(AsStream(s)->voice);
+    delete AsStream(s);
 }
 void AILCALL AIL_start_stream(HSTREAM s)
 {
-    gta2_audio_stream_start(Id(s), reinterpret_cast<Stream*>(s)->loops);
+    PortAudio::PlayStream(AsStream(s)->voice, PlaysOf(AsStream(s)->loops));
 }
 S32 AILCALL AIL_stream_status(HSTREAM s)
 {
-    return gta2_audio_stream_playing(Id(s)) ? SMP_PLAYING : SMP_DONE;
+    return PortAudio::StreamPlaying(AsStream(s)->voice) ? SMP_PLAYING : SMP_DONE;
 }
 void AILCALL AIL_set_stream_loop_count(HSTREAM s, S32 count)
 {
-    reinterpret_cast<Stream*>(s)->loops = count;
+    AsStream(s)->loops = count;
 }
 void AILCALL AIL_set_stream_ms_position(HSTREAM s, S32 ms)
 {
-    gta2_audio_stream_seek(Id(s), ms);
+    PortAudio::SeekStream(AsStream(s)->voice, static_cast<uint32_t>(std::max<S32>(ms, 0)));
 }
 void AILCALL AIL_stream_ms_position(HSTREAM s, S32 FAR* total, S32 FAR* current)
 {
     if (total)
     {
-        *total = gta2_audio_stream_ms(Id(s), 0);
+        *total = static_cast<S32>(PortAudio::StreamLengthMs(AsStream(s)->voice));
     }
     if (current)
     {
-        *current = gta2_audio_stream_ms(Id(s), 1);
+        *current = static_cast<S32>(PortAudio::StreamPositionMs(AsStream(s)->voice));
     }
 }
 void AILCALL AIL_set_stream_playback_rate(HSTREAM s, S32 rate)
 {
-    Stream* st = reinterpret_cast<Stream*>(s);
-    st->rate = rate;
-    gta2_audio_stream_set(Id(s), st->volume, st->rate);
+    AsStream(s)->rate = rate;
+    Tune(AsStream(s));
 }
 S32 AILCALL AIL_stream_playback_rate(HSTREAM s)
 {
-    return reinterpret_cast<Stream*>(s)->rate;
+    return AsStream(s)->rate;
 }
 void AILCALL AIL_set_stream_volume(HSTREAM s, S32 volume)
 {
-    Stream* st = reinterpret_cast<Stream*>(s);
-    st->volume = volume;
-    gta2_audio_stream_set(Id(s), st->volume, st->rate);
+    AsStream(s)->volume = volume;
+    Tune(AsStream(s));
 }
 S32 AILCALL AIL_stream_volume(HSTREAM s)
 {
-    return reinterpret_cast<Stream*>(s)->volume;
+    return AsStream(s)->volume;
 }
 
 } // extern "C"
