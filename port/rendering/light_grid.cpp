@@ -13,6 +13,7 @@
 #include <limits>
 #include <numeric>
 #include <span>
+#include <tuple>
 #include <utility>
 #include <variant>
 
@@ -33,9 +34,25 @@ struct LightCells
     float cellsPerBlock = 1.0F;
     int cellsX = 0;
     std::array<uint8_t, kGridBytes> slots{};
-    // Light-in-cell entries left out because their cell already listed kSlots lights.
+    // Light-in-cell entries left out because their cell already listed kSlots stronger lights.
     int dropped = 0;
 };
+
+// How much a light gives a cell at most: its brightness, faded by the distance to the cell's nearest point.
+auto WeightIn(const Light& light, const SceneLights::WorldRect& cell) -> float
+{
+    const float dx = std::max({cell.minX - light.x, 0.0F, light.x - cell.maxX});
+    const float dy = std::max({cell.minY - light.y, 0.0F, light.y - cell.maxY});
+    const float reach = std::max(0.0F, 1.0F - (std::hypot(dx, dy) / std::max(light.radius, 1e-3F)));
+    return (light.colour.r + light.colour.g + light.colour.b) * reach;
+}
+
+// Stronger first; equal weights by position, so which lights a crowded cell keeps never depends on the order the
+// game listed them in (that order changes frame to frame, and a cell's lights would flicker with it).
+auto Stronger(const Light& a, float weightA, const Light& b, float weightB) -> bool
+{
+    return std::tuple{weightA, a.x, a.y, a.z, a.radius} > std::tuple{weightB, b.x, b.y, b.z, b.radius};
+}
 
 // The shader's three vec4 arrays per light, in the layout glUniform4fv takes.
 struct LightUniforms
@@ -89,10 +106,20 @@ auto BuildLightCells(std::span<const Light> lights) -> LightCells
                 if (free != cell.end())
                 {
                     *free = static_cast<uint8_t>(i + 1);
+                    continue;
                 }
-                else
+                ++g.dropped;
+                const SceneLights::WorldRect area{.minX = minX + (static_cast<float>(cx) * cellSize),
+                                                  .minY = minY + (static_cast<float>(cy) * cellSize),
+                                                  .maxX = minX + (static_cast<float>(cx + 1) * cellSize),
+                                                  .maxY = minY + (static_cast<float>(cy + 1) * cellSize)};
+                const auto weightOf = [&](uint8_t slot) { return WeightIn(lights[slot - 1U], area); };
+                const auto weakest = std::ranges::min_element(cell, [&](uint8_t a, uint8_t b) {
+                    return Stronger(lights[b - 1U], weightOf(b), lights[a - 1U], weightOf(a));
+                });
+                if (Stronger(light, WeightIn(light, area), lights[*weakest - 1U], weightOf(*weakest)))
                 {
-                    ++g.dropped;
+                    *weakest = static_cast<uint8_t>(i + 1);
                 }
             }
         }
@@ -225,7 +252,7 @@ void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<
     const std::span<const Light> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
     gUniforms = PackLightUniforms(frameLights);
     const LightCells cells = BuildLightCells(frameLights);
-    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; crowding is logged.
+    // Lights crowding one place is a real scene, not a bug: each cell keeps its kSlots strongest; crowding is logged.
     if (cells.dropped > 0 && gCells.dropped == 0)
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
