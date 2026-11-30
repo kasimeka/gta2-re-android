@@ -3,20 +3,16 @@
 #pragma once
 #include <stdint.h>
 
+#include <span>
+
 #include "rendering/frame.h"
+#include "rendering/scene_lights.h"
 
 // Lights the shader takes per frame. The three vec4 uniform arrays use 3 * this of the fragment shader's
 // uniform vectors (GLES3 guarantees 224), so it stays well below 70.
 enum
 {
     kMaxGlLights = 48
-};
-
-struct GLLight
-{
-    float x, y, z, radius;
-    float r, g, b, dx;
-    float dy, width, beam, ceiling;
 };
 
 #ifdef __cplusplus
@@ -26,7 +22,6 @@ extern "C" {
 void gta2_gl_init();
 void gta2_gl_resize(int width, int height);
 void gta2_gl_shutdown();
-void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, const GLLight* lights, int count);
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth);
 // The game's gamma (registry "gamma" / 10): 1 leaves colours as they are, higher brightens the mid-tones.
 void gta2_gl_set_gamma(float gamma);
@@ -34,3 +29,6 @@ void gta2_gl_set_gamma(float gamma);
 #ifdef __cplusplus
 }
 #endif
+
+// The frame's ambient, how strongly lights show (0..1) and its lights, at most kMaxGlLights.
+void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<const SceneLights::Light> lights);

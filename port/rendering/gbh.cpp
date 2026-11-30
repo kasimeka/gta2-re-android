@@ -25,6 +25,7 @@
 #include "rendering/content_table.h"
 #include "rendering/frame.h"
 #include "rendering/game_textures.h"
+#include "rendering/scene_lights.h"
 
 namespace
 {
@@ -309,41 +310,128 @@ enum class Pass
 };
 constexpr float kHudAmbient = 0.999f;
 
-// Light levels, 0..1.
-struct Ambient
-{
-    float r, g, b;
-};
-
-struct WorldRect
-{
-    float minX, minY, maxX, maxY;
-};
+using SceneLights::Light;
+using SceneLights::WorldRect;
 
 Pass gPass = Pass::World;
-Ambient gAmbient{1.0f, 1.0f, 1.0f};
+SceneLights::Rgb gAmbient{1.0f, 1.0f, 1.0f};
 float gLightScale = 1.0f;
 // The camera's view of the world (gbh_SetCamera); empty until it has an area.
 std::optional<WorldRect> gView;
 
-// Lights a scene holds; gbh_AddLight refuses more.
+// Lights a scene holds; it refuses more.
 constexpr u32 kMaxSceneLights = 512;
 // gbh_AddLight's result: the light's byte offset in the original driver's records of this size.
 constexpr s32 kOriginalLightRecordBytes = 0x2C;
 // Flag bits 16-17 of the game's lights: only lights of type 1 are drawn.
 constexpr u32 kLightTypeMask = 0x30000;
 constexpr u32 kLightTypeDrawn = 0x10000;
+constexpr u32 kLightLevelMask = 0xFF;
+constexpr u32 kLightRadiusShift = 8;
 
-struct SceneLight
-{
-    u32 flags;
-    float brightness, radius, radiusSq, invRadius, x, y, z, r, g, b;
-    float dx, dy, width, beam, ceiling;
-};
-SceneLight gLights[kMaxSceneLights];
+std::array<Light, kMaxSceneLights> gLights{};
 u32 gLightCount = 0;
-bool gLastLightAdded = false;
 
+// The light's index in the scene; none when the scene is full.
+std::optional<u32> AddSceneLight(const Light& light)
+{
+    if (gLightCount >= kMaxSceneLights)
+    {
+        return std::nullopt;
+    }
+    gLights[gLightCount] = light;
+    return gLightCount++;
+}
+
+// A game light as the scene's; none for the types never drawn.
+constexpr std::optional<Light> GameLight(const SLight& l)
+{
+    if ((l.field_0 & kLightTypeMask) != kLightTypeDrawn)
+    {
+        return std::nullopt;
+    }
+    return Light{l.field_4_x,
+                 l.field_8_y,
+                 l.field_C_z,
+                 SceneLights::RadiusFromSteps((l.field_0 >> kLightRadiusShift) & SceneLights::kMaxRadiusSteps),
+                 SceneLights::ColourAt(l.field_10_colour, l.field_0 & kLightLevelMask),
+                 SceneLights::Point{},
+                 std::nullopt};
+}
+
+// The frame's lights, at most kMaxGlLights: per-pixel cost grows with them.
+struct SelectedLights
+{
+    std::array<Light, kMaxGlLights> lights;
+    size_t count;
+};
+
+// The lights reaching the view, nearest its centre first when there are too many; with no view, every light.
+constexpr SelectedLights SelectLights(std::span<const Light> lights, std::optional<WorldRect> view)
+{
+    GTA2_ASSERT(lights.size() <= kMaxSceneLights, "%zu lights past kMaxSceneLights", lights.size());
+    struct Candidate
+    {
+        float score;
+        u32 index;
+    };
+    std::array<Candidate, kMaxSceneLights> candidates{};
+    size_t total = 0;
+    const float cx = view ? 0.5f * (view->minX + view->maxX) : 0.0f;
+    const float cy = view ? 0.5f * (view->minY + view->maxY) : 0.0f;
+    for (u32 i = 0; i < lights.size(); ++i)
+    {
+        const Light& l = lights[i];
+        if (view && !view->Reaches(l.x, l.y, l.radius))
+        {
+            continue;
+        }
+        // Nearest to view centre first: stable ordering, so lights do not pop in/out frame to frame.
+        const float dx = l.x - cx, dy = l.y - cy;
+        candidates[total++] = {-(dx * dx + dy * dy), i};
+    }
+    const size_t n = std::min<size_t>(total, kMaxGlLights);
+    if (total > n)
+    {
+        std::partial_sort(candidates.begin(), candidates.begin() + n, candidates.begin() + total,
+                          [](const Candidate& a, const Candidate& b) { return a.score > b.score; });
+    }
+    SelectedLights out{{}, n};
+    for (size_t k = 0; k < n; ++k)
+    {
+        out.lights[k] = lights[candidates[k].index];
+    }
+    return out;
+}
+
+namespace LightChecks
+{
+constexpr Light At(float x, float y)
+{
+    return {x, y, 0, 1, {1, 1, 1}, SceneLights::Point{}, std::nullopt};
+}
+
+constexpr bool DropsLightsOutsideTheView()
+{
+    const std::array<Light, 2> lights{At(5, 5), At(30, 5)};
+    const SelectedLights s = SelectLights(lights, WorldRect{0, 0, 10, 10});
+    return s.count == 1 && s.lights[0] == lights[0] && SelectLights(lights, std::nullopt).count == 2;
+}
+static_assert(DropsLightsOutsideTheView());
+
+constexpr bool KeepsTheNearestWhenTooMany()
+{
+    std::array<Light, kMaxGlLights + 1> lights{};
+    for (size_t i = 0; i < lights.size(); ++i)
+    {
+        lights[i] = At(static_cast<float>(lights.size() - i), 0);
+    }
+    const SelectedLights s = SelectLights(lights, WorldRect{-100, -100, 100, 100});
+    return s.count == kMaxGlLights &&
+           std::ranges::none_of(std::span(s.lights).first(s.count), [&](const Light& l) { return l == lights[0]; });
+}
+static_assert(KeepsTheNearestWhenTooMany());
+} // namespace LightChecks
 
 // A lit draw passes a block of 8 Verts: the 3 or 4 screen corners, then from kLitWorldOffset each corner's world
 // position (the game's gTileVerts_7036D0 and the map renderer's tile vertices).
@@ -691,96 +779,17 @@ void CC gbh_SetAmbient(float a)
 void CC gbh_ResetLights()
 {
     gLightCount = 0;
-    gLastLightAdded = false;
 }
 s32 CC gbh_AddLight(SLight* l)
 {
-    if (gLightCount >= kMaxSceneLights)
-    {
-        gLastLightAdded = false;
-        return -1;
-    }
-    SceneLight& d = gLights[gLightCount];
-    const float k = 1.0f / 255.0f;
-    d.flags = l->field_0;
-    d.brightness = (l->field_0 & 0xFF) * k;
-    d.x = l->field_4_x, d.y = l->field_8_y, d.z = l->field_C_z;
-    d.r = ((l->field_10_colour >> 16) & 0xFF) * k;
-    d.g = ((l->field_10_colour >> 8) & 0xFF) * k;
-    d.b = (l->field_10_colour & 0xFF) * k;
-    d.radius = ((l->field_0 >> 8) & 0xFF) * k * 8.0f;
-    d.radiusSq = d.radius * d.radius;
-    d.invRadius = d.radius > 0 ? 1.0f / d.radius : 0;
-    d.dx = d.dy = d.width = d.beam = 0.0f;
-    d.ceiling = 1e6f;
-    gLastLightAdded = true;
-    return static_cast<s32>(gLightCount++) * kOriginalLightRecordBytes;
-}
-
-extern "C" void gta2_port_set_ambient_rgb(float r, float g, float b, float lights)
-{
-    gPass = Pass::World;
-    gAmbient = {r, g, b};
-    gLightScale = lights;
-}
-
-extern "C" void gta2_port_lamp_light(float dx, float dy, float width)
-{
-    if (gLastLightAdded && gLightCount > 0)
-    {
-        SceneLight& l = gLights[gLightCount - 1];
-        l.ceiling = l.z + 0.5f;
-        if (width > 0.0f)
-        {
-            l.dx = dx;
-            l.dy = dy;
-            l.width = width;
-            l.beam = 1.0f;
-        }
-    }
+    const std::optional<u32> index = GameLight(*l).and_then(AddSceneLight);
+    return index ? static_cast<s32>(*index) * kOriginalLightRecordBytes : -1;
 }
 
 void SyncGlLighting()
 {
-    // Per-pixel cost scales with light count, so bound it (kMaxGlLights): keep the ones nearest the view's centre.
-    struct Cand
-    {
-        float score;
-        u32 idx;
-    };
-    Cand cand[kMaxSceneLights];
-    int total = 0;
-    const float cx = gView ? 0.5f * (gView->minX + gView->maxX) : 0.0f;
-    const float cy = gView ? 0.5f * (gView->minY + gView->maxY) : 0.0f;
-    for (u32 i = 0; i < gLightCount && i < kMaxSceneLights; ++i)
-    {
-        const SceneLight& l = gLights[i];
-        if ((l.flags & kLightTypeMask) != kLightTypeDrawn)
-        {
-            continue;
-        }
-        if (gView && (l.x + l.radius < gView->minX || l.x - l.radius > gView->maxX || l.y + l.radius < gView->minY ||
-                      l.y - l.radius > gView->maxY))
-        {
-            continue; // fully outside the viewport
-        }
-        // Nearest to view centre first: stable ordering, so lights do not pop in/out frame to frame.
-        const float dx = l.x - cx, dy = l.y - cy;
-        cand[total++] = {-(dx * dx + dy * dy), i};
-    }
-    const int n = total < kMaxGlLights ? total : kMaxGlLights;
-    if (total > n)
-    {
-        std::partial_sort(cand, cand + n, cand + total, [](const Cand& a, const Cand& b) { return a.score > b.score; });
-    }
-    GLLight out[kMaxGlLights];
-    for (int k = 0; k < n; ++k)
-    {
-        const SceneLight& l = gLights[cand[k].idx];
-        out[k] = {l.x, l.y, l.z, l.radius, l.r * l.brightness, l.g * l.brightness, l.b * l.brightness,
-                  l.dx, l.dy, l.width, l.beam, l.ceiling};
-    }
-    gta2_gl_set_lighting(gAmbient.r, gAmbient.g, gAmbient.b, gLightScale, out, n);
+    const SelectedLights selected = SelectLights(std::span(gLights).first(gLightCount), gView);
+    gta2_gl_set_lighting(gAmbient, gLightScale, std::span(selected.lights).first(selected.count));
 }
 
 void CC gbh_BeginScene()
@@ -993,3 +1002,18 @@ u32 CC gbh_ConvertColour(u8 r, u8 g, u8 b)
 }
 
 } // extern "C"
+
+namespace SceneLights
+{
+void Add(const Light& light)
+{
+    AddSceneLight(light);
+}
+
+void SetAmbient(Rgb ambient, float lightScale)
+{
+    gPass = Pass::World;
+    gAmbient = ambient;
+    gLightScale = lightScale;
+}
+} // namespace SceneLights

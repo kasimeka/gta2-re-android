@@ -1,29 +1,30 @@
 diff --git a/Source/Light.cpp b/Source/Light.cpp
-index 6fdc943..35a365d 100644
+index 6fdc943..d6bfc99 100644
 --- a/Source/Light.cpp
 +++ b/Source/Light.cpp
-@@ -3,6 +3,9 @@
+@@ -3,6 +3,10 @@
  #include "crt_stubs.hpp"
  #include "gbh_graphics.hpp"
  #include <stdlib.h>
 +#if GTA2_FANCY_LIGHTING
 +#include "lighting.hpp"
++EXTERN_GLOBAL(char_type, gLighting_626A09);
 +#endif
  
  DEFINE_GLOBAL(Light**, gLightGrid_6F5400, 0x6F5400) ;
  
-@@ -139,4 +142,8 @@ void __stdcall LightGrid::SubmitLightsInArea_4D6E50(s32 min_x, s32 min_y, s32 ma
+@@ -139,4 +143,8 @@ void __stdcall LightGrid::SubmitLightsInArea_4D6E50(s32 min_x, s32 min_y, s32 ma
              }
          }
      }
 +#if GTA2_FANCY_LIGHTING
 +    // min/max are light-grid cells (4 tiles each) by now; the port lights cull in tiles.
-+    PortLighting::SubmitDynamicLights(min_x * 4, min_y * 4, max_x * 4 + 3, max_y * 4 + 3);
++    PortLighting::SubmitDynamicLights(min_x * 4, min_y * 4, max_x * 4 + 3, max_y * 4 + 3, gLighting_626A09 != 0);
 +#endif
  }
 \ No newline at end of file
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 85b9efd..0b13280 100644
+index 85b9efd..cddcbb6 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -13,6 +13,9 @@ extern "C" f32 gGta2PortViewRows;
@@ -43,8 +44,8 @@ index 85b9efd..0b13280 100644
 +#if GTA2_FANCY_LIGHTING
 +    // Decided every frame, so switching any lighting option off in game goes back to full brightness at once.
 +    const PortLighting::FrameLighting frameLighting = PortLighting::LightingForFrame(gLighting_626A09 != 0);
-+    gLightingDrawFlag_7068F4 = frameLighting.lit ? 0x8000 : 0;
-+    if (frameLighting.lit)
++    gLightingDrawFlag_7068F4 = PortLighting::AppliesAmbient(frameLighting) ? 0x8000 : 0;
++    if (PortLighting::AppliesAmbient(frameLighting))
 +    {
 +        PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 +        if (gLighting_626A09)
@@ -72,7 +73,7 @@ index 85b9efd..0b13280 100644
 +            {
 +                pgbh_ResetLights();
 +            }
-+            if (zLayer == 0 && frameLighting.collectLights)
++            if (zLayer == 0 && PortLighting::CollectsLights(frameLighting))
 +            {
 +                pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
 +                LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);

@@ -1,7 +1,11 @@
 #include "lighting.hpp"
+#include "lighting/day_night.h"
+#include "rendering/scene_lights.h"
 #include "rng.hpp"
 
-extern "C" void gta2_port_set_ambient_rgb(float r, float g, float b, float lights);
+#include <algorithm>
+#include <optional>
+#include <utility>
 
 namespace PortLighting
 {
@@ -16,16 +20,31 @@ constexpr u32 kStartHour = 0;
 
 f32 SmoothStep(f32 from, f32 to, f32 x)
 {
-    f32 t = (x - from) / (to - from);
-    t = t < 0.0f ? 0.0f : (t > 1.0f ? 1.0f : t);
+    const f32 t = std::clamp((x - from) / (to - from), 0.0f, 1.0f);
     return t * t * (3.0f - 2.0f * t);
 }
 
+// The level's ambient as the cycle's night and the dusk's light: taken only inside (kMin, kMax), else Default().
+class NightAmbient
+{
+public:
+    static constexpr f32 kMin = 0.05f;
+    static constexpr f32 kMax = 0.7f;
+    static constexpr std::optional<NightAmbient> Parse(f32 ambient)
+    {
+        return ambient > kMin && ambient < kMax ? std::optional{NightAmbient{ambient}} : std::nullopt;
+    }
+    static constexpr NightAmbient Default() { return NightAmbient{0.25f}; }
+    constexpr f32 Level() const { return mLevel; }
+
+private:
+    explicit constexpr NightAmbient(f32 level) : mLevel(level) {}
+    f32 mLevel;
+};
+
 struct AmbientState
 {
-    f32 r;
-    f32 g;
-    f32 b;
+    SceneLights::Rgb rgb;
     f32 lights;
 };
 
@@ -37,24 +56,46 @@ f32 DaylightAtTick(u32 tick)
     return SmoothStep(5.0f, 7.0f, hour) - SmoothStep(18.0f, 20.0f, hour);
 }
 
-AmbientState ComputeAmbientState(f32 baseAmbient, u32 tick, bool cycleEnabled, bool duskLighting)
+AmbientState AmbientFor(NightAmbient nightAmbient, Clock clock)
 {
-    const f32 nightAmb = (baseAmbient > 0.05f && baseAmbient < 0.7f) ? baseAmbient : 0.25f;
-    if (!cycleEnabled)
+    const f32 nightAmb = nightAmbient.Level();
+    switch (clock.timeOfDay)
     {
-        // Always dusk: the game's dim light with every light showing. Always noon: full daylight.
-        return duskLighting ? AmbientState{nightAmb, nightAmb, nightAmb, 1.0f} : AmbientState{1.0f, 1.0f, 1.0f, 0.0f};
+    case TimeOfDay::AlwaysDusk:
+        return {{nightAmb, nightAmb, nightAmb}, 1.0f};
+    case TimeOfDay::AlwaysNoon:
+        return {{1.0f, 1.0f, 1.0f}, 0.0f};
+    case TimeOfDay::Cycle:
+    {
+        const f32 day = DaylightAtTick(clock.tick);
+        const f32 night = 1.0f - day;
+        const f32 warm = 4.0f * day * night;
+        const f32 level = nightAmb * night + day;
+        return {{level * (1.0f + 0.10f * warm - 0.05f * night), level * (1.0f - 0.01f * warm - 0.02f * night),
+                 level * (1.0f - 0.12f * warm + 0.06f * night)},
+                night};
     }
-    const f32 day = DaylightAtTick(tick);
-    const f32 night = 1.0f - day;
-    const f32 warm = 4.0f * day * night;
-    const f32 level = nightAmb * night + day;
-    return {
-        level * (1.0f + 0.10f * warm - 0.05f * night),
-        level * (1.0f - 0.01f * warm - 0.02f * night),
-        level * (1.0f - 0.12f * warm + 0.06f * night),
-        night
-    };
+    }
+    std::unreachable();
+}
+
+// Cycling needs the setting and a game to take the tick from.
+constexpr TimeOfDay TimeOfDayFor(bool cycleEnabled, bool hasTick, bool duskLighting)
+{
+    if (cycleEnabled && hasTick)
+    {
+        return TimeOfDay::Cycle;
+    }
+    return duskLighting ? TimeOfDay::AlwaysDusk : TimeOfDay::AlwaysNoon;
+}
+
+constexpr FrameLighting FrameLightingFor(bool fancyLighting, bool cycleEnabled, bool duskLighting)
+{
+    if (duskLighting || fancyLighting)
+    {
+        return FrameLighting::AmbientAndLights;
+    }
+    return cycleEnabled ? FrameLighting::AmbientOnly : FrameLighting::FullBright;
 }
 } // namespace
 
@@ -75,23 +116,32 @@ void SetDayNightCycleEnabled(bool enabled)
 
 FrameLighting LightingForFrame(bool duskLighting)
 {
-    return {duskLighting || sDayNightCycle || sFancyLighting, duskLighting || sFancyLighting};
+    return FrameLightingFor(sFancyLighting, sDayNightCycle, duskLighting);
 }
 
-float NightAmount()
+Clock ReadClock(bool duskLighting)
 {
-    if (!sDayNightCycle || !gpRng_67AB34)
+    rng* const pRng = gpRng_67AB34;
+    const u32 tick = pRng ? static_cast<u32>(pRng->get_cur_rng_41CFE0()) : 0u;
+    return {TimeOfDayFor(sDayNightCycle, pRng != nullptr, duskLighting), tick};
+}
+
+float NightAmount(Clock clock)
+{
+    switch (clock.timeOfDay)
     {
+    case TimeOfDay::Cycle:
+        return 1.0f - DaylightAtTick(clock.tick);
+    case TimeOfDay::AlwaysDusk:
+    case TimeOfDay::AlwaysNoon:
         return 0.0f;
     }
-    const u32 tick = static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0());
-    return 1.0f - DaylightAtTick(tick);
+    std::unreachable();
 }
 
 void SetAmbient(float ambient, bool duskLighting)
 {
-    const u32 tick = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
-    const AmbientState s = ComputeAmbientState(ambient, tick, sDayNightCycle && gpRng_67AB34 != nullptr, duskLighting);
-    gta2_port_set_ambient_rgb(s.r, s.g, s.b, s.lights);
+    const AmbientState s = AmbientFor(NightAmbient::Parse(ambient).value_or(NightAmbient::Default()), ReadClock(duskLighting));
+    SceneLights::SetAmbient(s.rgb, s.lights);
 }
 } // namespace PortLighting

@@ -7,13 +7,17 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
-#include <cstring>
 #include <numeric>
 #include <span>
 #include <utility>
+#include <variant>
+
+#include "common/overloaded.h"
 
 namespace
 {
+using SceneLights::Light;
+
 constexpr size_t kGridBytes = size_t{LightGrid::kCells} * LightGrid::kCells * LightGrid::kSlots;
 
 // Per cell (laid out along x, then y), kSlots light numbers + 1; 0 ends a cell's list.
@@ -40,7 +44,7 @@ static_assert(kMaxGlLights < 255, "light numbers + 1 must fit a grid slot's byte
 
 // ---- core ----
 
-LightCells BuildLightCells(std::span<const GLLight> lights)
+LightCells BuildLightCells(std::span<const Light> lights)
 {
     LightCells g;
     if (lights.empty())
@@ -48,12 +52,12 @@ LightCells BuildLightCells(std::span<const GLLight> lights)
         return g;
     }
     const auto extent = [&](auto pick) {
-        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9f, -1e9f}, [&](auto acc, const GLLight& l) {
+        return std::accumulate(lights.begin(), lights.end(), std::pair{1e9f, -1e9f}, [&](auto acc, const Light& l) {
             return std::pair{std::min(acc.first, pick(l) - l.radius), std::max(acc.second, pick(l) + l.radius)};
         });
     };
-    const auto [minX, maxX] = extent([](const GLLight& l) { return l.x; });
-    const auto [minY, maxY] = extent([](const GLLight& l) { return l.y; });
+    const auto [minX, maxX] = extent([](const Light& l) { return l.x; });
+    const auto [minY, maxY] = extent([](const Light& l) { return l.y; });
     const float cellSize = std::max(1.0f, std::max(maxX - minX, maxY - minY) / LightGrid::kCells);
     g.originX = minX;
     g.originY = minY;
@@ -65,7 +69,7 @@ LightCells BuildLightCells(std::span<const GLLight> lights)
     };
     for (size_t i = 0; i < lights.size(); ++i)
     {
-        const GLLight& l = lights[i];
+        const Light& l = lights[i];
         for (int cy = cellOf(l.y - l.radius, minY, cellsY); cy <= cellOf(l.y + l.radius, minY, cellsY); ++cy)
         {
             for (int cx = cellOf(l.x - l.radius, minX, g.cellsX); cx <= cellOf(l.x + l.radius, minX, g.cellsX); ++cx)
@@ -86,24 +90,43 @@ LightCells BuildLightCells(std::span<const GLLight> lights)
     return g;
 }
 
-LightUniforms PackLightUniforms(std::span<const GLLight> lights)
+// A beam's direction and width, and the shader's beam flag (z > 0.5); all zero for a point light.
+struct BeamUniform
+{
+    float dx, dy, width, beam;
+};
+
+constexpr BeamUniform BeamUniformOf(const SceneLights::Shape& shape)
+{
+    return std::visit(Overloaded{[](SceneLights::Point) { return BeamUniform{0.0f, 0.0f, 0.0f, 0.0f}; },
+                                 [](const SceneLights::Beam& b) { return BeamUniform{b.dx, b.dy, b.width, 1.0f}; }},
+                      shape);
+}
+
+// Above any map height: the shader's ceiling fade stays 1.
+constexpr float kNoCeiling = 1e6f;
+
+LightUniforms PackLightUniforms(std::span<const Light> lights)
 {
     LightUniforms u;
     for (size_t i = 0; i < lights.size(); ++i)
     {
-        const GLLight& l = lights[i];
+        const Light& l = lights[i];
+        const BeamUniform beam = BeamUniformOf(l.shape);
         const size_t at = i * 4;
         u.posRad[at] = l.x, u.posRad[at + 1] = l.y, u.posRad[at + 2] = l.z, u.posRad[at + 3] = l.radius;
-        u.colDx[at] = l.r, u.colDx[at + 1] = l.g, u.colDx[at + 2] = l.b, u.colDx[at + 3] = l.dx;
-        u.dyWbc[at] = l.dy, u.dyWbc[at + 1] = l.width, u.dyWbc[at + 2] = l.beam, u.dyWbc[at + 3] = l.ceiling;
+        u.colDx[at] = l.colour.r, u.colDx[at + 1] = l.colour.g, u.colDx[at + 2] = l.colour.b, u.colDx[at + 3] = beam.dx;
+        u.dyWbc[at] = beam.dy, u.dyWbc[at + 1] = beam.width, u.dyWbc[at + 2] = beam.beam;
+        u.dyWbc[at + 3] = l.ceiling.value_or(kNoCeiling);
     }
     return u;
 }
 
 // ---- state: set by the game once a frame, drawn by the scene ----
 
-float gAmbR = 1.0f, gAmbG = 1.0f, gAmbB = 1.0f, gLightScale = 1.0f;
-std::array<GLLight, kMaxGlLights> gLights{};
+SceneLights::Rgb gAmbient{1.0f, 1.0f, 1.0f};
+float gLightScale = 1.0f;
+std::array<Light, kMaxGlLights> gLights{};
 int gLightCount = 0;
 LightUniforms gUniforms;
 LightCells gCells;
@@ -164,7 +187,7 @@ void InitGl(GLuint program)
 
 void Apply()
 {
-    glUniform3f(gLocAmbient, gAmbR, gAmbG, gAmbB);
+    glUniform3f(gLocAmbient, gAmbient.r, gAmbient.g, gAmbient.b);
     glUniform1f(gLocLightScale, gLightScale);
     glUniform1i(gLocLightCount, gLightCount);
     SyncCells();
@@ -183,21 +206,19 @@ int Count()
 }
 } // namespace LightGrid
 
-extern "C" void gta2_gl_set_lighting(float ambR, float ambG, float ambB, float lightScale, const GLLight* lights, int count)
+void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<const Light> lights)
 {
-    gAmbR = ambR;
-    gAmbG = ambG;
-    gAmbB = ambB;
+    gAmbient = ambient;
     gLightScale = lightScale;
-    GTA2_ASSERT(count >= 0 && count <= kMaxGlLights, "%d lights past kMaxGlLights", count);
+    GTA2_ASSERT(lights.size() <= kMaxGlLights, "%zu lights past kMaxGlLights", lights.size());
     // The same lights as last frame (lamps that stay put, nothing moving): the same grid, nothing to rebuild.
-    if (count == gLightCount && std::memcmp(lights, gLights.data(), sizeof(GLLight) * static_cast<size_t>(count)) == 0)
+    if (std::ranges::equal(lights, std::span(gLights).first(static_cast<size_t>(gLightCount))))
     {
         return;
     }
-    gLightCount = count;
-    std::copy_n(lights, gLightCount, gLights.begin());
-    const std::span<const GLLight> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
+    gLightCount = static_cast<int>(lights.size());
+    std::ranges::copy(lights, gLights.begin());
+    const std::span<const Light> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
     gUniforms = PackLightUniforms(frameLights);
     const LightCells cells = BuildLightCells(frameLights);
     // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; logged as crowding starts.

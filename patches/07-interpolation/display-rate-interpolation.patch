@@ -44,7 +44,7 @@ index 5cb587f..22e9ace 100644
  extern "C" f32 gGta2PortViewRows;
  #include "Camera.hpp"
 @@ -3529,7 +3530,8 @@ void MapRenderer::Draw_4F6A20()
-     if (frameLighting.lit)
+     if (PortLighting::AppliesAmbient(frameLighting))
      {
          PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 -        if (gLighting_626A09)

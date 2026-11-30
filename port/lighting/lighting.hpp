@@ -8,15 +8,44 @@ bool IsFancyLightingEnabled();
 void SetDayNightCycleEnabled(bool enabled);
 
 // How the map draw lights this frame. Worked out every frame, so any switch takes effect at once.
-struct FrameLighting
+enum class FrameLighting
 {
-    bool lit;           // ambient and lights apply; otherwise everything draws at full brightness
-    bool collectLights; // gather the game's and the port's lights
+    FullBright,       // everything draws at full brightness
+    AmbientOnly,      // the ambient applies, no lights are gathered
+    AmbientAndLights, // the ambient applies, and the game's and the port's lights
 };
+// duskLighting, here and below: the game's dusk (its LIGHTING option); without it and without the cycle, it is full
+// daylight.
 FrameLighting LightingForFrame(bool duskLighting);
 
-// duskLighting: the game's dusk (its LIGHTING option); without it and without the cycle, it is full daylight.
+constexpr bool AppliesAmbient(FrameLighting lighting)
+{
+    switch (lighting)
+    {
+    case FrameLighting::FullBright:
+        return false;
+    case FrameLighting::AmbientOnly:
+    case FrameLighting::AmbientAndLights:
+        return true;
+    }
+    __builtin_unreachable();
+}
+
+constexpr bool CollectsLights(FrameLighting lighting)
+{
+    switch (lighting)
+    {
+    case FrameLighting::FullBright:
+    case FrameLighting::AmbientOnly:
+        return false;
+    case FrameLighting::AmbientAndLights:
+        return true;
+    }
+    __builtin_unreachable();
+}
+
+// ambient: the level's own ambient light (MapRenderer's).
 void SetAmbient(float ambient, bool duskLighting);
-float NightAmount();
-void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y);
+// The port's lights in the tile area [min, max].
+void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting);
 } // namespace PortLighting

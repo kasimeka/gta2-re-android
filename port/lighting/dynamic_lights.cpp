@@ -6,47 +6,86 @@
 #include "ParticleManager.hpp"
 #include "ang16.hpp"
 #include "explosion_type.hpp"
-#include "gbh_graphics.hpp"
-#include "rng.hpp"
 #include "sprite.hpp"
-#include "3rdParty/GTA2Hax/d3ddll/d3ddll.hpp"
+#include "lighting/day_night.h"
+#include "rendering/scene_lights.h"
 
-extern "C" void gta2_port_lamp_light(float dx, float dy, float width);
+#include <algorithm>
+#include <array>
+#include <iterator>
+#include <optional>
+#include <span>
+#include <utility>
+#include <variant>
+
+#include "common/overloaded.h"
 
 namespace PortLighting
 {
 namespace
 {
+using SceneLights::Light;
+using SceneLights::WorldRect;
+
+// A light source's lights, each there or not.
+template <size_t N>
+using LightSet = std::array<std::optional<Light>, N>;
+
+struct WorldPos
+{
+    f32 x, y, z;
+};
+
+// Which way a sprite faces, a unit vector.
+struct Facing
+{
+    f32 x, y;
+};
+
 constexpr u32 kHalogen = 0xFFFFDCA0u;
 constexpr u32 kRed = 0xFFFF5038u;
 constexpr u32 kFire = 0xFFFF9030u;
 constexpr u32 kElectric = 0xFF80B0FFu;
+constexpr u32 kBlast = 0xFFFFB050u;
 // Lamps sit at the car's corners: at the bumpers, about half a car length (in tiles) from its centre, and
 // a little in from its sides.
 constexpr f32 kBumper = 0.45f;
 constexpr f32 kLampSide = 0.15f;
-// SLight packs the radius into 8 bits (bits 8-15) in 1/32 tile steps (gbh_AddLight unpacks it).
+constexpr f32 kLampBeamWidth = 0.06f;
+// Beams light the ground up to this far above their lamp, not the walls and roofs over it.
+constexpr f32 kBeamCeilingAbove = 0.5f;
+// Radii are set in 1/32 tile steps (8 bits, as the game's own lights carry them).
 constexpr f32 kRadiusSteps = 32.0f;
-constexpr f32 kMaxRadius = 255.0f / kRadiusSteps;
+constexpr f32 kMaxRadius = static_cast<f32>(SceneLights::kMaxRadiusSteps) / kRadiusSteps;
+// Lights are gathered this many tiles past the drawn area, so they reach in from just off screen.
+constexpr f32 kCullMargin = 2.0f;
 
-void AddLight(f32 x, f32 y, f32 z, f32 radius, s32 intensity, u32 colour, f32 dx = 0.0f, f32 dy = 0.0f, f32 width = 0.0f)
+// A light of the given radius, colour and level; none when its level is 0 or below.
+std::optional<Light> LightAt(WorldPos at, f32 radius, s32 level, u32 colour, SceneLights::Shape shape,
+                             std::optional<f32> ceiling)
 {
-    if (intensity <= 0)
+    if (level <= 0)
     {
-        return;
+        return std::nullopt;
     }
     GTA2_ASSERT(radius >= 0.0f && radius <= kMaxRadius, "light radius %f past kMaxRadius", static_cast<double>(radius));
-    SLight light;
-    light.field_0 = 0x10000u | (static_cast<u32>(radius * kRadiusSteps) << 8) | static_cast<u32>(intensity > 255 ? 255 : intensity);
-    light.field_4_x = x;
-    light.field_8_y = y;
-    light.field_C_z = z;
-    light.field_10_colour = colour;
-    pgbh_AddLight(&light);
-    if (width > 0.0f)
-    {
-        gta2_port_lamp_light(dx, dy, width);
-    }
+    return Light{at.x,
+                 at.y,
+                 at.z,
+                 SceneLights::RadiusFromSteps(static_cast<u32>(radius * kRadiusSteps)),
+                 SceneLights::ColourAt(colour, std::min(static_cast<u32>(level), SceneLights::kMaxLevel)),
+                 shape,
+                 ceiling};
+}
+
+std::optional<Light> PointLight(WorldPos at, f32 radius, s32 level, u32 colour)
+{
+    return LightAt(at, radius, level, colour, SceneLights::Point{}, std::nullopt);
+}
+
+std::optional<Light> BeamLight(WorldPos at, f32 radius, s32 level, u32 colour, SceneLights::Beam beam)
+{
+    return LightAt(at, radius, level, colour, beam, at.z + kBeamCeilingAbove);
 }
 
 f32 Hash01(u32 seed, u32 i)
@@ -71,69 +110,202 @@ f32 Flame(u32 seed, u32 step)
     const f32 v = 0.5f * Noise01(seed, step / 9.0f) + 0.3f * Noise01(seed + 1, step / 4.0f) + 0.2f * Noise01(seed + 2, step / 1.7f);
     return 0.6f + 0.8f * v;
 }
+
+// Each lamp is its own beam. Its bit is a sprite overlay ("delta") bit: set means that lamp is drawn lit, and damage
+// clears it, so a broken lamp leaves its side dark.
+enum class Lamp
+{
+    Head,
+    Brake,
+};
+struct LampSpot
+{
+    u32 overlayBit;
+    f32 along, side;
+    Lamp lamp;
+};
+constexpr std::array<LampSpot, 4> kLampSpots{{
+    {CarDeltaBitsEnum::FrontRightHeadlight_6, kBumper, kLampSide, Lamp::Head},
+    {CarDeltaBitsEnum::FrontLeftHeadlight_23, kBumper, -kLampSide, Lamp::Head},
+    {CarDeltaBitsEnum::BackRightBrakeLight_5, -kBumper, kLampSide, Lamp::Brake},
+    {CarDeltaBitsEnum::BackLeftBrakeLight_22, -kBumper, -kLampSide, Lamp::Brake},
+}};
+
+// A lit lamp's beam: headlights grow with the night, brake lights stay as they are.
+std::optional<Light> LampLight(WorldPos at, Facing beam, Lamp lamp, f32 night)
+{
+    const SceneLights::Beam shape{beam.x, beam.y, kLampBeamWidth};
+    switch (lamp)
+    {
+    case Lamp::Head:
+        return BeamLight(at, 1.2f + 1.8f * night, static_cast<s32>(80.0f * night), kHalogen, shape);
+    case Lamp::Brake:
+        return BeamLight(at, 0.45f, 80, kRed, shape);
+    }
+    std::unreachable();
+}
+
+// overlayBits: the car's sprite overlay bits (Car::field_8_damaged_areas).
+LightSet<kLampSpots.size()> CarLamps(WorldPos centre, Facing facing, u32 overlayBits, f32 night)
+{
+    // The car's right, for the lamps at its corners (checked against the lit-lamp overlays).
+    const Facing right{facing.y, -facing.x};
+    LightSet<kLampSpots.size()> lights{};
+    std::ranges::transform(kLampSpots, lights.begin(), [&](const LampSpot& spot) -> std::optional<Light> {
+        if (((overlayBits >> spot.overlayBit) & 1u) == 0)
+        {
+            return std::nullopt;
+        }
+        const f32 dir = spot.along > 0.0f ? 1.0f : -1.0f;
+        const WorldPos at{centre.x + facing.x * spot.along + right.x * spot.side,
+                          centre.y + facing.y * spot.along + right.y * spot.side, centre.z};
+        return LampLight(at, {facing.x * dir, facing.y * dir}, spot.lamp, night);
+    });
+    return lights;
+}
+
+// Particles that glow, from their Particle_4C::field_38_state. After reG2's lights.cpp.
+// ParticleManager::GunMuzzelFlash_53E970: the sub-state counts its few steps.
+constexpr s32 kMuzzleFlashState = 40;
+constexpr s32 kMuzzleFlashOtherState = 41;
+// ParticleManager::EmitFlameStreamSegment_53F4C0.
+constexpr s32 kFlameStreamState = 31;
+// ParticleManager::EmitElectricArcParticle: fades as its counter runs down.
+constexpr s32 kElectricArcState = 37;
+
+// A short wide beam the way the gun points.
+struct MuzzleFlash
+{
+    Facing facing;
+    u8 step;
+};
+struct FlameStream
+{
+};
+struct ElectricArc
+{
+    u16 counter, initialCounter; // initialCounter > 0
+};
+using Glow = std::variant<MuzzleFlash, FlameStream, ElectricArc>;
+
+std::optional<Glow> GlowOf(const Particle_4C& p, const Sprite& sprite)
+{
+    switch (p.field_38_state)
+    {
+    case kMuzzleFlashState:
+    case kMuzzleFlashOtherState:
+        return MuzzleFlash{{Ang16::sine_40F500(sprite.field_0_rotation).ToFloat(),
+                            Ang16::cosine_40F520(sprite.field_0_rotation).ToFloat()},
+                           p.field_46_sub_state};
+    case kFlameStreamState:
+        return FlameStream{};
+    case kElectricArcState:
+        if (p.field_2E_initial_counter == 0)
+        {
+            return std::nullopt;
+        }
+        return ElectricArc{p.field_2C_counter, p.field_2E_initial_counter};
+    default:
+        return std::nullopt;
+    }
+}
+
+LightSet<2> ParticleLights(WorldPos at, u32 seed, const Glow& glow, u32 step)
+{
+    return std::visit(
+        Overloaded{
+            [&](const MuzzleFlash& m) -> LightSet<2> {
+                const s32 level = 220 - 45 * m.step;
+                return {BeamLight(at, 2.6f, level, kFire, {m.facing.x, m.facing.y, 0.25f}),
+                        PointLight(at, 0.9f, level / 2, kFire)};
+            },
+            [&](FlameStream) -> LightSet<2> {
+                return {PointLight(at, 1.2f, static_cast<s32>(40 * Flame(seed, step)), kFire), std::nullopt};
+            },
+            [&](const ElectricArc& e) -> LightSet<2> {
+                return {PointLight(at, 1.2f, static_cast<s32>(30 * Flame(seed, step) * e.counter / e.initialCounter), kElectric), std::nullopt};
+            },
+        },
+        glow);
+}
+
+// explosionType: Explosion::field_10_type; timer: its field_1A_timer.
+std::optional<Light> ExplosionLight(WorldPos at, s32 explosionType, u16 timer, u32 seed, u32 step)
+{
+    switch (explosionType)
+    {
+    case explosion_type::fire_3:
+    case explosion_type::car_fire_4:
+    case explosion_type::car_fire_level1_12:
+    case explosion_type::car_fire_level2_13:
+    case explosion_type::car_fire_level3_14:
+    {
+        const f32 k = Flame(seed, step);
+        const u32 g = static_cast<u32>(0x80 + 0x38 * (Flame(seed + 4, step) - 0.6f));
+        return PointLight(at, 2.3f + 0.3f * k, static_cast<s32>(160 * k), 0xFFFF0000u | (g << 8) | 0x28u);
+    }
+    case explosion_type::small_18:
+    case explosion_type::item_19:
+    case explosion_type::large_20:
+    case explosion_type::building_45_22:
+    case explosion_type::building_225_23:
+    case explosion_type::building_135_24:
+    case explosion_type::building_315_25:
+        return timer > 70 ? PointLight(at, 3.5f, 220, kBlast) : std::nullopt;
+    default:
+        return std::nullopt;
+    }
+}
+
+WorldPos PositionOf(const Sprite& sprite)
+{
+    return {sprite.field_14_xy.x.ToFloat(), sprite.field_14_xy.y.ToFloat(), sprite.field_1C_zpos.ToFloat()};
+}
+
+void AddLights(std::span<const std::optional<Light>> lights)
+{
+    for (const std::optional<Light>& light : lights)
+    {
+        if (light)
+        {
+            SceneLights::Add(*light);
+        }
+    }
+}
 } // namespace
 
-void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
+void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting)
 {
     if (!IsFancyLightingEnabled())
     {
         return;
     }
 
-    const f32 night = NightAmount();
-    const u32 step = gpRng_67AB34 ? static_cast<u32>(gpRng_67AB34->get_cur_rng_41CFE0()) : 0u;
-
-    const f32 fMinX = static_cast<f32>(min_x) - 2.0f;
-    const f32 fMinY = static_cast<f32>(min_y) - 2.0f;
-    const f32 fMaxX = static_cast<f32>(max_x) + 2.0f;
-    const f32 fMaxY = static_cast<f32>(max_y) + 2.0f;
+    const Clock clock = ReadClock(duskLighting);
+    const f32 night = NightAmount(clock);
+    const WorldRect area{static_cast<f32>(min_x) - kCullMargin, static_cast<f32>(min_y) - kCullMargin,
+                         static_cast<f32>(max_x) + kCullMargin, static_cast<f32>(max_y) + kCullMargin};
 
     if (gCar_BC_Pool_67792C)
     {
         for (Car* pCar = gCar_BC_Pool_67792C->GetFirstCar_420E50(); pCar; pCar = pCar->mpNext)
         {
-            Sprite* pSprite = pCar->field_50_car_sprite;
+            const Sprite* pSprite = pCar->field_50_car_sprite;
             if (!pSprite)
             {
                 continue;
             }
-            const f32 cx = pSprite->field_14_xy.x.ToFloat();
-            const f32 cy = pSprite->field_14_xy.y.ToFloat();
-            if (cx < fMinX || cx > fMaxX || cy < fMinY || cy > fMaxY)
+            const WorldPos at = PositionOf(*pSprite);
+            if (!area.Contains(at.x, at.y))
             {
                 continue;
             }
-            const f32 fx = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat();
-            const f32 fy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
-            const f32 z = pSprite->field_1C_zpos.ToFloat();
-            // The car's right, for the lamps at its corners (checked against the lit-lamp overlays).
-            const f32 rx = fy;
-            const f32 ry = -fx;
-            BitSet32& bits = pCar->field_8_damaged_areas;
-            // Each lamp is its own beam. These are sprite overlay ("delta") bits: set means that lamp is drawn
-            // lit, and damage clears it, so a broken lamp leaves its side dark.
-            const auto lamp = [&](s32 bit, f32 along, f32 side, f32 radius, s32 intensity, u32 colour) {
-                if (bits.mask_bit(bit))
-                {
-                    const f32 dir = along > 0.0f ? 1.0f : -1.0f;
-                    AddLight(cx + fx * along + rx * side, cy + fy * along + ry * side, z, radius, intensity, colour, fx * dir, fy * dir, 0.06f);
-                }
-            };
-            if (night > 0.0f)
-            {
-                const f32 radius = 1.2f + 1.8f * night;
-                const s32 intensity = static_cast<s32>(80.0f * night);
-                lamp(CarDeltaBitsEnum::FrontRightHeadlight_6, kBumper, kLampSide, radius, intensity, kHalogen);
-                lamp(CarDeltaBitsEnum::FrontLeftHeadlight_23, kBumper, -kLampSide, radius, intensity, kHalogen);
-            }
-            lamp(CarDeltaBitsEnum::BackRightBrakeLight_5, -kBumper, kLampSide, 0.45f, 80, kRed);
-            lamp(CarDeltaBitsEnum::BackLeftBrakeLight_22, -kBumper, -kLampSide, 0.45f, 80, kRed);
+            const Facing facing{Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat(),
+                                Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat()};
+            AddLights(CarLamps(at, facing, pCar->field_8_damaged_areas.GetRaw_4A5190(), night));
         }
     }
 
-    // Muzzle flashes (ParticleManager::GunMuzzelFlash_53E970: states 40 and 41, sub-state counting their few
-    // steps) throw a short wide beam the way the gun points; flamethrower segments (EmitFlameStreamSegment_53F4C0:
-    // state 31) and electro arcs (EmitElectricArcParticle: state 37) glow where they are. After reG2's lights.cpp.
     if (gParticle_4C_Pool_6FD5E4)
     {
         for (Particle_4C* p = gParticle_4C_Pool_6FD5E4->GetFirstUsed_4B8FD0(); p; p = p->mpNext)
@@ -143,84 +315,40 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y)
             {
                 continue;
             }
-            const f32 x = pSprite->field_14_xy.x.ToFloat();
-            const f32 y = pSprite->field_14_xy.y.ToFloat();
-            if (x < fMinX || x > fMaxX || y < fMinY || y > fMaxY)
+            const WorldPos at = PositionOf(*pSprite);
+            if (!area.Contains(at.x, at.y))
             {
                 continue;
             }
-            const f32 z = pSprite->field_1C_zpos.ToFloat();
-            const u32 seed = static_cast<u32>(p->field_0_id) * 8u;
-            if (p->field_38_state == 40 || p->field_38_state == 41)
+            if (const std::optional<Glow> glow = GlowOf(*p, *pSprite))
             {
-                const f32 dx = Ang16::sine_40F500(pSprite->field_0_rotation).ToFloat();
-                const f32 dy = Ang16::cosine_40F520(pSprite->field_0_rotation).ToFloat();
-                const s32 intensity = 220 - 45 * p->field_46_sub_state;
-                AddLight(x, y, z, 2.6f, intensity, kFire, dx, dy, 0.25f);
-                AddLight(x, y, z, 0.9f, intensity / 2, kFire);
-            }
-            else if (p->field_38_state == 31)
-            {
-                AddLight(x, y, z, 1.2f, static_cast<s32>(40 * Flame(seed, step)), kFire);
-            }
-            else if (p->field_38_state == 37 && p->field_2E_initial_counter)
-            {
-                AddLight(x, y, z, 1.2f, static_cast<s32>(30 * Flame(seed, step) * p->field_2C_counter / p->field_2E_initial_counter), kElectric);
+                AddLights(ParticleLights(at, static_cast<u32>(p->field_0_id) * 8u, *glow, clock.tick));
             }
         }
     }
 
     if (gExplosionPool_7A8_6FD5F0)
     {
-        for (s32 i = 0; i < 40; ++i)
+        const auto& pool = *gExplosionPool_7A8_6FD5F0;
+        for (u32 i = 0; i < std::size(pool.field_780_bUsed); ++i)
         {
-            if (!gExplosionPool_7A8_6FD5F0->field_780_bUsed[i])
+            if (!pool.field_780_bUsed[i])
             {
                 continue;
             }
-            const Explosion& ex = gExplosionPool_7A8_6FD5F0->field_0_explosions[i];
+            const Explosion& ex = pool.field_0_explosions[i];
             if (!ex.field_14_pObj2C || !ex.field_14_pObj2C->field_4_sprite)
             {
                 continue;
             }
-            const Sprite* pSprite = ex.field_14_pObj2C->field_4_sprite;
-            const f32 x = pSprite->field_14_xy.x.ToFloat();
-            const f32 y = pSprite->field_14_xy.y.ToFloat();
-            if (x < fMinX || x > fMaxX || y < fMinY || y > fMaxY)
+            const WorldPos at = PositionOf(*ex.field_14_pObj2C->field_4_sprite);
+            if (!area.Contains(at.x, at.y))
             {
                 continue;
             }
-            const f32 z = pSprite->field_1C_zpos.ToFloat();
-            switch (ex.field_10_type)
+            if (const std::optional<Light> light = ExplosionLight(at, ex.field_10_type, ex.field_1A_timer, i * 8u, clock.tick))
             {
-                case explosion_type::fire_3:
-                case explosion_type::car_fire_4:
-                case explosion_type::car_fire_level1_12:
-                case explosion_type::car_fire_level2_13:
-                case explosion_type::car_fire_level3_14:
-                {
-                    const u32 seed = static_cast<u32>(i) * 8u;
-                    const f32 k = Flame(seed, step);
-                    const u32 g = static_cast<u32>(0x80 + 0x38 * (Flame(seed + 4, step) - 0.6f));
-                    AddLight(x, y, z, 2.3f + 0.3f * k, static_cast<s32>(160 * k), 0xFFFF0000u | (g << 8) | 0x28u);
-                    break;
-                }
-                case explosion_type::small_18:
-                case explosion_type::item_19:
-                case explosion_type::large_20:
-                case explosion_type::building_45_22:
-                case explosion_type::building_225_23:
-                case explosion_type::building_135_24:
-                case explosion_type::building_315_25:
-                {
-                    if (ex.field_1A_timer > 70)
-                    {
-                        AddLight(x, y, z, 3.5f, 220, 0xFFFFB050u);
-                    }
-                    break;
-                }
-                default:
-                    break;
+                SceneLights::Add(*light);
             }
         }
     }
