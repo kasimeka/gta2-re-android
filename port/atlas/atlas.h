@@ -29,10 +29,19 @@ inline constexpr uint32_t kCellsPerPage = kCellsPerSide * kCellsPerSide;
 inline constexpr uint32_t kPageSide = kCellsPerSide * kCellPitch;
 inline constexpr size_t kRgbaBytes = 4;
 
+// The pages one GL context makes at most.
+inline constexpr uint32_t kMaxPages = 2;
+
 constexpr auto PagesFor(uint32_t cells) -> uint32_t
 {
     return (cells + kCellsPerPage - 1) / kCellsPerPage;
 }
+
+// A cell's number across all pages, page by page.
+struct CellIndex
+{
+    uint32_t v;
+};
 
 // Where a cell's texture starts on its page, past the border.
 struct Cell
@@ -42,10 +51,10 @@ struct Cell
     uint32_t y;
 };
 
-constexpr auto CellOf(uint32_t index) -> Cell
+constexpr auto CellOf(CellIndex index) -> Cell
 {
-    const uint32_t onPage = index % kCellsPerPage;
-    return {.page = index / kCellsPerPage,
+    const uint32_t onPage = index.v % kCellsPerPage;
+    return {.page = index.v / kCellsPerPage,
             .x = ((onPage % kCellsPerSide) * kCellPitch) + kBorder,
             .y = ((onPage / kCellsPerSide) * kCellPitch) + kBorder};
 }
@@ -84,6 +93,9 @@ constexpr void WithBorder(std::span<const uint8_t> rgba, Extent size, std::span<
     const uint32_t h = size.h;
     GTA2_ASSERT(w > 0 && h > 0 && w <= kCellTexels && h <= kCellTexels, "atlas texture %ux%u past a cell", w, h);
     const uint32_t outW = w + (2 * kBorder);
+    GTA2_ASSERT(rgba.size() >= static_cast<size_t>(w) * h * kRgbaBytes &&
+                    out.size() >= static_cast<size_t>(outW) * (h + (2 * kBorder)) * kRgbaBytes,
+                "atlas border of %ux%u given %zu bytes in, %zu out", w, h, rgba.size(), out.size());
     for (uint32_t y = 0; y < h + (2 * kBorder); ++y)
     {
         const uint32_t sy = y == 0 ? 0 : (y > h ? h - 1 : y - 1);
@@ -104,10 +116,10 @@ namespace Checks
 {
 static_assert(kPageSide == 2112);
 static_assert(PagesFor(2048) == 2 && PagesFor(1) == 1 && PagesFor(1025) == 2);
-static_assert(CellOf(0).page == 0 && CellOf(0).x == 1 && CellOf(0).y == 1);
-static_assert(CellOf(33).x == kCellPitch + 1 && CellOf(33).y == kCellPitch + 1);
-static_assert(CellOf(1024).page == 1 && CellOf(1024).x == 1);
-static_assert(UvMapOf(CellOf(0), {.w = 64, .h = 64}).du == 64.0F / 2112.0F);
+static_assert(CellOf({0}).page == 0 && CellOf({0}).x == 1 && CellOf({0}).y == 1);
+static_assert(CellOf({33}).x == kCellPitch + 1 && CellOf({33}).y == kCellPitch + 1);
+static_assert(CellOf({1024}).page == 1 && CellOf({1024}).x == 1);
+static_assert(UvMapOf(CellOf({0}), {.w = 64, .h = 64}).du == 64.0F / 2112.0F);
 
 constexpr auto BorderRepeatsEdges() -> bool
 {
@@ -134,5 +146,5 @@ void LoseGl();
 // The page's GL name; asserts a context and the page.
 auto PageName(uint32_t page) -> GLuint;
 // Writes the texture with its border into its cell; asserts a context.
-void Upload(uint32_t cellIndex, Extent size, std::span<const uint8_t> rgba);
+void Upload(CellIndex index, Extent size, std::span<const uint8_t> rgba);
 } // namespace Atlas

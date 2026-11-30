@@ -70,18 +70,20 @@ std::array<uint32_t, kTextureClassCount> gCreatedSinceLog{};
 
 constexpr uint32_t kFirstSmallSlot = Pool::FirstSlot(TextureClass::Small);
 constexpr uint32_t kSmallSlots = kClasses[static_cast<size_t>(TextureClass::Small)].slots;
+static_assert(Atlas::PagesFor(kSmallSlots) <= Atlas::kMaxPages, "atlas pages hold every small slot");
 static_assert(kClasses[static_cast<size_t>(TextureClass::Small)].maxBytes ==
                   static_cast<size_t>(Atlas::kCellTexels) * Atlas::kCellTexels * Atlas::kRgbaBytes,
               "an atlas cell holds the largest small texture");
 
 constexpr auto OnAtlas(uint32_t slot) -> bool
 {
-    return Atlas::kEnabled && Pool::ClassOf(slot) == TextureClass::Small;
+    // Slots below the small class wrap past kSmallSlots.
+    return Atlas::kEnabled && slot - kFirstSmallSlot < kSmallSlots;
 }
 
-constexpr auto CellIndex(uint32_t slot) -> uint32_t
+constexpr auto CellOfSlot(uint32_t slot) -> Atlas::CellIndex
 {
-    return slot - kFirstSmallSlot;
+    return {slot - kFirstSmallSlot};
 }
 
 auto Now() -> PresentCount
@@ -100,8 +102,8 @@ void UploadNow(ContextTextures& textures, uint32_t slot)
     const TextureSize atlasSize = gSizes[slot];
     if (OnAtlas(slot))
     {
-        Atlas::Upload(CellIndex(slot), {.w = atlasSize.w, .h = atlasSize.h}, Kept(slot, atlasSize));
-        name = Atlas::PageName(Atlas::CellOf(CellIndex(slot)).page);
+        Atlas::Upload(CellOfSlot(slot), {.w = atlasSize.w, .h = atlasSize.h}, Kept(slot, atlasSize));
+        name = Atlas::PageName(Atlas::CellOf(CellOfSlot(slot)).page);
         return;
     }
     if (!name)
@@ -286,27 +288,20 @@ void MarkUsed(TextureId textureId)
     gPool.MarkUsed(textureId, Now());
 }
 
-auto BindingOf(std::optional<TextureId> textureId) -> Binding
+auto Resolve(std::optional<TextureId> textureId) -> Resolved
 {
     if (!textureId || !gPool.Live(*textureId))
     {
-        return {.kind = Binding::Kind::White, .index = 0};
+        return {.binding = WhiteBinding{}, .onPage = std::nullopt};
     }
-    if (OnAtlas(textureId->slot))
+    const uint32_t slot = textureId->slot;
+    if (!OnAtlas(slot))
     {
-        return {.kind = Binding::Kind::AtlasPage, .index = Atlas::CellOf(CellIndex(textureId->slot)).page};
+        return {.binding = OwnBinding{.slot = slot}, .onPage = std::nullopt};
     }
-    return {.kind = Binding::Kind::Own, .index = textureId->slot};
-}
-
-auto UvMapOf(std::optional<TextureId> textureId) -> std::optional<Atlas::UvMap>
-{
-    if (!textureId || !gPool.Live(*textureId) || !OnAtlas(textureId->slot))
-    {
-        return std::nullopt;
-    }
-    const TextureSize size = gSizes[textureId->slot];
-    return Atlas::UvMapOf(Atlas::CellOf(CellIndex(textureId->slot)), {.w = size.w, .h = size.h});
+    const Atlas::Cell cell = Atlas::CellOf(CellOfSlot(slot));
+    const TextureSize size = gSizes[slot];
+    return {.binding = PageBinding{.page = cell.page}, .onPage = Atlas::UvMapOf(cell, {.w = size.w, .h = size.h})};
 }
 
 auto GlName(std::optional<TextureId> textureId) -> GLuint

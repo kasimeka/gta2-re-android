@@ -24,8 +24,8 @@ auto PageName(uint32_t page) -> GLuint
     return 0;
 }
 
-void Upload(uint32_t cellIndex, Extent /*size*/, std::span<const uint8_t> /*rgba*/)
+void Upload(CellIndex index, Extent /*size*/, std::span<const uint8_t> /*rgba*/)
 {
-    GTA2_ASSERT(false, "atlas cell %u written with the atlas compiled out", cellIndex);
+    GTA2_ASSERT(false, "atlas cell %u written with the atlas compiled out", index.v);
 }
 } // namespace Atlas

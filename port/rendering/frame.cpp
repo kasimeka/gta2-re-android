@@ -106,13 +106,13 @@ void Present(size_t which)
 }
 
 // The batch new vertices with this texture and blend join: the last command when it matches, else a new one.
-auto Batch(FrameLists& lists, std::optional<TextureId> texture, Blend blend) -> FrameTriangles&
+auto Batch(FrameLists& lists, std::optional<TextureId> texture, const GameTextures::Binding& binding, Blend blend)
+    -> FrameTriangles&
 {
     if (FrameCommand* last = lists.cmds.Last())
     {
         if (auto* t = std::get_if<FrameTriangles>(last);
-            (t != nullptr) && t->blend == blend &&
-            GameTextures::BindingOf(t->texture) == GameTextures::BindingOf(texture))
+            (t != nullptr) && t->blend == blend && GameTextures::Resolve(t->texture).binding == binding)
         {
             return *t;
         }
@@ -130,8 +130,9 @@ void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, st
     FrameLists& lists = Recording();
     // Every texture a merged draw call samples must survive until the frame is shown, not only its first.
     MarkUsed(texture);
-    FrameTriangles& batch = Batch(lists, texture, blend);
-    const std::optional<Atlas::UvMap> atlas = GameTextures::UvMapOf(texture);
+    const GameTextures::Resolved resolved = GameTextures::Resolve(texture);
+    FrameTriangles& batch = Batch(lists, texture, resolved.binding, blend);
+    const std::optional<Atlas::UvMap>& atlas = resolved.onPage;
     for (const FrameVertex& v : verts)
     {
         FrameVertex placed = v;

@@ -8,6 +8,7 @@
 #include <array>
 #include <optional>
 #include <span>
+#include <variant>
 
 #include "atlas/atlas.h"
 #include "rendering/texture_pool.h"
@@ -69,21 +70,28 @@ void MarkUsed(TextureId id);
 std::array<uint32_t, kTextureClassCount> TakeCreatedCounts();
 // What a draw binds: the white fallback, an atlas page shared by many small textures, or a texture of its own.
 // Consecutive draws with one binding and blend merge into one draw call.
-struct Binding
+struct WhiteBinding
 {
-    enum class Kind : uint8_t
-    {
-        White,
-        AtlasPage,
-        Own,
-    };
-    Kind kind;
-    uint32_t index;
-    bool operator==(const Binding&) const = default;
+    bool operator==(const WhiteBinding&) const = default;
 };
-Binding BindingOf(std::optional<TextureId> id);
-// Where a live texture on an atlas page sits, to map its 0..1 UVs onto the page; nullopt for any other texture.
-std::optional<Atlas::UvMap> UvMapOf(std::optional<TextureId> id);
+struct PageBinding
+{
+    uint32_t page;
+    bool operator==(const PageBinding&) const = default;
+};
+struct OwnBinding
+{
+    uint32_t slot;
+    bool operator==(const OwnBinding&) const = default;
+};
+using Binding = std::variant<WhiteBinding, PageBinding, OwnBinding>;
+// A draw's texture looked up once: its binding and, on an atlas page, where it sits to map its 0..1 UVs there.
+struct Resolved
+{
+    Binding binding;
+    std::optional<Atlas::UvMap> onPage;
+};
+Resolved Resolve(std::optional<TextureId> id);
 // With a GL context: the GL name to draw with, a 1x1 white texture for untextured primitives and stale ids.
 GLuint GlName(std::optional<TextureId> id);
 } // namespace GameTextures

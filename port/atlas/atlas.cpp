@@ -11,12 +11,9 @@
 
 namespace
 {
-// Enough pages for every small slot of the texture pool (GameTextures asserts it).
-constexpr uint32_t kMaxPages = 2;
-
 struct Pages
 {
-    std::array<GLuint, kMaxPages> names{};
+    std::array<GLuint, Atlas::kMaxPages> names{};
     uint32_t count{};
 };
 
@@ -57,9 +54,9 @@ auto PageName(uint32_t page) -> GLuint
     return gPages->names.at(page);
 }
 
-void Upload(uint32_t cellIndex, Extent size, std::span<const uint8_t> rgba)
+void Upload(CellIndex index, Extent size, std::span<const uint8_t> rgba)
 {
-    const Cell cell = CellOf(cellIndex);
+    const Cell cell = CellOf(index);
     WithBorder(rgba, size, gBordered);
     glBindTexture(GL_TEXTURE_2D, PageName(cell.page));
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);

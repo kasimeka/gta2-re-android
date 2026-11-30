@@ -1,6 +1,7 @@
 #pragma once
 // What one frame's draw commands cost in texture and blend switches, and what sharing one atlas page would leave
-// (GTA2_PERF), to size texture atlases.
+// (GTA2_PERF), to size texture atlases. With the atlas built in, commands are already merged per page and atlas UVs
+// are page UVs: switches count each draw call's first texture, and repeating vertices count only off-page textures.
 #include "rendering/frame.h"
 #include "rendering/game_textures.h"
 
