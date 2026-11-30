@@ -8,8 +8,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-#include <algorithm>
-
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "dma_video.hpp"
 #include "rendering/frame.h"
@@ -53,18 +51,18 @@ constexpr SDevice kDevice = {
     .field_2C_end_buffer = 0,
 };
 RefWidth gViewWidth = RefWidth::Classic();
-// 1 = the original view; 2 sees twice as far.
-constexpr float kMinCameraZoom = 0.5f;
-constexpr float kMaxCameraZoom = 4.0f;
+// Read by the game's camera (02-opengl frame-interpolation-and-camera patch).
+CameraZoom gCameraZoom = CameraZoom::Original();
 } // namespace
-
-// Read by the game's camera (02-opengl frame-interpolation-and-camera patch): how much further out than the original
-// the camera sees, as a multiple of its zoom (the Camera zoom setting).
-extern "C" f32 gGta2PortCameraHeightBias = 1.0f;
 
 RefWidth PortView::Width()
 {
     return gViewWidth;
+}
+
+CameraZoom PortView::Zoom()
+{
+    return gCameraZoom;
 }
 
 extern "C" {
@@ -95,7 +93,7 @@ int gta2_port_set_view_width(int requested)
 
 void gta2_port_set_camera_zoom(float zoom)
 {
-    gGta2PortCameraHeightBias = std::clamp(zoom, kMinCameraZoom, kMaxCameraZoom);
+    gCameraZoom = CameraZoom::Nearest(zoom);
 }
 
 // Read by the game's camera (08-birds-eye-camera patch): hold the zoomed-out height instead of rising with speed.

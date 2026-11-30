@@ -1,6 +1,8 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 2a8c77a..588d0e0 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -4,6 +4,7 @@
+@@ -4,6 +4,7 @@ extern "C" void gta2_frame_mark_hud_end();
  extern "C" int gta2_gl_dual_screen_active();
  extern "C" float gta2_gl_viewport_hud_bottom_gap();
  extern "C" float gta2_gl_viewport_hud_top_lift();
@@ -8,14 +10,18 @@
  extern "C" float gGta2PortHudScale;
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
-@@ -2962,6 +2963,10 @@
-     gPowerupYShift = 0;
-     if (gta2_gl_dual_screen_active())
-     {
+@@ -2985,6 +2986,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+         DrawAmmo_5D6060(ammo_idx, ammo);
+     }
+ 
++    if (gta2_gl_dual_screen_active())
++    {
 +        // Size the right HUD panel for the weapon and its ammo count (DrawAmmo_5D6060) even while no weapon
-+        // is held, so the empty slot shows. Draw coordinates are scaled by the UI scale (AnchorHudY).
++        // is held, so the empty slot shows.
 +        const s32 ammo_bottom = 82 + GetLineSpacingFromFontType_5D7700_inlined(gPlayerStatsFont_70646C);
-+        gta2_gl_reserve_hud_right_bottom(ammo_bottom * gViewCamera_676978->field_A8_ui_scale.ToFloat());
-         // Dual-screen: status effects (fast reload, kill frenzy...) go left of the weapon icon, on its row
-         if (ammo_idx == -1)
-         {
++        const std::optional<PortHud::UiScale> ui_scale = PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());
++        gta2_gl_reserve_hud_right_bottom(ui_scale ? PortHud::ToSurfacePx(PortHud::RefRows{ammo_bottom}, *ui_scale).px : 0.0f);
++    }
+     // Port: dual-screen puts status effects (fast reload, kill frenzy...) left of the weapon icon, on its row.
+     const std::optional<PortHud::SpriteSize> weapon_icon = ammo_idx == -1
+         ? std::nullopt

@@ -3,7 +3,7 @@ index b5ba002..c46bafe 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
 @@ -3,6 +3,21 @@
- extern "C" f32 gGta2PortCameraHeightBias;
+ #include "rendering/view.h"
  // Rows of the reference frame the renderer shows: 480 at 4:3, more in a tall portrait viewport.
  extern "C" f32 gGta2PortViewRows;
 +#if GTA2_BIRDS_EYE_CAMERA

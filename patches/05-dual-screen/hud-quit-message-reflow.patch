@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index bf28281..413938d 100644
+index edacf8d..3d75e47 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -1390,44 +1390,58 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
+@@ -1391,44 +1391,34 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
  {
      if (gGame_0x40_67E008->field_38_local_player->field_78A_show_quit_message)
      {
@@ -32,43 +32,10 @@ index bf28281..413938d 100644
 -                        0,
 -                        0,
 -                        0);
-+        const f32 scale = gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f;
-+        const s32 effMaxW = static_cast<s32>((640 - 48) / scale);
-+
-+        constexpr s32 kQuitLines = 3;
-+        constexpr size_t kQuitLineChars = 256;
-+        const char* keys[kQuitLines] = {"quit1", "quit2", "quit3"};
-+        wchar_t wrapped[kQuitLines][kQuitLineChars];
-+        s32 widths[kQuitLines];
-+        s32 lines[kQuitLines];
-+
-+        s32 baseLineH = CountLineSpacing_5D8940(gText_0x14_704DFC->Find_5B5F90("quit1"), word_7064D8);
-+        s32 scaledLineH = baseLineH;
-+        s32 totalH = 0;
-+
-+        for (int i = 0; i < kQuitLines; ++i)
-+        {
-+            wchar_t* pText = gText_0x14_704DFC->Find_5B5F90(keys[i]);
-+            // Wrapping can add a line break before every character, so the text may double
-+            const size_t textChars = wcslen(pText);
-+            GTA2_ASSERT(2 * textChars + 1 <= kQuitLineChars, "%s is %zu characters, too long to wrap into %zu", keys[i], textChars, kQuitLineChars);
-+            lines[i] = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(wrapped[i], pText, effMaxW, word_7064D8);
-+            if (lines[i] < 1)
-+            {
-+                lines[i] = 1;
-+            }
-+            widths[i] = Frontend::GetMaxTextWidth_5D8990(wrapped[i], word_7064D8);
-+            totalH += lines[i] * scaledLineH;
-+        }
- 
+-
 -        wchar_t* pQuitText3 = gText_0x14_704DFC->Find_5B5F90("quit3");
 -        s32 max_text_width_3 = Frontend::GetMaxTextWidth_5D8990(pQuitText3, word_7064D8);
-+        s32 y = (480 - totalH) / 2;
-+        if (y < 24)
-+        {
-+            y = 24;
-+        }
- 
+-
 -        DrawText_5D7720(pQuitText3,
 -                        static_cast<u32>((640 - max_text_width_3) / 2),
 -                        line2_ypos + line_spacing_added,
@@ -77,22 +44,33 @@ index bf28281..413938d 100644
 -                        0,
 -                        0,
 -                        0);
-+        for (int i = 0; i < kQuitLines; ++i)
++        const s32 wrap_width = PortHud::WrapWidth(PortHud::kRefW, gGta2PortHudScale);
++        constexpr size_t kQuitLineChars = 256;
++        constexpr const char* kKeys[PortHud::kQuitLines] = {"quit1", "quit2", "quit3"};
++        wchar_t wrapped[PortHud::kQuitLines][kQuitLineChars];
++        std::array<PortHud::WrappedText, PortHud::kQuitLines> texts;
++        for (size_t i = 0; i < PortHud::kQuitLines; ++i)
 +        {
-+            s32 x = (640 - widths[i]) / 2;
-+            if (x < 24)
-+            {
-+                x = 24;
-+            }
++            wchar_t* pText = gText_0x14_704DFC->Find_5B5F90(kKeys[i]);
++            // Wrapping can add a line break before every character, so the text may double
++            const size_t textChars = wcslen(pText);
++            GTA2_ASSERT(2 * textChars + 1 <= kQuitLineChars, "%s is %zu characters, too long to wrap into %zu", kKeys[i], textChars, kQuitLineChars);
++            const s32 lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(wrapped[i], pText, wrap_width, word_7064D8);
++            texts[i] = PortHud::WrappedText{lines, Frontend::GetMaxTextWidth_5D8990(wrapped[i], word_7064D8)};
++        }
++
++        const s32 line_height = CountLineSpacing_5D8940(gText_0x14_704DFC->Find_5B5F90(kKeys[0]), word_7064D8);
++        const std::array<PortHud::TextOrigin, PortHud::kQuitLines> origins = PortHud::QuitLayout(texts, line_height);
++        for (size_t i = 0; i < PortHud::kQuitLines; ++i)
++        {
 +            DrawText_5D7720(wrapped[i],
-+                            static_cast<u32>(x),
-+                            static_cast<u32>(y),
++                            static_cast<u32>(origins[i].x),
++                            static_cast<u32>(origins[i].y),
 +                            word_7064D8,
 +                            palette_types_enum::sprites_2,
 +                            0,
 +                            0,
 +                            0);
-+            y += lines[i] * scaledLineH;
 +        }
      }
  }

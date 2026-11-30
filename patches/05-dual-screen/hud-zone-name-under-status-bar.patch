@@ -1,3 +1,5 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 39bffc5..2a8c77a 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -3,6 +3,7 @@
@@ -8,14 +10,13 @@
  extern "C" float gGta2PortHudScale;
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
-@@ -2782,11 +2783,15 @@
+@@ -2812,11 +2813,14 @@ void Hud_MapZone::DrawZoneName_5D5900()
      if (field_0_timer)
      {
          s32 width = get_sprite_width_4C7220(159);
-+        // Dual-screen: raise the name from the centred viewport HUD to just under the status bar and camera
-+        // cutout. Top-anchored offsets get multiplied by the UI scale (AnchorHudY), so divide it back out.
-+        const f32 uiScale = gViewCamera_676978->field_A8_ui_scale.ToFloat();
-+        const s32 y = 27 - (uiScale > 0.0f ? static_cast<s32>(gta2_gl_viewport_hud_top_lift() / uiScale) : 0);
++        // Dual-screen: raise the name from the centred viewport HUD to just under the status bar and camera cutout.
++        const std::optional<PortHud::UiScale> ui_scale = PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());
++        const s32 y = 27 - (ui_scale ? PortHud::ToReferenceRows(PortHud::SurfacePx{gta2_gl_viewport_hud_top_lift()}, *ui_scale).rows : 0);
  
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  159,
@@ -25,7 +26,7 @@
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2796,7 +2801,7 @@
+@@ -2826,7 +2830,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  160,
                                  320 - (width / 2),
@@ -34,7 +35,7 @@
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2806,7 +2811,7 @@
+@@ -2836,7 +2840,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  161,
                                  (width / 2) + 320,
@@ -43,7 +44,7 @@
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2816,7 +2821,7 @@
+@@ -2846,7 +2850,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  162,
                                  static_cast<u32>((width / 2) + width + 320),
@@ -52,7 +53,7 @@
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2825,7 +2830,7 @@
+@@ -2855,7 +2859,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
  
          DrawText_5D7720(field_2_wstr,
                          (640 - field_84_text_width) / 2,

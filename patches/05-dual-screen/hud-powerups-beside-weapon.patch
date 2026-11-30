@@ -1,54 +1,62 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..89fe837 100644
+index 7f7eb3f..006ee19 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2901,6 +2928,8 @@ Hud_MapZone::Hud_MapZone()
-     field_8C_local_nav_zone = NULL;
- }
- 
-+static s32 gPowerupYShift = 0;
-+
- MATCH_FUNC(0x5d5c80)
- void Hud_PlayerStats::DrawPlayerStats_5D5C80()
- {
-@@ -2918,6 +2947,22 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+@@ -2981,13 +2981,18 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+         DrawAmmo_5D6060(ammo_idx, ammo);
      }
  
-     s32 powerup_xpos = 639;
-+    gPowerupYShift = 0;
-+    if (gta2_gl_dual_screen_active())
-+    {
-+        // Dual-screen: status effects (fast reload, kill frenzy...) go left of the weapon icon, on its row
-+        if (ammo_idx == -1)
-+        {
-+            gPowerupYShift = 55 - 117;
-+        }
-+        else
-+        {
-+            const s32 weapon_w = get_sprite_width_4C7220(ammo_idx + 85);
-+            const s32 weapon_h = get_sprite_height_4C7250(ammo_idx + 85);
-+            powerup_xpos = 638 - weapon_w - 6;
-+            gPowerupYShift = (weapon_h / 2 + 44) - 117;
-+        }
-+    }
+-    s32 powerup_xpos = 639;
++    // Port: dual-screen puts status effects (fast reload, kill frenzy...) left of the weapon icon, on its row.
++    const std::optional<PortHud::SpriteSize> weapon_icon = ammo_idx == -1
++        ? std::nullopt
++        : std::optional<PortHud::SpriteSize>(PortHud::SpriteSize{get_sprite_width_4C7220(ammo_idx + 85), get_sprite_height_4C7250(ammo_idx + 85)});
++    const PortHud::PowerupRow powerup_row = gta2_gl_dual_screen_active() ? PortHud::PowerupRowBesideWeapon(weapon_icon) : PortHud::kClassicPowerupRow;
++    s32 powerup_xpos = powerup_row.rightX;
      for (s32 powerup_idx = 0; powerup_idx < 17; powerup_idx++)
      {
          u16 powerup_timer = pPlayer->field_6F4_power_up_timers[powerup_idx];
-@@ -3104,7 +3149,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+         if (powerup_timer)
+         {
+-            powerup_xpos = DrawPlayerStatsHelper_5D61A0(powerup_idx, powerup_xpos, powerup_timer);
++            powerup_xpos = DrawPlayerStatsHelper_5D61A0(powerup_idx, powerup_xpos, powerup_timer, powerup_row.yShift);
+         }
+     }
+ 
+@@ -3161,14 +3166,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
+ }
+ 
+ MATCH_FUNC(0x5D61A0)
+-s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 optional_number)
++s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 optional_number, s32 y_shift)
+ {
+     u16 sprite_idx = GetPowerupSpriteIndex_5D61A0(gGtx_0x106C_703DD4, powerup_idx + 141);
+     s32 width = gGtx_0x106C_703DD4->get_sprite_width_420220(sprite_idx);
      DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                              powerup_idx + 141,
                              base_xpos - (width / 2),
 -                            117,
-+                            117 + gPowerupYShift,
++                            117 + y_shift,
                              kAngZero_706610,
                              palette_types_enum::sprites_2,
                              0,
-@@ -3119,7 +3164,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+@@ -3183,7 +3188,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
          s32 x_offset = optional_number < 10 ? 18 : 22;
          DrawText_5D7720(tmpBuff_67BD9C,
                          static_cast<u32>(base_xpos - x_offset),
 -                        127,
-+                        127 + gPowerupYShift,
++                        127 + y_shift,
                          gPlayerStatsFont_70646C,
                          palette_types_enum::font_remaps_8,
                          6,
+diff --git a/Source/Hud.hpp b/Source/Hud.hpp
+index 2b9b26a..b36a592 100644
+--- a/Source/Hud.hpp
++++ b/Source/Hud.hpp
+@@ -759,4 +759,5 @@ EXPORT char_type* __stdcall get_phone_colour_5D12B0(s32 phone_type);
+ EXPORT u8 __stdcall GetMinRespectForPhoneType_5D12E0(s32 phone_type);
+ 
+ EXPORT void __stdcall DrawAmmo_5D6060(s16 ammo_idx, u8 ammo_count);
+-EXPORT s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 optional_number);
++// Port: y_shift moves the row (dual-screen, Hud_PlayerStats::DrawPlayerStats_5D5C80).
++EXPORT s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 optional_number, s32 y_shift);

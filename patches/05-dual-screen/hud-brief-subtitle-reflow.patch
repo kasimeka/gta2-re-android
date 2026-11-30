@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index f95bc50..4be0175 100644
+index 2c19d21..5a5d105 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -2,6 +2,7 @@
@@ -10,56 +10,66 @@ index f95bc50..4be0175 100644
  extern "C" float gGta2PortHudScale;
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
-@@ -2185,7 +2186,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -9,6 +10,7 @@ extern "C" float gGta2PortHudScale;
+ #include "Car.hpp"
+ #include "Draw.hpp"
+ #include "Frontend.hpp"
++#include "hud/hud_layout.h"
+ #include <algorithm>
+ #include "Game.hpp"
+ #include "Gang.hpp"
+@@ -2216,6 +2218,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+ {
+     size_t num_chars;
+     char_type brief_face_idx;
++    // Port: wrapped narrower so the brief still fits once drawn at the HUD scale.
++    const s32 wrap_width = PortHud::WrapWidth(MaxLineWidth_62689C, gGta2PortHudScale);
+ 
+     if (field_6F8_curr_briefs)
+     {
+@@ -2238,7 +2242,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                  field_502_face_idx = 8; // neutral face
              }
  
 -            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, pStartStr, MaxLineWidth_62689C, gBriefFont_7065C4);
-+            const s32 effectiveMaxWidth = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, pStartStr, effectiveMaxWidth, gBriefFont_7065C4);
++            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, pStartStr, wrap_width, gBriefFont_7065C4);
              num_chars = wcslen(field_0_str);
              if (bShow_brief_number_67D504)
              {
-@@ -2206,7 +2208,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2259,7 +2263,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      pStartStr_2 = tmpBuff_67BD9C;
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pStartStr_2);
 -                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, MaxLineWidth_62689C, gBriefFont_7065C4);
-+                const s32 effW = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, effW, gBriefFont_7065C4);
++                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, wrap_width, gBriefFont_7065C4);
              }
          }
          else
-@@ -2223,7 +2226,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2276,7 +2280,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
              {
                  field_502_face_idx = 8; // neutral face
              }
 -            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, static_cast<const wchar_t*>(pBriefText), MaxLineWidth_62689C, gBriefFont_7065C4);
-+            const s32 effW2 = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, static_cast<const wchar_t*>(pBriefText), effW2, gBriefFont_7065C4);
++            field_508_num_lines = gText_0x14_704DFC->InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, static_cast<const wchar_t*>(pBriefText), wrap_width, gBriefFont_7065C4);
              num_chars = wcslen(field_0_str);
  
              if (bShow_brief_number_67D504)
-@@ -2241,7 +2245,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2294,7 +2298,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      field_502_face_idx = 8; // neutral face
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pString);
 -                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, MaxLineWidth_62689C, gBriefFont_7065C4);
-+                const s32 effW = static_cast<s32>((MaxLineWidth_62689C - 48) / (gGta2PortHudScale > 1.0f ? gGta2PortHudScale : 1.0f));
-+                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, effW, gBriefFont_7065C4);
++                field_508_num_lines = TextTable::InsertLineBreaksAndGetNumLines_5B5BC0(field_0_str, gTmpWideStr_67C7D8, wrap_width, gBriefFont_7065C4);
              }
          }
      }
-@@ -2292,10 +2297,16 @@ void Hud_Brief::DrawBrief_5D3B80()
+@@ -2345,10 +2349,13 @@ void Hud_Brief::DrawBrief_5D3B80()
  {
      if (field_6F8_curr_briefs)
      {
-+        // Dual-screen: drop the subtitle into the space below the centered viewport HUD, keeping a small margin.
-+        constexpr f32 kBottomMargin = 4.0f;
-+        const f32 gap = gta2_gl_viewport_hud_bottom_gap() - kBottomMargin;
-+        // Bottom-anchored HUD offsets get multiplied by the UI scale (AnchorHudY), so divide it back out.
-+        const f32 uiScale = gViewCamera_676978->field_A8_ui_scale.ToFloat();
-+        const s32 drop = gap > 0.0f && uiScale > 0.0f ? static_cast<s32>(gap / uiScale) : 0;
++        // Dual-screen: drop the subtitle into the space below the centered viewport HUD.
++        const std::optional<PortHud::UiScale> ui_scale = PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());
++        const s32 drop = ui_scale ? PortHud::SubtitleDrop(PortHud::SurfacePx{gta2_gl_viewport_hud_bottom_gap()}, *ui_scale).rows : 0;
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  field_50C_face_variant + 3 * field_502_face_idx + 16,
                                  (32), // x
@@ -68,7 +78,7 @@ index f95bc50..4be0175 100644
                                  kAngZero_706610, // rot
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2303,7 +2314,7 @@ void Hud_Brief::DrawBrief_5D3B80()
+@@ -2356,7 +2363,7 @@ void Hud_Brief::DrawBrief_5D3B80()
                                  0);
  
          // u32: converts with the Fix16(u32) constructor, whose out-of-line copy is 0x4926F0

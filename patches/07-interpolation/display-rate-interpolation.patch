@@ -1,5 +1,5 @@
 diff --git a/Source/ExplodingScore_100.cpp b/Source/ExplodingScore_100.cpp
-index 23e359c..76e56e3 100644
+index 23e359c..da70e90 100644
 --- a/Source/ExplodingScore_100.cpp
 +++ b/Source/ExplodingScore_100.cpp
 @@ -3,6 +3,7 @@
@@ -10,31 +10,68 @@ index 23e359c..76e56e3 100644
  #include <memory.h>
  
  DEFINE_GLOBAL(ExplodingScorePool*, gExplodingScorePool, 0x702F34);
-@@ -253,6 +254,10 @@ void ExplodingScore::DrawNumbers_596C90()
+@@ -253,31 +254,36 @@ void ExplodingScore::DrawNumbers_596C90()
      Fix16 x_delta;
      Fix16 y_delta;
      Camera* pCamera = &gGame_0x40_67E008->field_38_local_player->field_14C_view_camera;
-+    // Port: the pull towards the screen's centre advances once per logic step, however often the score is drawn
-+    // (07-interpolation); a draw with no step since the last one keeps the score where it was.
-+    const Fix16 steppedX = field_28_x;
-+    const Fix16 steppedY = field_2C_y;
-     pCamera->ProjectWorldToScreen_4B90E0(field_28_x, field_2C_y, field_30_z, &screen_x, &screen_y);
-     if (screen_x < kFp160_702C6C)
+-    pCamera->ProjectWorldToScreen_4B90E0(field_28_x, field_2C_y, field_30_z, &screen_x, &screen_y);
+-    if (screen_x < kFp160_702C6C)
++    // Port: the pull towards the screen's centre advances only on a draw with a logic step since the last one
++    // (07-interpolation), however often the score is drawn.
++    if (gta2_interp_steps_before_draw() != 0)
      {
-@@ -279,6 +284,11 @@ void ExplodingScore::DrawNumbers_596C90()
-         y_delta = screen_y / kFp255_702BC4;
-         field_2C_y += y_delta;
+-        screen_x = kFp160_702C6C - screen_x;
+-        x_delta = screen_x / kFp255_702BC4;
+-        field_28_x += x_delta;
+-    }
+-    else if (screen_x > kFp480_702F10)
+-    {
+-        screen_x = kFp480_702F10 - screen_x;
+-        x_delta = screen_x / kFp255_702BC4;
+-        field_28_x += x_delta;
+-    }
++        pCamera->ProjectWorldToScreen_4B90E0(field_28_x, field_2C_y, field_30_z, &screen_x, &screen_y);
++        if (screen_x < kFp160_702C6C)
++        {
++            screen_x = kFp160_702C6C - screen_x;
++            x_delta = screen_x / kFp255_702BC4;
++            field_28_x += x_delta;
++        }
++        else if (screen_x > kFp480_702F10)
++        {
++            screen_x = kFp480_702F10 - screen_x;
++            x_delta = screen_x / kFp255_702BC4;
++            field_28_x += x_delta;
++        }
+ 
+-    if (screen_y < kFp120_702C74)
+-    {
+-        screen_y = kFp120_702C74 - screen_y;
+-        y_delta = screen_y / kFp255_702BC4;
+-        field_2C_y += y_delta;
+-    }
+-    else if (screen_y > kFp360_702C08)
+-    {
+-        screen_y = kFp360_702C08 - screen_y;
+-        y_delta = screen_y / kFp255_702BC4;
+-        field_2C_y += y_delta;
++        if (screen_y < kFp120_702C74)
++        {
++            screen_y = kFp120_702C74 - screen_y;
++            y_delta = screen_y / kFp255_702BC4;
++            field_2C_y += y_delta;
++        }
++        else if (screen_y > kFp360_702C08)
++        {
++            screen_y = kFp360_702C08 - screen_y;
++            y_delta = screen_y / kFp255_702BC4;
++            field_2C_y += y_delta;
++        }
      }
-+    if (gta2_interp_steps_before_draw() == 0)
-+    {
-+        field_28_x = steppedX;
-+        field_2C_y = steppedY;
-+    }
  
      switch (this->field_0_highest_digit_idx)
-     {
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 5cb587f..22e9ace 100644
+index 7e9e7ce..4f60af5 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -1,4 +1,5 @@
@@ -42,8 +79,8 @@ index 5cb587f..22e9ace 100644
 +#include "rendering/interpolation.h"
  // Rows of the reference frame on screen: 480 at 4:3, more in a tall portrait viewport (gl_renderer.cpp).
  extern "C" f32 gGta2PortViewRows;
- #include "Camera.hpp"
-@@ -3529,7 +3530,8 @@ void MapRenderer::Draw_4F6A20()
+ #include "rendering/view.h"
+@@ -3530,7 +3531,8 @@ void MapRenderer::Draw_4F6A20()
      if (PortLighting::AppliesAmbient(frameLighting))
      {
          PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
@@ -53,7 +90,7 @@ index 5cb587f..22e9ace 100644
          {
              MapRenderer::ambient_light_tick_4E9EA0();
          }
-@@ -3538,7 +3540,10 @@ void MapRenderer::Draw_4F6A20()
+@@ -3539,7 +3541,10 @@ void MapRenderer::Draw_4F6A20()
      if (gLighting_626A09)
      {
          pgbh_SetAmbient(field_0_ambient.ToFloat());
@@ -66,19 +103,18 @@ index 5cb587f..22e9ace 100644
  #endif
  
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 5d87ed6..73007a1 100644
+index 34d2248..fdc90ca 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
-@@ -24,6 +24,8 @@
+@@ -24,6 +24,7 @@
  #include "root_sound.hpp"
  #include "network_data.hpp"
  #include "FpsCounter.hpp"
 +#include "rendering/interpolation.h"
-+#include <algorithm>
  #include <ddraw.h>
  #include <direct.h>
  #include <stdio.h>
-@@ -2476,6 +2478,46 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
+@@ -2482,6 +2483,48 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
  
  extern "C" void Gta2Port_StaticInit() {}
  
@@ -91,31 +127,33 @@ index 5d87ed6..73007a1 100644
 +extern "C" u32 gta2_port_frame_time_ms();
 +static bool RunInterpolatedFrame()
 +{
-+    const u32 now = gta2_port_frame_time_ms();
 +    const s32 frame_ms = gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
-+    // Far behind (a load, the app paused): start stepping from now instead of catching up.
-+    if (static_cast<s32>(now - gMatchStartTime_6F5A28) > 4 * frame_ms || bForceGameUpdate_6F5880)
++    const std::optional<PortInterp::StepMs> step = PortInterp::StepMs::Of(frame_ms);
++    GTA2_ASSERT(step.has_value(), "logic step of %d ms", frame_ms);
++    // One step length for the whole refresh: a fast-forward toggled by a step takes effect from the next refresh.
++    const PortInterp::StepPlan plan = PortInterp::Plan(gta2_port_frame_time_ms(),
++                                                       gMatchStartTime_6F5A28,
++                                                       *step,
++                                                       bForceGameUpdate_6F5880 ? PortInterp::Resync::Now : PortInterp::Resync::IfFarBehind);
++    if (plan.restartAt)
 +    {
-+        gMatchStartTime_6F5A28 = now;
++        gMatchStartTime_6F5A28 = *plan.restartAt;
 +        bForceGameUpdate_6F5880 = false;
 +        gta2_interp_clear();
 +    }
-+    bool exit_requested = false;
-+    for (s32 steps = 0; !exit_requested && steps < 4 && static_cast<s32>(now - gMatchStartTime_6F5A28) >= 0; steps++)
++    for (u32 ran = 0; ran < plan.steps; ran++)
 +    {
 +        gta2_interp_snapshot();
 +        do_network_and_local_inputs_4DAF30();
-+        exit_requested = ExecuteGame_4DA780();
-+        gMatchStartTime_6F5A28 += gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
++        const bool exit_requested = ExecuteGame_4DA780();
++        gMatchStartTime_6F5A28 += step->Ms();
 +        gta2_interp_count_step();
++        if (exit_requested)
++        {
++            return true;
++        }
 +    }
-+    if (exit_requested)
-+    {
-+        return true;
-+    }
-+    // The last step was due one step before the next; the draw sits between it and the step before.
-+    const f32 ahead = static_cast<f32>(static_cast<s32>(gMatchStartTime_6F5A28 - now)) / static_cast<f32>(frame_ms);
-+    gta2_interp_apply(std::clamp(1.0f - ahead, 0.0f, 1.0f));
++    gta2_interp_apply(plan.alpha);
 +    Draw_4DA7B0();
 +    gta2_interp_restore();
 +    gta2_interp_count_draw();
@@ -125,7 +163,7 @@ index 5d87ed6..73007a1 100644
  // Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
  // the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
  enum class Gta2PortStage
-@@ -2541,7 +2583,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2550,7 +2593,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
              return Gta2PortLoopStatus::Running;
          }
  

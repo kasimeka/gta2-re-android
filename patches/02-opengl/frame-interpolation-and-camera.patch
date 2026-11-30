@@ -1,11 +1,11 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 7d7a956..060711f 100644
+index 7d7a956..f66351c 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
 @@ -1,5 +1,6 @@
  #define FIX16_POINT_ZERO kZero_676818
  #include "Camera.hpp"
-+extern "C" f32 gGta2PortCameraHeightBias;
++#include "rendering/view.h"
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
@@ -15,7 +15,7 @@ index 7d7a956..060711f 100644
  {
 -    field_60_screen_scale.x = Fix16(field_68_screen_px_width) * field_98_cur_pos.field_C_zoom;
 -    field_60_screen_scale.y = Fix16(640) * field_98_cur_pos.field_C_zoom;
-+    const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(gGta2PortCameraHeightBias > 0.25f ? gGta2PortCameraHeightBias : 1.0f);
++    const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple());
 +    field_60_screen_scale.x = Fix16(field_68_screen_px_width) * effectiveZoom;
 +    field_60_screen_scale.y = Fix16(640) * effectiveZoom;
  

@@ -1,35 +1,35 @@
 diff --git a/Source/Draw.cpp b/Source/Draw.cpp
-index 7aa1b77..74a99a9 100644
+index 7aa1b77..da92579 100644
 --- a/Source/Draw.cpp
 +++ b/Source/Draw.cpp
-@@ -29,12 +29,38 @@ EXTERN_GLOBAL(s32, window_height_706B50);
+@@ -7,6 +7,7 @@
+ #include "gtx_0x106C.hpp"
+ #include "KanjiFont.hpp"
+ #include "TextureCache.hpp"
++#include "hud/hud_layout.h"
+ 
+ // gbh_DrawQuad flags, named as in GTA2Hax's d3ddll
+ namespace quad_flag
+@@ -29,12 +30,30 @@ EXTERN_GLOBAL(s32, window_height_706B50);
  DEFINE_GLOBAL(DWORD, gWindowRight_70675C, 0x70675C);
  DEFINE_GLOBAL(DWORD, gWindowBottom_70679C, 0x70679C);
  
++// Port: the HUD's 640x480 layout spread over the real screen, each part kept to its nearest edge.
++static inline PortHud::Screen<Fix16> HudScreen()
++{
++    return PortHud::Screen<Fix16>{Fix16(static_cast<s32>(gViewCamera_676978->field_68_screen_px_width)),
++                                  Fix16(static_cast<s32>(gViewCamera_676978->field_6C_screen_px_height)),
++                                  gViewCamera_676978->field_A8_ui_scale};
++}
++
 +static inline Fix16 AnchorHudX(Fix16 x)
 +{
-+    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
-+    const Fix16 sw(static_cast<s32>(gViewCamera_676978->field_68_screen_px_width));
-+    if (x > Fix16(500))
-+    {
-+        return sw - (Fix16(640) - x) * s;
-+    }
-+    if (x >= Fix16(140))
-+    {
-+        return (sw / 2) + (x - Fix16(320)) * s;
-+    }
-+    return x * s;
++    return PortHud::AnchorX(x, HudScreen());
 +}
 +
 +static inline Fix16 AnchorHudY(Fix16 y)
 +{
-+    const Fix16 s = gViewCamera_676978->field_A8_ui_scale;
-+    const Fix16 sh(static_cast<s32>(gViewCamera_676978->field_6C_screen_px_height));
-+    if (y > Fix16(320))
-+    {
-+        return sh - (Fix16(480) - y) * s;
-+    }
-+    return y * s;
++    return PortHud::AnchorY(y, HudScreen());
 +}
 +
  MATCH_FUNC(0x495470)
@@ -43,7 +43,7 @@ index 7aa1b77..74a99a9 100644
                 width,
                 height,
                 rotation,
-@@ -54,8 +80,8 @@ void __stdcall DrawFigureScaled_5D7670(s32 sprite_type, s16 sprite_idx, Fix16 x_
+@@ -54,8 +73,8 @@ void __stdcall DrawFigureScaled_5D7670(s32 sprite_type, s16 sprite_idx, Fix16 x_
  {
      DrawFigure_5D7EC0(sprite_type,
                 sprite_idx,
@@ -54,7 +54,7 @@ index 7aa1b77..74a99a9 100644
                 rotation,
                 gViewCamera_676978->field_A8_ui_scale,
                 palette_type,
-@@ -75,8 +101,8 @@ MATCH_FUNC(0x5D7720)
+@@ -75,8 +94,8 @@ MATCH_FUNC(0x5D7720)
  void __stdcall DrawText_5D7720(const wchar_t* pStr, Fix16 xoff, Fix16 yoff, u16 fontType, const s32& palette_type, u16 palette, s32 alpha, u8 alpha_flag)
  {
      DrawText_5D8A10(pStr,
@@ -65,7 +65,7 @@ index 7aa1b77..74a99a9 100644
                      fontType,
                      gViewCamera_676978->field_A8_ui_scale,
                      palette_type,
-@@ -89,8 +115,8 @@ MATCH_FUNC(0x5D77A0)
+@@ -89,8 +108,8 @@ MATCH_FUNC(0x5D77A0)
  void __stdcall DrawTextScaled_5D77A0(const wchar_t* pText, Fix16 xpos, Fix16 ypos, u16 font_type)
  {
      DrawText_5D8A10(pText,

@@ -153,6 +153,19 @@ CameraPos LerpCamera(const CameraPos& before, const CameraPos& now, float alpha)
     at.field_C_zoom.mValue = Lerp(before.field_C_zoom.mValue, now.field_C_zoom.mValue, alpha);
     return at;
 }
+
+using PortInterp::Plan;
+using PortInterp::Resync;
+constexpr PortInterp::StepMs kStep33 = *PortInterp::StepMs::Of(33);
+static_assert(!PortInterp::StepMs::Of(0));
+static_assert(Plan(1000, 1000, kStep33, Resync::IfFarBehind).steps == 1 && Plan(1000, 1000, kStep33, Resync::IfFarBehind).alpha == 0.0f);
+static_assert(Plan(1050, 1000, kStep33, Resync::IfFarBehind).steps == 2 && !Plan(1050, 1000, kStep33, Resync::IfFarBehind).restartAt);
+static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).steps == PortInterp::kMaxCatchUpSteps);
+static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).alpha == 1.0f);
+static_assert(Plan(1133, 1000, kStep33, Resync::IfFarBehind).restartAt == 1133u && Plan(1133, 1000, kStep33, Resync::IfFarBehind).steps == 1);
+static_assert(Plan(990, 1000, kStep33, Resync::IfFarBehind).steps == 0 && Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69f);
+static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990u);
+static_assert(Plan(5, 0xFFFFFFF0u, kStep33, Resync::IfFarBehind).steps == 1);
 } // namespace
 
 extern "C" {
