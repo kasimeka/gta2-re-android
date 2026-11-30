@@ -41,7 +41,9 @@ internal class TextEntryInput(context: Context, private val onKey: (InputMapper.
         outAttrs.imeOptions = EditorInfo.IME_ACTION_DONE or EditorInfo.IME_FLAG_NO_EXTRACT_UI or EditorInfo.IME_FLAG_NO_FULLSCREEN
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
-                text?.mapNotNull(TextKeys::forChar)?.forEach(onKey)
+                if (text != null) {
+                    for (i in text.indices) TextKeys.forChar(text[i])?.let(onKey)
+                }
                 return true
             }
 
@@ -55,7 +57,10 @@ internal class TextEntryInput(context: Context, private val onKey: (InputMapper.
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DEL -> onKey(TextKeys.backspace)
                     KeyEvent.KEYCODE_ENTER -> onKey(TextKeys.enter)
-                    else -> event.unicodeChar.takeIf { it > 0 }?.let { TextKeys.forChar(it.toChar()) }?.let(onKey)
+                    else -> {
+                        val code = event.unicodeChar
+                        if (code > 0) TextKeys.forChar(code.toChar())?.let(onKey)
+                    }
                 }
                 return true
             }

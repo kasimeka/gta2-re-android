@@ -97,7 +97,7 @@ class TouchControlsOverlay(
         var pressed: Boolean = false
     )
 
-    private val menuButtons = listOf(
+    private val menuButtons = arrayOf(
         ActionButton("m_up", "^", InputMapper.DIK_UP, 0x26),
         ActionButton("m_down", "v", InputMapper.DIK_DOWN, 0x28),
         ActionButton("m_left", "<", InputMapper.DIK_LEFT, 0x25),
@@ -107,7 +107,7 @@ class TouchControlsOverlay(
         ActionButton("m_cfg", "OPT", 0, 0, 0, isSettings = true)
     )
 
-    private val gameButtons = listOf(
+    private val gameButtons = arrayOf(
         ActionButton("go", "GO", InputMapper.DIK_UP, 0x26, tintR = 20, tintG = 90, tintB = 40),
         ActionButton("rev", "REV", InputMapper.DIK_DOWN, 0x28, tintR = 110, tintG = 28, tintB = 28),
         ActionButton("fire", "FIRE", InputMapper.DIK_LCONTROL, 0x11, tintR = 130, tintG = 65, tintB = 18),
@@ -123,8 +123,9 @@ class TouchControlsOverlay(
     )
 
     // The button sets a mode shows, built once (a touch must not allocate).
-    private val compactButtons = gameButtons.filter { it.id != "go" && it.id != "rev" }
-    private val walkButtons = gameButtons.filter { it.id != "go" }
+    private val compactButtons = gameButtons.filter { it.id != "go" && it.id != "rev" }.toTypedArray()
+    private val walkButtons = gameButtons.filter { it.id != "go" }.toTypedArray()
+    private val noButtons = emptyArray<ActionButton>()
 
     // Left stick geometry
     private var stickCx = 0f
@@ -153,7 +154,8 @@ class TouchControlsOverlay(
     private var dirUp = false
     private var dirDown = false
 
-    private val buttonPointers = mutableMapOf<Int, ActionButton>()
+    // The button each pointer id holds down, indexed by pointer id.
+    private val buttonPointers = arrayOfNulls<ActionButton>(MAX_POINTERS)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -222,7 +224,7 @@ class TouchControlsOverlay(
         (controlMode == ControlMode.ON_FOOT && modern8WayWalk) ||
             (controlMode == ControlMode.IN_CAR && isPortraitCompact())
 
-    private fun activeButtons(): List<ActionButton> {
+    private fun activeButtons(): Array<ActionButton> {
         if (controlMode == ControlMode.MENU) return menuButtons
         if (isPortraitCompact()) return compactButtons
         // In 8-way walk mode, left stick handles forward/turning; keep REV to back up
@@ -445,7 +447,7 @@ class TouchControlsOverlay(
     private var publishPending = false
 
     // The buttons the renderer's pressed layer holds, in its box order, and the mask last sent for them.
-    private var publishedButtons: List<ActionButton> = emptyList()
+    private var publishedButtons = noButtons
     private var sentPressedMask = 0
 
     /** Runs a call on the game's thread (GameThread.post). */
@@ -477,9 +479,9 @@ class TouchControlsOverlay(
         val baseBuffer = releasedBuffers.fill(base)
 
         // Drawn after the released look: the dual-screen layout places the strip buttons while drawing.
-        val buttons = if (isVisible) activeButtons() else emptyList()
+        val buttons = if (isVisible) activeButtons() else noButtons
         val region = PressedRegion.of(buttons.map(::buttonBox), BUTTON_OUTLINE_PX, w, h)
-        publishedButtons = if (region != null) buttons else emptyList()
+        publishedButtons = if (region != null) buttons else noButtons
         val mask = pressedMask()
         sentPressedMask = mask
         if (region == null) {
@@ -657,18 +659,18 @@ class TouchControlsOverlay(
         canvas.withRotation(angle, cx, cy) { drawBitmap(arrow, null, spriteDst, spritePaint) }
     }
 
+    /** The overlay's one click: the settings button (also what accessibility services trigger). */
     override fun performClick(): Boolean {
         super.performClick()
+        onOpenSettings()
         return true
     }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        if (event.actionMasked == MotionEvent.ACTION_UP) {
-            performClick()
-        }
         val action = event.actionMasked
         val idx = event.actionIndex
         val pid = event.getPointerId(idx)
+        check(pid in 0 until MAX_POINTERS) { "pointer id $pid, the overlay tracks 0 until $MAX_POINTERS" }
 
         when (action) {
             MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
@@ -677,7 +679,7 @@ class TouchControlsOverlay(
                 val hitBtn = activeButtons().firstOrNull { hits(it, x, y) }
                 if (hitBtn != null) {
                     if (hitBtn.isSettings) {
-                        onOpenSettings()
+                        performClick()
                     } else {
                         hitBtn.pressed = true
                         buttonPointers[pid] = hitBtn
@@ -714,8 +716,9 @@ class TouchControlsOverlay(
                 if (pid == stickPointerId || action == MotionEvent.ACTION_CANCEL) {
                     releaseStick()
                 }
-                val btn = buttonPointers.remove(pid)
+                val btn = buttonPointers[pid]
                 if (btn != null) {
+                    buttonPointers[pid] = null
                     btn.pressed = false
                     ControlsNative.setKey(btn.dik, btn.vk, false, btn.ch)
                     syncPressed()
@@ -751,11 +754,12 @@ class TouchControlsOverlay(
 
     fun releaseAll() {
         releaseStick()
-        for ((_, b) in buttonPointers) {
+        for (pid in buttonPointers.indices) {
+            val b = buttonPointers[pid] ?: continue
+            buttonPointers[pid] = null
             b.pressed = false
             ControlsNative.setKey(b.dik, b.vk, false, b.ch)
         }
-        buttonPointers.clear()
         syncPressed()
     }
 
@@ -808,6 +812,9 @@ class TouchControlsOverlay(
 }
 
 private const val PANEL_PAD_UNITS = 0.55f
+
+// MotionEvent pointer ids run 0..31 (frameworks/native's MAX_POINTER_ID).
+private const val MAX_POINTERS = 32
 
 // How far a button's outline reaches past its box (bevel strokes are 3 px wide, centred on the edge).
 private const val BUTTON_OUTLINE_PX = 2f
