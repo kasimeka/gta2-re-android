@@ -50,6 +50,37 @@
           ndkBin = "${ndkRoot}/toolchains/llvm/prebuilt/${ndkHost}-x86_64/bin";
           # The NDK's own clang-tidy and clang-format, the same LLVM as the compiler that builds the port. A package
           # of their own, so they come before the stdenv's clang tools on PATH.
+          # Perfetto's trace processor (SQL over traces and heap profiles), the prebuilt release matching pkgs.perfetto:
+          # nixpkgs ships only the perfetto, traced and traced_probes binaries.
+          traceProcessorArtifact =
+            {
+              aarch64-darwin = {
+                dir = "mac-arm64";
+                sha256 = "1x7x938qrb9vxf2yp5c2cd3qppnfpzcl47fs5havxi6zzazfv244";
+              };
+              x86_64-darwin = {
+                dir = "mac-amd64";
+                sha256 = "0xn4pi6rmsvz5s1vb484fj7z0p1lk62p954r74y3ak148nc06f6z";
+              };
+              aarch64-linux = {
+                dir = "linux-arm64";
+                sha256 = "1l274wjsxk7agznr5wimdm3h725ai4sfykl3llxvx1qw2wv4i3m0";
+              };
+              x86_64-linux = {
+                dir = "linux-amd64";
+                sha256 = "0n34bl6vvlqhjdv03qqkaabr1d27cjvzfxm46hh9xp7l7ad14d14";
+              };
+            }
+            .${system};
+          traceProcessor = pkgs.runCommand "trace-processor-${pkgs.perfetto.version}" { } ''
+            mkdir -p $out/bin
+            install -m 755 ${
+              pkgs.fetchurl {
+                url = "https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v${pkgs.perfetto.version}/${traceProcessorArtifact.dir}/trace_processor_shell";
+                inherit (traceProcessorArtifact) sha256;
+              }
+            } $out/bin/trace_processor
+          '';
           ndkClangTools = pkgs.runCommand "ndk-clang-tools" { } ''
             mkdir -p $out/bin
             ln -s ${ndkBin}/clang-tidy ${ndkBin}/clang-format $out/bin/
@@ -79,6 +110,7 @@
               # The scripts and the NDK's simpleperf scripts; perfetto for heap and trace profiles
               pkgs.python3
               pkgs.perfetto
+              traceProcessor
             ];
 
             JAVA_HOME = "${jdk}";
