@@ -99,7 +99,7 @@ private val MENU_BUTTONS =
         ButtonId.MENU_BACK,
         ButtonId.MENU_OPTIONS,
     )
-private val GAME_BUTTONS =
+internal val GAME_BUTTONS =
     arrayOf(
         ButtonId.GO,
         ButtonId.REVERSE,
@@ -117,7 +117,7 @@ private val GAME_BUTTONS =
 // In 8-way walk mode the stick handles forward and turning; REV stays to back up.
 private val WALK_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO }.toTypedArray()
 private val COMPACT_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO && it != ButtonId.REVERSE }.toTypedArray()
-private val RADIO_BUTTONS = arrayOf(ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
+internal val RADIO_BUTTONS = arrayOf(ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
 
 /** The classic in-car buttons, every classic on-foot button among them. */
 internal val CAR_BUTTONS = GAME_BUTTONS + RADIO_BUTTONS
