@@ -9,12 +9,14 @@
 // Streams (speech, radio, music) are IMA ADPCM WAV files decoded and played
 // by the mixer; their status and position come from there.
 #include "3rdParty/mss.h"
+#include "common/normalise_path.h"
 #include "sound/audio.h"
 #include "sound3d/sound3d.h"
 #include <stdlib.h>
 #include <string.h>
 
-extern "C" const char* gta2_port_normalise_path(const char* path);
+#include <array>
+
 extern "C" double gta2_port_now_ms();
 
 
@@ -341,8 +343,10 @@ U32 AILCALL AIL_3D_sample_status(H3DSAMPLE S)
 // Streams (speech, radio stations, music)
 HSTREAM AILCALL AIL_open_stream(HDIGDRIVER, char FAR* filename, S32)
 {
+    std::array<char, kMaxPath> path;
+    NormalisePath(filename, path);
     Stream* s = new Stream();
-    if (!gta2_audio_stream_open(Id(s), gta2_port_normalise_path(filename)))
+    if (!gta2_audio_stream_open(Id(s), path.data()))
     {
         delete s;
         return nullptr; // missing or unreadable file: the game handles a null stream
