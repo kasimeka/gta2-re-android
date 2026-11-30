@@ -1,5 +1,6 @@
 // The game's textures (see game_textures.h).
 #include "rendering/game_textures.h"
+#include "atlas/atlas.h"
 
 #include <GLES3/gl3.h>
 #include <algorithm>
@@ -67,6 +68,22 @@ std::optional<ContextTextures> gGl;
 int gPendingCount = 0;
 std::array<uint32_t, kTextureClassCount> gCreatedSinceLog{};
 
+constexpr uint32_t kFirstSmallSlot = Pool::FirstSlot(TextureClass::Small);
+constexpr uint32_t kSmallSlots = kClasses[static_cast<size_t>(TextureClass::Small)].slots;
+static_assert(kClasses[static_cast<size_t>(TextureClass::Small)].maxBytes ==
+                  static_cast<size_t>(Atlas::kCellTexels) * Atlas::kCellTexels * Atlas::kRgbaBytes,
+              "an atlas cell holds the largest small texture");
+
+constexpr auto OnAtlas(uint32_t slot) -> bool
+{
+    return Atlas::kEnabled && Pool::ClassOf(slot) == TextureClass::Small;
+}
+
+constexpr auto CellIndex(uint32_t slot) -> uint32_t
+{
+    return slot - kFirstSmallSlot;
+}
+
 auto Now() -> PresentCount
 {
     return {PortRendering::PresentCount()};
@@ -80,6 +97,13 @@ auto Kept(uint32_t slot, TextureSize size) -> std::span<uint8_t>
 void UploadNow(ContextTextures& textures, uint32_t slot)
 {
     std::optional<GLuint>& name = textures.names[slot];
+    const TextureSize atlasSize = gSizes[slot];
+    if (OnAtlas(slot))
+    {
+        Atlas::Upload(CellIndex(slot), {.w = atlasSize.w, .h = atlasSize.h}, Kept(slot, atlasSize));
+        name = Atlas::PageName(Atlas::CellOf(CellIndex(slot)).page);
+        return;
+    }
     if (!name)
     {
         GLuint fresh = 0;
@@ -174,12 +198,17 @@ void InitGl()
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &kWhite);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if constexpr (Atlas::kEnabled)
+    {
+        Atlas::InitGl(Atlas::PagesFor(kSmallSlots));
+    }
     UploadLiveWithoutName(gGl.emplace(white));
 }
 
 void LoseGl()
 {
     gGl.reset();
+    Atlas::LoseGl();
 }
 
 auto PendingCount() -> int
@@ -233,6 +262,11 @@ void Release(TextureId textureId)
     if (gGl)
     {
         std::optional<GLuint>& name = gGl->names[textureId.slot];
+        // An atlas cell's page is shared; the slot's next texture overwrites the cell.
+        if (name && OnAtlas(textureId.slot))
+        {
+            name.reset();
+        }
         if (name)
         {
             glDeleteTextures(1, &*name);
@@ -250,6 +284,29 @@ auto Live(TextureId textureId) -> bool
 void MarkUsed(TextureId textureId)
 {
     gPool.MarkUsed(textureId, Now());
+}
+
+auto BindingOf(std::optional<TextureId> textureId) -> Binding
+{
+    if (!textureId || !gPool.Live(*textureId))
+    {
+        return {.kind = Binding::Kind::White, .index = 0};
+    }
+    if (OnAtlas(textureId->slot))
+    {
+        return {.kind = Binding::Kind::AtlasPage, .index = Atlas::CellOf(CellIndex(textureId->slot)).page};
+    }
+    return {.kind = Binding::Kind::Own, .index = textureId->slot};
+}
+
+auto UvMapOf(std::optional<TextureId> textureId) -> std::optional<Atlas::UvMap>
+{
+    if (!textureId || !gPool.Live(*textureId) || !OnAtlas(textureId->slot))
+    {
+        return std::nullopt;
+    }
+    const TextureSize size = gSizes[textureId->slot];
+    return Atlas::UvMapOf(Atlas::CellOf(CellIndex(textureId->slot)), {.w = size.w, .h = size.h});
 }
 
 auto GlName(std::optional<TextureId> textureId) -> GLuint

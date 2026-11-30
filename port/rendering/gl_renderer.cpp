@@ -10,6 +10,7 @@
 #include "rendering/gpu_timer.h"
 #include "rendering/light_grid.h"
 #include "rendering/rendering.h"
+#include "rendering/texture_pool.h"
 #include "rendering/texture_traffic.h"
 
 #include <GLES3/gl3.h>
@@ -458,10 +459,10 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     gPresentsSincePerfLog = (gPresentsSincePerfLog + 1) % kPerfLogEvery;
     if (workMs > kSlowFrameMs || pendingTexCount > 0 || gPresentsSincePerfLog == 0)
     {
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
         const TextureTraffic::Counts traffic =
             TextureTraffic::Measure(cmdList, std::span(verts, static_cast<size_t>(vertCount)));
         const std::array<uint32_t, kTextureClassCount> made = GameTextures::TakeCreatedCounts();
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
                             "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
                             "texUp=%d texSwitch=%u blendSwitch=%u textures=%u onePageCmds=%u repeatVerts=%u "

@@ -3,6 +3,7 @@
 #include "rendering/frame_list.h"
 #include "rendering/frame_plan.h"
 #include "rendering/game_textures.h"
+#include "atlas/atlas.h"
 #include "rendering/gl_renderer.h"
 #include "rendering/rendering.h"
 #include "rendering/view.h"
@@ -109,12 +110,13 @@ auto Batch(FrameLists& lists, std::optional<TextureId> texture, Blend blend) -> 
 {
     if (FrameCommand* last = lists.cmds.Last())
     {
-        if (auto* t = std::get_if<FrameTriangles>(last); (t != nullptr) && t->texture == texture && t->blend == blend)
+        if (auto* t = std::get_if<FrameTriangles>(last);
+            (t != nullptr) && t->blend == blend &&
+            GameTextures::BindingOf(t->texture) == GameTextures::BindingOf(texture))
         {
             return *t;
         }
     }
-    MarkUsed(texture);
     FrameCommand& added = lists.cmds.Append(
         FrameTriangles{
             .texture = texture, .blend = blend, .first = static_cast<uint32_t>(lists.verts.count), .count = 0},
@@ -126,11 +128,19 @@ auto Batch(FrameLists& lists, std::optional<TextureId> texture, Blend blend) -> 
 void gta2_frame_push_triangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts)
 {
     FrameLists& lists = Recording();
+    // Every texture a merged draw call samples must survive until the frame is shown, not only its first.
+    MarkUsed(texture);
     FrameTriangles& batch = Batch(lists, texture, blend);
+    const std::optional<Atlas::UvMap> atlas = GameTextures::UvMapOf(texture);
     for (const FrameVertex& v : verts)
     {
         FrameVertex placed = v;
         placed.x += gHudOffsetX;
+        if (atlas)
+        {
+            placed.u = atlas->u0 + (v.u * atlas->du);
+            placed.v = atlas->v0 + (v.v * atlas->dv);
+        }
         lists.verts.Append(placed, "vertices");
     }
     batch.count += static_cast<uint32_t>(verts.size());

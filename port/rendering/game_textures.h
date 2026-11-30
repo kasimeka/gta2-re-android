@@ -9,6 +9,7 @@
 #include <optional>
 #include <span>
 
+#include "atlas/atlas.h"
 #include "rendering/texture_pool.h"
 
 struct TextureSize
@@ -66,6 +67,23 @@ bool Live(TextureId id);
 void MarkUsed(TextureId id);
 // Textures made per class since the last call (GTA2_PERF), then zeroed.
 std::array<uint32_t, kTextureClassCount> TakeCreatedCounts();
+// What a draw binds: the white fallback, an atlas page shared by many small textures, or a texture of its own.
+// Consecutive draws with one binding and blend merge into one draw call.
+struct Binding
+{
+    enum class Kind : uint8_t
+    {
+        White,
+        AtlasPage,
+        Own,
+    };
+    Kind kind;
+    uint32_t index;
+    bool operator==(const Binding&) const = default;
+};
+Binding BindingOf(std::optional<TextureId> id);
+// Where a live texture on an atlas page sits, to map its 0..1 UVs onto the page; nullopt for any other texture.
+std::optional<Atlas::UvMap> UvMapOf(std::optional<TextureId> id);
 // With a GL context: the GL name to draw with, a 1x1 white texture for untextured primitives and stale ids.
 GLuint GlName(std::optional<TextureId> id);
 } // namespace GameTextures

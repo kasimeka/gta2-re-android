@@ -13,6 +13,7 @@ val dualScreen = feature("dualScreen")
 val wideSpawn = feature("wideSpawn")
 val birdsEyeCamera = feature("birdsEyeCamera")
 val sound3d = feature("sound3d")
+val textureAtlas = feature("textureAtlas")
 // Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
 val allocCheck = feature("allocCheck", default = false)
 
@@ -113,6 +114,7 @@ android {
                         "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",
                         "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
                         "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}",
+                        "-DGTA2_ENABLE_TEXTURE_ATLAS=${onOff(textureAtlas)}",
                     )
             }
         }
