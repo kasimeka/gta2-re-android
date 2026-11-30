@@ -265,14 +265,14 @@ struct StreamPcm
 // Adds one PCM frame into one output frame.
 void AddFrame(std::span<float> out, StereoFrame frame, const StereoGains& gains)
 {
-    out[0] += frame.left * gains.left;
-    out[1] += frame.right * gains.right;
+    out[0] += frame.left * gains.left.Value();
+    out[1] += frame.right * gains.right.Value();
 }
 
 void AddFrame(std::span<float> out, StereoFrame frame, const SpeakerGains& gains)
 {
     const float mono = 0.5f * (frame.left + frame.right);
-    std::ranges::transform(out, gains, out.begin(), [mono](float o, float g) { return o + mono * g; });
+    std::ranges::transform(out, gains, out.begin(), [mono](float o, UnitGain g) { return o + mono * g.Value(); });
 }
 
 // Adds the voice's frames from its cursor on into `out` (whole output frames) until `out` is full or the cursor
@@ -414,7 +414,7 @@ void Apply(const Command& command)
                    [](const Cmd::StopSample& c) { gSampleTracks[Index(c.voice)].reset(); },
                    [](const Cmd::LoadStream& c) {
                        gStreamTracks[Index(c.voice)] =
-                           StreamTrack{c.layout, StereoGains{1.0f, 1.0f}, VoiceCursor{0.0, c.rateHz},
+                           StreamTrack{c.layout, Unpanned(Volume::Full()), VoiceCursor{0.0, c.rateHz},
                                        Transport::Stopped};
                    },
                    [](const Cmd::PlayStream& c) {
@@ -734,7 +734,7 @@ void PlayStream(StreamVoice voice, LoopCount plays)
 
 void TuneStream(StreamVoice voice, std::optional<uint32_t> rateHz, Volume volume)
 {
-    Push(Cmd::TuneStream{voice, rateHz, StereoGains{volume.Gain(), volume.Gain()}});
+    Push(Cmd::TuneStream{voice, rateHz, Unpanned(volume)});
 }
 
 void SeekStream(StreamVoice voice, Ms position)

@@ -41,3 +41,6 @@
 
 # 09-performance: upstream hot spots made cheaper, same results
 09-performance/map-draw-list-linear.patch
+
+# 10-sound: the sound bank is not overwritten while the mixer reads it
+10-sound/sound-bank-reload.patch

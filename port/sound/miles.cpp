@@ -61,6 +61,18 @@ class HandlePool
         return *mSlots[slot];
     }
 
+    template <typename F>
+    void ForEachLive(F&& f)
+    {
+        for (size_t slot = 0; slot < N; ++slot)
+        {
+            if (mSlots[slot])
+            {
+                f(Id{slot});
+            }
+        }
+    }
+
     template <typename Handle>
     static Id IdOf(Handle handle)
     {
@@ -134,9 +146,10 @@ struct Sample
     std::optional<uint32_t> rateHz = 22050;
     SampleFormat format = FormatOf(DIG_F_MONO_16);
     LoopCount loops = Times{1};
-    // Miles' loop block, in bytes of the PCM; no end loops to the PCM's end.
-    Bytes loopStart{0};
-    std::optional<Bytes> loopEnd = std::nullopt;
+    // The game's loop block (its SDT entries' loop points), taken as frame indices: read that way its looping sounds
+    // were heard to play right, read as the byte offsets Miles documents they did not. No end loops to the PCM's end.
+    Frames loopStart{0};
+    std::optional<Frames> loopEnd = std::nullopt;
     Volume volume = Volume::Full();
     PortAudio::Pan pan = PortAudio::Pan::Centre();
     // nullopt: never started, or stopped. Miles reports both as done, so they are one state.
@@ -248,7 +261,7 @@ PortAudio::PcmView PcmOf(const Sample& s)
     return {{static_cast<const uint8_t*>(s.data), s.data ? s.len.n : 0}, s.format.bits, s.format.layout};
 }
 
-// Miles' loop block in frames of a PCM `length` long (nullopt when empty). Offsets out of range fall back to Miles'
+// The game's loop block in a PCM `length` frames long (nullopt when empty). Offsets out of range fall back to Miles'
 // defaults: the start to 0, the end (none, 0 or past the PCM) to the PCM's end.
 constexpr std::optional<PortAudio::Loop> LoopOf(Frames length, Frames start, std::optional<Frames> end)
 {
@@ -266,9 +279,7 @@ void Start(SampleId id)
     Sample& s = gSamples.At(id);
     s.playing = Playing{Now()};
     const PortAudio::PcmView pcm = PcmOf(s);
-    const uint32_t bytesPerFrame = BytesPerFrame(s.format);
-    const auto frames = [bytesPerFrame](Bytes bytes) { return PortAudio::FramesIn(bytes, bytesPerFrame); };
-    const std::optional<PortAudio::Loop> loop = LoopOf(pcm.Length(), frames(s.loopStart), s.loopEnd.transform(frames));
+    const std::optional<PortAudio::Loop> loop = LoopOf(pcm.Length(), s.loopStart, s.loopEnd);
     if (!s.rateHz || !loop)
     {
         return;
@@ -302,11 +313,11 @@ void Release(SampleId id)
     gSamples.Release(id);
 }
 
-// Miles byte offsets; an end of -1 is the PCM's end.
+// The game's loop offsets, read as frames; an end of -1 is the PCM's end.
 void SetLoopBlock(Sample& s, S32 start, S32 end)
 {
-    s.loopStart = Bytes{static_cast<uint32_t>(std::max<S32>(start, 0))};
-    s.loopEnd = end < 0 ? std::nullopt : std::optional{Bytes{static_cast<uint32_t>(end)}};
+    s.loopStart = Frames{static_cast<uint32_t>(std::max<S32>(start, 0))};
+    s.loopEnd = end < 0 ? std::nullopt : std::optional{Frames{static_cast<uint32_t>(end)}};
 }
 
 void Tune(StreamId id)
@@ -317,6 +328,12 @@ void Tune(StreamId id)
 
 int gDriver;
 } // namespace
+
+void PortSound::BeforeBankReload()
+{
+    gSamples.ForEachLive(Stop);
+    PortAudio::Sync();
+}
 
 extern "C" {
 
@@ -387,7 +404,7 @@ void AILCALL AIL_set_sample_address(HSAMPLE S, void FAR* start, U32 len)
     Sample& s = gSamples.At(IdOf(S));
     s.data = start;
     s.len = BytesOf(len);
-    s.loopStart = Bytes{0};
+    s.loopStart = Frames{0};
     s.loopEnd.reset();
 }
 void AILCALL AIL_set_sample_type(HSAMPLE S, S32 format, U32)

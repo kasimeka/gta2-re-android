@@ -1,12 +1,22 @@
 // The sound slice's facade: the AAudio output's lifecycle and settings, and the 3D placement the sound3d slice
-// provides for the game's 3D sounds.
+// provides for the game's 3D sounds. The game's sources are gnu++17 and see only the first part.
 #pragma once
+
+namespace PortSound
+{
+// Called by the game (cSampleManager::LoadWavSdtData_58E980) before it reads a sound bank over the one in memory:
+// stops every sample voice, since voices play their PCM in place there, and returns once the mixer no longer reads it.
+void BeforeBankReload();
+} // namespace PortSound
+
+#if __cplusplus > 201703L
 #include <jni.h>
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <utility>
 
@@ -65,9 +75,34 @@ class Volume
     uint8_t mLevel;
 };
 
+// A voice's gain on one output channel, 0..1: silent by default, and Of clamps (NaN to silence), so no voice is mixed
+// above unity whatever the maths that computed it.
+class UnitGain
+{
+  public:
+    constexpr UnitGain() = default;
+    static constexpr UnitGain Of(float gain)
+    {
+        return UnitGain{gain >= 0.0f ? std::min(gain, 1.0f) : 0.0f};
+    }
+    [[nodiscard]] constexpr float Value() const
+    {
+        return mValue;
+    }
+
+  private:
+    explicit constexpr UnitGain(float value) : mValue(value)
+    {
+    }
+    float mValue = 0.0f;
+};
+static_assert(UnitGain::Of(2.5f).Value() == 1.0f && UnitGain::Of(-1.0f).Value() == 0.0f);
+static_assert(UnitGain::Of(std::numeric_limits<float>::quiet_NaN()).Value() == 0.0f);
+static_assert(UnitGain{}.Value() == 0.0f);
+
 // A sound placed around the listener (3D): its mono downmix reaches each output speaker (FL, FR, FC, LFE, BL, BR)
 // at these gains, volume included; only the first ChannelsOf(CurrentOutputLayout()) are heard.
-using SpeakerGains = std::array<float, kMaxOutChannels>;
+using SpeakerGains = std::array<UnitGain, kMaxOutChannels>;
 
 // The output stream. Init, Shutdown, Pause and Resume run on the game thread.
 void Init();
@@ -108,3 +143,4 @@ namespace PortSound
 {
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortSound
+#endif

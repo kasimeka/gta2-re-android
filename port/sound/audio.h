@@ -47,11 +47,10 @@ class Pan
     uint8_t mPosition;
 };
 
-// Gain 0..1 per side.
 struct StereoGains
 {
-    float left;
-    float right;
+    UnitGain left;
+    UnitGain right;
 };
 using Mix = std::variant<StereoGains, SpeakerGains>;
 
@@ -60,12 +59,19 @@ constexpr StereoGains Panned(Volume volume, Pan pan)
 {
     const float v = volume.Gain();
     const float p = pan.Position();
-    return {v * std::min(1.0f, 2.0f * (1.0f - p)), v * std::min(1.0f, 2.0f * p)};
+    return {UnitGain::Of(v * std::min(1.0f, 2.0f * (1.0f - p))), UnitGain::Of(v * std::min(1.0f, 2.0f * p))};
 }
-static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).left == 1.0f);
-static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).right == 0.0f);
-static_assert(Panned(Volume::Full(), Pan::Centre()).right == 1.0f);
-static_assert(Panned(Volume::Of(Volume::kSilent), Pan::Centre()).left == 0.0f);
+static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).left.Value() == 1.0f);
+static_assert(Panned(Volume::Full(), Pan::Of(Pan::kLeft)).right.Value() == 0.0f);
+static_assert(Panned(Volume::Full(), Pan::Centre()).right.Value() == 1.0f);
+static_assert(Panned(Volume::Of(Volume::kSilent), Pan::Centre()).left.Value() == 0.0f);
+static_assert(Panned(Volume::Of(1000), Pan::Of(-5)).left.Value() == 1.0f);
+
+// Both sides at the volume: a stream, which the game does not pan.
+constexpr StereoGains Unpanned(Volume volume)
+{
+    return {UnitGain::Of(volume.Gain()), UnitGain::Of(volume.Gain())};
+}
 
 // Everything below is called on the game thread.
 

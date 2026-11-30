@@ -1,0 +1,21 @@
+diff --git a/Source/cSampleManager.cpp b/Source/cSampleManager.cpp
+index c028f06..3608fe4 100644
+--- a/Source/cSampleManager.cpp
++++ b/Source/cSampleManager.cpp
+@@ -1,6 +1,7 @@
+ #include "cSampleManager.hpp"
+ #include "Function.hpp"
+ #include "Globals.hpp"
++#include "sound/sound.h"
+ #include <stdio.h>
+ 
+ DEFINE_GLOBAL(cSampleManager, gSampManager_6FFF00, 0x6FFF00);
+@@ -1142,6 +1143,8 @@ bool cSampleManager::LoadWavSdtData_58E980(const char_type* pRawOrSdtName)
+     }
+ 
+     rewind(hRawFile);
++    // Port: the mixer plays samples in place in this buffer; nothing may still be reading it as it is overwritten.
++    PortSound::BeforeBankReload();
+     fread(field_1EA8_pAudioBuffer1, 1u, rawFileSize, hRawFile);
+     fclose(hRawFile);
+     FILE* hSdtFile = fopen(sdtName, "rb");

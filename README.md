@@ -13,6 +13,7 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 7. `patches/07-interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
 8. `patches/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
 9. `patches/09-performance/`: Faster versions of a few upstream hot spots, with the same results.
+10. `patches/10-sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
 
 ## Optional features
 
