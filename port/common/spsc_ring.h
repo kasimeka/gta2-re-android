@@ -45,8 +45,8 @@ class SpscRing
     // Producer thread. Hands the consumer every value staged so far.
     void Publish()
     {
-        GTA2_ASSERT(mStaged - mTail.load(std::memory_order_relaxed) <= Capacity, "SPSC ring staged past its capacity %zu",
-                    Capacity);
+        GTA2_ASSERT(mStaged - mTail.load(std::memory_order_relaxed) <= Capacity,
+                    "SPSC ring staged past its capacity %zu", Capacity);
         mTail.store(mStaged, std::memory_order_release);
     }
 

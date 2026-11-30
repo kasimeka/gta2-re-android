@@ -33,25 +33,32 @@ private object Sound3dNative {
 }
 
 /**
- * Whether Android's Spatializer would render the game's 3D sound right now: available, switched on by the user,
- * and able to take 5.1 game audio on the current output (headphones that support it). The mixer then outputs 5.1
- * and the system places it around the listener, with head tracking where the headphones have it; otherwise 3D
- * sound is placed in stereo.
+ * Whether Android's Spatializer would render the game's 3D sound right now: available, switched on by the user, and
+ * able to take 5.1 game audio on the current output (headphones that support it). The mixer then outputs 5.1 and the
+ * system places it around the listener, with head tracking where the headphones have it; otherwise 3D sound is placed
+ * in stereo.
  */
 private object Spatialization {
-    private val gameAudio = AudioAttributes.Builder()
-        .setUsage(AudioAttributes.USAGE_GAME)
-        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-        .build()
+    private val gameAudio =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_GAME)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
-    private val surround = AudioFormat.Builder()
-        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
-        .setChannelMask(AudioFormat.CHANNEL_OUT_5POINT1)
-        .setSampleRate(44100)
-        .build()
+    private val surround =
+        AudioFormat.Builder()
+            .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+            .setChannelMask(AudioFormat.CHANNEL_OUT_5POINT1)
+            .setSampleRate(44100)
+            .build()
 
     /** What the decision rests on, read from the system by [stateOf]. */
-    data class State(val immersive: Boolean, val available: Boolean, val enabled: Boolean, val takesSurroundGameAudio: Boolean)
+    data class State(
+        val immersive: Boolean,
+        val available: Boolean,
+        val enabled: Boolean,
+        val takesSurroundGameAudio: Boolean,
+    )
 
     /** The decision itself: every condition must hold. */
     fun spatializes(state: State): Boolean =
@@ -65,7 +72,7 @@ private object Spatialization {
             immersive = spatializer.immersiveAudioLevel != Spatializer.SPATIALIZER_IMMERSIVE_LEVEL_NONE,
             available = spatializer.isAvailable,
             enabled = spatializer.isEnabled,
-            takesSurroundGameAudio = spatializer.canBeSpatialized(gameAudio, surround)
+            takesSurroundGameAudio = spatializer.canBeSpatialized(gameAudio, surround),
         )
     }
 
@@ -77,19 +84,23 @@ private object Spatialization {
      */
     fun track(context: Context, onChange: () -> Unit): AutoCloseable {
         val audio = context.getSystemService(AudioManager::class.java) ?: return AutoCloseable {}
-        val devices = object : AudioDeviceCallback() {
-            override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onChange()
-            override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = onChange()
-        }
+        val devices =
+            object : AudioDeviceCallback() {
+                override fun onAudioDevicesAdded(addedDevices: Array<out AudioDeviceInfo>?) = onChange()
+
+                override fun onAudioDevicesRemoved(removedDevices: Array<out AudioDeviceInfo>?) = onChange()
+            }
         audio.registerAudioDeviceCallback(devices, Handler(Looper.getMainLooper()))
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S_V2) {
             return AutoCloseable { audio.unregisterAudioDeviceCallback(devices) }
         }
         val spatializer = audio.spatializer
-        val listener = object : Spatializer.OnSpatializerStateChangedListener {
-            override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = onChange()
-            override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = onChange()
-        }
+        val listener =
+            object : Spatializer.OnSpatializerStateChangedListener {
+                override fun onSpatializerEnabledChanged(spatializer: Spatializer, enabled: Boolean) = onChange()
+
+                override fun onSpatializerAvailableChanged(spatializer: Spatializer, available: Boolean) = onChange()
+            }
         spatializer.addOnSpatializerStateChangedListener(context.mainExecutor, listener)
         return AutoCloseable {
             spatializer.removeOnSpatializerStateChangedListener(listener)

@@ -156,7 +156,6 @@ unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 // Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
 float gViewRows = kRefH;
 
-
 double NowMs()
 {
     timespec ts{};
@@ -317,8 +316,8 @@ void DrawPass(const Scene& scene, const FramePass& pass, std::span<const FrameCo
     }
     glViewport(pass.viewport.x, pass.viewport.y, pass.viewport.w, pass.viewport.h);
     glUniform4f(scene.locView, pass.view.scaleX, pass.view.scaleY, pass.view.offsetX, pass.view.offsetY);
-    GTA2_ASSERT(pass.cmds.first <= pass.cmds.end && pass.cmds.end <= cmds.size(), "pass commands %zu..%zu past the frame's %zu",
-                pass.cmds.first, pass.cmds.end, cmds.size());
+    GTA2_ASSERT(pass.cmds.first <= pass.cmds.end && pass.cmds.end <= cmds.size(),
+                "pass commands %zu..%zu past the frame's %zu", pass.cmds.first, pass.cmds.end, cmds.size());
     for (const FrameCommand& c : cmds.subspan(pass.cmds.first, pass.cmds.end - pass.cmds.first))
     {
         std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, scene.locBlend, bound); },
@@ -341,9 +340,8 @@ Scene SceneFor(GLuint program)
 
 std::optional<Scene> BuildScene()
 {
-    const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_LIGHTS", kMaxGlLights},
-                                                               {"GRID_SLOTS", LightGrid::kSlots},
-                                                               {"GRID_CELLS", LightGrid::kCells}});
+    const std::string frag = GlProgram::WithDefines(
+        kFragSrc, {{"MAX_LIGHTS", kMaxGlLights}, {"GRID_SLOTS", LightGrid::kSlots}, {"GRID_CELLS", LightGrid::kCells}});
     return GlProgram::Link(kVertSrc, frag.c_str()).transform(SceneFor);
 }
 } // namespace

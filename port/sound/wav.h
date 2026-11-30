@@ -49,7 +49,7 @@ enum class Error : uint8_t
     NotRiffWave,
     TooManyChunks,
     HeaderTooLong, // a chunk the parser needs starts past kMaxHeaderBytes
-    ChunkPastEnd, // fmt, or a chunk before data (a data chunk past the end is cut to the file)
+    ChunkPastEnd,  // fmt, or a chunk before data (a data chunk past the end is cut to the file)
     NoFmt,
     ShortFmt,
     NoData,

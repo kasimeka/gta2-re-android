@@ -108,7 +108,8 @@ f32 Noise01(u32 seed, f32 t)
 f32 Flame(u32 seed, u32 step)
 {
     const f32 t = static_cast<f32>(step);
-    const f32 v = 0.5f * Noise01(seed, t / 9.0f) + 0.3f * Noise01(seed + 1, t / 4.0f) + 0.2f * Noise01(seed + 2, t / 1.7f);
+    const f32 v =
+        0.5f * Noise01(seed, t / 9.0f) + 0.3f * Noise01(seed + 1, t / 4.0f) + 0.2f * Noise01(seed + 2, t / 1.7f);
     return 0.6f + 0.8f * v;
 }
 
@@ -224,7 +225,9 @@ LightSet<2> ParticleLights(WorldPos at, u32 seed, const Glow& glow, u32 step)
                 return {PointLight(at, 1.2f, static_cast<s32>(40 * Flame(seed, step)), kFire), std::nullopt};
             },
             [&](const ElectricArc& e) -> LightSet<2> {
-                return {PointLight(at, 1.2f, static_cast<s32>(30 * Flame(seed, step) * e.counter / e.initialCounter), kElectric), std::nullopt};
+                return {PointLight(at, 1.2f, static_cast<s32>(30 * Flame(seed, step) * e.counter / e.initialCounter),
+                                   kElectric),
+                        std::nullopt};
             },
         },
         glow);
@@ -347,7 +350,8 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLi
             {
                 continue;
             }
-            if (const std::optional<Light> light = ExplosionLight(at, ex.field_10_type, ex.field_1A_timer, i * 8u, clock.tick))
+            if (const std::optional<Light> light =
+                    ExplosionLight(at, ex.field_10_type, ex.field_1A_timer, i * 8u, clock.tick))
             {
                 SceneLights::Add(*light);
             }

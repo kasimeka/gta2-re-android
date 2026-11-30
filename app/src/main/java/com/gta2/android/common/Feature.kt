@@ -12,13 +12,14 @@ internal enum class Feature {
 
     companion object {
         /** The features this build has. */
-        val BUILT: Set<Feature> = entries.filterTo(EnumSet.noneOf(Feature::class.java)) {
-            when (it) {
-                FANCY_LIGHTING -> BuildConfig.FANCY_LIGHTING
-                DUAL_SCREEN -> BuildConfig.DUAL_SCREEN
-                BIRDS_EYE_CAMERA -> BuildConfig.BIRDS_EYE_CAMERA
-                SOUND_3D -> BuildConfig.SOUND_3D
+        val BUILT: Set<Feature> =
+            entries.filterTo(EnumSet.noneOf(Feature::class.java)) {
+                when (it) {
+                    FANCY_LIGHTING -> BuildConfig.FANCY_LIGHTING
+                    DUAL_SCREEN -> BuildConfig.DUAL_SCREEN
+                    BIRDS_EYE_CAMERA -> BuildConfig.BIRDS_EYE_CAMERA
+                    SOUND_3D -> BuildConfig.SOUND_3D
+                }
             }
-        }
     }
 }

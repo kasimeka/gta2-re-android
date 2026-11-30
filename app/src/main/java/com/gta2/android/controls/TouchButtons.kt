@@ -7,11 +7,13 @@ internal enum class Pad {
     IN_CAR;
 
     companion object {
-        fun of(mode: ControlMode): Pad = when (mode) {
-            ControlMode.MENU, ControlMode.TEXT_ENTRY -> MENU
-            ControlMode.ON_FOOT -> ON_FOOT
-            ControlMode.IN_CAR -> IN_CAR
-        }
+        fun of(mode: ControlMode): Pad =
+            when (mode) {
+                ControlMode.MENU,
+                ControlMode.TEXT_ENTRY -> MENU
+                ControlMode.ON_FOOT -> ON_FOOT
+                ControlMode.IN_CAR -> IN_CAR
+            }
     }
 }
 
@@ -20,16 +22,18 @@ internal enum class ArrowDirection(val degrees: Float, val glyph: String) {
     UP(0f, "^"),
     RIGHT(90f, ">"),
     DOWN(180f, "v"),
-    LEFT(270f, "<")
+    LEFT(270f, "<"),
 }
 
 internal sealed interface ButtonAction {
     data class Key(val key: GameKey) : ButtonAction
+
     data object OpenSettings : ButtonAction
 }
 
 internal sealed interface ButtonFace {
     class Label(val text: String, val inCar: String = text) : ButtonFace
+
     class Arrow(val direction: ArrowDirection) : ButtonFace
 }
 
@@ -42,7 +46,6 @@ internal enum class ButtonId(val face: ButtonFace, val action: ButtonAction, val
     MENU_OK(ButtonFace.Label("OK"), ButtonAction.Key(GameKey.RETURN), TINT_GO),
     MENU_BACK(ButtonFace.Label("BACK"), ButtonAction.Key(GameKey.ESCAPE), TINT_STOP),
     MENU_OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings),
-
     GO(ButtonFace.Label("GO", inCar = "GAS"), ButtonAction.Key(GameKey.UP), TINT_GO),
     REVERSE(ButtonFace.Label("REV"), ButtonAction.Key(GameKey.DOWN), TINT_STOP),
     FIRE(ButtonFace.Label("FIRE"), ButtonAction.Key(GameKey.LCONTROL), TINT_FIRE),
@@ -57,19 +60,24 @@ internal enum class ButtonId(val face: ButtonFace, val action: ButtonAction, val
     PAUSE(ButtonFace.Label("PAUSE"), ButtonAction.Key(GameKey.F6)),
     OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings);
 
-    val bit: Int get() = 1 shl ordinal
+    val bit: Int
+        get() = 1 shl ordinal
 }
 
 /** The buttons held down, one bit per [ButtonId]. */
 @JvmInline
 internal value class HeldButtons private constructor(private val bits: Int) {
     operator fun contains(id: ButtonId): Boolean = bits and id.bit != 0
+
     operator fun plus(id: ButtonId): HeldButtons = HeldButtons(bits or id.bit)
+
     operator fun minus(id: ButtonId): HeldButtons = HeldButtons(bits and id.bit.inv())
 
     companion object {
         init {
-            check(ButtonId.entries.size <= Int.SIZE_BITS) { "${ButtonId.entries.size} buttons, one Int holds ${Int.SIZE_BITS}" }
+            check(ButtonId.entries.size <= Int.SIZE_BITS) {
+                "${ButtonId.entries.size} buttons, one Int holds ${Int.SIZE_BITS}"
+            }
         }
 
         val NONE = HeldButtons(0)
@@ -77,46 +85,77 @@ internal value class HeldButtons private constructor(private val bits: Int) {
 }
 
 // The button sets a pad shows, built once (a touch must not allocate).
-private val MENU_BUTTONS = arrayOf(
-    ButtonId.MENU_UP, ButtonId.MENU_DOWN, ButtonId.MENU_LEFT, ButtonId.MENU_RIGHT,
-    ButtonId.MENU_OK, ButtonId.MENU_BACK, ButtonId.MENU_OPTIONS
-)
-internal val GAME_BUTTONS = arrayOf(
-    ButtonId.GO, ButtonId.REVERSE, ButtonId.FIRE, ButtonId.JUMP, ButtonId.CAR, ButtonId.HORN,
-    ButtonId.WEAPON_PREV, ButtonId.WEAPON_NEXT, ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS
-)
+private val MENU_BUTTONS =
+    arrayOf(
+        ButtonId.MENU_UP,
+        ButtonId.MENU_DOWN,
+        ButtonId.MENU_LEFT,
+        ButtonId.MENU_RIGHT,
+        ButtonId.MENU_OK,
+        ButtonId.MENU_BACK,
+        ButtonId.MENU_OPTIONS,
+    )
+internal val GAME_BUTTONS =
+    arrayOf(
+        ButtonId.GO,
+        ButtonId.REVERSE,
+        ButtonId.FIRE,
+        ButtonId.JUMP,
+        ButtonId.CAR,
+        ButtonId.HORN,
+        ButtonId.WEAPON_PREV,
+        ButtonId.WEAPON_NEXT,
+        ButtonId.ESCAPE,
+        ButtonId.PAUSE,
+        ButtonId.OPTIONS,
+    )
 
 // In 8-way walk mode the stick handles forward and turning; REV stays to back up.
 private val WALK_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO }.toTypedArray()
 private val COMPACT_BUTTONS = GAME_BUTTONS.filter { it != ButtonId.GO && it != ButtonId.REVERSE }.toTypedArray()
 
 // The compact layout's utility strip and thumb panel; compactPlacement orders the strip.
-internal val COMPACT_STRIP = arrayOf(
-    ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS, ButtonId.HORN, ButtonId.WEAPON_PREV, ButtonId.WEAPON_NEXT
-)
+internal val COMPACT_STRIP =
+    arrayOf(
+        ButtonId.ESCAPE,
+        ButtonId.PAUSE,
+        ButtonId.OPTIONS,
+        ButtonId.HORN,
+        ButtonId.WEAPON_PREV,
+        ButtonId.WEAPON_NEXT,
+    )
 internal val COMPACT_THUMBS = arrayOf(ButtonId.FIRE, ButtonId.CAR, ButtonId.JUMP)
 
-internal fun shownButtons(pad: Pad, walk: WalkStick, scheme: ControlScheme): Array<ButtonId> = when (pad) {
-    Pad.MENU -> MENU_BUTTONS
-    Pad.ON_FOOT -> when (scheme) {
-        ControlScheme.COMPACT -> COMPACT_BUTTONS
-        ControlScheme.CLASSIC -> when (walk) {
-            WalkStick.EIGHT_WAY -> WALK_BUTTONS
-            WalkStick.STEER_SLIDER -> GAME_BUTTONS
-        }
+internal fun shownButtons(pad: Pad, walk: WalkStick, scheme: ControlScheme): Array<ButtonId> =
+    when (pad) {
+        Pad.MENU -> MENU_BUTTONS
+        Pad.ON_FOOT ->
+            when (scheme) {
+                ControlScheme.COMPACT -> COMPACT_BUTTONS
+                ControlScheme.CLASSIC ->
+                    when (walk) {
+                        WalkStick.EIGHT_WAY -> WALK_BUTTONS
+                        WalkStick.STEER_SLIDER -> GAME_BUTTONS
+                    }
+            }
+        Pad.IN_CAR ->
+            when (scheme) {
+                ControlScheme.COMPACT -> COMPACT_BUTTONS
+                ControlScheme.CLASSIC -> GAME_BUTTONS
+            }
     }
-    Pad.IN_CAR -> when (scheme) {
-        ControlScheme.COMPACT -> COMPACT_BUTTONS
-        ControlScheme.CLASSIC -> GAME_BUTTONS
-    }
-}
 
 /** The first of [buttons] a touch at ([x], [y]) lands on, or null. */
-internal fun buttonAt(buttons: Array<ButtonId>, layout: ControlsLayout, stripShift: Float, x: Float, y: Float): ButtonId? =
-    buttons.firstOrNull { id ->
-        val p = layout[id]
-        hit(p.shape, x - p.cx, y - p.centreY(stripShift))
-    }
+internal fun buttonAt(
+    buttons: Array<ButtonId>,
+    layout: ControlsLayout,
+    stripShift: Float,
+    x: Float,
+    y: Float,
+): ButtonId? = buttons.firstOrNull { id ->
+    val p = layout[id]
+    hit(p.shape, x - p.cx, y - p.centreY(stripShift))
+}
 
 private const val TINT_PLAIN = 0x14141C
 private const val TINT_GO = 0x145A28

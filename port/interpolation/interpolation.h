@@ -45,15 +45,20 @@ inline constexpr uint32_t kMaxCatchUpSteps = 4;
 // The length of one logic step in milliseconds, never zero.
 class StepMs
 {
-public:
+  public:
     static constexpr std::optional<StepMs> Of(int32_t ms)
     {
         return ms > 0 ? std::optional<StepMs>(StepMs(static_cast<uint32_t>(ms))) : std::nullopt;
     }
-    constexpr uint32_t Ms() const { return mMs; }
+    constexpr uint32_t Ms() const
+    {
+        return mMs;
+    }
 
-private:
-    explicit constexpr StepMs(uint32_t ms) : mMs(ms) {}
+  private:
+    explicit constexpr StepMs(uint32_t ms) : mMs(ms)
+    {
+    }
     uint32_t mMs;
 };
 
@@ -76,11 +81,13 @@ struct StepPlan
 constexpr StepPlan Plan(uint32_t now, uint32_t nextStepAt, StepMs step, Resync resync)
 {
     const uint32_t frameMs = step.Ms();
-    const bool restart = resync == Resync::Now || static_cast<int32_t>(now - nextStepAt) > static_cast<int32_t>(kMaxCatchUpSteps * frameMs);
+    const bool restart = resync == Resync::Now ||
+                         static_cast<int32_t>(now - nextStepAt) > static_cast<int32_t>(kMaxCatchUpSteps * frameMs);
     const uint32_t start = restart ? now : nextStepAt;
     const int32_t due = static_cast<int32_t>(now - start);
     const uint32_t steps = due < 0 ? 0 : std::min(kMaxCatchUpSteps, static_cast<uint32_t>(due) / frameMs + 1);
-    const float ahead = static_cast<float>(static_cast<int32_t>(start + steps * frameMs - now)) / static_cast<float>(frameMs);
+    const float ahead =
+        static_cast<float>(static_cast<int32_t>(start + steps * frameMs - now)) / static_cast<float>(frameMs);
     return StepPlan{
         restart ? std::optional<uint32_t>(now) : std::nullopt,
         steps,

@@ -9,8 +9,6 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicLong
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
 import androidx.core.graphics.withTranslation
@@ -22,18 +20,20 @@ import com.gta2.android.dualscreen.DualScreenPanels
 import com.gta2.android.dualscreen.HudContent
 import com.gta2.android.dualscreen.HudContentListener
 import com.gta2.android.dualscreen.PanelStyle
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * The multi-touch gamepad over the game, with a pad for each control mode (menus, on foot, in a car).
  *
- * The layout, hit tests and stick maths are pure (ControlsLayout, TouchButtons, StickInput); this view gathers
- * touches, sends what changed, and hands the look to the renderer.
+ * The layout, hit tests and stick maths are pure (ControlsLayout, TouchButtons, StickInput); this view gathers touches,
+ * sends what changed, and hands the look to the renderer.
  */
 // Only ever created in code, never inflated from XML.
 @SuppressLint("ViewConstructor")
 class TouchControlsOverlay(
     context: Context,
-    private val onOpenSettings: () -> Unit
+    private val onOpenSettings: () -> Unit,
 ) : View(context) {
 
     private var config = OverlayConfig.DEFAULT
@@ -67,15 +67,17 @@ class TouchControlsOverlay(
     private val buttonPointers = arrayOfNulls<ButtonId>(MAX_POINTERS)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
-    private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        style = Paint.Style.STROKE
-        strokeWidth = 3f
-    }
-    private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        textAlign = Paint.Align.CENTER
-        color = Color.WHITE
-        isFakeBoldText = true
-    }
+    private val strokePaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 3f
+        }
+    private val textPaint =
+        Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textAlign = Paint.Align.CENTER
+            color = Color.WHITE
+            isFakeBoldText = true
+        }
     private val bevelPx = (3f * resources.displayMetrics.density).coerceAtLeast(2f)
 
     /** The game's own lettering and HUD graphics, once loaded from the player's style file; null = plain look. */
@@ -106,7 +108,9 @@ class TouchControlsOverlay(
         setHudContent(HudContent(latestHudContent.get()))
     }
 
-    /** Takes the HUD content the renderer measured; any thread (the dual-screen slice calls it on the game's thread). */
+    /**
+     * Takes the HUD content the renderer measured; any thread (the dual-screen slice calls it on the game's thread).
+     */
     internal val hudContentListener = HudContentListener { content ->
         latestHudContent.set(content.bits)
         if (hudContentPosted.compareAndSet(false, true)) post(applyHudContent)
@@ -155,16 +159,20 @@ class TouchControlsOverlay(
 
     private fun shown(): Array<ButtonId> = shownButtons(pad, config.walk, scheme())
 
-    private fun showsDualScreenPanels(): Boolean = when (config.portraitPanels) {
-        PortraitPanels.OFF -> false
-        PortraitPanels.DUAL_SCREEN -> when (orientation()) {
-            Orientation.LANDSCAPE -> false
-            Orientation.PORTRAIT -> when (pad) {
-                Pad.MENU -> false
-                Pad.ON_FOOT, Pad.IN_CAR -> true
-            }
+    private fun showsDualScreenPanels(): Boolean =
+        when (config.portraitPanels) {
+            PortraitPanels.OFF -> false
+            PortraitPanels.DUAL_SCREEN ->
+                when (orientation()) {
+                    Orientation.LANDSCAPE -> false
+                    Orientation.PORTRAIT ->
+                        when (pad) {
+                            Pad.MENU -> false
+                            Pad.ON_FOOT,
+                            Pad.IN_CAR -> true
+                        }
+                }
         }
-    }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
@@ -389,11 +397,13 @@ class TouchControlsOverlay(
             ControlsNative.hideControlsKnob()
             return
         }
-        val r = when (stickKind()) {
-            StickKind.NONE -> 0f
-            StickKind.ANALOG, StickKind.KEYS -> discKnobRadius(layout.stick)
-            StickKind.SLIDER -> sliderKnobRadius(layout.stick)
-        }
+        val r =
+            when (stickKind()) {
+                StickKind.NONE -> 0f
+                StickKind.ANALOG,
+                StickKind.KEYS -> discKnobRadius(layout.stick)
+                StickKind.SLIDER -> sliderKnobRadius(layout.stick)
+            }
         if (r > 0f) {
             val color = Color.argb((alpha255() * 0.85f).toInt(), 255, 196, 40)
             ControlsNative.setControlsKnob(knob.x, knob.y, r, color)
@@ -417,12 +427,22 @@ class TouchControlsOverlay(
         val c = s.centre
         when (stickKind()) {
             StickKind.NONE -> Unit
-            StickKind.ANALOG, StickKind.KEYS -> {
+            StickKind.ANALOG,
+            StickKind.KEYS -> {
                 setStickPaints(a)
                 canvas.drawCircle(c.x, c.y, s.radius, fillPaint)
                 drawBevelRing(canvas, c.x, c.y, s.radius, a)
                 for (i in ArrowDirection.entries.indices) {
-                    drawArrow(canvas, c.x, c.y, ArrowDirection.entries[i], s.radius * 0.76f, s.radius * 0.3f, a, Fallback.NONE)
+                    drawArrow(
+                        canvas,
+                        c.x,
+                        c.y,
+                        ArrowDirection.entries[i],
+                        s.radius * 0.76f,
+                        s.radius * 0.3f,
+                        a,
+                        Fallback.NONE,
+                    )
                 }
             }
             StickKind.SLIDER -> {
@@ -433,7 +453,16 @@ class TouchControlsOverlay(
                 val arrowInset = s.halfW - s.halfH * 0.65f
                 val arrowAlpha = (a * 0.75f).toInt()
                 drawArrow(canvas, c.x, c.y, ArrowDirection.LEFT, arrowInset, s.halfH * 0.7f, arrowAlpha, Fallback.GLYPH)
-                drawArrow(canvas, c.x, c.y, ArrowDirection.RIGHT, arrowInset, s.halfH * 0.7f, arrowAlpha, Fallback.GLYPH)
+                drawArrow(
+                    canvas,
+                    c.x,
+                    c.y,
+                    ArrowDirection.RIGHT,
+                    arrowInset,
+                    s.halfH * 0.7f,
+                    arrowAlpha,
+                    Fallback.GLYPH,
+                )
             }
         }
 
@@ -460,10 +489,11 @@ class TouchControlsOverlay(
             spritePaint.alpha = a
             canvas.drawBitmap(face, null, spriteDst, spritePaint)
         } else {
-            fillPaint.color = when (look) {
-                Look.PRESSED -> Color.argb(a, 255, 180, 30)
-                Look.RELEASED -> ((a * 0.55f).toInt() shl 24) or id.tint
-            }
+            fillPaint.color =
+                when (look) {
+                    Look.PRESSED -> Color.argb(a, 255, 180, 30)
+                    Look.RELEASED -> ((a * 0.55f).toInt() shl 24) or id.tint
+                }
             when (shape) {
                 is Shape.Circle -> canvas.drawCircle(cx, cy, shape.r, fillPaint)
                 is Shape.Rect -> canvas.drawRoundRect(spriteDst, halfH * 0.35f, halfH * 0.35f, fillPaint)
@@ -477,22 +507,26 @@ class TouchControlsOverlay(
         when (val label = id.face) {
             is ButtonFace.Arrow -> drawArrow(canvas, cx, cy, label.direction, 0f, halfH * 0.9f, a, Fallback.GLYPH)
             is ButtonFace.Label -> {
-                val text = when (pad) {
-                    Pad.IN_CAR -> label.inCar
-                    Pad.MENU, Pad.ON_FOOT -> label.text
-                }
+                val text =
+                    when (pad) {
+                        Pad.IN_CAR -> label.inCar
+                        Pad.MENU,
+                        Pad.ON_FOOT -> label.text
+                    }
                 val font = gameStyle?.labelFont
                 if (font != null) {
                     // Fill most of the button without touching its edge, and keep the label more opaque than the
                     // button so it stays readable at low opacity settings.
-                    val maxWidth = when (shape) {
-                        is Shape.Circle -> halfW * 1.75f
-                        is Shape.Rect -> halfW * 1.85f
-                    }
-                    val maxHeight = when (shape) {
-                        is Shape.Circle -> halfH * 0.8f
-                        is Shape.Rect -> halfH * 1.3f
-                    }
+                    val maxWidth =
+                        when (shape) {
+                            is Shape.Circle -> halfW * 1.75f
+                            is Shape.Rect -> halfW * 1.85f
+                        }
+                    val maxHeight =
+                        when (shape) {
+                            is Shape.Circle -> halfH * 0.8f
+                            is Shape.Rect -> halfH * 1.3f
+                        }
                     font.drawFitted(canvas, text, cx, cy, maxWidth, maxHeight, (a * 1.4f).toInt().coerceAtMost(255))
                 } else {
                     textPaint.alpha = a
@@ -529,7 +563,7 @@ class TouchControlsOverlay(
         distance: Float,
         height: Float,
         a: Int,
-        fallback: Fallback
+        fallback: Fallback,
     ) {
         val angle = direction.degrees
         val arrow = gameStyle?.arrow
@@ -567,7 +601,8 @@ class TouchControlsOverlay(
         val layout = layout ?: return true
 
         when (action) {
-            MotionEvent.ACTION_DOWN, MotionEvent.ACTION_POINTER_DOWN -> {
+            MotionEvent.ACTION_DOWN,
+            MotionEvent.ACTION_POINTER_DOWN -> {
                 val x = event.getX(idx)
                 val y = event.getY(idx)
                 val id = buttonAt(shown(), layout, stripShift, x, y)
@@ -599,7 +634,9 @@ class TouchControlsOverlay(
                 }
             }
 
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_POINTER_UP, MotionEvent.ACTION_CANCEL -> {
+            MotionEvent.ACTION_UP,
+            MotionEvent.ACTION_POINTER_UP,
+            MotionEvent.ACTION_CANCEL -> {
                 val s = stick
                 if (action == MotionEvent.ACTION_CANCEL || (s is StickTouch.Held && s.pointer == pid)) {
                     releaseStick()
@@ -626,10 +663,11 @@ class TouchControlsOverlay(
         syncPressed()
     }
 
-    private fun keyOf(id: ButtonId): GameKey = when (val action = id.action) {
-        is ButtonAction.Key -> action.key
-        ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
-    }
+    private fun keyOf(id: ButtonId): GameKey =
+        when (val action = id.action) {
+            is ButtonAction.Key -> action.key
+            ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
+        }
 
     /** The stick's pointer is at [stickAt]: move the knob and send what changed. */
     private fun aimStick() {
@@ -643,10 +681,11 @@ class TouchControlsOverlay(
                 val n = stickGeometry.normalised(knob)
                 ControlsNative.stickAt(n.x, n.y)
             }
-            Analog.OFF -> when (drive.analog) {
-                Analog.KNOB -> ControlsNative.stickReleased()
-                Analog.OFF -> Unit
-            }
+            Analog.OFF ->
+                when (drive.analog) {
+                    Analog.KNOB -> ControlsNative.stickReleased()
+                    Analog.OFF -> Unit
+                }
         }
         drive = next
     }
@@ -673,10 +712,16 @@ class TouchControlsOverlay(
 }
 
 /** Which look the buttons are drawn in. */
-private enum class Look { RELEASED, PRESSED }
+private enum class Look {
+    RELEASED,
+    PRESSED,
+}
 
 /** What an arrow shows without the game's arrow sprite. */
-private enum class Fallback { NONE, GLYPH }
+private enum class Fallback {
+    NONE,
+    GLYPH,
+}
 
 /** A dual-screen panel's colours, toned toward grey and darkened so they sit quietly next to the game at night. */
 private enum class PanelLook(val fill: Int, val highlight: Int, val shadow: Int) {
@@ -688,11 +733,12 @@ private enum class PanelLook(val fill: Int, val highlight: Int, val shadow: Int)
     STRIP(muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24));
 
     companion object {
-        fun of(style: PanelStyle): PanelLook = when (style) {
-            PanelStyle.STICK -> STICK
-            PanelStyle.BUTTONS -> BUTTONS
-            PanelStyle.STRIP -> STRIP
-        }
+        fun of(style: PanelStyle): PanelLook =
+            when (style) {
+                PanelStyle.STICK -> STICK
+                PanelStyle.BUTTONS -> BUTTONS
+                PanelStyle.STRIP -> STRIP
+            }
     }
 }
 

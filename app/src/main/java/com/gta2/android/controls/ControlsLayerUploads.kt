@@ -7,9 +7,9 @@ import java.nio.ByteBuffer
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The controls' look on its way to the renderer, which takes it on the game's thread. Two uploads take turns, each
- * with its own direct buffers and its own task, so publishing allocates nothing once the buffers fit the surface, and
- * the game's thread never reads an upload while the UI thread fills it.
+ * The controls' look on its way to the renderer, which takes it on the game's thread. Two uploads take turns, each with
+ * its own direct buffers and its own task, so publishing allocates nothing once the buffers fit the surface, and the
+ * game's thread never reads an upload while the UI thread fills it.
  */
 internal class ControlsLayerUploads(
     /** Runs on the game's thread when an upload frees up after [claim] found none free: publish again from there. */
@@ -66,7 +66,8 @@ internal class ControlsLayerUploads(
 
         private val hudPanels = HudPanels()
 
-        // [hudPanels] when the look was laid out for new dual-screen HUD quadrants; null leaves the renderer's as they are.
+        // [hudPanels] when the look was laid out for new dual-screen HUD quadrants; null leaves the renderer's as they
+        // are.
         private var relaidHudPanels: HudPanels? = null
 
         /** The look with every button released, over the whole surface. */
@@ -78,7 +79,9 @@ internal class ControlsLayerUploads(
 
         /** The look with every button pressed, the size of [region]; [mask] has bit i set while button i is held. */
         fun keepPressed(look: Bitmap, mask: Int) {
-            check(look.width == region.width && look.height == region.height) { "pressed look not the size of its region" }
+            check(look.width == region.width && look.height == region.height) {
+                "pressed look not the size of its region"
+            }
             pressed = copied(pressed, look)
             shownRegion = region
             pressedMask = mask
@@ -117,7 +120,14 @@ internal class ControlsLayerUploads(
                 ControlsNative.clearControlsPressedLayer()
             } else {
                 ControlsNative.setControlsPressedLayer(
-                    checkNotNull(pressed), r.left, r.top, r.width, r.height, r.boxes, r.count, pressedMask
+                    checkNotNull(pressed),
+                    r.left,
+                    r.top,
+                    r.width,
+                    r.height,
+                    r.boxes,
+                    r.count,
+                    pressedMask,
                 )
             }
             taken()

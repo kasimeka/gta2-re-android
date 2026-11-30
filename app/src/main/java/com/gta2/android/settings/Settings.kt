@@ -12,27 +12,27 @@ internal class GameOptions(
     val gamma: Int,
     val sfxVolume: Int,
     val musicVolume: Int,
-    val do3dSound: Boolean
+    val do3dSound: Boolean,
 )
 
 /** The settings slice's facade on the native side: game options written to the game's registry. */
 internal object Settings {
     /** Game thread. */
-    fun applyGameOptions(options: GameOptions) = SettingsNative.applyGameOptions(
-        duskLighting = options.duskLighting,
-        explodingScores = options.explodingScores,
-        maxFrameRate = options.maxFrameRate,
-        showPlayerNames = options.showPlayerNames,
-        textSpeed = options.textSpeed,
-        gamma = options.gamma,
-        sfxVolume = options.sfxVolume,
-        musicVolume = options.musicVolume,
-        do3dSound = options.do3dSound
-    )
+    fun applyGameOptions(options: GameOptions) =
+        SettingsNative.applyGameOptions(
+            duskLighting = options.duskLighting,
+            explodingScores = options.explodingScores,
+            maxFrameRate = options.maxFrameRate,
+            showPlayerNames = options.showPlayerNames,
+            textSpeed = options.textSpeed,
+            gamma = options.gamma,
+            sfxVolume = options.sfxVolume,
+            musicVolume = options.musicVolume,
+            do3dSound = options.do3dSound,
+        )
 
     /** The game's frontend asked for the settings screen; called on the game's thread. */
-    @Volatile
-    var openGameSettingsListener: (() -> Unit)? = null
+    @Volatile var openGameSettingsListener: (() -> Unit)? = null
 }
 
 /** Bound by port/settings/settings_jni.cpp. */
@@ -51,7 +51,7 @@ private object SettingsNative {
         gamma: Int,
         sfxVolume: Int,
         musicVolume: Int,
-        do3dSound: Boolean
+        do3dSound: Boolean,
     )
 
     @JvmStatic

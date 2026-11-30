@@ -20,7 +20,10 @@ struct WorldRect
 {
     float minX, minY, maxX, maxY;
 
-    constexpr bool Contains(float x, float y) const { return x >= minX && x <= maxX && y >= minY && y <= maxY; }
+    constexpr bool Contains(float x, float y) const
+    {
+        return x >= minX && x <= maxX && y >= minY && y <= maxY;
+    }
     // Whether a circle at (x, y) reaches into the area.
     constexpr bool Reaches(float x, float y, float radius) const
     {

@@ -335,8 +335,7 @@ GameScreen Refresh(JNIEnv* env)
         if (const std::optional<Hitch> hitch = FindHitch(*gLastRefresh, now))
         {
             __android_log_print(ANDROID_LOG_INFO, "GTA2_HITCH", "gap=%.1fms work=%.1fms outside=%.1fms steps=%u",
-                                hitch->gapMs, hitch->workMs, hitch->outsideMs,
-                                gta2_interp_total_steps() - stepsBefore);
+                                hitch->gapMs, hitch->workMs, hitch->outsideMs, gta2_interp_total_steps() - stepsBefore);
         }
     }
     gLastRefresh = shown == GameScreen::Play ? std::optional{now} : std::nullopt;

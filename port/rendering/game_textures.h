@@ -14,7 +14,10 @@ struct TextureSize
 {
     uint16_t w;
     uint16_t h;
-    constexpr uint32_t Bytes() const { return static_cast<uint32_t>(w) * h * 4; }
+    constexpr uint32_t Bytes() const
+    {
+        return static_cast<uint32_t>(w) * h * 4;
+    }
 };
 
 namespace GameTextures

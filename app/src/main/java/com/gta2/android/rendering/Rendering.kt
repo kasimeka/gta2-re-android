@@ -17,5 +17,6 @@ private object RenderingNative {
     }
 
     external fun setViewWidth(width: Int)
+
     external fun setCameraZoom(zoom: Float)
 }

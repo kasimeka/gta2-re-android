@@ -95,36 +95,37 @@ constexpr std::optional<ByLength> ArgumentsFor(wchar_t conversion)
     using enum Argument;
     switch (conversion)
     {
-        case L'%':
-            return ByLength{Percent, std::nullopt, std::nullopt, std::nullopt};
-        case L'c':
-            return ByLength{WideChar, NarrowChar, WideChar, std::nullopt};
-        case L's':
-            return ByLength{WideString, NarrowString, WideString, std::nullopt};
-        case L'S':
-            return ByLength{NarrowString, NarrowString, WideString, std::nullopt};
-        case L'd':
-        case L'i':
-        case L'u':
-        case L'x':
-        case L'X':
-        case L'o':
-            return ByLength{Int, Int, Long, LongLong};
-        case L'f':
-        case L'g':
-        case L'e':
-            return ByLength{Double, std::nullopt, Double, std::nullopt};
-        case L'p':
-            return ByLength{Pointer, std::nullopt, std::nullopt, std::nullopt};
-        default:
-            return std::nullopt;
+    case L'%':
+        return ByLength{Percent, std::nullopt, std::nullopt, std::nullopt};
+    case L'c':
+        return ByLength{WideChar, NarrowChar, WideChar, std::nullopt};
+    case L's':
+        return ByLength{WideString, NarrowString, WideString, std::nullopt};
+    case L'S':
+        return ByLength{NarrowString, NarrowString, WideString, std::nullopt};
+    case L'd':
+    case L'i':
+    case L'u':
+    case L'x':
+    case L'X':
+    case L'o':
+        return ByLength{Int, Int, Long, LongLong};
+    case L'f':
+    case L'g':
+    case L'e':
+        return ByLength{Double, std::nullopt, Double, std::nullopt};
+    case L'p':
+        return ByLength{Pointer, std::nullopt, std::nullopt, std::nullopt};
+    default:
+        return std::nullopt;
     }
 }
 
 constexpr std::optional<Argument> ArgumentFor(wchar_t conversion, Length length)
 {
-    return ArgumentsFor(conversion).and_then(
-        [length](const ByLength& byLength) { return byLength[static_cast<size_t>(length)]; });
+    return ArgumentsFor(conversion).and_then([length](const ByLength& byLength) {
+        return byLength[static_cast<size_t>(length)];
+    });
 }
 
 struct FromArgument
@@ -183,14 +184,14 @@ constexpr Parsed<Length> ParseLength(const wchar_t* f)
 {
     switch (*f)
     {
-        case L'h':
-            return {Length::Short, f + 1};
-        case L'l':
-            return f[1] == L'l' ? Parsed<Length>{Length::LongLong, f + 2} : Parsed<Length>{Length::Long, f + 1};
-        case L'w':
-            return {Length::Long, f + 1};
-        default:
-            return {Length::Default, f};
+    case L'h':
+        return {Length::Short, f + 1};
+    case L'l':
+        return f[1] == L'l' ? Parsed<Length>{Length::LongLong, f + 2} : Parsed<Length>{Length::Long, f + 1};
+    case L'w':
+        return {Length::Long, f + 1};
+    default:
+        return {Length::Default, f};
     }
 }
 
@@ -281,7 +282,7 @@ std::span<const Char> Prefix(const Char* text, std::optional<int> precision)
 
 class WideWriter
 {
-public:
+  public:
     explicit WideWriter(std::span<wchar_t> out) : out_(out)
     {
         GTA2_ASSERT(!out.empty(), "wide printf into an empty buffer");
@@ -307,7 +308,7 @@ public:
         return length_;
     }
 
-private:
+  private:
     std::span<wchar_t> out_;
     size_t length_ = 0;
 };
@@ -368,49 +369,49 @@ void PutDirective(WideWriter& out, const Directive& d, va_list& ap)
     const std::optional<int> precision = ResolvePrecision(d.precision, ap);
     switch (d.argument)
     {
-        case Argument::Percent:
-            out.Put(L'%');
-            return;
-        case Argument::WideChar:
-        {
-            const wchar_t c = static_cast<wchar_t>(va_arg(ap, int));
-            PutPadded(out, std::span(&c, 1), d, width);
-            return;
-        }
-        case Argument::NarrowChar:
-        {
-            const char c = static_cast<char>(va_arg(ap, int));
-            PutPadded(out, std::span(&c, 1), d, width);
-            return;
-        }
-        case Argument::WideString:
-        {
-            const wchar_t* s = va_arg(ap, const wchar_t*);
-            PutPadded(out, Prefix(s ? s : L"(null)", precision), d, width);
-            return;
-        }
-        case Argument::NarrowString:
-        {
-            const char* s = va_arg(ap, const char*);
-            PutPadded(out, Prefix(s ? s : "(null)", precision), d, width);
-            return;
-        }
-        case Argument::Int:
-            PutNumber(out, d, width, precision, va_arg(ap, int));
-            return;
-        case Argument::Long:
-            PutNumber(out, d, width, precision, va_arg(ap, long));
-            return;
-        case Argument::LongLong:
-            PutNumber(out, d, width, precision, va_arg(ap, long long));
-            return;
-        case Argument::Double:
-            PutNumber(out, d, width, precision, va_arg(ap, double));
-            return;
-        case Argument::Pointer:
-            GTA2_ASSERT(!precision, "wide printf %%p takes no precision");
-            PutNumber(out, d, width, std::nullopt, va_arg(ap, void*));
-            return;
+    case Argument::Percent:
+        out.Put(L'%');
+        return;
+    case Argument::WideChar:
+    {
+        const wchar_t c = static_cast<wchar_t>(va_arg(ap, int));
+        PutPadded(out, std::span(&c, 1), d, width);
+        return;
+    }
+    case Argument::NarrowChar:
+    {
+        const char c = static_cast<char>(va_arg(ap, int));
+        PutPadded(out, std::span(&c, 1), d, width);
+        return;
+    }
+    case Argument::WideString:
+    {
+        const wchar_t* s = va_arg(ap, const wchar_t*);
+        PutPadded(out, Prefix(s ? s : L"(null)", precision), d, width);
+        return;
+    }
+    case Argument::NarrowString:
+    {
+        const char* s = va_arg(ap, const char*);
+        PutPadded(out, Prefix(s ? s : "(null)", precision), d, width);
+        return;
+    }
+    case Argument::Int:
+        PutNumber(out, d, width, precision, va_arg(ap, int));
+        return;
+    case Argument::Long:
+        PutNumber(out, d, width, precision, va_arg(ap, long));
+        return;
+    case Argument::LongLong:
+        PutNumber(out, d, width, precision, va_arg(ap, long long));
+        return;
+    case Argument::Double:
+        PutNumber(out, d, width, precision, va_arg(ap, double));
+        return;
+    case Argument::Pointer:
+        GTA2_ASSERT(!precision, "wide printf %%p takes no precision");
+        PutNumber(out, d, width, std::nullopt, va_arg(ap, void*));
+        return;
     }
 }
 } // namespace
@@ -679,7 +680,8 @@ extern "C" int _findnext(intptr_t handle, struct _finddata_t* data)
 
 extern "C" int _findclose(intptr_t handle)
 {
-    if (handle == -1 || handle == 0) return -1;
+    if (handle == -1 || handle == 0)
+        return -1;
     delete reinterpret_cast<FindState*>(handle);
     return 0;
 }

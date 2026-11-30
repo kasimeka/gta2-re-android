@@ -33,7 +33,10 @@ namespace
 struct DrawFlags
 {
     u32 bits;
-    constexpr bool Has(u32 flag) const { return (bits & flag) != 0; }
+    constexpr bool Has(u32 flag) const
+    {
+        return (bits & flag) != 0;
+    }
 };
 constexpr u32 kFitToTexture = 0x10000;
 constexpr u32 kAdditive = 0x200;
@@ -59,7 +62,10 @@ struct Palette
     const DWORD* original;
     // The id, then the colours twice.
     std::array<u16, kPaletteIdWords + 2 * kPaletteColours> block;
-    u16* Data565() { return block.data() + kPaletteIdWords; }
+    u16* Data565()
+    {
+        return block.data() + kPaletteIdWords;
+    }
 };
 static_assert(kPaletteIdWords * sizeof(u16) == sizeof(u32));
 // Indexed by the game's palette id; empty while not registered. All zero until used, so it stays in .bss.
@@ -568,8 +574,8 @@ constexpr bool PlansAQuadAsTwoTriangles()
 {
     const DrawPlan p = PlanDraw({kLighting | kAlphaBlend}, {64, 64}, kQuad, 4, 0x80, LitKind::Tile);
     const FrameVertex& last = p.verts[5];
-    return p.count == 6 && p.blend == Blend::Alpha && last.x == 9.5f && last.y == 39.5f && last.w == 2 &&
-           last.u == 0 && last.v == 0.5f && last.rgba == 0xFF808080u && last.wx == 10 && last.wz == 12 && last.lit == LitKind::Tile &&
+    return p.count == 6 && p.blend == Blend::Alpha && last.x == 9.5f && last.y == 39.5f && last.w == 2 && last.u == 0 &&
+           last.v == 0.5f && last.rgba == 0xFF808080u && last.wx == 10 && last.wz == 12 && last.lit == LitKind::Tile &&
            p.verts[2].u == 0.5f && p.verts[2].v == 0.5f;
 }
 static_assert(PlansAQuadAsTwoTriangles());
@@ -636,10 +642,8 @@ using TileUVs = std::array<TileUV, 4>;
 // Without given UVs a tile covers its 64x64 texture, half a texel in.
 constexpr float kTileUVLow = 0.5f;
 constexpr float kTileUVHigh = 63.4999f;
-constexpr TileUVs kDefaultTileUVs{{{kTileUVLow, kTileUVLow},
-                                   {kTileUVHigh, kTileUVLow},
-                                   {kTileUVHigh, kTileUVHigh},
-                                   {kTileUVLow, kTileUVHigh}}};
+constexpr TileUVs kDefaultTileUVs{
+    {{kTileUVLow, kTileUVLow}, {kTileUVHigh, kTileUVLow}, {kTileUVHigh, kTileUVHigh}, {kTileUVLow, kTileUVHigh}}};
 
 constexpr TileUVs MapTileUVs(u32 flags, const TileUVs& given)
 {
@@ -655,9 +659,9 @@ constexpr std::array<Vert, kLitVertBlock> MappedTile(u32 flags, std::span<const 
 {
     std::array<Vert, kLitVertBlock> out{};
     std::ranges::copy(given, out.begin());
-    const TileUVs uvs =
-        MapTileUVs(flags, {{{given[0].u, given[0].v}, {given[1].u, given[1].v}, {given[2].u, given[2].v},
-                            {given[3].u, given[3].v}}});
+    const TileUVs uvs = MapTileUVs(
+        flags,
+        {{{given[0].u, given[0].v}, {given[1].u, given[1].v}, {given[2].u, given[2].v}, {given[3].u, given[3].v}}});
     for (size_t i = 0; i < uvs.size(); ++i)
     {
         out[i].u = uvs[i].u;

@@ -72,7 +72,8 @@ LightCells BuildLightCells(std::span<const Light> lights)
         {
             for (int cx = cellOf(l.x - l.radius, minX, g.cellsX); cx <= cellOf(l.x + l.radius, minX, g.cellsX); ++cx)
             {
-                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * LightGrid::kCells + static_cast<size_t>(cx)) * LightGrid::kSlots];
+                uint8_t* cell = &g.slots[(static_cast<size_t>(cy) * LightGrid::kCells + static_cast<size_t>(cx)) *
+                                         LightGrid::kSlots];
                 uint8_t* free = std::find(cell, cell + LightGrid::kSlots, uint8_t{0});
                 if (free != cell + LightGrid::kSlots)
                 {
@@ -153,7 +154,8 @@ Gl BuildGl(GLuint program)
     glGenTextures(1, &cellsTex);
     glActiveTexture(GL_TEXTURE2);
     glBindTexture(GL_TEXTURE_2D, cellsTex);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kCellsTexW, LightGrid::kCells, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kCellsTexW, LightGrid::kCells, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
+                 nullptr);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     UploadCells(cellsTex);
@@ -207,7 +209,8 @@ void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<
     const std::span<const Light> frameLights = std::span(gLights).first(static_cast<size_t>(gLightCount));
     gUniforms = PackLightUniforms(frameLights);
     const LightCells cells = BuildLightCells(frameLights);
-    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; logged as crowding starts.
+    // Lights crowding one place is a real scene, not a bug: each cell keeps its first kSlots; logged as crowding
+    // starts.
     if (cells.dropped > 0 && gCells.dropped == 0)
     {
         __android_log_print(ANDROID_LOG_WARN, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",

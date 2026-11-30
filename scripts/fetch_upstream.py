@@ -147,7 +147,9 @@ class Args(argparse.Namespace):
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch upstream gta2_re source")
-    _ = parser.add_argument("--upgrade", action="store_true", help="Fetch latest upstream master and update upstream.json")
+    _ = parser.add_argument(
+        "--upgrade", action="store_true", help="Fetch latest upstream master and update upstream.json"
+    )
     _ = parser.add_argument("--local-mirror", type=str, default=None, help="Optional local git repo for fast cloning")
     args = parser.parse_args(namespace=Args())
     mode = Mode.UPGRADE if args.upgrade else Mode.PINNED

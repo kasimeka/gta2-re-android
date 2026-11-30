@@ -72,22 +72,26 @@ typedef WORD ATOM;
 typedef DWORD COLORREF;
 
 typedef void *LPVOID, *PVOID;
-typedef const void *LPCVOID;
+typedef const void* LPCVOID;
 typedef BYTE *LPBYTE, *PBYTE;
-typedef WORD *LPWORD;
+typedef WORD* LPWORD;
 typedef DWORD *LPDWORD, *PDWORD;
 typedef LONG *LPLONG, *PLONG;
-typedef BOOL *LPBOOL;
-typedef int *LPINT;
-typedef UINT *PUINT;
+typedef BOOL* LPBOOL;
+typedef int* LPINT;
+typedef UINT* PUINT;
 typedef char *LPSTR, *PSTR, *LPTSTR;
 typedef const char *LPCSTR, *PCSTR, *LPCTSTR;
 typedef wchar_t *LPWSTR, *PWSTR;
 typedef const wchar_t *LPCWSTR, *PCWSTR;
 typedef char TCHAR;
 
-typedef void *HANDLE;
-#define DECLARE_HANDLE(name) typedef struct name##__ { int unused; } *name
+typedef void* HANDLE;
+#define DECLARE_HANDLE(name)                                                                                           \
+    typedef struct name##__                                                                                            \
+    {                                                                                                                  \
+        int unused;                                                                                                    \
+    }* name
 DECLARE_HANDLE(HWND);
 DECLARE_HANDLE(HINSTANCE);
 DECLARE_HANDLE(HKEY);
@@ -105,9 +109,9 @@ DECLARE_HANDLE(HRSRC);
 DECLARE_HANDLE(HGLOBAL_);
 typedef HICON HCURSOR;
 typedef HINSTANCE HMODULE;
-typedef void *HGDIOBJ;
+typedef void* HGDIOBJ;
 typedef HANDLE HGLOBAL, HLOCAL;
-typedef HKEY *PHKEY;
+typedef HKEY* PHKEY;
 typedef DWORD REGSAM;
 typedef DWORD ACCESS_MASK;
 typedef int (*FARPROC)(void);
@@ -127,7 +131,8 @@ typedef void (*LPTHREAD_START_ROUTINE_)(void);
 #define HIWORD(l) ((WORD)((((DWORD_PTR)(l)) >> 16) & 0xffff))
 #define LOBYTE(w) ((BYTE)(((DWORD_PTR)(w)) & 0xff))
 #define HIBYTE(w) ((BYTE)((((DWORD_PTR)(w)) >> 8) & 0xff))
-#define MAKELONG(a, b) ((LONG)(((WORD)(((DWORD_PTR)(a)) & 0xffff)) | ((DWORD)((WORD)(((DWORD_PTR)(b)) & 0xffff))) << 16))
+#define MAKELONG(a, b)                                                                                                 \
+    ((LONG)(((WORD)(((DWORD_PTR)(a)) & 0xffff)) | ((DWORD)((WORD)(((DWORD_PTR)(b)) & 0xffff))) << 16))
 #define MAKEWORD(a, b) ((WORD)(((BYTE)(((DWORD_PTR)(a)) & 0xff)) | ((WORD)((BYTE)(((DWORD_PTR)(b)) & 0xff))) << 8))
 #define RGB(r, g, b) ((COLORREF)(((BYTE)(r) | ((WORD)((BYTE)(g)) << 8)) | (((DWORD)(BYTE)(b)) << 16)))
 #define MAKEINTRESOURCEA(i) ((LPSTR)((ULONG_PTR)((WORD)(i))))
@@ -144,41 +149,167 @@ typedef void (*LPTHREAD_START_ROUTINE_)(void);
 #define E_OUTOFMEMORY ((HRESULT)0x8007000EL)
 #define E_INVALIDARG ((HRESULT)0x80070057L)
 #define E_NOINTERFACE ((HRESULT)0x80004002L)
-#define MAKE_HRESULT(sev, fac, code) ((HRESULT)(((unsigned long)(sev) << 31) | ((unsigned long)(fac) << 16) | ((unsigned long)(code))))
+#define MAKE_HRESULT(sev, fac, code)                                                                                   \
+    ((HRESULT)(((unsigned long)(sev) << 31) | ((unsigned long)(fac) << 16) | ((unsigned long)(code))))
 
-typedef struct tagRECT { LONG left, top, right, bottom; } RECT, *PRECT, *LPRECT;
-typedef const RECT *LPCRECT;
-typedef struct tagPOINT { LONG x, y; } POINT, *PPOINT, *LPPOINT;
-typedef struct tagSIZE { LONG cx, cy; } SIZE, *PSIZE, *LPSIZE;
-typedef struct _GUID { DWORD Data1; WORD Data2, Data3; BYTE Data4[8]; } GUID, IID, CLSID, *LPGUID, *REFGUID_;
-typedef const GUID *LPCGUID;
+typedef struct tagRECT
+{
+    LONG left, top, right, bottom;
+} RECT, *PRECT, *LPRECT;
+typedef const RECT* LPCRECT;
+typedef struct tagPOINT
+{
+    LONG x, y;
+} POINT, *PPOINT, *LPPOINT;
+typedef struct tagSIZE
+{
+    LONG cx, cy;
+} SIZE, *PSIZE, *LPSIZE;
+typedef struct _GUID
+{
+    DWORD Data1;
+    WORD Data2, Data3;
+    BYTE Data4[8];
+} GUID, IID, CLSID, *LPGUID, *REFGUID_;
+typedef const GUID* LPCGUID;
 #ifdef __cplusplus
-#define REFGUID const GUID &
-#define REFIID const IID &
-#define REFCLSID const CLSID &
+#define REFGUID const GUID&
+#define REFIID const IID&
+#define REFCLSID const CLSID&
 #else
-#define REFGUID const GUID *
-#define REFIID const IID *
-#define REFCLSID const CLSID *
+#define REFGUID const GUID*
+#define REFIID const IID*
+#define REFCLSID const CLSID*
 #endif
-typedef union _LARGE_INTEGER { struct { DWORD LowPart; LONG HighPart; } u; struct { DWORD LowPart; LONG HighPart; }; LONGLONG QuadPart; } LARGE_INTEGER, *PLARGE_INTEGER;
-typedef struct _FILETIME { DWORD dwLowDateTime, dwHighDateTime; } FILETIME;
-typedef struct _SYSTEMTIME { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; } SYSTEMTIME, *LPSYSTEMTIME;
-typedef struct _SECURITY_ATTRIBUTES { DWORD nLength; LPVOID lpSecurityDescriptor; BOOL bInheritHandle; } SECURITY_ATTRIBUTES, *LPSECURITY_ATTRIBUTES;
-typedef struct _CRITICAL_SECTION { int unused[6]; } CRITICAL_SECTION, *LPCRITICAL_SECTION;
-typedef struct _OSVERSIONINFOA { DWORD dwOSVersionInfoSize, dwMajorVersion, dwMinorVersion, dwBuildNumber, dwPlatformId; CHAR szCSDVersion[128]; } OSVERSIONINFOA, OSVERSIONINFO, *LPOSVERSIONINFOA, *LPOSVERSIONINFO;
-typedef struct _MEMORYSTATUS { DWORD dwLength, dwMemoryLoad; SIZE_T dwTotalPhys, dwAvailPhys, dwTotalPageFile, dwAvailPageFile, dwTotalVirtual, dwAvailVirtual; } MEMORYSTATUS, *LPMEMORYSTATUS;
-typedef struct _WIN32_FIND_DATAA { DWORD dwFileAttributes; FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime; DWORD nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1; CHAR cFileName[MAX_PATH]; CHAR cAlternateFileName[14]; } WIN32_FIND_DATAA, WIN32_FIND_DATA, *LPWIN32_FIND_DATAA, *LPWIN32_FIND_DATA;
-typedef struct tagMSG { HWND hwnd; UINT message; WPARAM wParam; LPARAM lParam; DWORD time; POINT pt; } MSG, *LPMSG;
-typedef struct tagWNDCLASSA { UINT style; WNDPROC lpfnWndProc; int cbClsExtra, cbWndExtra; HINSTANCE hInstance; HICON hIcon; HCURSOR hCursor; HBRUSH hbrBackground; LPCSTR lpszMenuName, lpszClassName; } WNDCLASSA, WNDCLASS, *LPWNDCLASSA;
-typedef struct tagWNDCLASSEXA { UINT cbSize, style; WNDPROC lpfnWndProc; int cbClsExtra, cbWndExtra; HINSTANCE hInstance; HICON hIcon; HCURSOR hCursor; HBRUSH hbrBackground; LPCSTR lpszMenuName, lpszClassName; HICON hIconSm; } WNDCLASSEXA, WNDCLASSEX;
-typedef struct tagWINDOWPOS { HWND hwnd, hwndInsertAfter; int x, y, cx, cy; UINT flags; } WINDOWPOS, *LPWINDOWPOS, *PWINDOWPOS;
-typedef struct tagPAINTSTRUCT { HDC hdc; BOOL fErase; RECT rcPaint; BOOL fRestore, fIncUpdate; BYTE rgbReserved[32]; } PAINTSTRUCT, *LPPAINTSTRUCT;
-typedef struct tagPALETTEENTRY { BYTE peRed, peGreen, peBlue, peFlags; } PALETTEENTRY, *LPPALETTEENTRY;
-typedef struct tagRGBQUAD { BYTE rgbBlue, rgbGreen, rgbRed, rgbReserved; } RGBQUAD;
-typedef struct tagBITMAPINFOHEADER { DWORD biSize; LONG biWidth, biHeight; WORD biPlanes, biBitCount; DWORD biCompression, biSizeImage; LONG biXPelsPerMeter, biYPelsPerMeter; DWORD biClrUsed, biClrImportant; } BITMAPINFOHEADER;
-typedef struct tagBITMAPINFO { BITMAPINFOHEADER bmiHeader; RGBQUAD bmiColors[1]; } BITMAPINFO;
-typedef struct _devicemodeA { BYTE dmDeviceName[32]; WORD dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra; DWORD dmFields; short dmOrientation, dmPaperSize, dmPaperLength, dmPaperWidth, dmScale, dmCopies, dmDefaultSource, dmPrintQuality, dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate; BYTE dmFormName[32]; WORD dmLogPixels; DWORD dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency; } DEVMODEA, DEVMODE;
+typedef union _LARGE_INTEGER
+{
+    struct
+    {
+        DWORD LowPart;
+        LONG HighPart;
+    } u;
+    struct
+    {
+        DWORD LowPart;
+        LONG HighPart;
+    };
+    LONGLONG QuadPart;
+} LARGE_INTEGER, *PLARGE_INTEGER;
+typedef struct _FILETIME
+{
+    DWORD dwLowDateTime, dwHighDateTime;
+} FILETIME;
+typedef struct _SYSTEMTIME
+{
+    WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds;
+} SYSTEMTIME, *LPSYSTEMTIME;
+typedef struct _SECURITY_ATTRIBUTES
+{
+    DWORD nLength;
+    LPVOID lpSecurityDescriptor;
+    BOOL bInheritHandle;
+} SECURITY_ATTRIBUTES, *LPSECURITY_ATTRIBUTES;
+typedef struct _CRITICAL_SECTION
+{
+    int unused[6];
+} CRITICAL_SECTION, *LPCRITICAL_SECTION;
+typedef struct _OSVERSIONINFOA
+{
+    DWORD dwOSVersionInfoSize, dwMajorVersion, dwMinorVersion, dwBuildNumber, dwPlatformId;
+    CHAR szCSDVersion[128];
+} OSVERSIONINFOA, OSVERSIONINFO, *LPOSVERSIONINFOA, *LPOSVERSIONINFO;
+typedef struct _MEMORYSTATUS
+{
+    DWORD dwLength, dwMemoryLoad;
+    SIZE_T dwTotalPhys, dwAvailPhys, dwTotalPageFile, dwAvailPageFile, dwTotalVirtual, dwAvailVirtual;
+} MEMORYSTATUS, *LPMEMORYSTATUS;
+typedef struct _WIN32_FIND_DATAA
+{
+    DWORD dwFileAttributes;
+    FILETIME ftCreationTime, ftLastAccessTime, ftLastWriteTime;
+    DWORD nFileSizeHigh, nFileSizeLow, dwReserved0, dwReserved1;
+    CHAR cFileName[MAX_PATH];
+    CHAR cAlternateFileName[14];
+} WIN32_FIND_DATAA, WIN32_FIND_DATA, *LPWIN32_FIND_DATAA, *LPWIN32_FIND_DATA;
+typedef struct tagMSG
+{
+    HWND hwnd;
+    UINT message;
+    WPARAM wParam;
+    LPARAM lParam;
+    DWORD time;
+    POINT pt;
+} MSG, *LPMSG;
+typedef struct tagWNDCLASSA
+{
+    UINT style;
+    WNDPROC lpfnWndProc;
+    int cbClsExtra, cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCSTR lpszMenuName, lpszClassName;
+} WNDCLASSA, WNDCLASS, *LPWNDCLASSA;
+typedef struct tagWNDCLASSEXA
+{
+    UINT cbSize, style;
+    WNDPROC lpfnWndProc;
+    int cbClsExtra, cbWndExtra;
+    HINSTANCE hInstance;
+    HICON hIcon;
+    HCURSOR hCursor;
+    HBRUSH hbrBackground;
+    LPCSTR lpszMenuName, lpszClassName;
+    HICON hIconSm;
+} WNDCLASSEXA, WNDCLASSEX;
+typedef struct tagWINDOWPOS
+{
+    HWND hwnd, hwndInsertAfter;
+    int x, y, cx, cy;
+    UINT flags;
+} WINDOWPOS, *LPWINDOWPOS, *PWINDOWPOS;
+typedef struct tagPAINTSTRUCT
+{
+    HDC hdc;
+    BOOL fErase;
+    RECT rcPaint;
+    BOOL fRestore, fIncUpdate;
+    BYTE rgbReserved[32];
+} PAINTSTRUCT, *LPPAINTSTRUCT;
+typedef struct tagPALETTEENTRY
+{
+    BYTE peRed, peGreen, peBlue, peFlags;
+} PALETTEENTRY, *LPPALETTEENTRY;
+typedef struct tagRGBQUAD
+{
+    BYTE rgbBlue, rgbGreen, rgbRed, rgbReserved;
+} RGBQUAD;
+typedef struct tagBITMAPINFOHEADER
+{
+    DWORD biSize;
+    LONG biWidth, biHeight;
+    WORD biPlanes, biBitCount;
+    DWORD biCompression, biSizeImage;
+    LONG biXPelsPerMeter, biYPelsPerMeter;
+    DWORD biClrUsed, biClrImportant;
+} BITMAPINFOHEADER;
+typedef struct tagBITMAPINFO
+{
+    BITMAPINFOHEADER bmiHeader;
+    RGBQUAD bmiColors[1];
+} BITMAPINFO;
+typedef struct _devicemodeA
+{
+    BYTE dmDeviceName[32];
+    WORD dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+    DWORD dmFields;
+    short dmOrientation, dmPaperSize, dmPaperLength, dmPaperWidth, dmScale, dmCopies, dmDefaultSource, dmPrintQuality,
+        dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+    BYTE dmFormName[32];
+    WORD dmLogPixels;
+    DWORD dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency;
+} DEVMODEA, DEVMODE;
 
 /* Messages and flags the game references. */
 #define WM_NULL 0x0000
@@ -277,8 +408,8 @@ typedef struct _devicemodeA { BYTE dmDeviceName[32]; WORD dmSpecVersion, dmDrive
 #define GWL_EXSTYLE (-20)
 #define GWL_WNDPROC (-4)
 #define HWND_TOP ((HWND)0)
-#define HWND_TOPMOST ((HWND)-1)
-#define HWND_NOTOPMOST ((HWND)-2)
+#define HWND_TOPMOST ((HWND) - 1)
+#define HWND_NOTOPMOST ((HWND) - 2)
 #define SWP_NOSIZE 0x0001
 #define SWP_NOMOVE 0x0002
 #define SWP_NOZORDER 0x0004
@@ -420,8 +551,8 @@ typedef struct _devicemodeA { BYTE dmDeviceName[32]; WORD dmSpecVersion, dmDrive
 DWORD timeGetTime(void);
 void Sleep(DWORD ms);
 DWORD GetTickCount(void);
-BOOL QueryPerformanceCounter(LARGE_INTEGER *);
-BOOL QueryPerformanceFrequency(LARGE_INTEGER *);
+BOOL QueryPerformanceCounter(LARGE_INTEGER*);
+BOOL QueryPerformanceFrequency(LARGE_INTEGER*);
 void GetLocalTime(LPSYSTEMTIME);
 void GetSystemTime(LPSYSTEMTIME);
 DWORD GetLastError(void);
@@ -465,8 +596,8 @@ BOOL CloseHandle(HANDLE);
 DWORD WaitForSingleObject(HANDLE, DWORD);
 HANDLE CreateFileA(LPCSTR, DWORD, DWORD, LPSECURITY_ATTRIBUTES, DWORD, DWORD, HANDLE);
 #define CreateFile CreateFileA
-BOOL ReadFile(HANDLE, LPVOID, DWORD, LPDWORD, void *);
-BOOL WriteFile(HANDLE, LPCVOID, DWORD, LPDWORD, void *);
+BOOL ReadFile(HANDLE, LPVOID, DWORD, LPDWORD, void*);
+BOOL WriteFile(HANDLE, LPCVOID, DWORD, LPDWORD, void*);
 DWORD GetFileSize(HANDLE, LPDWORD);
 DWORD SetFilePointer(HANDLE, LONG, PLONG, DWORD);
 BOOL DeleteFileA(LPCSTR);
@@ -503,7 +634,7 @@ LONG RegCreateKeyExA(HKEY, LPCSTR, DWORD, LPSTR, DWORD, REGSAM, LPSECURITY_ATTRI
 #define RegCreateKeyEx RegCreateKeyExA
 LONG RegQueryValueExA(HKEY, LPCSTR, LPDWORD, LPDWORD, LPBYTE, LPDWORD);
 #define RegQueryValueEx RegQueryValueExA
-LONG RegSetValueExA(HKEY, LPCSTR, DWORD, DWORD, const BYTE *, DWORD);
+LONG RegSetValueExA(HKEY, LPCSTR, DWORD, DWORD, const BYTE*, DWORD);
 #define RegSetValueEx RegSetValueExA
 LONG RegCloseKey(HKEY);
 LONG RegOpenKeyA(HKEY, LPCSTR, PHKEY);
@@ -519,9 +650,9 @@ LONG RegDeleteValueA(HKEY, LPCSTR);
 LONG RegDeleteKeyA(HKEY, LPCSTR);
 #define RegDeleteKey RegDeleteKeyA
 
-ATOM RegisterClassA(const WNDCLASSA *);
+ATOM RegisterClassA(const WNDCLASSA*);
 #define RegisterClass RegisterClassA
-ATOM RegisterClassExA(const WNDCLASSEXA *);
+ATOM RegisterClassExA(const WNDCLASSEXA*);
 #define RegisterClassEx RegisterClassExA
 BOOL UnregisterClassA(LPCSTR, HINSTANCE);
 #define UnregisterClass UnregisterClassA
@@ -567,8 +698,8 @@ BOOL PeekMessageA(LPMSG, HWND, UINT, UINT, UINT);
 #define PeekMessage PeekMessageA
 BOOL GetMessageA(LPMSG, HWND, UINT, UINT);
 #define GetMessage GetMessageA
-BOOL TranslateMessage(const MSG *);
-LRESULT DispatchMessageA(const MSG *);
+BOOL TranslateMessage(const MSG*);
+LRESULT DispatchMessageA(const MSG*);
 #define DispatchMessage DispatchMessageA
 BOOL PostMessageA(HWND, UINT, WPARAM, LPARAM);
 #define PostMessage PostMessageA
@@ -584,12 +715,12 @@ HICON LoadIconA(HINSTANCE, LPCSTR);
 #define LoadIcon LoadIconA
 BOOL GetCursorPos(LPPOINT);
 BOOL SetCursorPos(int, int);
-BOOL ClipCursor(const RECT *);
+BOOL ClipCursor(const RECT*);
 HWND SetCapture(HWND);
 BOOL ReleaseCapture(void);
 SHORT GetAsyncKeyState(int);
 SHORT GetKeyState(int);
-BOOL GetKeyboardState(BYTE *);
+BOOL GetKeyboardState(BYTE*);
 UINT MapVirtualKeyA(UINT, UINT);
 #define MapVirtualKey MapVirtualKeyA
 int GetKeyNameTextA(LONG, LPSTR, int);
@@ -605,20 +736,20 @@ int GetDeviceCaps(HDC, int);
 #define VERTRES 10
 int ReleaseDC(HWND, HDC);
 HDC BeginPaint(HWND, LPPAINTSTRUCT);
-BOOL EndPaint(HWND, const PAINTSTRUCT *);
-BOOL InvalidateRect(HWND, const RECT *, BOOL);
-BOOL ValidateRect(HWND, const RECT *);
-LONG ChangeDisplaySettingsA(DEVMODEA *, DWORD);
+BOOL EndPaint(HWND, const PAINTSTRUCT*);
+BOOL InvalidateRect(HWND, const RECT*, BOOL);
+BOOL ValidateRect(HWND, const RECT*);
+LONG ChangeDisplaySettingsA(DEVMODEA*, DWORD);
 #define ChangeDisplaySettings ChangeDisplaySettingsA
-BOOL EnumDisplaySettingsA(LPCSTR, DWORD, DEVMODEA *);
+BOOL EnumDisplaySettingsA(LPCSTR, DWORD, DEVMODEA*);
 #define EnumDisplaySettings EnumDisplaySettingsA
-UINT_PTR SetTimer(HWND, UINT_PTR, UINT, void *);
+UINT_PTR SetTimer(HWND, UINT_PTR, UINT, void*);
 BOOL KillTimer(HWND, UINT_PTR);
 HINSTANCE ShellExecuteA(HWND, LPCSTR, LPCSTR, LPCSTR, LPCSTR, INT);
 #define ShellExecute ShellExecuteA
 HRESULT CoInitialize(LPVOID);
 void CoUninitialize(void);
-HRESULT CoCreateInstance(REFCLSID, void *, DWORD, REFIID, LPVOID *);
+HRESULT CoCreateInstance(REFCLSID, void*, DWORD, REFIID, LPVOID*);
 #define CLSCTX_INPROC_SERVER 0x1
 #define CLSCTX_ALL 0x17
 BOOL IsEqualGUID(REFGUID, REFGUID);
@@ -627,12 +758,13 @@ BOOL IsEqualGUID(REFGUID, REFGUID);
 } /* extern "C" */
 
 /* Minimal COM base used by the DirectX interface declarations. */
-struct IUnknown {
-    virtual HRESULT QueryInterface(REFIID, void **) = 0;
+struct IUnknown
+{
+    virtual HRESULT QueryInterface(REFIID, void**) = 0;
     virtual ULONG AddRef() = 0;
     virtual ULONG Release() = 0;
 };
-typedef IUnknown *LPUNKNOWN;
+typedef IUnknown* LPUNKNOWN;
 #define STDMETHOD(method) virtual HRESULT method
 #define STDMETHOD_(type, method) virtual type method
 #define PURE = 0
@@ -641,7 +773,7 @@ typedef IUnknown *LPUNKNOWN;
 #define DECLARE_INTERFACE(iface) struct iface
 #define DECLARE_INTERFACE_(iface, base) struct iface : public base
 #define interface struct
-#define DEFINE_GUID(name, l, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8) \
+#define DEFINE_GUID(name, l, w1, w2, b1, b2, b3, b4, b5, b6, b7, b8)                                                   \
     static const GUID name = {l, w1, w2, {b1, b2, b3, b4, b5, b6, b7, b8}}
 #endif
 
@@ -671,7 +803,12 @@ extern "C" {
 #endif
 static inline BOOL GetUserNameA(LPSTR buf, LPDWORD len)
 {
-    if (buf && len && *len > 0) { buf[0] = 'P'; buf[1] = 0; *len = 2; }
+    if (buf && len && *len > 0)
+    {
+        buf[0] = 'P';
+        buf[1] = 0;
+        *len = 2;
+    }
     return 1;
 }
 #ifdef __cplusplus

@@ -11,18 +11,19 @@ import java.nio.ByteOrder
 import kotlin.math.min
 
 /**
- * Sprites and fonts read from one of the player's own GTA2 style files, so the touch controls can use
- * the game's lettering and HUD graphics without shipping any of them. Format: DMA Design's "GBH Style
- * Format" (https://gtamp.com/gta2/gta2-style-sty-graphics-file-format/).
+ * Sprites and fonts read from one of the player's own GTA2 style files, so the touch controls can use the game's
+ * lettering and HUD graphics without shipping any of them. Format: DMA Design's "GBH Style Format"
+ * (https://gtamp.com/gta2/gta2-style-sty-graphics-file-format/).
  */
-class StyFile private constructor(
+class StyFile
+private constructor(
     private val palx: ShortArray,
     private val ppal: ByteBuffer,
     private val spritePaletteBase: Int,
     private val sprg: ByteArray,
     private val sprx: ByteBuffer,
     private val spriteBases: IntArray,
-    private val fontBases: IntArray
+    private val fontBases: IntArray,
 ) {
     /** Base sprite number of a sprite type: 0 car, 1 ped, 2 code object, 3 map object, 4 user (HUD), 5 font. */
     fun spriteBase(type: Int): Int = spriteBases[type]
@@ -33,7 +34,8 @@ class StyFile private constructor(
         val w = sprx.get(number * 8 + 4).toInt() and 0xFF
         val h = sprx.get(number * 8 + 5).toInt() and 0xFF
         if (w == 0 || h == 0) return null
-        if (ptr < 0 || ptr.toLong() + (h - 1) * 256L + w > sprg.size || number + spritePaletteBase !in palx.indices) return null
+        if (ptr < 0 || ptr.toLong() + (h - 1) * 256L + w > sprg.size || number + spritePaletteBase !in palx.indices)
+            return null
         val physical = palx[number + spritePaletteBase].toInt() and 0xFFFF
         val pixels = IntArray(w * h) { i -> colour(physical, sprg[ptr + (i / w) * 256 + i % w].toInt() and 0xFF) }
         return Bitmap.createBitmap(pixels, w, h, Bitmap.Config.ARGB_8888)
@@ -41,7 +43,8 @@ class StyFile private constructor(
 
     /** The glyph sprite for [ch] in [font]; fonts start at '!' like the game's text code expects. */
     fun glyph(font: Int, ch: Char): Bitmap? =
-        if (font !in fontBases.indices || ch < FIRST_CHAR) null else sprite(spriteBase(5) + fontBases[font] + (ch - FIRST_CHAR))
+        if (font !in fontBases.indices || ch < FIRST_CHAR) null
+        else sprite(spriteBase(5) + fontBases[font] + (ch - FIRST_CHAR))
 
     // Physical palettes are 256 BGRA colours stored as a column in 64K pages of 64 palettes; colour 0 is transparent.
     private fun colour(physical: Int, index: Int): Int {
@@ -81,7 +84,9 @@ class StyFile private constructor(
                 raf.readFully(chunkHeader)
                 val name = String(chunkHeader, 0, 4, Charsets.US_ASCII)
                 val size = ByteBuffer.wrap(chunkHeader, 4, 4).order(ByteOrder.LITTLE_ENDIAN).int
-                require(size >= 0 && size <= raf.length() - raf.filePointer) { "chunk $name runs past the end of the file" }
+                require(size >= 0 && size <= raf.length() - raf.filePointer) {
+                    "chunk $name runs past the end of the file"
+                }
                 require(size <= MAX_CHUNK_BYTES) { "chunk $name is larger than $MAX_CHUNK_BYTES bytes" }
                 if (name in NEEDED) {
                     out[name] = ByteArray(size).also(raf::readFully)
@@ -102,15 +107,17 @@ class StyFile private constructor(
 }
 
 /**
- * Text drawn with one of the game's bitmap fonts in its own colours: nearest-neighbour when enlarged
- * so the pixels stay crisp, filtered when shrunk so strokes don't drop out.
+ * Text drawn with one of the game's bitmap fonts in its own colours: nearest-neighbour when enlarged so the pixels stay
+ * crisp, filtered when shrunk so strokes don't drop out.
  */
 class GameFont(sty: StyFile, font: Int) {
     // Built once, off the UI thread (GameStyle.loadAsync). Fonts keep blank placeholders for characters they lack;
     // font 1's '+' is one, so it is built from its '-'.
-    private val glyphs = Array(GLYPHS) { code -> sty.glyph(font, code.toChar())?.takeIf(::hasInk) }.also { g ->
-        if (g['+'.code] == null) g['+'.code] = g['-'.code]?.let(::plusFromDash)
-    }
+    private val glyphs =
+        Array(GLYPHS) { code -> sty.glyph(font, code.toChar())?.takeIf(::hasInk) }
+            .also { g ->
+                if (g['+'.code] == null) g['+'.code] = g['-'.code]?.let(::plusFromDash)
+            }
     private val capHeight = sty.glyph(font, 'A')?.height?.toFloat()
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = RectF()
@@ -153,7 +160,9 @@ class GameFont(sty: StyFile, font: Int) {
 private const val GLYPHS = 128
 
 internal fun pixelsOf(sprite: Bitmap): IntArray =
-    IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }
+    IntArray(sprite.width * sprite.height).also {
+        sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height)
+    }
 
 private fun hasInk(sprite: Bitmap): Boolean = pixelsOf(sprite).any { it ushr 24 != 0 }
 
@@ -184,17 +193,18 @@ internal fun luma(argb: Int): Int =
     (299 * ((argb shr 16) and 0xFF) + 587 * ((argb shr 8) and 0xFF) + 114 * (argb and 0xFF)) / 1000
 
 /**
- * Gives a sprite the look of the text font: its bright shades mapped by rank onto [fills] (dark to light),
- * everything else and a new one-pixel border in [outline].
+ * Gives a sprite the look of the text font: its bright shades mapped by rank onto [fills] (dark to light), everything
+ * else and a new one-pixel border in [outline].
  */
 internal fun inFontColours(sprite: Bitmap, fills: List<Int>, outline: Int): Bitmap {
     val w = sprite.width + 2
     val h = sprite.height + 2
     val src = pixelsOf(sprite)
     val brights = src.filter { it ushr 24 != 0 && luma(it) > DARK }.distinct().sortedBy(::luma)
-    val mapping = brights.withIndex().associate { (i, c) ->
-        c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
-    }
+    val mapping =
+        brights.withIndex().associate { (i, c) ->
+            c to fills[if (brights.size == 1) fills.lastIndex else i * fills.lastIndex / (brights.size - 1)]
+        }
     val out = IntArray(w * h)
     for (y in 0 until sprite.height) {
         for (x in 0 until sprite.width) {
@@ -207,8 +217,11 @@ internal fun inFontColours(sprite: Bitmap, fills: List<Int>, outline: Int): Bitm
         if (inked[i] != 0) continue
         val x = i % w
         val y = i / w
-        val touches = (x > 0 && inked[i - 1] != 0) || (x < w - 1 && inked[i + 1] != 0) ||
-            (y > 0 && inked[i - w] != 0) || (y < h - 1 && inked[i + w] != 0)
+        val touches =
+            (x > 0 && inked[i - 1] != 0) ||
+                (x < w - 1 && inked[i + 1] != 0) ||
+                (y > 0 && inked[i - w] != 0) ||
+                (y < h - 1 && inked[i + w] != 0)
         if (touches) out[i] = outline
     }
     return Bitmap.createBitmap(out, w, h, Bitmap.Config.ARGB_8888)
@@ -217,22 +230,23 @@ internal fun inFontColours(sprite: Bitmap, fills: List<Int>, outline: Int): Bitm
 private const val DARK = 80
 
 /**
- * The pieces of the in-game HUD the touch controls borrow, from the city style the game uses
- * (bil.sty). Indices were read from the released files.
+ * The pieces of the in-game HUD the touch controls borrow, from the city style the game uses (bil.sty). Indices were
+ * read from the released files.
  */
 class GameStyle private constructor(sty: StyFile) {
     /**
-     * The lettering of mission briefs, pickups and player stats, the game's most used text font, in its own
-     * colours: the shaded gold of the HUD's money with a dark outline.
+     * The lettering of mission briefs, pickups and player stats, the game's most used text font, in its own colours:
+     * the shaded gold of the HUD's money with a dark outline.
      */
     val labelFont = GameFont(sty, TEXT_FONT)
 
     /** The HUD arrow (pointing up) in the text font's gold and outline, placed around the stick. */
-    val arrow: Bitmap? = sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let { arrow ->
-        val glyph = sty.glyph(TEXT_FONT, 'A')?.let(::pixelsOf)?.filter { it ushr 24 != 0 }.orEmpty()
-        val fills = glyph.filter { luma(it) > DARK }.distinct().sortedBy(::luma).ifEmpty { FALLBACK_GOLD }
-        inFontColours(arrow, fills, glyph.minByOrNull(::luma) ?: FALLBACK_OUTLINE)
-    }
+    val arrow: Bitmap? =
+        sty.sprite(sty.spriteBase(USER) + HUD_ARROW)?.let { arrow ->
+            val glyph = sty.glyph(TEXT_FONT, 'A')?.let(::pixelsOf)?.filter { it ushr 24 != 0 }.orEmpty()
+            val fills = glyph.filter { luma(it) > DARK }.distinct().sortedBy(::luma).ifEmpty { FALLBACK_GOLD }
+            inFontColours(arrow, fills, glyph.minByOrNull(::luma) ?: FALLBACK_OUTLINE)
+        }
 
     /** The glossy red rounded panel of the HUD, used as the face of a pressed button. */
     val pressedFace: Bitmap? = sty.sprite(sty.spriteBase(USER) + RED_PILL)
@@ -250,10 +264,13 @@ class GameStyle private constructor(sty: StyFile) {
         /** Loads from the game folder on a background thread and reports the result through [onLoaded]. */
         fun loadAsync(gameDir: File, onLoaded: (GameStyle) -> Unit) {
             Thread {
-                val file = listOf("data/bil.sty", "DATA/BIL.STY", "data/BIL.STY").map { File(gameDir, it) }.firstOrNull(File::canRead)
-                    ?: return@Thread
-                StyFile.load(file).onSuccess { onLoaded(GameStyle(it)) }
-            }.start()
+                    val file =
+                        listOf("data/bil.sty", "DATA/BIL.STY", "data/BIL.STY")
+                            .map { File(gameDir, it) }
+                            .firstOrNull(File::canRead) ?: return@Thread
+                    StyFile.load(file).onSuccess { onLoaded(GameStyle(it)) }
+                }
+                .start()
         }
     }
 }

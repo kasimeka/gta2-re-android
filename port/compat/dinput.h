@@ -176,15 +176,37 @@
 #define DIERR_NOTBUFFERED ((HRESULT)0x80040207L)
 #define DIERR_EFFECTPLAYING ((HRESULT)0x80040208L)
 
-typedef struct DIOBJECTDATAFORMAT { const GUID* pguid; DWORD dwOfs, dwType, dwFlags; } DIOBJECTDATAFORMAT, *LPDIOBJECTDATAFORMAT;
+typedef struct DIOBJECTDATAFORMAT
+{
+    const GUID* pguid;
+    DWORD dwOfs, dwType, dwFlags;
+} DIOBJECTDATAFORMAT, *LPDIOBJECTDATAFORMAT;
 typedef const DIOBJECTDATAFORMAT* LPCDIOBJECTDATAFORMAT;
-typedef struct DIDATAFORMAT { DWORD dwSize, dwObjSize, dwFlags, dwDataSize, dwNumObjs; LPDIOBJECTDATAFORMAT rgodf; } DIDATAFORMAT, *LPDIDATAFORMAT;
+typedef struct DIDATAFORMAT
+{
+    DWORD dwSize, dwObjSize, dwFlags, dwDataSize, dwNumObjs;
+    LPDIOBJECTDATAFORMAT rgodf;
+} DIDATAFORMAT, *LPDIDATAFORMAT;
 typedef const DIDATAFORMAT* LPCDIDATAFORMAT;
-typedef struct DIDEVICEOBJECTDATA { DWORD dwOfs, dwData, dwTimeStamp, dwSequence; } DIDEVICEOBJECTDATA, *LPDIDEVICEOBJECTDATA;
-typedef struct DIPROPHEADER { DWORD dwSize, dwHeaderSize, dwObj, dwHow; } DIPROPHEADER, *LPDIPROPHEADER;
+typedef struct DIDEVICEOBJECTDATA
+{
+    DWORD dwOfs, dwData, dwTimeStamp, dwSequence;
+} DIDEVICEOBJECTDATA, *LPDIDEVICEOBJECTDATA;
+typedef struct DIPROPHEADER
+{
+    DWORD dwSize, dwHeaderSize, dwObj, dwHow;
+} DIPROPHEADER, *LPDIPROPHEADER;
 typedef const DIPROPHEADER* LPCDIPROPHEADER;
-typedef struct DIPROPDWORD { DIPROPHEADER diph; DWORD dwData; } DIPROPDWORD, *LPDIPROPDWORD;
-typedef struct DIPROPRANGE { DIPROPHEADER diph; LONG lMin, lMax; } DIPROPRANGE, *LPDIPROPRANGE;
+typedef struct DIPROPDWORD
+{
+    DIPROPHEADER diph;
+    DWORD dwData;
+} DIPROPDWORD, *LPDIPROPDWORD;
+typedef struct DIPROPRANGE
+{
+    DIPROPHEADER diph;
+    LONG lMin, lMax;
+} DIPROPRANGE, *LPDIPROPRANGE;
 typedef struct DIDEVICEINSTANCEA
 {
     DWORD dwSize;
@@ -196,8 +218,17 @@ typedef struct DIDEVICEINSTANCEA
 } DIDEVICEINSTANCEA, *LPDIDEVICEINSTANCEA;
 typedef const DIDEVICEINSTANCEA* LPCDIDEVICEINSTANCEA;
 typedef DIDEVICEINSTANCEA DIDEVICEINSTANCE;
-typedef struct DIJOYSTATE { LONG lX, lY, lZ, lRx, lRy, lRz, rglSlider[2]; DWORD rgdwPOV[4]; BYTE rgbButtons[32]; } DIJOYSTATE;
-typedef struct DIMOUSESTATE { LONG lX, lY, lZ; BYTE rgbButtons[4]; } DIMOUSESTATE;
+typedef struct DIJOYSTATE
+{
+    LONG lX, lY, lZ, lRx, lRy, lRz, rglSlider[2];
+    DWORD rgdwPOV[4];
+    BYTE rgbButtons[32];
+} DIJOYSTATE;
+typedef struct DIMOUSESTATE
+{
+    LONG lX, lY, lZ;
+    BYTE rgbButtons[4];
+} DIMOUSESTATE;
 #define DIJOFS_X 0
 #define DIJOFS_Y 4
 #define DIJOFS_Z 8

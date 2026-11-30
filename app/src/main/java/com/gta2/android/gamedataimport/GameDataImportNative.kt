@@ -3,12 +3,15 @@ package com.gta2.android.gamedataimport
 import com.gta2.android.common.NativeLibrary
 import java.io.File
 
-/** Why the InstallShield installer could not be unpacked; ids match UnpackError in port/gamedataimport/unshield_unpack.h. */
+/**
+ * Why the InstallShield installer could not be unpacked; ids match UnpackError in
+ * port/gamedataimport/unshield_unpack.h.
+ */
 enum class InstallShieldError {
     INSTALLER_UNREADABLE,
     CABINETS_TRUNCATED,
     ARCHIVE_UNREADABLE,
-    NOTHING_EXTRACTED
+    NOTHING_EXTRACTED,
 }
 
 /** InstallShield installer unpacking; bound by port/gamedataimport/gamedataimport_jni.cpp. */

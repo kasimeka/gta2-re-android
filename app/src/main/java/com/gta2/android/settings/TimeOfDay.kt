@@ -11,7 +11,8 @@ enum class TimeOfDay(val id: Int) {
     /** Full daylight. */
     NOON(2);
 
-    val dusk: Boolean get() = this != NOON
+    val dusk: Boolean
+        get() = this != NOON
 
     companion object {
         fun fromId(id: Int): TimeOfDay? = entries.firstOrNull { it.id == id }

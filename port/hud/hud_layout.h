@@ -17,15 +17,20 @@ inline constexpr int32_t kRefW = RefWidth::Classic().Pixels();
 // The camera's UI scale (field_A8_ui_scale): surface pixels per reference pixel, always positive.
 class UiScale
 {
-public:
+  public:
     static constexpr std::optional<UiScale> Of(float scale)
     {
         return scale > 0.0f ? std::optional<UiScale>(UiScale(scale)) : std::nullopt;
     }
-    constexpr float PxPerRow() const { return mScale; }
+    constexpr float PxPerRow() const
+    {
+        return mScale;
+    }
 
-private:
-    explicit constexpr UiScale(float scale) : mScale(scale) {}
+  private:
+    explicit constexpr UiScale(float scale) : mScale(scale)
+    {
+    }
     float mScale;
 };
 
@@ -78,7 +83,8 @@ struct TextOrigin
 };
 
 // The quit prompt's lines, each centred across the frame and stacked centred down it, kept off the edges.
-constexpr std::array<TextOrigin, kQuitLines> QuitLayout(const std::array<WrappedText, kQuitLines>& texts, int32_t lineHeight)
+constexpr std::array<TextOrigin, kQuitLines> QuitLayout(const std::array<WrappedText, kQuitLines>& texts,
+                                                        int32_t lineHeight)
 {
     constexpr int32_t kEdgeMargin = 24;
     std::array<int32_t, kQuitLines> heights{};
@@ -126,8 +132,9 @@ constexpr PowerupRow PowerupRowBesideWeapon(std::optional<SpriteSize> weaponIcon
     constexpr int32_t kWeaponTop = 44;
     constexpr int32_t kWeaponRight = 638;
     constexpr int32_t kGap = 6;
-    return weaponIcon ? PowerupRow{kWeaponRight - weaponIcon->width - kGap, weaponIcon->height / 2 + kWeaponTop - kIconRow}
-                      : PowerupRow{kClassicPowerupRow.rightX, kEmptySlotRow - kIconRow};
+    return weaponIcon
+               ? PowerupRow{kWeaponRight - weaponIcon->width - kGap, weaponIcon->height / 2 + kWeaponTop - kIconRow}
+               : PowerupRow{kClassicPowerupRow.rightX, kEmptySlotRow - kIconRow};
 }
 
 static_assert(PowerupRowBesideWeapon(std::nullopt).yShift == -62);
@@ -176,12 +183,12 @@ constexpr N AnchorX(N x, const Screen<N>& screen)
 {
     switch (BandOf(x))
     {
-        case BandX::Right:
-            return screen.width - (N(kRefW) - x) * screen.scale;
-        case BandX::Centre:
-            return (screen.width / 2) + (x - N(kRefW / 2)) * screen.scale;
-        case BandX::Left:
-            return x * screen.scale;
+    case BandX::Right:
+        return screen.width - (N(kRefW) - x) * screen.scale;
+    case BandX::Centre:
+        return (screen.width / 2) + (x - N(kRefW / 2)) * screen.scale;
+    case BandX::Left:
+        return x * screen.scale;
     }
     __builtin_unreachable();
 }
@@ -191,10 +198,10 @@ constexpr N AnchorY(N y, const Screen<N>& screen)
 {
     switch (BandOfY(y))
     {
-        case BandY::Bottom:
-            return screen.height - (N(kRefRows) - y) * screen.scale;
-        case BandY::Top:
-            return y * screen.scale;
+    case BandY::Bottom:
+        return screen.height - (N(kRefRows) - y) * screen.scale;
+    case BandY::Top:
+        return y * screen.scale;
     }
     __builtin_unreachable();
 }

@@ -1,8 +1,8 @@
 package com.gta2.android.controls
 
 /**
- * Every key the controls send the game: its DirectInput scan code, Win32 VK code, and the character it types (sent
- * as WM_CHAR with a press; 0 for none). Text entry types US-layout keys the game turns into characters itself.
+ * Every key the controls send the game: its DirectInput scan code, Win32 VK code, and the character it types (sent as
+ * WM_CHAR with a press; 0 for none). Text entry types US-layout keys the game turns into characters itself.
  */
 internal enum class GameKey(val dik: Int, val vk: Int, val ch: Int) {
     UP(0xC8, 0x26, 0),
@@ -21,7 +21,6 @@ internal enum class GameKey(val dik: Int, val vk: Int, val ch: Int) {
     // The weapon keys type lower case, the text-entry letters upper case.
     Z(0x2C, 0x5A, 'z'.code),
     X(0x2D, 0x58, 'x'.code),
-
     DIGIT_1(0x02, '1'),
     DIGIT_2(0x03, '2'),
     DIGIT_3(0x04, '3'),
@@ -32,7 +31,6 @@ internal enum class GameKey(val dik: Int, val vk: Int, val ch: Int) {
     DIGIT_8(0x09, '8'),
     DIGIT_9(0x0A, '9'),
     DIGIT_0(0x0B, '0'),
-
     LETTER_Q(0x10, 'Q'),
     LETTER_W(0x11, 'W'),
     LETTER_E(0x12, 'E'),

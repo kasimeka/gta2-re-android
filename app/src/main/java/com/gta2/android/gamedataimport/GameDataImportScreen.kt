@@ -52,11 +52,12 @@ private const val READ_TIMEOUT_MS = 30_000
 private const val PROGRESS_INTERVAL_MS = 250L
 private const val BYTES_PER_KIB = 1024L
 private val DEFAULT_SOURCE = InstallerSource.CURRENT
-private val DOCUMENT_COLUMNS = arrayOf(
-    DocumentsContract.Document.COLUMN_DOCUMENT_ID,
-    DocumentsContract.Document.COLUMN_DISPLAY_NAME,
-    DocumentsContract.Document.COLUMN_MIME_TYPE
-)
+private val DOCUMENT_COLUMNS =
+    arrayOf(
+        DocumentsContract.Document.COLUMN_DOCUMENT_ID,
+        DocumentsContract.Document.COLUMN_DISPLAY_NAME,
+        DocumentsContract.Document.COLUMN_MIME_TYPE,
+    )
 
 // Imports waiting behind the running one: only a cancelled import that has not stopped yet holds the worker.
 private const val MAX_QUEUED_IMPORTS = 2
@@ -81,7 +82,9 @@ internal fun importTargetIn(context: Context) = ImportDirs(findGameDataDir(conte
 internal interface ImportHost {
     val cacheDir: File
     val contentResolver: ContentResolver
+
     fun runOnUiThread(action: Runnable)
+
     fun pickFolder(onPicked: (Uri) -> Unit)
 
     /** On the UI thread once an import completed, moved in or waiting as its [ImportMode] says. */
@@ -96,10 +99,16 @@ internal fun showFirstRunImport(activity: Activity, root: FrameLayout, picker: F
 
 internal fun activityImportHost(activity: Activity, picker: FolderPicker, onReady: () -> Unit): ImportHost =
     object : ImportHost {
-        override val cacheDir: File get() = activity.cacheDir
-        override val contentResolver: ContentResolver get() = activity.contentResolver
+        override val cacheDir: File
+            get() = activity.cacheDir
+
+        override val contentResolver: ContentResolver
+            get() = activity.contentResolver
+
         override fun runOnUiThread(action: Runnable) = activity.runOnUiThread(action)
+
         override fun pickFolder(onPicked: (Uri) -> Unit) = picker.pick(onPicked)
+
         override fun onImportReady() = onReady()
     }
 
@@ -114,7 +123,11 @@ private class Download(val url: URL, val file: File, val expected: Long?, val ru
 
 /** One import; cancelling and finishing race for it and exactly one wins. */
 private class ImportRun {
-    private enum class Phase { RUNNING, CANCELLED, FINISHING }
+    private enum class Phase {
+        RUNNING,
+        CANCELLED,
+        FINISHING,
+    }
 
     private val phase = AtomicReference(Phase.RUNNING)
 
@@ -139,7 +152,7 @@ private class ProgressOutputStream(
     out: OutputStream,
     private var bytes: Long,
     private val run: ImportRun,
-    private val report: (Long) -> Unit
+    private val report: (Long) -> Unit,
 ) : FilterOutputStream(out) {
     private var reportedAt = 0L
 
@@ -175,75 +188,82 @@ internal class GameDataImportScreen(
     private val context: Context,
     private val host: ImportHost,
     private val mode: ImportMode,
-    private val dirs: ImportDirs
+    private val dirs: ImportDirs,
 ) {
     private var run: ImportRun? = null
-    private val info = TextView(context).apply {
-        textSize = 15f
-        setTextColor(Color.LTGRAY)
-        gravity = Gravity.CENTER
-        setPadding(0, 24, 0, 32)
-    }
-    private val urlInput = EditText(context).apply {
-        setText(DEFAULT_SOURCE.url)
-        hint = context.getString(R.string.setup_url_hint)
-        setTextColor(Color.WHITE)
-        setHintTextColor(Color.GRAY)
-        isSingleLine = true
-        inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
-        importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
-    }
-    private val sourceButtons = InstallerSource.entries.associateWith { source ->
-        RadioButton(context).apply {
-            id = View.generateViewId()
-            val label = context.getString(source.label)
-            text = context.getString(R.string.setup_source, label, megabytes(source.bytes))
+    private val info =
+        TextView(context).apply {
+            textSize = 15f
+            setTextColor(Color.LTGRAY)
+            gravity = Gravity.CENTER
+            setPadding(0, 24, 0, 32)
+        }
+    private val urlInput =
+        EditText(context).apply {
+            setText(DEFAULT_SOURCE.url)
+            hint = context.getString(R.string.setup_url_hint)
             setTextColor(Color.WHITE)
-            setOnCheckedChangeListener { _, checked -> if (checked) urlInput.setText(source.url) }
+            setHintTextColor(Color.GRAY)
+            isSingleLine = true
+            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI
+            importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
         }
-    }
-    private val sources = RadioGroup(context).apply {
-        sourceButtons.values.forEach(::addView)
-        this.check(sourceButtons.getValue(DEFAULT_SOURCE).id)
-        // A typed URL selects the source it names, or none.
-        urlInput.doAfterTextChanged { text ->
-            when (val named = InstallerSource.entries.firstOrNull { it.url == text?.toString()?.trim() }) {
-                null -> clearCheck()
-                else -> this.check(sourceButtons.getValue(named).id)
+    private val sourceButtons =
+        InstallerSource.entries.associateWith { source ->
+            RadioButton(context).apply {
+                id = View.generateViewId()
+                val label = context.getString(source.label)
+                text = context.getString(R.string.setup_source, label, megabytes(source.bytes))
+                setTextColor(Color.WHITE)
+                setOnCheckedChangeListener { _, checked -> if (checked) urlInput.setText(source.url) }
             }
         }
-    }
-    private val downloadButton = Button(context).apply {
-        text = context.getString(R.string.setup_download_unpack)
-        setOnClickListener {
-            when (val url = installerUrl(urlInput.text?.toString().orEmpty())) {
-                null -> render(ImportState.InvalidUrl)
-                else -> downloadAndUnpack(url)
+    private val sources =
+        RadioGroup(context).apply {
+            sourceButtons.values.forEach(::addView)
+            this.check(sourceButtons.getValue(DEFAULT_SOURCE).id)
+            // A typed URL selects the source it names, or none.
+            urlInput.doAfterTextChanged { text ->
+                when (val named = InstallerSource.entries.firstOrNull { it.url == text?.toString()?.trim() }) {
+                    null -> clearCheck()
+                    else -> this.check(sourceButtons.getValue(named).id)
+                }
             }
         }
-    }
-    private val pickButton = Button(context).apply {
-        text = context.getString(R.string.setup_select_folder)
-        setOnClickListener { host.pickFolder(::importFromTreeUri) }
-    }
+    private val downloadButton =
+        Button(context).apply {
+            text = context.getString(R.string.setup_download_unpack)
+            setOnClickListener {
+                when (val url = installerUrl(urlInput.text?.toString().orEmpty())) {
+                    null -> render(ImportState.InvalidUrl)
+                    else -> downloadAndUnpack(url)
+                }
+            }
+        }
+    private val pickButton =
+        Button(context).apply {
+            text = context.getString(R.string.setup_select_folder)
+            setOnClickListener { host.pickFolder(::importFromTreeUri) }
+        }
 
     /** The info line, the download sources and the folder button. */
-    val body: LinearLayout = LinearLayout(context).apply {
-        orientation = LinearLayout.VERTICAL
-        gravity = Gravity.CENTER
-        addView(info)
-        addView(sources)
-        addView(
-            LinearLayout(context).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setPadding(0, 16, 0, 0)
-                addView(urlInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(downloadButton)
-            }
-        )
-        addView(pickButton)
-    }
+    val body: LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            addView(info)
+            addView(sources)
+            addView(
+                LinearLayout(context).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, 16, 0, 0)
+                    addView(urlInput, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                    addView(downloadButton)
+                }
+            )
+            addView(pickButton)
+        }
 
     init {
         render(ImportState.Welcome)
@@ -281,31 +301,34 @@ internal class GameDataImportScreen(
         run?.cancel()
     }
 
-    private fun text(state: ImportState): String = when (state) {
-        is ImportState.Downloading -> state.total?.let {
-            context.getString(R.string.setup_downloading, kib(state.bytes), kib(it))
-        } ?: context.getString(R.string.setup_downloading_unknown, kib(state.bytes))
-        ImportState.ExtractingZip -> context.getString(R.string.setup_extracting_zip)
-        ImportState.UnpackingInstaller -> context.getString(R.string.setup_unpacking_installer)
-        ImportState.Scanning -> context.getString(R.string.setup_scanning)
-        is ImportState.Importing -> plural(R.plurals.setup_importing, state.files)
-        ImportState.Welcome -> context.getString(mode.welcome)
-        ImportState.Ready -> context.getString(R.string.setup_ready)
-        ImportState.InvalidUrl -> context.getString(R.string.setup_invalid_url)
-        ImportState.NoData -> context.getString(R.string.setup_no_data)
-        is ImportState.Incomplete -> plural(R.plurals.setup_import_incomplete, state.files)
-        is ImportState.DownloadFailed -> context.getString(R.string.setup_download_failed, state.reason)
-        is ImportState.ImportFailed -> context.getString(R.string.setup_import_failed, state.reason)
-    }
+    private fun text(state: ImportState): String =
+        when (state) {
+            is ImportState.Downloading ->
+                state.total?.let {
+                    context.getString(R.string.setup_downloading, kib(state.bytes), kib(it))
+                } ?: context.getString(R.string.setup_downloading_unknown, kib(state.bytes))
+            ImportState.ExtractingZip -> context.getString(R.string.setup_extracting_zip)
+            ImportState.UnpackingInstaller -> context.getString(R.string.setup_unpacking_installer)
+            ImportState.Scanning -> context.getString(R.string.setup_scanning)
+            is ImportState.Importing -> plural(R.plurals.setup_importing, state.files)
+            ImportState.Welcome -> context.getString(mode.welcome)
+            ImportState.Ready -> context.getString(R.string.setup_ready)
+            ImportState.InvalidUrl -> context.getString(R.string.setup_invalid_url)
+            ImportState.NoData -> context.getString(R.string.setup_no_data)
+            is ImportState.Incomplete -> plural(R.plurals.setup_import_incomplete, state.files)
+            is ImportState.DownloadFailed -> context.getString(R.string.setup_download_failed, state.reason)
+            is ImportState.ImportFailed -> context.getString(R.string.setup_import_failed, state.reason)
+        }
 
     private fun plural(id: Int, count: Int) = context.resources.getQuantityString(id, count, count)
 
     private fun render(state: ImportState) {
         info.text = text(state)
-        val idle = when (state) {
-            is ImportState.Busy -> false
-            is ImportState.Settled -> true
-        }
+        val idle =
+            when (state) {
+                is ImportState.Busy -> false
+                is ImportState.Settled -> true
+            }
         sourceButtons.values.forEach { it.isEnabled = idle }
         urlInput.isEnabled = idle
         downloadButton.isEnabled = idle
@@ -315,13 +338,13 @@ internal class GameDataImportScreen(
     private fun post(state: ImportState) = host.runOnUiThread { render(state) }
 
     /**
-     * Runs [stage] on the import worker to fill the empty staging folder; it returns what to show when the import
-     * ends. A cancelled import shows nothing; a failure shows [failed] with the reason.
+     * Runs [stage] on the import worker to fill the empty staging folder; it returns what to show when the import ends.
+     * A cancelled import shows nothing; a failure shows [failed] with the reason.
      */
     private fun importInBackground(
         first: ImportState.Busy,
         failed: (String) -> ImportState.Settled,
-        stage: (ImportRun) -> ImportState.Settled
+        stage: (ImportRun) -> ImportState.Settled,
     ) {
         val current = ImportRun().also { run = it }
         render(first)
@@ -335,19 +358,20 @@ internal class GameDataImportScreen(
     private fun stageAndSettle(
         current: ImportRun,
         failed: (String) -> ImportState.Settled,
-        stage: (ImportRun) -> ImportState.Settled
+        stage: (ImportRun) -> ImportState.Settled,
     ) {
-        val end = try {
-            dirs.staging.deleteRecursively()
-            check(dirs.staging.mkdirs()) { "could not create ${dirs.staging}" }
-            stage(current)
-        } catch (_: CancellationException) {
-            null
-        } catch (e: Exception) {
-            failed(e.message.orEmpty())
-        } finally {
-            dirs.staging.deleteRecursively()
-        }
+        val end =
+            try {
+                dirs.staging.deleteRecursively()
+                check(dirs.staging.mkdirs()) { "could not create ${dirs.staging}" }
+                stage(current)
+            } catch (_: CancellationException) {
+                null
+            } catch (e: Exception) {
+                failed(e.message.orEmpty())
+            } finally {
+                dirs.staging.deleteRecursively()
+            }
         end?.let { state -> host.runOnUiThread { settle(state) } }
     }
 
@@ -395,12 +419,13 @@ internal class GameDataImportScreen(
     }
 
     private fun download(job: Download) {
-        val end = RETRY_ATTEMPTS.fold(attempt(job, null)) { last, _ ->
-            when (last) {
-                DownloadAttempt.Complete -> last
-                is DownloadAttempt.Dropped -> attempt(job, last.total)
+        val end =
+            RETRY_ATTEMPTS.fold(attempt(job, null)) { last, _ ->
+                when (last) {
+                    DownloadAttempt.Complete -> last
+                    is DownloadAttempt.Dropped -> attempt(job, last.total)
+                }
             }
-        }
         when (end) {
             DownloadAttempt.Complete -> Unit
             is DownloadAttempt.Dropped -> throw end.cause
@@ -408,16 +433,17 @@ internal class GameDataImportScreen(
     }
 
     /** One connection, resuming after the bytes already in the download's file. */
-    private fun attempt(job: Download, knownTotal: Long?): DownloadAttempt = try {
-        val connection = job.url.openConnection() as HttpURLConnection
+    private fun attempt(job: Download, knownTotal: Long?): DownloadAttempt =
         try {
-            exchange(connection, job, knownTotal)
-        } finally {
-            connection.disconnect()
+            val connection = job.url.openConnection() as HttpURLConnection
+            try {
+                exchange(connection, job, knownTotal)
+            } finally {
+                connection.disconnect()
+            }
+        } catch (e: IOException) {
+            DownloadAttempt.Dropped(knownTotal, e)
         }
-    } catch (e: IOException) {
-        DownloadAttempt.Dropped(knownTotal, e)
-    }
 
     private fun exchange(connection: HttpURLConnection, job: Download, knownTotal: Long?): DownloadAttempt {
         val onDisk = job.file.length()
@@ -435,44 +461,48 @@ internal class GameDataImportScreen(
     }
 
     /** Saves the response after [from] bytes; progress shows the server's [total], else the source's measured size. */
-    private fun receive(connection: HttpURLConnection, job: Download, from: Long, total: Long?): DownloadAttempt = try {
-        val shownTotal = total ?: job.expected
-        connection.inputStream.use { input ->
-            ProgressOutputStream(FileOutputStream(job.file, from > 0L), from, job.run) {
-                post(ImportState.Downloading(it, shownTotal))
-            }.use { input.copyTo(it, COPY_BUFFER_BYTES) }
+    private fun receive(connection: HttpURLConnection, job: Download, from: Long, total: Long?): DownloadAttempt =
+        try {
+            val shownTotal = total ?: job.expected
+            connection.inputStream.use { input ->
+                ProgressOutputStream(FileOutputStream(job.file, from > 0L), from, job.run) {
+                        post(ImportState.Downloading(it, shownTotal))
+                    }
+                    .use { input.copyTo(it, COPY_BUFFER_BYTES) }
+            }
+            DownloadAttempt.Complete
+        } catch (e: IOException) {
+            DownloadAttempt.Dropped(total, e)
         }
-        DownloadAttempt.Complete
-    } catch (e: IOException) {
-        DownloadAttempt.Dropped(total, e)
-    }
 
     private fun unpackDownload(download: File, installer: File, current: ImportRun) {
         val head = ByteArray(DOWNLOAD_MAGIC_BYTES).also { head -> download.inputStream().use { it.read(head) } }
-        val toUnpack = when (downloadKind(head)) {
-            DownloadKind.ZIP -> {
-                post(ImportState.ExtractingZip)
-                unzip(download, installer, current).also { download.delete() }
+        val toUnpack =
+            when (downloadKind(head)) {
+                DownloadKind.ZIP -> {
+                    post(ImportState.ExtractingZip)
+                    unzip(download, installer, current).also { download.delete() }
+                }
+                DownloadKind.INSTALLER -> download
             }
-            DownloadKind.INSTALLER -> download
-        }
         toUnpack?.let { unpackInstaller(it, current) }
     }
 
     /** Saves the archive's game data below the staging folder; the installer's file if the archive holds one. */
     private fun unzip(zip: File, installer: File, current: ImportRun): File? =
         ZipInputStream(BufferedInputStream(zip.inputStream(), COPY_BUFFER_BYTES)).use { entries ->
-            generateSequence { entries.nextEntry }.firstNotNullOfOrNull { entry ->
-                current.ensureRunning()
-                when (val kind = zipEntryKind(entry.name, entry.isDirectory)) {
-                    ZipEntryKind.Installer -> installer.also { save(entries, it) }
-                    is ZipEntryKind.Data -> {
-                        save(entries, File(dirs.staging, kind.path))
-                        null
+            generateSequence { entries.nextEntry }
+                .firstNotNullOfOrNull { entry ->
+                    current.ensureRunning()
+                    when (val kind = zipEntryKind(entry.name, entry.isDirectory)) {
+                        ZipEntryKind.Installer -> installer.also { save(entries, it) }
+                        is ZipEntryKind.Data -> {
+                            save(entries, File(dirs.staging, kind.path))
+                            null
+                        }
+                        ZipEntryKind.Skip -> null
                     }
-                    ZipEntryKind.Skip -> null
                 }
-            }
         }
 
     private fun save(entries: ZipInputStream, file: File) {
@@ -482,14 +512,15 @@ internal class GameDataImportScreen(
 
     private fun unpackInstaller(installer: File, current: ImportRun) {
         post(ImportState.UnpackingInstaller)
-        val unpacked = if (NsisUnpacker.isNsisInstaller(installer)) {
-            NsisUnpacker.unpack(installer, dirs.staging) {
-                current.ensureRunning()
-                post(ImportState.Importing(it))
+        val unpacked =
+            if (NsisUnpacker.isNsisInstaller(installer)) {
+                NsisUnpacker.unpack(installer, dirs.staging) {
+                    current.ensureRunning()
+                    post(ImportState.Importing(it))
+                }
+            } else {
+                GameDataImportNative.unpackInstaller(installer, dirs.staging)
             }
-        } else {
-            GameDataImportNative.unpackInstaller(installer, dirs.staging)
-        }
         installer.delete()
         current.ensureRunning()
         check(unpacked.getOrThrow() > 0) { "the installer held no game data" }

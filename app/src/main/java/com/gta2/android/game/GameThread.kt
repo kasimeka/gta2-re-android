@@ -4,8 +4,8 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The game's own thread (port/game/game_thread.cpp): the engine, its GL context and every call into the game run
- * there. The UI thread hands it calls with [post]; it runs them between refreshes, in order.
+ * The game's own thread (port/game/game_thread.cpp): the engine, its GL context and every call into the game run there.
+ * The UI thread hands it calls with [post]; it runs them between refreshes, in order.
  */
 internal object GameThread {
     // Single producer (the UI thread), single consumer (the game's thread). Power of two, so indices wrap with a mask.
@@ -13,7 +13,8 @@ internal object GameThread {
 
     private val tasks = arrayOfNulls<Runnable>(MAX_PENDING_TASKS)
 
-    // Counts of tasks ever posted and ever taken; each index is the count masked. Their release/acquire orders the slots.
+    // Counts of tasks ever posted and ever taken; each index is the count masked. Their release/acquire orders the
+    // slots.
     private val posted = AtomicInteger(0)
     private val taken = AtomicInteger(0)
 
@@ -25,7 +26,9 @@ internal object GameThread {
     fun post(task: Runnable) {
         check(Looper.getMainLooper().isCurrentThread) { "GameThread.post off the UI thread" }
         val at = posted.get()
-        check(at - taken.get() < MAX_PENDING_TASKS) { "more than $MAX_PENDING_TASKS calls waiting for the game's thread" }
+        check(at - taken.get() < MAX_PENDING_TASKS) {
+            "more than $MAX_PENDING_TASKS calls waiting for the game's thread"
+        }
         tasks[at and (MAX_PENDING_TASKS - 1)] = task
         posted.set(at + 1)
         GameNative.wakeForTasks()

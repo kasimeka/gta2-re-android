@@ -207,10 +207,12 @@ constexpr std::expected<Info, Error> ParseTest(const TestHeader& t, uint32_t fil
 }
 
 // RIFF WAVE, then a LIST chunk declaring 1000 bytes and a 4-byte data chunk, in either order; the file ends there.
-constexpr std::array<uint8_t, 32> kJunkThenData = {'R', 'I', 'F', 'F', 24, 0, 0, 0, 'W', 'A', 'V', 'E', 'L', 'I', 'S', 'T',
-                                                   0xE8, 3, 0, 0, 'd', 'a', 't', 'a', 4, 0, 0, 0, 1, 2, 3, 4};
-constexpr std::array<uint8_t, 32> kDataThenJunk = {'R', 'I', 'F', 'F', 24, 0, 0, 0, 'W', 'A', 'V', 'E', 'd', 'a', 't', 'a',
-                                                   4, 0, 0, 0, 1, 2, 3, 4, 'L', 'I', 'S', 'T', 0xE8, 3, 0, 0};
+constexpr std::array<uint8_t, 32> kJunkThenData = {'R', 'I', 'F', 'F', 24,  0,    0, 0, 'W', 'A', 'V',
+                                                   'E', 'L', 'I', 'S', 'T', 0xE8, 3, 0, 0,   'd', 'a',
+                                                   't', 'a', 4,   0,   0,   0,    1, 2, 3,   4};
+constexpr std::array<uint8_t, 32> kDataThenJunk = {'R', 'I', 'F', 'F', 24,  0,   0,    0, 'W', 'A', 'V',
+                                                   'E', 'd', 'a', 't', 'a', 4,   0,    0, 0,   1,   2,
+                                                   3,   4,   'L', 'I', 'S', 'T', 0xE8, 3, 0,   0};
 
 constexpr std::expected<Info, Error> ParseChunks(std::span<const uint8_t> file)
 {
@@ -238,12 +240,12 @@ static_assert(ParseTest({1, 1, 16, 2, 1000}, 36).error() == Error::NoData);
 
 constexpr std::array<int, 16> kImaIndexTable = {-1, -1, -1, -1, 2, 4, 6, 8, -1, -1, -1, -1, 2, 4, 6, 8};
 constexpr std::array<int, 89> kImaStepTable = {
-    7,     8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,    28,
-    31,    34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,   118,
-    130,   143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,   494,
-    544,   598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878,  2066,
-    2272,  2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845,  8630,
-    9493,  10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
+    7,    8,     9,     10,    11,    12,    13,    14,    16,    17,    19,    21,    23,    25,   28,
+    31,   34,    37,    41,    45,    50,    55,    60,    66,    73,    80,    88,    97,    107,  118,
+    130,  143,   157,   173,   190,   209,   230,   253,   279,   307,   337,   371,   408,   449,  494,
+    544,  598,   658,   724,   796,   876,   963,   1060,  1166,  1282,  1411,  1552,  1707,  1878, 2066,
+    2272, 2499,  2749,  3024,  3327,  3660,  4026,  4428,  4871,  5358,  5894,  6484,  7132,  7845, 8630,
+    9493, 10442, 11487, 12635, 13899, 15289, 16818, 18500, 20350, 22385, 24623, 27086, 29794, 32767};
 
 struct ImaChannel
 {
@@ -255,9 +257,12 @@ inline int16_t ImaStep(uint8_t nibble, ImaChannel& c)
 {
     const int step = kImaStepTable[static_cast<size_t>(c.stepIdx)];
     int diff = step >> 3;
-    if (nibble & 1) diff += step >> 2;
-    if (nibble & 2) diff += step >> 1;
-    if (nibble & 4) diff += step;
+    if (nibble & 1)
+        diff += step >> 2;
+    if (nibble & 2)
+        diff += step >> 1;
+    if (nibble & 4)
+        diff += step;
     c.predictor = std::clamp((nibble & 8) != 0 ? c.predictor - diff : c.predictor + diff, -32768, 32767);
     c.stepIdx = std::clamp(c.stepIdx + kImaIndexTable[nibble & 0xF], 0, 88);
     return static_cast<int16_t>(c.predictor);
@@ -349,9 +354,8 @@ Unit UnitAt(const Info& info, Frames frame)
     const uint32_t index = frame.n / info.unitFrames.n;
     const Frames first{index * info.unitFrames.n};
     const Frames length = std::min(info.unitFrames, Frames{info.length.n - first.n});
-    const Bytes size = info.encoding == Encoding::ImaAdpcm
-                           ? info.unitBytes
-                           : BytesOf(length, info.unitBytes.n / info.unitFrames.n);
+    const Bytes size =
+        info.encoding == Encoding::ImaAdpcm ? info.unitBytes : BytesOf(length, info.unitBytes.n / info.unitFrames.n);
     return {Bytes{info.dataOffset.n + index * info.unitBytes.n}, size, first, length};
 }
 

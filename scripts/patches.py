@@ -99,7 +99,9 @@ def read_series(patches_dir: Path) -> tuple[PurePosixPath, ...]:
     return entries
 
 
-def git_apply(src_dir: Path, patch_path: Path, extra_args: tuple[str, ...], env: Mapping[str, str] | None = None) -> None:
+def git_apply(
+    src_dir: Path, patch_path: Path, extra_args: tuple[str, ...], env: Mapping[str, str] | None = None
+) -> None:
     cmd = ["git", "apply", "--whitespace=nowarn", *extra_args, str(patch_path.resolve())]
     res = subprocess.run(cmd, cwd=src_dir, capture_output=True, text=True, env=env, check=False)
     if res.returncode != 0:

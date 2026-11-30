@@ -400,9 +400,9 @@ void Apply(const Command& command)
 {
     std::visit(Overloaded{
                    [](const Cmd::StartSample& c) {
-                       gSampleTracks[Index(c.voice)] =
-                           SampleTrack{c.sound.pcm, c.sound.plays, c.sound.loop, c.mix,
-                                       VoiceCursor{0.0, c.sound.rateHz}, Transport::Playing};
+                       gSampleTracks[Index(c.voice)] = SampleTrack{
+                           c.sound.pcm,       c.sound.plays, c.sound.loop, c.mix, VoiceCursor{0.0, c.sound.rateHz},
+                           Transport::Playing};
                    },
                    [](const Cmd::TuneSample& c) {
                        if (std::optional<SampleTrack>& t = gSampleTracks[Index(c.voice)])
@@ -413,9 +413,8 @@ void Apply(const Command& command)
                    },
                    [](const Cmd::StopSample& c) { gSampleTracks[Index(c.voice)].reset(); },
                    [](const Cmd::LoadStream& c) {
-                       gStreamTracks[Index(c.voice)] =
-                           StreamTrack{c.layout, Unpanned(Volume::Full()), VoiceCursor{0.0, c.rateHz},
-                                       Transport::Stopped};
+                       gStreamTracks[Index(c.voice)] = StreamTrack{c.layout, Unpanned(Volume::Full()),
+                                                                   VoiceCursor{0.0, c.rateHz}, Transport::Stopped};
                    },
                    [](const Cmd::PlayStream& c) {
                        if (std::optional<StreamTrack>& t = gStreamTracks[Index(c.voice)])
@@ -643,12 +642,10 @@ void Decode(StreamVoice voice, StreamFile& f, Frames frames)
         {
             return;
         }
-        GTA2_ASSERT(unit.size.n <= Wav::kMaxUnitBytes, "stream read unit of %u bytes past kMaxUnitBytes",
-                    unit.size.n);
+        GTA2_ASSERT(unit.size.n <= Wav::kMaxUnitBytes, "stream read unit of %u bytes past kMaxUnitBytes", unit.size.n);
         if (pread(f.fd, bytes.data(), unit.size.n, off_t{unit.offset.n}) != static_cast<ssize_t>(unit.size.n))
         {
-            LOGE("Stream voice %zu: read failed at frame %u of %u, ending it", index, f.nextFrame.n,
-                 f.info.length.n);
+            LOGE("Stream voice %zu: read failed at frame %u of %u, ending it", index, f.nextFrame.n, f.info.length.n);
             b.complete.store(true, std::memory_order_release);
             return;
         }
@@ -775,8 +772,8 @@ Ms StreamPosition(StreamVoice voice)
     const StreamFile& f = Opened(voice);
     const StreamState now = Current(voice);
     const StreamBuffer& b = gStreamBuffers[Index(voice)];
-    const bool ended = b.complete.load(std::memory_order_relaxed) &&
-                       now.frame >= b.written.load(std::memory_order_relaxed);
+    const bool ended =
+        b.complete.load(std::memory_order_relaxed) && now.frame >= b.written.load(std::memory_order_relaxed);
     // Every pass is the whole file, so the timeline maps onto it modulo its length.
     const Frames frame =
         ended ? f.info.length : Frames{static_cast<uint32_t>((f.baseFrame.n + now.frame) % f.info.length.n)};
@@ -815,9 +812,11 @@ void Pump()
 
 void Init()
 {
-    if (gOutStream) return;
+    if (gOutStream)
+        return;
     AAudioStreamBuilder* builder = nullptr;
-    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || !builder) return;
+    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || !builder)
+        return;
 
     const auto channels = static_cast<int32_t>(ChannelsOf(gOutLayout));
     AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
@@ -870,10 +869,8 @@ void Resume()
     if (gOutStream)
     {
         aaudio_stream_state_t st = AAudioStream_getState(gOutStream);
-        if (st == AAUDIO_STREAM_STATE_DISCONNECTED ||
-            st == AAUDIO_STREAM_STATE_CLOSED ||
-            st == AAUDIO_STREAM_STATE_CLOSING ||
-            st == AAUDIO_STREAM_STATE_UNKNOWN)
+        if (st == AAUDIO_STREAM_STATE_DISCONNECTED || st == AAUDIO_STREAM_STATE_CLOSED ||
+            st == AAUDIO_STREAM_STATE_CLOSING || st == AAUDIO_STREAM_STATE_UNKNOWN)
         {
             AAudioStream_close(gOutStream);
             gOutStream = nullptr;

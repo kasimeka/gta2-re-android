@@ -15,7 +15,9 @@ internal object GameNative {
 
     /** The window to draw into, its size, and its end (returns once the game's thread has let go of it). */
     external fun surfaceCreated(surface: Surface)
+
     external fun surfaceChanged(width: Int, height: Int)
+
     external fun surfaceDestroyed()
 
     /** Calls are waiting in [GameThread]. Any thread. */
@@ -23,6 +25,7 @@ internal object GameNative {
 
     /** How often frames may be drawn. Any thread. */
     external fun setFrameCapUncapped()
+
     external fun setFrameCapFps(fps: Int)
 
     /** The app went to the background or opened a dialog over the game. On the game's thread (post it). */
@@ -35,15 +38,12 @@ internal object GameNative {
     external fun shutdown()
 
     /** Called on the game's thread once the engine tried to start. */
-    @Volatile
-    var engineStartedListener: ((EngineStart) -> Unit)? = null
+    @Volatile var engineStartedListener: ((EngineStart) -> Unit)? = null
 
     /** Called on the game's thread when a refresh shows a different [GameScreen]. */
-    @Volatile
-    var screenListener: ((GameScreen) -> Unit)? = null
+    @Volatile var screenListener: ((GameScreen) -> Unit)? = null
 
-    @JvmStatic
-    fun runTasks() = GameThread.runPending()
+    @JvmStatic fun runTasks() = GameThread.runPending()
 
     @JvmStatic
     fun onEngineStarted(id: Int) {

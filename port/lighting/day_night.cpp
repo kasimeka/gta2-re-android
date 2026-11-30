@@ -26,18 +26,26 @@ f32 SmoothStep(f32 from, f32 to, f32 x)
 // The level's ambient as the cycle's night and the dusk's light: taken only inside (kMin, kMax), else Default().
 class NightAmbient
 {
-public:
+  public:
     static constexpr f32 kMin = 0.05f;
     static constexpr f32 kMax = 0.7f;
     static constexpr std::optional<NightAmbient> Parse(f32 ambient)
     {
         return ambient > kMin && ambient < kMax ? std::optional{NightAmbient{ambient}} : std::nullopt;
     }
-    static constexpr NightAmbient Default() { return NightAmbient{0.25f}; }
-    constexpr f32 Level() const { return mLevel; }
+    static constexpr NightAmbient Default()
+    {
+        return NightAmbient{0.25f};
+    }
+    constexpr f32 Level() const
+    {
+        return mLevel;
+    }
 
-private:
-    explicit constexpr NightAmbient(f32 level) : mLevel(level) {}
+  private:
+    explicit constexpr NightAmbient(f32 level) : mLevel(level)
+    {
+    }
     f32 mLevel;
 };
 
@@ -140,7 +148,8 @@ float NightAmount(Clock clock)
 
 void SetAmbient(float ambient, bool duskLighting)
 {
-    const AmbientState s = AmbientFor(NightAmbient::Parse(ambient).value_or(NightAmbient::Default()), ReadClock(duskLighting));
+    const AmbientState s =
+        AmbientFor(NightAmbient::Parse(ambient).value_or(NightAmbient::Default()), ReadClock(duskLighting));
     SceneLights::SetAmbient(s.rgb, s.lights);
 }
 } // namespace PortLighting

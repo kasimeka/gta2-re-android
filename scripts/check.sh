@@ -76,8 +76,8 @@ cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=
   port build/src/Source
 
 step "Unused dependencies (dependency-analysis)"
-gradle --init-script gradle/dependency-analysis.init.gradle.kts buildHealth ||
-  {
+gradle --init-script gradle/dependency-analysis.init.gradle.kts buildHealth \
+  || {
     cat build/reports/dependency-analysis/build-health-report.txt
     exit 1
   }

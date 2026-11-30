@@ -6,10 +6,16 @@ import kotlin.math.hypot
 import kotlin.math.min
 
 /** What the touch stick does on foot: an 8-way analog stick, or a steering slider with GO and REV. */
-internal enum class WalkStick { EIGHT_WAY, STEER_SLIDER }
+internal enum class WalkStick {
+    EIGHT_WAY,
+    STEER_SLIDER,
+}
 
 /** Whether portrait shows the dual-screen panels around the HUD and the controls. */
-internal enum class PortraitPanels { OFF, DUAL_SCREEN }
+internal enum class PortraitPanels {
+    OFF,
+    DUAL_SCREEN,
+}
 
 /** The controls' look in one orientation; opacity and scale are kept to what the overlay draws sensibly. */
 internal class OrientedControls(opacity: Float, scale: Float, val scheme: ControlScheme) {
@@ -22,17 +28,19 @@ internal class OverlayConfig(
     val walk: WalkStick,
     private val portrait: OrientedControls,
     private val landscape: OrientedControls,
-    val portraitPanels: PortraitPanels
+    val portraitPanels: PortraitPanels,
 ) {
-    fun of(orientation: Orientation): OrientedControls = when (orientation) {
-        Orientation.PORTRAIT -> portrait
-        Orientation.LANDSCAPE -> landscape
-    }
+    fun of(orientation: Orientation): OrientedControls =
+        when (orientation) {
+            Orientation.PORTRAIT -> portrait
+            Orientation.LANDSCAPE -> landscape
+        }
 
     companion object {
-        val DEFAULT = OrientedControls(0.30f, 0.75f, ControlScheme.CLASSIC).let {
-            OverlayConfig(WalkStick.EIGHT_WAY, it, it, PortraitPanels.OFF)
-        }
+        val DEFAULT =
+            OrientedControls(0.30f, 0.75f, ControlScheme.CLASSIC).let {
+                OverlayConfig(WalkStick.EIGHT_WAY, it, it, PortraitPanels.OFF)
+            }
     }
 }
 
@@ -41,8 +49,11 @@ internal class OverlayConfig(
 internal value class Point private constructor(private val bits: Long) {
     constructor(x: Float, y: Float) : this((x.toRawBits().toLong() shl 32) or (y.toRawBits().toLong() and 0xFFFF_FFFFL))
 
-    val x: Float get() = Float.fromBits((bits ushr 32).toInt())
-    val y: Float get() = Float.fromBits(bits.toInt())
+    val x: Float
+        get() = Float.fromBits((bits ushr 32).toInt())
+
+    val y: Float
+        get() = Float.fromBits(bits.toInt())
 }
 
 internal sealed interface Shape {
@@ -51,31 +62,42 @@ internal sealed interface Shape {
     val extentY: Float
 
     class Circle(val r: Float) : Shape {
-        override val extentX: Float get() = r
-        override val extentY: Float get() = r
+        override val extentX: Float
+            get() = r
+
+        override val extentY: Float
+            get() = r
     }
 
     class Rect(val halfW: Float, val halfH: Float) : Shape {
-        override val extentX: Float get() = halfW
-        override val extentY: Float get() = halfH
+        override val extentX: Float
+            get() = halfW
+
+        override val extentY: Float
+            get() = halfH
     }
 }
 
 /** Whether a touch ([dx], [dy]) from a button's centre presses it; a little slop beyond the drawn edge helps thumbs. */
-internal fun hit(shape: Shape, dx: Float, dy: Float): Boolean = when (shape) {
-    is Shape.Circle -> hypot(dx, dy) <= shape.r * ROUND_SLOP
-    is Shape.Rect -> abs(dx) <= shape.halfW * RECT_SLOP_X && abs(dy) <= shape.halfH * RECT_SLOP_Y
-}
+internal fun hit(shape: Shape, dx: Float, dy: Float): Boolean =
+    when (shape) {
+        is Shape.Circle -> hypot(dx, dy) <= shape.r * ROUND_SLOP
+        is Shape.Rect -> abs(dx) <= shape.halfW * RECT_SLOP_X && abs(dy) <= shape.halfH * RECT_SLOP_Y
+    }
 
 /** Which buttons move together: the compact strip's centre on their dual-screen panel. */
-internal enum class Row { FIXED, STRIP }
+internal enum class Row {
+    FIXED,
+    STRIP,
+}
 
 internal class Placement(val cx: Float, val cy: Float, val shape: Shape, val row: Row = Row.FIXED) {
     /** The centre's y once the strip has moved by [stripShift]. */
-    fun centreY(stripShift: Float): Float = when (row) {
-        Row.FIXED -> cy
-        Row.STRIP -> cy + stripShift
-    }
+    fun centreY(stripShift: Float): Float =
+        when (row) {
+            Row.FIXED -> cy
+            Row.STRIP -> cy + stripShift
+        }
 }
 
 /**
@@ -87,7 +109,7 @@ internal class StickGeometry(
     val radius: Float,
     val halfW: Float,
     val halfH: Float,
-    val track: Point
+    val track: Point,
 ) {
     /** [knob]'s offset from the centre, each axis -1..1 of the radius. */
     fun normalised(knob: Point): Point = Point((knob.x - centre.x) / radius, (knob.y - centre.y) / radius)
@@ -106,10 +128,12 @@ internal class ControlsLayout(
     val stick: StickGeometry,
     val stickZone: Zone,
     // Indexed by ButtonId.ordinal.
-    private val placements: Array<Placement>
+    private val placements: Array<Placement>,
 ) {
     init {
-        check(placements.size == ButtonId.entries.size) { "${placements.size} placements for ${ButtonId.entries.size} buttons" }
+        check(placements.size == ButtonId.entries.size) {
+            "${placements.size} placements for ${ButtonId.entries.size} buttons"
+        }
     }
 
     operator fun get(id: ButtonId): Placement = placements[id.ordinal]
@@ -118,28 +142,30 @@ internal class ControlsLayout(
 internal fun layoutControls(w: Int, h: Int, scale: Float, scheme: ControlScheme): ControlsLayout {
     val m = Metrics(w.toFloat(), h.toFloat(), scale, Orientation.of(w, h))
     return when (scheme) {
-        ControlScheme.CLASSIC -> ControlsLayout(
-            m.unit,
-            scheme,
-            classicStick(m),
-            stickZone(scheme, m),
-            Array(ButtonId.entries.size) { classicPlacement(ButtonId.entries[it], m) }
-        )
+        ControlScheme.CLASSIC ->
+            ControlsLayout(
+                m.unit,
+                scheme,
+                classicStick(m),
+                stickZone(scheme, m),
+                Array(ButtonId.entries.size) { classicPlacement(ButtonId.entries[it], m) },
+            )
         ControlScheme.COMPACT -> {
             val stick = compactStick(m)
-            val thumbsTop = minOf(
-                stick.centre.y - stick.radius,
-                top(compactFire(m)),
-                top(compactCar(m)),
-                top(compactJump(m))
-            )
+            val thumbsTop =
+                minOf(
+                    stick.centre.y - stick.radius,
+                    top(compactFire(m)),
+                    top(compactCar(m)),
+                    top(compactJump(m)),
+                )
             val stripY = thumbsTop - m.unit * PANEL_PAD_UNITS * 2f - m.rSmall * STRIP_SIZE
             ControlsLayout(
                 m.unit,
                 scheme,
                 stick,
                 stickZone(scheme, m),
-                Array(ButtonId.entries.size) { compactPlacement(ButtonId.entries[it], m, stripY) }
+                Array(ButtonId.entries.size) { compactPlacement(ButtonId.entries[it], m, stripY) },
             )
         }
     }
@@ -162,10 +188,11 @@ private class Metrics(val w: Float, val h: Float, scale: Float, val orientation:
     val bottomY = h - unit * 1.15f
 }
 
-private fun stickZone(scheme: ControlScheme, m: Metrics): Zone = when (scheme) {
-    ControlScheme.CLASSIC -> Zone(m.w * CLASSIC_STICK_ZONE_X, m.h * CLASSIC_STICK_ZONE_Y)
-    ControlScheme.COMPACT -> Zone(m.w * COMPACT_STICK_ZONE_X, m.h * COMPACT_STICK_ZONE_Y)
-}
+private fun stickZone(scheme: ControlScheme, m: Metrics): Zone =
+    when (scheme) {
+        ControlScheme.CLASSIC -> Zone(m.w * CLASSIC_STICK_ZONE_X, m.h * CLASSIC_STICK_ZONE_Y)
+        ControlScheme.COMPACT -> Zone(m.w * COMPACT_STICK_ZONE_X, m.h * COMPACT_STICK_ZONE_Y)
+    }
 
 private fun circle(cx: Float, cy: Float, r: Float) = Placement(cx, cy, Shape.Circle(r))
 
@@ -197,10 +224,11 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.MENU_RIGHT -> circle(dCx + dStep, dCy, m.rMed * 0.92f)
         ButtonId.MENU_OK -> circle(m.rx, m.by - u * 0.4f, m.rBig)
         ButtonId.MENU_BACK -> circle(m.rx - u * 2.1f, m.by + u * 0.1f, m.rMed)
-        ButtonId.MENU_OPTIONS -> when (m.orientation) {
-            Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
-            Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 0.8f, m.bottomY, small)
-        }
+        ButtonId.MENU_OPTIONS ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 0.8f, m.bottomY, small)
+            }
         ButtonId.GO -> circle(m.rx, m.by, m.rBig)
         ButtonId.REVERSE -> circle(m.rx - u * 2.15f, m.by + u * 0.2f, m.rMed)
         ButtonId.FIRE -> circle(m.rx - u * 1.55f, m.by - u * 1.75f, m.rMed)
@@ -211,40 +239,53 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.WEAPON_NEXT -> circle(m.rx - u * 1.55f, m.by - u * 3.35f, m.rSmall)
         // Portrait stacks OPT, ESC and PAUSE on the right above JUMP; landscape puts them side by side at the bottom
         // centre, clear of city names and corner HUDs.
-        ButtonId.ESCAPE -> when (m.orientation) {
-            Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 3.55f, small)
-            Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 1.6f, m.bottomY, small)
-        }
-        ButtonId.PAUSE -> when (m.orientation) {
-            Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 5.15f, small)
-            Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
-        }
-        ButtonId.OPTIONS -> when (m.orientation) {
-            Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
-            Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
-        }
+        ButtonId.ESCAPE ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 3.55f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 1.6f, m.bottomY, small)
+            }
+        ButtonId.PAUSE ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 5.15f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
+            }
+        ButtonId.OPTIONS ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
+            }
     }
 }
 
 // A tight arc of three big action buttons inside the bottom panel.
 private fun compactFire(m: Metrics) = circle(m.w * 0.77f, m.h * 0.92f, m.rBig * 1.05f)
+
 private fun compactCar(m: Metrics) = circle(m.w * 0.63f, m.h * 0.84f, m.rMed * 0.96f)
+
 private fun compactJump(m: Metrics) = circle(m.w * 0.85f, m.h * 0.835f, m.rMed * 0.96f)
 
-private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement = when (id) {
-    ButtonId.FIRE -> compactFire(m)
-    ButtonId.CAR -> compactCar(m)
-    ButtonId.JUMP -> compactJump(m)
-    // The utility strip sits directly on top of the thumb controls' panel, left to right.
-    ButtonId.ESCAPE -> stripSlot(0, m, stripY)
-    ButtonId.PAUSE -> stripSlot(1, m, stripY)
-    ButtonId.OPTIONS -> stripSlot(2, m, stripY)
-    ButtonId.HORN -> stripSlot(3, m, stripY)
-    ButtonId.WEAPON_PREV -> stripSlot(4, m, stripY)
-    ButtonId.WEAPON_NEXT -> stripSlot(5, m, stripY)
-    ButtonId.MENU_UP, ButtonId.MENU_DOWN, ButtonId.MENU_LEFT, ButtonId.MENU_RIGHT, ButtonId.MENU_OK, ButtonId.MENU_BACK,
-    ButtonId.MENU_OPTIONS, ButtonId.GO, ButtonId.REVERSE -> classicPlacement(id, m)
-}
+private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement =
+    when (id) {
+        ButtonId.FIRE -> compactFire(m)
+        ButtonId.CAR -> compactCar(m)
+        ButtonId.JUMP -> compactJump(m)
+        // The utility strip sits directly on top of the thumb controls' panel, left to right.
+        ButtonId.ESCAPE -> stripSlot(0, m, stripY)
+        ButtonId.PAUSE -> stripSlot(1, m, stripY)
+        ButtonId.OPTIONS -> stripSlot(2, m, stripY)
+        ButtonId.HORN -> stripSlot(3, m, stripY)
+        ButtonId.WEAPON_PREV -> stripSlot(4, m, stripY)
+        ButtonId.WEAPON_NEXT -> stripSlot(5, m, stripY)
+        ButtonId.MENU_UP,
+        ButtonId.MENU_DOWN,
+        ButtonId.MENU_LEFT,
+        ButtonId.MENU_RIGHT,
+        ButtonId.MENU_OK,
+        ButtonId.MENU_BACK,
+        ButtonId.MENU_OPTIONS,
+        ButtonId.GO,
+        ButtonId.REVERSE -> classicPlacement(id, m)
+    }
 
 // Rectangles fit their labels better than circles in this narrow row; sized from the control unit like everything
 // else, so they follow the touch-controls scale.

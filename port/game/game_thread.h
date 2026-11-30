@@ -17,15 +17,20 @@ struct Uncapped
 // A positive frame rate; Of is the only way in.
 class Fps
 {
-public:
+  public:
     static constexpr std::optional<Fps> Of(int fps)
     {
         return fps > 0 ? std::optional{Fps{fps}} : std::nullopt;
     }
-    constexpr int Value() const { return fps_; }
+    constexpr int Value() const
+    {
+        return fps_;
+    }
 
-private:
-    constexpr explicit Fps(int fps) : fps_(fps) {}
+  private:
+    constexpr explicit Fps(int fps) : fps_(fps)
+    {
+    }
     int fps_;
 };
 // How often frames may be drawn.

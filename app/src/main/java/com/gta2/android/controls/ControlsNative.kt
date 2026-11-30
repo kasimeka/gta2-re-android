@@ -62,7 +62,7 @@ internal object ControlsNative {
         height: Int,
         boxes: FloatArray,
         count: Int,
-        pressedMask: Int
+        pressedMask: Int,
     )
 
     /** No buttons are shown. GL thread. */

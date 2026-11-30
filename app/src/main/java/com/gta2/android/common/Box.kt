@@ -7,10 +7,13 @@ import kotlin.math.min
 class Box {
     var left = 0f
         private set
+
     var top = 0f
         private set
+
     var right = 0f
         private set
+
     var bottom = 0f
         private set
 

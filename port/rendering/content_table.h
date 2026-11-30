@@ -22,7 +22,7 @@ class ContentTable
 {
     static_assert(std::has_single_bit(kCapacity), "capacity must be a power of two");
 
-public:
+  public:
     // Probe chains stay short below this many entries.
     static constexpr size_t kMaxEntries = kCapacity / 2;
 
@@ -81,9 +81,12 @@ public:
         }
     }
 
-    constexpr size_t Count() const { return count_; }
+    constexpr size_t Count() const
+    {
+        return count_;
+    }
 
-private:
+  private:
     struct Entry
     {
         ContentKey key;
@@ -95,7 +98,10 @@ private:
         return static_cast<size_t>(key.hash ^ (key.hash >> 32)) & (kCapacity - 1);
     }
 
-    static constexpr size_t Next(size_t i) { return (i + 1) & (kCapacity - 1); }
+    static constexpr size_t Next(size_t i)
+    {
+        return (i + 1) & (kCapacity - 1);
+    }
 
     std::array<std::optional<Entry>, kCapacity> entries_{};
     size_t count_ = 0;

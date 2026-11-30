@@ -391,12 +391,14 @@ HSAMPLE AILCALL AIL_allocate_sample_handle(HDIGDRIVER)
 }
 void AILCALL AIL_release_sample_handle(HSAMPLE S)
 {
-    if (!S) return;
+    if (!S)
+        return;
     Release(IdOf(S));
 }
 void AILCALL AIL_init_sample(HSAMPLE S)
 {
-    if (!S) return;
+    if (!S)
+        return;
     Stop(IdOf(S));
     gSamples.At(IdOf(S)) = Sample{};
 }
@@ -448,8 +450,8 @@ U32 AILCALL AIL_sample_status(HSAMPLE S)
     return StatusNow(IdOf(S));
 }
 
-// 3D samples. With a 3D placement (the sound3d slice compiled in), one provider is offered under the name the game looks for
-// (cSampleManager::Init3DProvider); without one, none, and the game keeps its 2D sound.
+// 3D samples. With a 3D placement (the sound3d slice compiled in), one provider is offered under the name the game
+// looks for (cSampleManager::Init3DProvider); without one, none, and the game keeps its 2D sound.
 S32 AILCALL AIL_enumerate_3D_providers(HPROENUM FAR* next, HPROVIDER FAR* dest, C8 FAR* FAR* name)
 {
     static C8 kName[] = "Microsoft DirectSound3D hardware support";

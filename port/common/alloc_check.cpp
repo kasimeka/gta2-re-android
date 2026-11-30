@@ -144,7 +144,8 @@ void* TryAllocateAligned(size_t size, std::align_val_t alignment)
 void* AllocateAligned(size_t size, std::align_val_t alignment)
 {
     void* p = TryAllocateAligned(size, alignment);
-    GTA2_ASSERT(p != nullptr, "out of memory allocating %zu bytes aligned to %zu", size, static_cast<size_t>(alignment));
+    GTA2_ASSERT(p != nullptr, "out of memory allocating %zu bytes aligned to %zu", size,
+                static_cast<size_t>(alignment));
     return p;
 }
 } // namespace

@@ -16,18 +16,29 @@
 // The drawing surface in pixels, at least 1x1.
 class SurfaceSize
 {
-public:
+  public:
     static constexpr SurfaceSize Of(int32_t width, int32_t height)
     {
         return SurfaceSize{std::max(1, width), std::max(1, height)};
     }
-    constexpr int32_t W() const { return mW; }
-    constexpr int32_t H() const { return mH; }
-    constexpr bool Portrait() const { return mH > mW; }
+    constexpr int32_t W() const
+    {
+        return mW;
+    }
+    constexpr int32_t H() const
+    {
+        return mH;
+    }
+    constexpr bool Portrait() const
+    {
+        return mH > mW;
+    }
     constexpr bool operator==(const SurfaceSize&) const = default;
 
-private:
-    constexpr SurfaceSize(int32_t width, int32_t height) : mW(width), mH(height) {}
+  private:
+    constexpr SurfaceSize(int32_t width, int32_t height) : mW(width), mH(height)
+    {
+    }
     int32_t mW, mH;
 };
 
@@ -86,8 +97,10 @@ inline constexpr size_t kMaxFramePasses = 5;
 
 class FramePlan
 {
-public:
-    FramePlan(ClearSpace clears, float viewRows) : mClears(clears), mViewRows(viewRows) {}
+  public:
+    FramePlan(ClearSpace clears, float viewRows) : mClears(clears), mViewRows(viewRows)
+    {
+    }
 
     FramePlan& Add(const FramePass& pass)
     {
@@ -95,12 +108,21 @@ public:
         mPasses[mCount++] = pass;
         return *this;
     }
-    std::span<const FramePass> Passes() const { return std::span(mPasses).first(mCount); }
-    const ClearSpace& Clears() const { return mClears; }
+    std::span<const FramePass> Passes() const
+    {
+        return std::span(mPasses).first(mCount);
+    }
+    const ClearSpace& Clears() const
+    {
+        return mClears;
+    }
     // Reference rows the world view shows (kRefH unless a tall viewport shows more); read by the game's camera.
-    float ViewRows() const { return mViewRows; }
+    float ViewRows() const
+    {
+        return mViewRows;
+    }
 
-private:
+  private:
     std::array<FramePass, kMaxFramePasses> mPasses{};
     size_t mCount = 0;
     ClearSpace mClears;

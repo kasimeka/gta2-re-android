@@ -37,32 +37,39 @@ data class PowerBudget(
 }
 
 /** Android's battery saver. */
-enum class BatterySaver { ON, OFF }
+enum class BatterySaver {
+    ON,
+    OFF,
+}
 
 object PowerSaving {
     /** What may run in [mode] while the battery saver is [batterySaver]. */
-    fun budgetFor(mode: PowerSavingMode, batterySaver: BatterySaver): PowerBudget = when (mode) {
-        PowerSavingMode.OFF -> PowerBudget.FULL
-        PowerSavingMode.WITH_BATTERY_SAVER -> when (batterySaver) {
-            BatterySaver.ON -> PowerBudget.FRUGAL
-            BatterySaver.OFF -> PowerBudget.FULL
+    fun budgetFor(mode: PowerSavingMode, batterySaver: BatterySaver): PowerBudget =
+        when (mode) {
+            PowerSavingMode.OFF -> PowerBudget.FULL
+            PowerSavingMode.WITH_BATTERY_SAVER ->
+                when (batterySaver) {
+                    BatterySaver.ON -> PowerBudget.FRUGAL
+                    BatterySaver.OFF -> PowerBudget.FULL
+                }
+            PowerSavingMode.ALWAYS -> PowerBudget.FRUGAL
         }
-        PowerSavingMode.ALWAYS -> PowerBudget.FRUGAL
-    }
 
     fun batterySaver(context: Context): BatterySaver =
-        if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) BatterySaver.ON else BatterySaver.OFF
+        if (context.getSystemService(PowerManager::class.java)?.isPowerSaveMode == true) BatterySaver.ON
+        else BatterySaver.OFF
 
     /** Calls [onChange] whenever Android's battery saver is switched on or off, until the returned handle is closed. */
     fun track(context: Context, onChange: () -> Unit): AutoCloseable {
-        val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = onChange()
-        }
+        val receiver =
+            object : BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) = onChange()
+            }
         ContextCompat.registerReceiver(
             context,
             receiver,
             IntentFilter(PowerManager.ACTION_POWER_SAVE_MODE_CHANGED),
-            ContextCompat.RECEIVER_NOT_EXPORTED
+            ContextCompat.RECEIVER_NOT_EXPORTED,
         )
         return AutoCloseable { context.unregisterReceiver(receiver) }
     }

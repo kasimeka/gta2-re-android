@@ -3,9 +3,16 @@ package com.gta2.android.dualscreen
 import com.gta2.android.common.Box
 import kotlin.math.max
 
-enum class PanelStyle { STICK, BUTTONS, STRIP }
+enum class PanelStyle {
+    STICK,
+    BUTTONS,
+    STRIP,
+}
 
-/** Background panels for portrait dual-screen, filled in place by [DualScreen]'s layouts; the HUD boxes also go to the native renderer. */
+/**
+ * Background panels for portrait dual-screen, filled in place by [DualScreen]'s layouts; the HUD boxes also go to the
+ * native renderer.
+ */
 class DualScreenPanels {
     val hudLeft = Box()
     val hudRight = Box()
@@ -14,23 +21,25 @@ class DualScreenPanels {
     val firstSheet = Box()
     var firstSheetStyle = PanelStyle.STICK
         internal set
+
     val buttonsSheet = Box()
 }
 
 /**
- * Lowest drawn HUD pixel on one side of the quadrant split, in view pixels, or none while nothing is drawn there.
- * An optional without the boxing a `Float?` costs: NaN, never a measured row, stands for none, and only [fold] reads it.
+ * Lowest drawn HUD pixel on one side of the quadrant split, in view pixels, or none while nothing is drawn there. An
+ * optional without the boxing a `Float?` costs: NaN, never a measured row, stands for none, and only [fold] reads it.
  */
 @JvmInline
 value class HudBottom @PublishedApi internal constructor(@PublishedApi internal val px: Float) {
     inline fun <R> fold(none: () -> R, some: (Float) -> R): R = if (px.isNaN()) none() else some(px)
 
     /** The lower of the two sides' bottoms; none only when neither has one. */
-    fun lowest(other: HudBottom): HudBottom = when {
-        px.isNaN() -> other
-        other.px.isNaN() -> this
-        else -> HudBottom(max(px, other.px))
-    }
+    fun lowest(other: HudBottom): HudBottom =
+        when {
+            px.isNaN() -> other
+            other.px.isNaN() -> this
+            else -> HudBottom(max(px, other.px))
+        }
 
     companion object {
         val NONE = HudBottom(Float.NaN)
@@ -43,11 +52,16 @@ value class HudBottom @PublishedApi internal constructor(@PublishedApi internal 
 /** Both sides' [HudBottom]s in one Long, so the pair crosses threads in one write. */
 @JvmInline
 value class HudContent(val bits: Long) {
-    constructor(left: HudBottom, right: HudBottom) :
-        this((left.px.toRawBits().toLong() shl 32) or (right.px.toRawBits().toLong() and 0xFFFF_FFFFL))
+    constructor(
+        left: HudBottom,
+        right: HudBottom,
+    ) : this((left.px.toRawBits().toLong() shl 32) or (right.px.toRawBits().toLong() and 0xFFFF_FFFFL))
 
-    val left: HudBottom get() = HudBottom(Float.fromBits((bits ushr 32).toInt()))
-    val right: HudBottom get() = HudBottom(Float.fromBits(bits.toInt()))
+    val left: HudBottom
+        get() = HudBottom(Float.fromBits((bits ushr 32).toInt()))
+
+    val right: HudBottom
+        get() = HudBottom(Float.fromBits(bits.toInt()))
 
     companion object {
         val UNKNOWN = HudContent(HudBottom.NONE, HudBottom.NONE)

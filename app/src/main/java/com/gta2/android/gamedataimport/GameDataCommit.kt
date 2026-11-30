@@ -42,8 +42,8 @@ internal fun commitReadyImport(dirs: ImportDirs): Result<Unit> = runCatching {
 private val pendingChecked = AtomicBoolean(false)
 
 /**
- * Moves in each complete import that waits beside a game folder ([ImportMode.SWAP]), once per process, before the
- * game first starts; a failure keeps the data in use, drops the import and tells the player.
+ * Moves in each complete import that waits beside a game folder ([ImportMode.SWAP]), once per process, before the game
+ * first starts; a failure keeps the data in use, drops the import and tells the player.
  */
 fun commitPendingImports(context: Context) {
     if (pendingChecked.getAndSet(true)) return

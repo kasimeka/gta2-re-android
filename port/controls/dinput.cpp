@@ -61,9 +61,10 @@ void PushKeyEvent(Keyboard::Dik dik, BYTE state)
     if (!gKeyEvents.TryPush(e) && !gKeyEventsOverflowed)
     {
         gKeyEventsOverflowed = true;
-        __android_log_print(ANDROID_LOG_INFO, "GTA2_INPUT",
-                            "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
-                            kMaxKeyEvents);
+        __android_log_print(
+            ANDROID_LOG_INFO, "GTA2_INPUT",
+            "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
+            kMaxKeyEvents);
     }
 }
 

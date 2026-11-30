@@ -13,11 +13,13 @@ sealed interface FrameCap {
     }
 
     /** The stricter of the two caps; returns one of the two instances, so it never allocates. */
-    fun tighter(other: FrameCap): FrameCap = when (this) {
-        Uncapped -> other
-        is Fps -> when (other) {
-            Uncapped -> this
-            is Fps -> if (other.fps < fps) other else this
+    fun tighter(other: FrameCap): FrameCap =
+        when (this) {
+            Uncapped -> other
+            is Fps ->
+                when (other) {
+                    Uncapped -> this
+                    is Fps -> if (other.fps < fps) other else this
+                }
         }
-    }
 }

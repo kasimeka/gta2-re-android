@@ -51,7 +51,7 @@ using TextureClassSpecs = std::array<TextureClassSpec, kTextureClassCount>;
 template <TextureClassSpecs kSpecs>
 class TexturePool
 {
-public:
+  public:
     static constexpr uint32_t kSlots = [] {
         uint32_t n = 0;
         for (const TextureClassSpec& s : kSpecs)
@@ -103,10 +103,10 @@ public:
         }
         switch (spec.eviction)
         {
-            case Eviction::Never:
-                return std::nullopt;
-            case Eviction::WhenUnused:
-                break;
+        case Eviction::Never:
+            return std::nullopt;
+        case Eviction::WhenUnused:
+            break;
         }
         // Two sweeps: the first may only clear reference bits.
         for (uint32_t step = 0; step < 2 * spec.slots; ++step)
@@ -130,7 +130,8 @@ public:
 
     constexpr bool Live(TextureId id) const
     {
-        return id.slot < kSlots && slots_[id.slot].state == SlotState::Live && slots_[id.slot].generation == id.generation;
+        return id.slot < kSlots && slots_[id.slot].state == SlotState::Live &&
+               slots_[id.slot].generation == id.generation;
     }
 
     constexpr std::optional<TextureId> At(uint32_t slot) const
@@ -177,7 +178,7 @@ public:
         return TextureClass::Image;
     }
 
-private:
+  private:
     // The frame being recorded and the frame on screen (drawn again by a re-present).
     static constexpr uint32_t kFramesInFlight = 2;
 

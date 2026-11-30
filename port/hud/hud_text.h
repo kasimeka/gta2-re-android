@@ -27,12 +27,12 @@ constexpr std::optional<TextPlacement> CentredPlacement(TextAlign align)
 {
     switch (align)
     {
-        case TextAlign::AsGiven:
-            return std::nullopt;
-        case TextAlign::Centred:
-            return TextPlacement::AtGivenRow;
-        case TextAlign::CentredTitle:
-            return TextPlacement::UnderZoneName;
+    case TextAlign::AsGiven:
+        return std::nullopt;
+    case TextAlign::Centred:
+        return TextPlacement::AtGivenRow;
+    case TextAlign::CentredTitle:
+        return TextPlacement::UnderZoneName;
     }
     __builtin_unreachable();
 }

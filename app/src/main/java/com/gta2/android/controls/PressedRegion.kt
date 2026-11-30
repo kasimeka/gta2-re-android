@@ -15,12 +15,16 @@ internal const val MAX_CONTROL_BUTTONS = 16
 internal class PressedRegion {
     var left = 0
         private set
+
     var top = 0
         private set
+
     var width = 0
         private set
+
     var height = 0
         private set
+
     var count = 0
         private set
 

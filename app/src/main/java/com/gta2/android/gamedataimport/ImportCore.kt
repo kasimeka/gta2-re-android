@@ -26,9 +26,10 @@ private val MAP_EXTENSIONS = listOf(".gmp", ".sty")
 /** The first of [candidates] whose data folder holds the game's English text, as far as [readable] can tell. */
 internal fun firstGameDataDir(candidates: List<File>, readable: (File) -> Boolean): File? =
     candidates.firstOrNull { dir ->
-        DATA_DIR_NAMES.map { File(dir, it) }.any { data ->
-            readable(data) && TEXT_FILE_NAMES.any { readable(File(data, it)) }
-        }
+        DATA_DIR_NAMES.map { File(dir, it) }
+            .any { data ->
+                readable(data) && TEXT_FILE_NAMES.any { readable(File(data, it)) }
+            }
     }
 
 /** The installer URL typed in [text], or null unless it is a well-formed http(s) URL. */
@@ -51,12 +52,11 @@ internal enum class InstallerSource(@field:StringRes val label: Int, val url: St
     CURRENT(R.string.source_current, "https://gtamp.com/GTA2/gta2-installer.exe", 17_620_859L),
 
     /** A zip holding the InstallShield installer. */
-    FULL_PACK(R.string.source_full_pack, "https://gta.net.ua/files/iso/GTA2INSTALLER.ZIP", 361_544_078L)
+    FULL_PACK(R.string.source_full_pack, "https://gta.net.ua/files/iso/GTA2INSTALLER.ZIP", 361_544_078L),
 }
 
 /** The measured size of [url]'s download when it is one of the offered sources. */
-internal fun expectedBytes(url: URL): Long? =
-    InstallerSource.entries.firstOrNull { it.url == url.toString() }?.bytes
+internal fun expectedBytes(url: URL): Long? = InstallerSource.entries.firstOrNull { it.url == url.toString() }?.bytes
 
 internal fun megabytes(bytes: Long): Double = bytes / BYTES_PER_MB
 
@@ -66,7 +66,7 @@ internal enum class ImportMode(@field:StringRes val welcome: Int) {
     FIRST_RUN(R.string.setup_info),
 
     /** The game runs: the data waits beside the game folder until the next start moves it in. */
-    SWAP(R.string.swap_info)
+    SWAP(R.string.swap_info),
 }
 
 /** The folders an import of [target]'s data passes through; siblings of it, so each step is a rename. */
@@ -107,7 +107,7 @@ internal fun classifyResponse(code: Int, contentLength: Long?, onDisk: Long, kno
 
 internal enum class DownloadKind {
     ZIP,
-    INSTALLER
+    INSTALLER,
 }
 
 /** Bytes [downloadKind] reads from the start of a download. */
@@ -133,9 +133,11 @@ internal fun zipEntryKind(name: String, isDirectory: Boolean): ZipEntryKind {
     return when {
         isDirectory || ".." in path -> ZipEntryKind.Skip
         '/' !in path && path.endsWith(INSTALLER_NAME, ignoreCase = true) -> ZipEntryKind.Installer
-        else -> path.indexOf(DATA_PREFIX, ignoreCase = true).takeIf { it >= 0 }
-            ?.let { ZipEntryKind.Data(path.substring(it)) }
-            ?: ZipEntryKind.Skip
+        else ->
+            path
+                .indexOf(DATA_PREFIX, ignoreCase = true)
+                .takeIf { it >= 0 }
+                ?.let { ZipEntryKind.Data(path.substring(it)) } ?: ZipEntryKind.Skip
     }
 }
 

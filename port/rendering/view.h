@@ -11,21 +11,38 @@ inline constexpr float kRefH = static_cast<float>(kRefRows);
 // Width of a frame in reference pixels: 640 (4:3) up to 1280 (8:3), even.
 class RefWidth
 {
-public:
+  public:
     static constexpr int32_t kMin = 640;
     static constexpr int32_t kMax = 1280;
 
     // Menus, loading screens and movies: the 640x480 box, shown pillarboxed.
-    static constexpr RefWidth Classic() { return RefWidth{kMin}; }
+    static constexpr RefWidth Classic()
+    {
+        return RefWidth{kMin};
+    }
     // The valid width nearest a requested one.
-    static constexpr RefWidth Nearest(int32_t requested) { return RefWidth{std::clamp(requested, kMin, kMax) & ~1}; }
+    static constexpr RefWidth Nearest(int32_t requested)
+    {
+        return RefWidth{std::clamp(requested, kMin, kMax) & ~1};
+    }
 
-    constexpr int32_t Pixels() const { return mPixels; }
-    constexpr float Units() const { return static_cast<float>(mPixels); }
-    constexpr bool operator==(const RefWidth& other) const { return mPixels == other.mPixels; }
+    constexpr int32_t Pixels() const
+    {
+        return mPixels;
+    }
+    constexpr float Units() const
+    {
+        return static_cast<float>(mPixels);
+    }
+    constexpr bool operator==(const RefWidth& other) const
+    {
+        return mPixels == other.mPixels;
+    }
 
-private:
-    explicit constexpr RefWidth(int32_t pixels) : mPixels(pixels) {}
+  private:
+    explicit constexpr RefWidth(int32_t pixels) : mPixels(pixels)
+    {
+    }
     int32_t mPixels;
 };
 
@@ -36,21 +53,29 @@ static_assert(RefWidth::Nearest(5000).Pixels() == RefWidth::kMax);
 // How much further out than the original the game camera sees, as a multiple of its zoom: 0.5 to 4.
 class CameraZoom
 {
-public:
+  public:
     static constexpr float kMin = 0.5f;
     static constexpr float kMax = 4.0f;
 
-    static constexpr CameraZoom Original() { return CameraZoom{1.0f}; }
+    static constexpr CameraZoom Original()
+    {
+        return CameraZoom{1.0f};
+    }
     // The valid zoom nearest a requested one; not a number is the original.
     static constexpr CameraZoom Nearest(float requested)
     {
         return requested == requested ? CameraZoom{std::clamp(requested, kMin, kMax)} : Original();
     }
 
-    constexpr float Multiple() const { return mMultiple; }
+    constexpr float Multiple() const
+    {
+        return mMultiple;
+    }
 
-private:
-    explicit constexpr CameraZoom(float multiple) : mMultiple(multiple) {}
+  private:
+    explicit constexpr CameraZoom(float multiple) : mMultiple(multiple)
+    {
+    }
     float mMultiple;
 };
 

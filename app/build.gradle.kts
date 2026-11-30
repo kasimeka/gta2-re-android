@@ -7,13 +7,16 @@ plugins {
 // Optional features; e.g. `gradle assembleRelease -Pgta2.dualScreen=false` compiles dual-screen out.
 fun feature(name: String, default: Boolean = true) =
     (findProperty("gta2.$name") as String?)?.toBooleanStrict() ?: default
+
 val fancyLighting = feature("fancyLighting")
 val dualScreen = feature("dualScreen")
 val wideSpawn = feature("wideSpawn")
 val birdsEyeCamera = feature("birdsEyeCamera")
 val sound3d = feature("sound3d")
-// Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Asserts and the allocation check").
+// Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Asserts and the
+// allocation check").
 val allocCheck = feature("allocCheck", default = false)
+
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
 val abis = listOf("arm64-v8a")
@@ -26,25 +29,28 @@ val swappy: Configuration by configurations.creating {
 }
 val swappyDir = layout.buildDirectory.dir("swappy")
 val swappyModule = "prefab/modules/swappy_static/"
-val unpackSwappy by tasks.registering(Sync::class) {
-    from({ zipTree(swappy.singleFile) }) {
-        include("${swappyModule}include/**")
-        abis.forEach { include("${swappyModule}libs/android.$it/libswappy_static.a") }
-        eachFile { path = path.removePrefix(swappyModule) }
+val unpackSwappy by
+    tasks.registering(Sync::class) {
+        from({ zipTree(swappy.singleFile) }) {
+            include("${swappyModule}include/**")
+            abis.forEach { include("${swappyModule}libs/android.$it/libswappy_static.a") }
+            eachFile { path = path.removePrefix(swappyModule) }
+        }
+        includeEmptyDirs = false
+        into(swappyDir)
     }
-    includeEmptyDirs = false
-    into(swappyDir)
-}
+
 tasks.configureEach {
     if (name.startsWith("configureCMake")) {
         dependsOn(unpackSwappy)
     }
 }
 
-val localProps = Properties().apply {
-    val f = rootProject.file("local.properties")
-    if (f.exists()) f.inputStream().use { load(it) }
-}
+val localProps =
+    Properties().apply {
+        val f = rootProject.file("local.properties")
+        if (f.exists()) f.inputStream().use { load(it) }
+    }
 
 android {
     namespace = "com.gta2.android"
@@ -70,16 +76,17 @@ android {
 
         externalNativeBuild {
             cmake {
-                arguments += listOf(
-                    "-DANDROID_STL=c++_static",
-                    "-DGTA2_SWAPPY_DIR=${swappyDir.get().asFile}",
-                    "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
-                    "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
-                    "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
-                    "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",
-                    "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
-                    "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}"
-                )
+                arguments +=
+                    listOf(
+                        "-DANDROID_STL=c++_static",
+                        "-DGTA2_SWAPPY_DIR=${swappyDir.get().asFile}",
+                        "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
+                        "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
+                        "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
+                        "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",
+                        "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
+                        "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}",
+                    )
             }
         }
     }
@@ -91,11 +98,12 @@ android {
     // Each optional feature's Kotlin slice, or its stub (src/<slice>_off) when the feature is compiled out.
     sourceSets.getByName("main") {
         mapOf(
-            "lighting" to fancyLighting,
-            "dualscreen" to dualScreen,
-            "birdseyecamera" to birdsEyeCamera,
-            "sound3d" to sound3d
-        ).forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
+                "lighting" to fancyLighting,
+                "dualscreen" to dualScreen,
+                "birdseyecamera" to birdsEyeCamera,
+                "sound3d" to sound3d,
+            )
+            .forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
     }
 
     signingConfigs {
@@ -150,7 +158,7 @@ android {
             jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
             freeCompilerArgs.addAll(
                 "-Xsam-conversions=indy",
-                "-Xassertions=jvm"
+                "-Xassertions=jvm",
             )
         }
     }
@@ -161,14 +169,15 @@ android {
         checkAllWarnings = true
         checkReleaseBuilds = true
         explainIssues = true
-        disable += setOf(
-            "ChromeOsAbiSupport", // the native library is arm64-only on purpose; x86 ChromeOS is not a target
-            "ConvertToWebp", // the one 4 KB launcher PNG would gain nothing as WebP
-            "IconLauncherShape", // the launcher icon is the game's own artwork, not a Material shape
-            "AndroidGradlePluginVersion", // versions pinned to the phone's dev setup
-            "GradleDependency", // versions pinned to the phone's dev setup
-            "NewerVersionAvailable" // versions pinned to the phone's dev setup
-        )
+        disable +=
+            setOf(
+                "ChromeOsAbiSupport", // the native library is arm64-only on purpose; x86 ChromeOS is not a target
+                "ConvertToWebp", // the one 4 KB launcher PNG would gain nothing as WebP
+                "IconLauncherShape", // the launcher icon is the game's own artwork, not a Material shape
+                "AndroidGradlePluginVersion", // versions pinned to the phone's dev setup
+                "GradleDependency", // versions pinned to the phone's dev setup
+                "NewerVersionAvailable", // versions pinned to the phone's dev setup
+            )
     }
 
     externalNativeBuild {

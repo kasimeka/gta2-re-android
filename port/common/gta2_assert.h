@@ -10,8 +10,8 @@
 extern "C" {
 #endif
 __attribute__((noreturn, cold, format(printf, 4, 5))) void gta2_assert_failed(const char* file, int line,
-                                                                               const char* condition,
-                                                                               const char* format, ...);
+                                                                              const char* condition, const char* format,
+                                                                              ...);
 #ifdef __cplusplus
 }
 #endif

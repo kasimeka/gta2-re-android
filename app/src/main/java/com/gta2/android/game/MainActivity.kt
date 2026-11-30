@@ -48,9 +48,16 @@ import java.io.File
 import kotlin.system.exitProcess
 
 /** Whether the engine runs yet. */
-private enum class Engine { STARTING, RUNNING, FAILED }
+private enum class Engine {
+    STARTING,
+    RUNNING,
+    FAILED,
+}
 
-private enum class SettingsDialogState { CLOSED, OPEN }
+private enum class SettingsDialogState {
+    CLOSED,
+    OPEN,
+}
 
 /** The activity's state; UI thread only. */
 private sealed interface Session {
@@ -61,7 +68,7 @@ private sealed interface Session {
         val surface: SurfaceView,
         val overlay: TouchControlsOverlay,
         val engine: Engine,
-        val settingsDialog: SettingsDialogState
+        val settingsDialog: SettingsDialogState,
     ) : Session
 }
 
@@ -77,11 +84,9 @@ class MainActivity : AppCompatActivity() {
 
     // What the battery allows now (power slice), and what the screen shown needs (GameScreen); the frame cap is the
     // tighter of the two. Read on the game's thread.
-    @Volatile
-    internal var powerBudget = PowerBudget.FULL
+    @Volatile internal var powerBudget = PowerBudget.FULL
 
-    @Volatile
-    internal var screenCap: FrameCap = FrameCap.Uncapped
+    @Volatile internal var screenCap: FrameCap = FrameCap.Uncapped
     private val folderPicker = FolderPicker(this)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -92,9 +97,10 @@ class MainActivity : AppCompatActivity() {
         refreshPowerBudget()
         powerSavingTracking = PowerSaving.track(this) { if (engineRunning()) applySettings() else refreshPowerBudget() }
 
-        rootLayout = FrameLayout(this).apply {
-            setBackgroundColor(Color.BLACK)
-        }
+        rootLayout =
+            FrameLayout(this).apply {
+                setBackgroundColor(Color.BLACK)
+            }
         setContentView(rootLayout)
         DualScreen.trackTopInset(rootLayout, GameThread::post)
         spatializationTracking = Sound3d.track(this) { if (engineRunning()) applySpatialization() }
@@ -125,13 +131,15 @@ class MainActivity : AppCompatActivity() {
     private fun enableImmersiveFullscreen() {
         // Draw under the camera cutout even while the status bar shows (the system keyboard brings it back);
         // by default that strip is left to the window background, a white band over the game.
-        window.attributes = window.attributes.apply {
-            layoutInDisplayCutoutMode = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-            } else {
-                WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+        window.attributes =
+            window.attributes.apply {
+                layoutInDisplayCutoutMode =
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    } else {
+                        WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                    }
             }
-        }
         window.setBackgroundDrawable(Color.BLACK.toDrawable())
         WindowCompat.setDecorFitsSystemWindows(window, false)
         val controller = WindowInsetsControllerCompat(window, window.decorView)
@@ -151,53 +159,62 @@ class MainActivity : AppCompatActivity() {
         WindowInsetsControllerCompat(window, window.decorView).show(WindowInsetsCompat.Type.statusBars())
     }
 
-    internal fun engineRunning(): Boolean = when (val s = session) {
-        Session.NoGame -> false
-        is Session.Game -> s.engine == Engine.RUNNING
-    }
+    internal fun engineRunning(): Boolean =
+        when (val s = session) {
+            Session.NoGame -> false
+            is Session.Game -> s.engine == Engine.RUNNING
+        }
 
     private fun updateGame(change: (Session.Game) -> Session.Game) {
-        session = when (val s = session) {
-            Session.NoGame -> error("no game launched")
-            is Session.Game -> change(s)
-        }
+        session =
+            when (val s = session) {
+                Session.NoGame -> error("no game launched")
+                is Session.Game -> change(s)
+            }
     }
 
     /** The surface's size once laid out, while the engine runs (the view is set up only then). */
-    private fun runningSurfaceSize(): SurfaceSize? = when (val s = session) {
-        Session.NoGame -> null
-        is Session.Game -> when (s.engine) {
-            Engine.RUNNING -> SurfaceSize.of(s.surface.width, s.surface.height)
-            Engine.STARTING, Engine.FAILED -> null
+    private fun runningSurfaceSize(): SurfaceSize? =
+        when (val s = session) {
+            Session.NoGame -> null
+            is Session.Game ->
+                when (s.engine) {
+                    Engine.RUNNING -> SurfaceSize.of(s.surface.width, s.surface.height)
+                    Engine.STARTING,
+                    Engine.FAILED -> null
+                }
         }
-    }
 
     private fun launchGame(gameDir: File) {
         File(gameDir, "player").mkdirs()
         rootLayout.removeAllViews()
         val surfaceView = SurfaceView(this)
-        surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(holder: SurfaceHolder) = GameNative.surfaceCreated(holder.surface)
+        surfaceView.holder.addCallback(
+            object : SurfaceHolder.Callback {
+                override fun surfaceCreated(holder: SurfaceHolder) = GameNative.surfaceCreated(holder.surface)
 
-            override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
-                GameNative.surfaceChanged(width, height)
-                if (engineRunning()) {
-                    SurfaceSize.of(width, height)?.let { size ->
-                        val view = viewFor(settings, size)
-                        GameThread.post { applyView(view) }
+                override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
+                    GameNative.surfaceChanged(width, height)
+                    if (engineRunning()) {
+                        SurfaceSize.of(width, height)?.let { size ->
+                            val view = viewFor(settings, size)
+                            GameThread.post { applyView(view) }
+                        }
                     }
+                    applyFrameCap()
                 }
-                applyFrameCap()
-            }
 
-            override fun surfaceDestroyed(holder: SurfaceHolder) = GameNative.surfaceDestroyed()
-        })
+                override fun surfaceDestroyed(holder: SurfaceHolder) = GameNative.surfaceDestroyed()
+            }
+        )
         GameNative.engineStartedListener = { start ->
             runOnUiThread {
-                val engine = when (start) {
-                    EngineStart.RUNNING -> Engine.RUNNING
-                    EngineStart.NO_GAME_DIR, EngineStart.GAME_EXITED_EARLY -> Engine.FAILED
-                }
+                val engine =
+                    when (start) {
+                        EngineStart.RUNNING -> Engine.RUNNING
+                        EngineStart.NO_GAME_DIR,
+                        EngineStart.GAME_EXITED_EARLY -> Engine.FAILED
+                    }
                 updateGame { it.copy(engine = engine) }
                 if (engine == Engine.RUNNING) applySettings()
             }
@@ -207,10 +224,11 @@ class MainActivity : AppCompatActivity() {
             applyFrameCap()
         }
 
-        val overlay = TouchControlsOverlay(
-            context = this,
-            onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) }
-        )
+        val overlay =
+            TouchControlsOverlay(
+                context = this,
+                onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
+            )
 
         session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED)
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { overlay.gameStyle = style } }
@@ -224,7 +242,9 @@ class MainActivity : AppCompatActivity() {
                         textInput.show()
                         showStatusBarForTyping()
                     }
-                    ControlMode.MENU, ControlMode.ON_FOOT, ControlMode.IN_CAR -> {
+                    ControlMode.MENU,
+                    ControlMode.ON_FOOT,
+                    ControlMode.IN_CAR -> {
                         textInput.hide()
                         enableImmersiveFullscreen()
                     }
@@ -244,10 +264,11 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun openSettingsDialog(tab: SettingsDialog.Tab) {
-        val game = when (val s = session) {
-            Session.NoGame -> return
-            is Session.Game -> s
-        }
+        val game =
+            when (val s = session) {
+                Session.NoGame -> return
+                is Session.Game -> s
+            }
         when (game.settingsDialog) {
             SettingsDialogState.OPEN -> return
             SettingsDialogState.CLOSED -> session = game.copy(settingsDialog = SettingsDialogState.OPEN)
@@ -268,7 +289,7 @@ class MainActivity : AppCompatActivity() {
                     Controls.releaseAllKeys()
                     GameNative.resume()
                 }
-            }
+            },
         ) { updated ->
             settings = updated.normalised(Feature.BUILT)
             applySettings()
@@ -284,8 +305,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     /**
-     * The frame cap, the tighter of the power budget and what the screen shown needs, as Swappy's swap interval;
-     * Swappy picks the display mode and the surface's frame rate from it. Any thread.
+     * The frame cap, the tighter of the power budget and what the screen shown needs, as Swappy's swap interval; Swappy
+     * picks the display mode and the surface's frame rate from it. Any thread.
      */
     internal fun applyFrameCap() {
         when (val cap = powerBudget.frameCap.tighter(screenCap)) {
@@ -302,10 +323,11 @@ class MainActivity : AppCompatActivity() {
         applySpatialization()
         when (val game = session) {
             Session.NoGame -> Unit
-            is Session.Game -> game.overlay.apply {
-                visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-                configure(overlayConfig(s, Feature.BUILT))
-            }
+            is Session.Game ->
+                game.overlay.apply {
+                    visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
+                    configure(overlayConfig(s, Feature.BUILT))
+                }
         }
     }
 

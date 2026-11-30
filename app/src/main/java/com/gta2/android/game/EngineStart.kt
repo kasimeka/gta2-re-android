@@ -12,6 +12,7 @@ enum class EngineStart(val id: Int) {
 
     companion object {
         /** Ids are the ordinals, so the lookup is an index. */
-        fun fromId(id: Int): EngineStart = checkNotNull(entries.getOrNull(id)?.takeIf { it.id == id }) { "unknown engine start id $id" }
+        fun fromId(id: Int): EngineStart =
+            checkNotNull(entries.getOrNull(id)?.takeIf { it.id == id }) { "unknown engine start id $id" }
     }
 }

@@ -6,6 +6,5 @@ internal object Controls {
     fun releaseAllKeys() = ControlsNative.releaseAllKeys()
 
     /** Called on the game's thread when the game switches between menus, text entry, on foot and in a car. */
-    @Volatile
-    var controlModeListener: ((ControlMode) -> Unit)? = null
+    @Volatile var controlModeListener: ((ControlMode) -> Unit)? = null
 }

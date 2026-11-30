@@ -10,9 +10,13 @@ FramePlan FrameLayout::Plan(const FrameInputs& in)
 
 namespace PortDualScreen
 {
-void ResetHudContent() {}
+void ResetHudContent()
+{
+}
 
-void AfterFrame(JNIEnv*) {}
+void AfterFrame(JNIEnv*)
+{
+}
 
 // Kotlin builds its dual-screen stub without natives: nothing to bind.
 bool RegisterNatives(JNIEnv*)

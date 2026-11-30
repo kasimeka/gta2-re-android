@@ -145,16 +145,19 @@ constexpr uint64_t SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshN
 // The refresh periods the display offers, as Swappy reports them.
 class RefreshPeriods
 {
-public:
+  public:
     using Array = std::array<uint64_t, kMaxRefreshRates>;
     // reported is what Swappy returned: how many it wrote, or a negative error.
     constexpr RefreshPeriods(const Array& ns, int reported)
         : ns_(ns), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
     {
     }
-    constexpr std::span<const uint64_t> All() const { return std::span{ns_}.first(count_); }
+    constexpr std::span<const uint64_t> All() const
+    {
+        return std::span{ns_}.first(count_);
+    }
 
-private:
+  private:
     Array ns_;
     size_t count_;
 };
@@ -215,8 +218,9 @@ void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts 
     {
         LOGI("GTA2_ALLOC %" PRIu64 " refreshes in play, none allocated", *played - kAllocWarmupRefreshes);
     }
-    GTA2_ASSERT(AllocCheck::IsNone(used), "GTA2_ALLOC refresh %" PRIu64 " in play: allocations=%" PRIu64
-                " frees=%" PRIu64, *played, used.allocations, used.frees);
+    GTA2_ASSERT(AllocCheck::IsNone(used),
+                "GTA2_ALLOC refresh %" PRIu64 " in play: allocations=%" PRIu64 " frees=%" PRIu64, *played,
+                used.allocations, used.frees);
 }
 #endif
 
@@ -239,12 +243,18 @@ std::optional<Egl> InitEgl()
         return std::nullopt;
     }
     // Opaque RGB888 without depth or stencil: the renderer uses neither.
-    constexpr std::array<EGLint, 13> kAttribs = {EGL_RENDERABLE_TYPE, EGL_OPENGL_ES3_BIT,
-                                                 EGL_SURFACE_TYPE,    EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
-                                                 EGL_RED_SIZE,        8,
-                                                 EGL_GREEN_SIZE,      8,
-                                                 EGL_BLUE_SIZE,       8,
-                                                 EGL_DEPTH_SIZE,      0,
+    constexpr std::array<EGLint, 13> kAttribs = {EGL_RENDERABLE_TYPE,
+                                                 EGL_OPENGL_ES3_BIT,
+                                                 EGL_SURFACE_TYPE,
+                                                 EGL_WINDOW_BIT | EGL_PBUFFER_BIT,
+                                                 EGL_RED_SIZE,
+                                                 8,
+                                                 EGL_GREEN_SIZE,
+                                                 8,
+                                                 EGL_BLUE_SIZE,
+                                                 8,
+                                                 EGL_DEPTH_SIZE,
+                                                 0,
                                                  EGL_NONE};
     EGLint count = 0;
     if (!eglChooseConfig(egl.display, kAttribs.data(), &egl.config, 1, &count) || count < 1)
@@ -403,7 +413,8 @@ void Run()
         Inbox in;
         {
             std::unique_lock<std::mutex> lock(gMu);
-            gWake.wait(lock, [&] { return gInbox.stop || gInbox.eventCount > 0 || gInbox.tasks || target.has_value(); });
+            gWake.wait(lock,
+                       [&] { return gInbox.stop || gInbox.eventCount > 0 || gInbox.tasks || target.has_value(); });
             in = gInbox;
             gInbox.eventCount = 0;
             gInbox.tasks = false;

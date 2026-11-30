@@ -28,9 +28,18 @@ struct FixedList
         slot = value;
         return slot;
     }
-    T* Last() { return count > 0 ? &items[count - 1] : nullptr; }
-    const T* data() const { return items.data(); }
-    int size() const { return static_cast<int>(count); }
+    T* Last()
+    {
+        return count > 0 ? &items[count - 1] : nullptr;
+    }
+    const T* data() const
+    {
+        return items.data();
+    }
+    int size() const
+    {
+        return static_cast<int>(count);
+    }
 };
 
 // Where a frame's HUD sits in its lists; empty until marked.
@@ -84,7 +93,8 @@ void MarkUsed(std::optional<TextureId> texture)
 void Present(size_t which)
 {
     const FrameLists& f = gLists[which];
-    const std::optional<HudRange> hud = f.hud.cmdStart.transform([&](size_t start) { return HudRange{start, f.hud.cmdEnd}; });
+    const std::optional<HudRange> hud =
+        f.hud.cmdStart.transform([&](size_t start) { return HudRange{start, f.hud.cmdEnd}; });
     gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which], hud);
 }
 

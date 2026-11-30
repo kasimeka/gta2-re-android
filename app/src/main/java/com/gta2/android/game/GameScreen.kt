@@ -12,6 +12,7 @@ enum class GameScreen(val id: Int, val cap: FrameCap) {
 
     companion object {
         /** Ids are the ordinals, so a frame's lookup is an index (no search, no allocation). */
-        fun fromId(id: Int): GameScreen = checkNotNull(entries.getOrNull(id)?.takeIf { it.id == id }) { "unknown game screen id $id" }
+        fun fromId(id: Int): GameScreen =
+            checkNotNull(entries.getOrNull(id)?.takeIf { it.id == id }) { "unknown game screen id $id" }
     }
 }

@@ -12,14 +12,15 @@ data class OrientedSettings(
     val touchOpacity: Int,
     val touchScale: Int,
     val hudScale: Int,
-    val zoom: Int
+    val zoom: Int,
 ) {
-    internal fun normalised() = copy(
-        touchOpacity = touchOpacity.coerceIn(SettingLimits.TOUCH_OPACITY),
-        touchScale = touchScale.coerceIn(SettingLimits.TOUCH_SCALE),
-        hudScale = hudScale.coerceIn(SettingLimits.HUD_SCALE),
-        zoom = zoom.coerceIn(SettingLimits.ZOOM)
-    )
+    internal fun normalised() =
+        copy(
+            touchOpacity = touchOpacity.coerceIn(SettingLimits.TOUCH_OPACITY),
+            touchScale = touchScale.coerceIn(SettingLimits.TOUCH_SCALE),
+            hudScale = hudScale.coerceIn(SettingLimits.HUD_SCALE),
+            zoom = zoom.coerceIn(SettingLimits.ZOOM),
+        )
 }
 
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
@@ -30,8 +31,10 @@ data class GameSettings(
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
-    val portrait: OrientedSettings = OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 65, touchScale = 75, hudScale = 180, zoom = 200),
-    val landscape: OrientedSettings = OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 30, touchScale = 75, hudScale = 90, zoom = 100),
+    val portrait: OrientedSettings =
+        OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 65, touchScale = 75, hudScale = 180, zoom = 200),
+    val landscape: OrientedSettings =
+        OrientedSettings(ControlScheme.CLASSIC, touchOpacity = 30, touchScale = 75, hudScale = 90, zoom = 100),
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 100,
     val portraitViewportHudScale: Int = 100,
@@ -44,33 +47,38 @@ data class GameSettings(
     val textSpeed: Int = 3,
     val gamma: Int = 10,
     val sfxVolume: Int = 127,
-    val musicVolume: Int = 100
+    val musicVolume: Int = 100,
 ) {
-    internal fun of(orientation: Orientation): OrientedSettings = when (orientation) {
-        Orientation.PORTRAIT -> portrait
-        Orientation.LANDSCAPE -> landscape
-    }
+    internal fun of(orientation: Orientation): OrientedSettings =
+        when (orientation) {
+            Orientation.PORTRAIT -> portrait
+            Orientation.LANDSCAPE -> landscape
+        }
 
-    internal fun with(orientation: Orientation, change: (OrientedSettings) -> OrientedSettings): GameSettings = when (orientation) {
-        Orientation.PORTRAIT -> copy(portrait = change(portrait))
-        Orientation.LANDSCAPE -> copy(landscape = change(landscape))
-    }
+    internal fun with(orientation: Orientation, change: (OrientedSettings) -> OrientedSettings): GameSettings =
+        when (orientation) {
+            Orientation.PORTRAIT -> copy(portrait = change(portrait))
+            Orientation.LANDSCAPE -> copy(landscape = change(landscape))
+        }
 
     /** Every value within its limits, and a time of day this build ([features]) can show. */
-    internal fun normalised(features: Set<Feature>): GameSettings = copy(
-        portrait = portrait.normalised(),
-        landscape = landscape.normalised(),
-        masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
-        portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
-        timeOfDay = when (timeOfDay) {
-            TimeOfDay.CYCLE -> if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
-            TimeOfDay.DUSK, TimeOfDay.NOON -> timeOfDay
-        },
-        textSpeed = textSpeed.coerceIn(SettingLimits.TEXT_SPEED),
-        gamma = gamma.coerceIn(SettingLimits.GAMMA),
-        sfxVolume = sfxVolume.coerceIn(SettingLimits.VOLUME),
-        musicVolume = musicVolume.coerceIn(SettingLimits.VOLUME)
-    )
+    internal fun normalised(features: Set<Feature>): GameSettings =
+        copy(
+            portrait = portrait.normalised(),
+            landscape = landscape.normalised(),
+            masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
+            portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
+            timeOfDay =
+                when (timeOfDay) {
+                    TimeOfDay.CYCLE -> if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
+                    TimeOfDay.DUSK,
+                    TimeOfDay.NOON -> timeOfDay
+                },
+            textSpeed = textSpeed.coerceIn(SettingLimits.TEXT_SPEED),
+            gamma = gamma.coerceIn(SettingLimits.GAMMA),
+            sfxVolume = sfxVolume.coerceIn(SettingLimits.VOLUME),
+            musicVolume = musicVolume.coerceIn(SettingLimits.VOLUME),
+        )
 }
 
 /** The range each numeric setting may take. */

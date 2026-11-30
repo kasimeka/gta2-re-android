@@ -166,17 +166,22 @@ constexpr int kQuarterTurn = kFullTurn / 4;
 // An angle in Ang16 units, 0..kFullTurn-1; Wrap is the only way to make one.
 class Heading
 {
-public:
+  public:
     static constexpr Heading Wrap(int angle)
     {
         const int wrapped = angle % kFullTurn;
         return Heading{wrapped < 0 ? wrapped + kFullTurn : wrapped};
     }
 
-    constexpr int Value() const { return value; }
+    constexpr int Value() const
+    {
+        return value;
+    }
 
-private:
-    constexpr explicit Heading(int wrapped) : value(wrapped) {}
+  private:
+    constexpr explicit Heading(int wrapped) : value(wrapped)
+    {
+    }
 
     int value;
 };
@@ -228,7 +233,9 @@ StickKeys DecideStickKeys(std::optional<StickPosition> stick, std::optional<Head
     }
     if (!facing)
     {
-        const Steer steer = stick->x < -kSteerDeadzone ? Steer::Left : stick->x > kSteerDeadzone ? Steer::Right : Steer::None;
+        const Steer steer = stick->x < -kSteerDeadzone  ? Steer::Left
+                            : stick->x > kSteerDeadzone ? Steer::Right
+                                                        : Steer::None;
         return {steer, false};
     }
     const float rad = atan2f(stick->x, stick->y);
@@ -304,7 +311,8 @@ std::optional<FrontendState::FrontendState> FrontendNow()
 std::optional<Heading> OnFootFacing()
 {
     const Ped* ped = LocalPlayerPed();
-    if (!ped || ped->field_16C_car != nullptr || !ped->field_168_game_object || !ped->field_168_game_object->field_80_sprite_ptr)
+    if (!ped || ped->field_16C_car != nullptr || !ped->field_168_game_object ||
+        !ped->field_168_game_object->field_80_sprite_ptr)
     {
         return std::nullopt;
     }
@@ -517,7 +525,8 @@ bool RegisterNatives(JNIEnv* env)
         {"releaseAllKeys", "()V", reinterpret_cast<void*>(ReleaseAllKeysNative)},
         {"setStick", "(FFZ)V", reinterpret_cast<void*>(SetStick)},
         {"setControlsLayer", "(Ljava/nio/ByteBuffer;II)V", reinterpret_cast<void*>(SetControlsLayer)},
-        {"setControlsPressedLayer", "(Ljava/nio/ByteBuffer;IIII[FII)V", reinterpret_cast<void*>(SetControlsPressedLayer)},
+        {"setControlsPressedLayer", "(Ljava/nio/ByteBuffer;IIII[FII)V",
+         reinterpret_cast<void*>(SetControlsPressedLayer)},
         {"clearControlsPressedLayer", "()V", reinterpret_cast<void*>(ClearControlsPressedLayer)},
         {"setControlsPressed", "(I)V", reinterpret_cast<void*>(SetControlsPressed)},
         {"setControlsKnob", "(FFFI)V", reinterpret_cast<void*>(SetControlsKnob)},
@@ -528,7 +537,8 @@ bool RegisterNatives(JNIEnv* env)
         return false;
     }
     gControlsClass = Jni::GlobalClass(env, kClass);
-    gOnControlModeChanged = gControlsClass ? env->GetStaticMethodID(gControlsClass, "onControlModeChanged", "(I)V") : nullptr;
+    gOnControlModeChanged =
+        gControlsClass ? env->GetStaticMethodID(gControlsClass, "onControlModeChanged", "(I)V") : nullptr;
     return gOnControlModeChanged != nullptr;
 }
 } // namespace PortControls

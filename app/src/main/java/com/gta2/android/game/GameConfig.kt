@@ -33,15 +33,16 @@ internal class NativeConfig(
     val fancyLighting: Boolean,
     val dayNightCycle: Boolean,
     val options: GameOptions,
-    val view: ViewConfig?
+    val view: ViewConfig?,
 )
 
 internal fun viewFor(settings: GameSettings, size: SurfaceSize): ViewConfig {
-    val refWidth = if (settings.widescreen) {
-        (REF_HEIGHT * size.width / size.height).toInt().coerceIn(MIN_REF_WIDTH, MAX_REF_WIDTH) and 1.inv()
-    } else {
-        MIN_REF_WIDTH
-    }
+    val refWidth =
+        if (settings.widescreen) {
+            (REF_HEIGHT * size.width / size.height).toInt().coerceIn(MIN_REF_WIDTH, MAX_REF_WIDTH) and 1.inv()
+        } else {
+            MIN_REF_WIDTH
+        }
     val oriented = settings.of(size.orientation)
     return ViewConfig(refWidth, oriented.zoom / PERCENT, oriented.hudScale / PERCENT)
 }
@@ -50,35 +51,38 @@ private fun dualScreen(settings: GameSettings, features: Set<Feature>): Boolean 
     Feature.DUAL_SCREEN in features && settings.portraitDualScreen
 
 /** What [settings] ask of the native side, within what the power [budget] allows and this build's [features]. */
-internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features: Set<Feature>, size: SurfaceSize?) = NativeConfig(
-    interpolation = settings.interpolation && budget.interpolation,
-    cameraHeight = settings.cameraHeight,
-    dualScreen = dualScreen(settings, features),
-    viewportHudScale = settings.portraitViewportHudScale / PERCENT,
-    masterVolume = settings.masterVolume,
-    fancyLighting = settings.fancyLighting && budget.dynamicLighting,
-    dayNightCycle = settings.timeOfDay == TimeOfDay.CYCLE,
-    options = GameOptions(
-        duskLighting = settings.timeOfDay.dusk,
-        explodingScores = settings.explodingScores,
-        maxFrameRate = settings.maxFrameRate,
-        showPlayerNames = settings.showPlayerNames,
-        textSpeed = settings.textSpeed,
-        gamma = settings.gamma,
-        sfxVolume = settings.sfxVolume,
-        musicVolume = settings.musicVolume,
-        do3dSound = Feature.SOUND_3D in features && settings.do3dSound
-    ),
-    view = size?.let { viewFor(settings, it) }
-)
+internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features: Set<Feature>, size: SurfaceSize?) =
+    NativeConfig(
+        interpolation = settings.interpolation && budget.interpolation,
+        cameraHeight = settings.cameraHeight,
+        dualScreen = dualScreen(settings, features),
+        viewportHudScale = settings.portraitViewportHudScale / PERCENT,
+        masterVolume = settings.masterVolume,
+        fancyLighting = settings.fancyLighting && budget.dynamicLighting,
+        dayNightCycle = settings.timeOfDay == TimeOfDay.CYCLE,
+        options =
+            GameOptions(
+                duskLighting = settings.timeOfDay.dusk,
+                explodingScores = settings.explodingScores,
+                maxFrameRate = settings.maxFrameRate,
+                showPlayerNames = settings.showPlayerNames,
+                textSpeed = settings.textSpeed,
+                gamma = settings.gamma,
+                sfxVolume = settings.sfxVolume,
+                musicVolume = settings.musicVolume,
+                do3dSound = Feature.SOUND_3D in features && settings.do3dSound,
+            ),
+        view = size?.let { viewFor(settings, it) },
+    )
 
 /** How [settings] set the touch controls up in this build ([features]). */
 internal fun overlayConfig(settings: GameSettings, features: Set<Feature>): OverlayConfig {
-    fun controls(o: Orientation) = settings.of(o).let { OrientedControls(it.touchOpacity / PERCENT, it.touchScale / PERCENT, it.scheme) }
+    fun controls(o: Orientation) =
+        settings.of(o).let { OrientedControls(it.touchOpacity / PERCENT, it.touchScale / PERCENT, it.scheme) }
     return OverlayConfig(
         walk = if (settings.modern8WayWalk) WalkStick.EIGHT_WAY else WalkStick.STEER_SLIDER,
         portrait = controls(Orientation.PORTRAIT),
         landscape = controls(Orientation.LANDSCAPE),
-        portraitPanels = if (dualScreen(settings, features)) PortraitPanels.DUAL_SCREEN else PortraitPanels.OFF
+        portraitPanels = if (dualScreen(settings, features)) PortraitPanels.DUAL_SCREEN else PortraitPanels.OFF,
     )
 }

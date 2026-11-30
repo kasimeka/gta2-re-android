@@ -31,7 +31,7 @@ enum class LitKind : uint32_t
 struct FrameVertex
 {
     float x, y, w, u, v;
-    uint32_t rgba; // little-endian R,G,B,A bytes
+    uint32_t rgba;    // little-endian R,G,B,A bytes
     float wx, wy, wz; // world position, for lit vertices
     LitKind lit;
 };
@@ -54,7 +54,7 @@ struct Rgb8
 // A clear's region in reference pixels, never empty.
 class ClearRect
 {
-public:
+  public:
     static constexpr std::optional<ClearRect> Of(int32_t left, int32_t top, int32_t right, int32_t bottom)
     {
         if (right <= left || bottom <= top)
@@ -63,12 +63,24 @@ public:
         }
         return ClearRect{left, top, right, bottom};
     }
-    constexpr int32_t Left() const { return mLeft; }
-    constexpr int32_t Top() const { return mTop; }
-    constexpr int32_t Right() const { return mRight; }
-    constexpr int32_t Bottom() const { return mBottom; }
+    constexpr int32_t Left() const
+    {
+        return mLeft;
+    }
+    constexpr int32_t Top() const
+    {
+        return mTop;
+    }
+    constexpr int32_t Right() const
+    {
+        return mRight;
+    }
+    constexpr int32_t Bottom() const
+    {
+        return mBottom;
+    }
 
-private:
+  private:
     constexpr ClearRect(int32_t left, int32_t top, int32_t right, int32_t bottom)
         : mLeft(left), mTop(top), mRight(right), mBottom(bottom)
     {

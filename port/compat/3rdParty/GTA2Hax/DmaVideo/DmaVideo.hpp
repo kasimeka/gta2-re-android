@@ -146,7 +146,8 @@ typedef s32(CC* T_Vid_EnableWrites)(SVideo* pVideoDriver);
 typedef s32(CC* T_Vid_DisableWrites)(SVideo* pVideoDriver);
 typedef s32(CC* T_Vid_GetSurface)(SVideo* pVideoDriver);
 typedef s32(CC* T_Vid_FreeSurface)(SVideo* pVideoDriver);
-typedef s32(CC* T_Vid_ClearScreen)(SVideo* pVideoDriver, u8 aR, u8 aG, u8 aB, s32 aLeft, s32 aTop, s32 aRight, s32 aBottom);
+typedef s32(CC* T_Vid_ClearScreen)(SVideo* pVideoDriver, u8 aR, u8 aG, u8 aB, s32 aLeft, s32 aTop, s32 aRight,
+                                   s32 aBottom);
 typedef s32(CC* T_Vid_WindowProc)(SVideo* pVideoDriver, HWND hwnd, u32 uMsg, WPARAM wParam, LPARAM lParam);
 typedef s32(CC* T_Vid_InitDLL)(HINSTANCE hInstance, SVideoFunctions* a2);
 typedef s32(CC* T_Vid_SetGamma)(SVideo* pVideoDriver, f32 a2, f32 a3, f32 a4);

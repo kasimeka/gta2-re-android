@@ -24,15 +24,17 @@ class GamepadInput {
     }
 
     fun onMotion(event: MotionEvent): Boolean {
-        val isStickMove = (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
-            event.action == MotionEvent.ACTION_MOVE
+        val isStickMove =
+            (event.source and InputDevice.SOURCE_JOYSTICK) == InputDevice.SOURCE_JOYSTICK &&
+                event.action == MotionEvent.ACTION_MOVE
         if (!isStickMove) return false
-        val next = padDirection(
-            event.getAxisValue(MotionEvent.AXIS_HAT_X),
-            event.getAxisValue(MotionEvent.AXIS_HAT_Y),
-            event.getAxisValue(MotionEvent.AXIS_X),
-            event.getAxisValue(MotionEvent.AXIS_Y)
-        )
+        val next =
+            padDirection(
+                event.getAxisValue(MotionEvent.AXIS_HAT_X),
+                event.getAxisValue(MotionEvent.AXIS_HAT_Y),
+                event.getAxisValue(MotionEvent.AXIS_X),
+                event.getAxisValue(MotionEvent.AXIS_Y),
+            )
         ControlsNative.changeDirection(held, next)
         held = next
         return true
@@ -43,16 +45,18 @@ class GamepadInput {
 internal fun padDirection(hx: Float, hy: Float, ax: Float, ay: Float): Direction {
     val x = if (abs(hx) > HAT_PUSHED) hx else ax
     val y = if (abs(hy) > HAT_PUSHED) hy else ay
-    val steer = when {
-        x < -PAD_DEADZONE -> Steer.LEFT
-        x > PAD_DEADZONE -> Steer.RIGHT
-        else -> Steer.NONE
-    }
-    val throttle = when {
-        y < -PAD_DEADZONE -> Throttle.UP
-        y > PAD_DEADZONE -> Throttle.DOWN
-        else -> Throttle.NONE
-    }
+    val steer =
+        when {
+            x < -PAD_DEADZONE -> Steer.LEFT
+            x > PAD_DEADZONE -> Steer.RIGHT
+            else -> Steer.NONE
+        }
+    val throttle =
+        when {
+            y < -PAD_DEADZONE -> Throttle.UP
+            y > PAD_DEADZONE -> Throttle.DOWN
+            else -> Throttle.NONE
+        }
     return Direction(steer, throttle)
 }
 

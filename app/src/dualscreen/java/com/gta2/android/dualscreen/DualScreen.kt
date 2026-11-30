@@ -10,8 +10,7 @@ import kotlin.math.max
 /** The dual-screen slice's facade: portrait panels under the world view, laid out here and drawn by port/dualscreen. */
 internal object DualScreen {
     /** Called on the game's thread when the HUD's extent changed by a pixel or more. */
-    @Volatile
-    var hudContentListener: HudContentListener? = null
+    @Volatile var hudContentListener: HudContentListener? = null
 
     /** Game thread. */
     fun setEnabled(on: Boolean) = DualScreenNative.setEnabled(on)
@@ -21,13 +20,36 @@ internal object DualScreen {
 
     /** The HUD quadrants the panels were laid out with. Game thread. */
     fun setHudPanels(left: Box, right: Box) =
-        DualScreenNative.setPanels(left.left, left.top, left.right, left.bottom, right.left, right.top, right.right, right.bottom)
+        DualScreenNative.setPanels(
+            left.left,
+            left.top,
+            left.right,
+            left.bottom,
+            right.left,
+            right.top,
+            right.right,
+            right.bottom,
+        )
 
-    fun layOutClassic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box, hud: HudContent, out: DualScreenPanels) =
-        DualScreenLayout.classic(w, h, pad, stick, buttons, hud, out)
+    fun layOutClassic(
+        w: Float,
+        h: Float,
+        pad: Float,
+        stick: Box,
+        buttons: Box,
+        hud: HudContent,
+        out: DualScreenPanels,
+    ) = DualScreenLayout.classic(w, h, pad, stick, buttons, hud, out)
 
-    fun layOutCompact(w: Float, h: Float, pad: Float, stripContent: Float, thumbs: Box, hud: HudContent, out: DualScreenPanels) =
-        DualScreenLayout.compact(w, h, pad, stripContent, thumbs, hud, out)
+    fun layOutCompact(
+        w: Float,
+        h: Float,
+        pad: Float,
+        stripContent: Float,
+        thumbs: Box,
+        hud: HudContent,
+        out: DualScreenPanels,
+    ) = DualScreenLayout.compact(w, h, pad, stripContent, thumbs, hud, out)
 
     /**
      * Keeps top-anchored viewport HUD (zone names) below the status bar and camera cutout, which stay where they are
@@ -42,20 +64,35 @@ internal object DualScreen {
     }
 
     private fun topInsetOf(insets: WindowInsetsCompat): Float =
-        insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()).top.toFloat()
+        insets
+            .getInsetsIgnoringVisibility(
+                WindowInsetsCompat.Type.statusBars() or WindowInsetsCompat.Type.displayCutout()
+            )
+            .top
+            .toFloat()
 }
 
-/** Bound by port/dualscreen/dualscreen_jni.cpp; the setters run on the game's thread, which reads them while drawing. */
+/**
+ * Bound by port/dualscreen/dualscreen_jni.cpp; the setters run on the game's thread, which reads them while drawing.
+ */
 private object DualScreenNative {
     init {
         NativeLibrary.load()
     }
 
     external fun setEnabled(on: Boolean)
+
     external fun setPanels(
-        leftL: Float, leftT: Float, leftR: Float, leftB: Float,
-        rightL: Float, rightT: Float, rightR: Float, rightB: Float
+        leftL: Float,
+        leftT: Float,
+        leftR: Float,
+        leftB: Float,
+        rightL: Float,
+        rightT: Float,
+        rightR: Float,
+        rightB: Float,
     )
+
     external fun setViewportHudScale(scale: Float)
 
     /** Status bar and display cutout height at the top of the screen, in pixels. */
@@ -64,13 +101,15 @@ private object DualScreenNative {
     /** Lowest HUD pixel left and right of the quadrant split, in view pixels; negative when nothing is drawn there. */
     @JvmStatic
     fun onHudContentChanged(left: Float, right: Float) {
-        DualScreen.hudContentListener?.onHudContentChanged(HudContent(HudBottom.fromNative(left), HudBottom.fromNative(right)))
+        DualScreen.hudContentListener?.onHudContentChanged(
+            HudContent(HudBottom.fromNative(left), HudBottom.fromNative(right))
+        )
     }
 }
 
 /**
- * Panels tile the band under the world view with no gaps; neighbouring bevels touch. Each column is
- * shared in proportion to what its sheets hold, so spare space spreads evenly instead of pooling in one sheet.
+ * Panels tile the band under the world view with no gaps; neighbouring bevels touch. Each column is shared in
+ * proportion to what its sheets hold, so spare space spreads evenly instead of pooling in one sheet.
  */
 private object DualScreenLayout {
     const val VIEWPORT_FRAC = 0.50f
@@ -94,7 +133,15 @@ private object DualScreenLayout {
     }
 
     /** HUD quadrants, then the utility strip, then the thumb panel, stacked down to the screen bottom. */
-    fun compact(w: Float, h: Float, pad: Float, stripContent: Float, thumbs: Box, hud: HudContent, out: DualScreenPanels) {
+    fun compact(
+        w: Float,
+        h: Float,
+        pad: Float,
+        stripContent: Float,
+        thumbs: Box,
+        hud: HudContent,
+        out: DualScreenPanels,
+    ) {
         val top = h * VIEWPORT_FRAC
         val span = h - top
         val hudSheet = hudHeight(hud.left.lowest(hud.right), top, h) + pad
@@ -110,15 +157,20 @@ private object DualScreenLayout {
         out.buttonsSheet.set(0f, thumbsTop, w, h)
     }
 
-    private fun hudBottomOverControls(top: Float, h: Float, pad: Float, hudContentBottom: HudBottom, controls: Box): Float =
-        top + firstShare(h - top, hudHeight(hudContentBottom, top, h) + pad, h - (controls.top - pad), h)
+    private fun hudBottomOverControls(
+        top: Float,
+        h: Float,
+        pad: Float,
+        hudContentBottom: HudBottom,
+        controls: Box,
+    ): Float = top + firstShare(h - top, hudHeight(hudContentBottom, top, h) + pad, h - (controls.top - pad), h)
 
     private fun hudHeight(contentBottom: HudBottom, top: Float, h: Float): Float =
         contentBottom.fold({ h * UNKNOWN_HUD_FRAC }) { max(it - top, h * MIN_HUD_FRAC) }
 
     /**
-     * Height of the first (HUD) sheet atop sheets holding [rest] in a column of height [span]. Spare space is shared
-     * in proportion to each sheet's content; if the content doesn't fit, the HUD sheet gives way.
+     * Height of the first (HUD) sheet atop sheets holding [rest] in a column of height [span]. Spare space is shared in
+     * proportion to each sheet's content; if the content doesn't fit, the HUD sheet gives way.
      */
     private fun firstShare(span: Float, first: Float, rest: Float, h: Float): Float {
         val total = first + rest

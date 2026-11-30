@@ -9,9 +9,10 @@ internal object TextKeys {
     private const val TYPED = "QWERTYUIOPASDFGHJKLZXCVBNM1234567890 "
 
     // Indexed by character code; the game's keyboard types only ASCII.
-    private val byChar = arrayOfNulls<GameKey>(ASCII_LIMIT).also { table ->
-        TYPED.forEach { c -> table[c.code] = GameKey.entries.single { it.ch == c.code } }
-    }
+    private val byChar =
+        arrayOfNulls<GameKey>(ASCII_LIMIT).also { table ->
+            TYPED.forEach { c -> table[c.code] = GameKey.entries.single { it.ch == c.code } }
+        }
 
     /** The key for a typed character (case-insensitive); null for one the game's keyboard has no key for. */
     fun forChar(c: Char): GameKey? = byChar.getOrNull(c.uppercaseChar().code)

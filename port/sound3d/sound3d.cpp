@@ -67,7 +67,8 @@ float Falloff(float distance, float minDist, float maxDist)
 // Constant-power pan of one source between the two speakers either side of azimuth (0 ahead, clockwise).
 Pans Surround(float azimuth)
 {
-    const auto next = std::find_if(kRing.begin() + 1, kRing.end(), [azimuth](const RingSpeaker& s) { return azimuth <= s.angle; });
+    const auto next =
+        std::find_if(kRing.begin() + 1, kRing.end(), [azimuth](const RingSpeaker& s) { return azimuth <= s.angle; });
     const RingSpeaker& to = next == kRing.end() ? kRing.back() : *next;
     const RingSpeaker& from = *(next == kRing.end() ? kRing.end() - 2 : next - 1);
     const float t = (azimuth - from.angle) / (to.angle - from.angle);

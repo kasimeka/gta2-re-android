@@ -84,14 +84,16 @@ constexpr std::array<RegistryWrite, kGameOptionWrites> RegistryWrites(const Game
 }
 static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
 
-GameOptions ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate, jboolean showPlayerNames,
-                             jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d)
+GameOptions ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate,
+                             jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
+                             jboolean sound3d)
 {
     GTA2_ASSERT(textSpeed >= kMinTextSpeed && textSpeed <= kMaxTextSpeed, "text speed %d outside %d..%d", textSpeed,
                 kMinTextSpeed, kMaxTextSpeed);
     GTA2_ASSERT(gamma >= 0 && gamma <= kMaxGamma, "gamma %d outside 0..%d", gamma, kMaxGamma);
     GTA2_ASSERT(sfxVolume >= 0 && sfxVolume <= kMaxVolume, "sfx volume %d outside 0..%d", sfxVolume, kMaxVolume);
-    GTA2_ASSERT(musicVolume >= 0 && musicVolume <= kMaxVolume, "music volume %d outside 0..%d", musicVolume, kMaxVolume);
+    GTA2_ASSERT(musicVolume >= 0 && musicVolume <= kMaxVolume, "music volume %d outside 0..%d", musicVolume,
+                kMaxVolume);
     return {
         .duskLighting = duskLighting != JNI_FALSE,
         .explodingScores = explodingScores != JNI_FALSE,
@@ -138,10 +140,11 @@ void ApplyToRunningGame(const GameOptions& o)
 }
 
 void ApplyGameOptions(JNIEnv*, jobject, jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate,
-                      jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d)
+                      jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
+                      jboolean sound3d)
 {
-    const GameOptions options = ParseGameOptions(duskLighting, explodingScores, maxFrameRate, showPlayerNames, textSpeed,
-                                                 gamma, sfxVolume, musicVolume, sound3d);
+    const GameOptions options = ParseGameOptions(duskLighting, explodingScores, maxFrameRate, showPlayerNames,
+                                                 textSpeed, gamma, sfxVolume, musicVolume, sound3d);
     for (const RegistryWrite& w : RegistryWrites(options))
     {
         Write(w);
@@ -173,8 +176,14 @@ struct WriteValue
 {
     const char* path;
     const char* name;
-    void operator()(DWORD value) const { gta2_port_reg_set_dword(path, name, value); }
-    void operator()(const char* value) const { gta2_port_reg_set_string(path, name, value); }
+    void operator()(DWORD value) const
+    {
+        gta2_port_reg_set_dword(path, name, value);
+    }
+    void operator()(const char* value) const
+    {
+        gta2_port_reg_set_string(path, name, value);
+    }
 };
 } // namespace
 
@@ -196,7 +205,8 @@ bool RegisterNatives(JNIEnv* env)
         return false;
     }
     gSettingsClass = Jni::GlobalClass(env, kClass);
-    gOnOpenGameSettings = gSettingsClass ? env->GetStaticMethodID(gSettingsClass, "onOpenGameSettings", "()V") : nullptr;
+    gOnOpenGameSettings =
+        gSettingsClass ? env->GetStaticMethodID(gSettingsClass, "onOpenGameSettings", "()V") : nullptr;
     return gOnOpenGameSettings != nullptr;
 }
 } // namespace PortSettings

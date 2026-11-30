@@ -1,6 +1,5 @@
 package com.gta2.android.gamedataimport
 
-import org.tukaani.xz.LZMAInputStream
 import java.io.BufferedInputStream
 import java.io.DataInputStream
 import java.io.File
@@ -8,6 +7,7 @@ import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import org.tukaani.xz.LZMAInputStream
 
 /** Why the installer could not be unpacked. */
 enum class UnpackError {
@@ -16,7 +16,7 @@ enum class UnpackError {
     UNSUPPORTED_COMPRESSION,
     INVALID_HEADER_SIZE,
     INVALID_ENTRY_TABLE,
-    FILE_TOO_LARGE
+    FILE_TOO_LARGE,
 }
 
 /** One file to extract: where its data starts in the solid stream and its path below the game folder. */
@@ -29,12 +29,25 @@ private class Entry(val which: Int, val p0: Int, val p1: Int, val p2: Int)
 /** Lightweight NSIS-3 Solid LZMA unpacker for gtamp.com's gta2-installer.exe. */
 object NsisUnpacker {
 
-    private val NSIS_SIG = byteArrayOf(
-        0xEF.toByte(), 0xBE.toByte(), 0xAD.toByte(), 0xDE.toByte(),
-        'N'.code.toByte(), 'u'.code.toByte(), 'l'.code.toByte(), 'l'.code.toByte(),
-        's'.code.toByte(), 'o'.code.toByte(), 'f'.code.toByte(), 't'.code.toByte(),
-        'I'.code.toByte(), 'n'.code.toByte(), 's'.code.toByte(), 't'.code.toByte()
-    )
+    private val NSIS_SIG =
+        byteArrayOf(
+            0xEF.toByte(),
+            0xBE.toByte(),
+            0xAD.toByte(),
+            0xDE.toByte(),
+            'N'.code.toByte(),
+            'u'.code.toByte(),
+            'l'.code.toByte(),
+            'l'.code.toByte(),
+            's'.code.toByte(),
+            'o'.code.toByte(),
+            'f'.code.toByte(),
+            't'.code.toByte(),
+            'I'.code.toByte(),
+            'n'.code.toByte(),
+            's'.code.toByte(),
+            't'.code.toByte(),
+        )
 
     private const val EW_CREATEDIR = 11
     private const val EW_EXTRACTFILE = 20
@@ -70,9 +83,11 @@ object NsisUnpacker {
 
     /** Where the first header starts in [head]: the first place one fits whole with the signature after its flags. */
     private fun headerOffset(head: ByteArray): Long? =
-        (0..head.size - FIRST_HEADER_BYTES).firstOrNull { at ->
-            NSIS_SIG.indices.all { head[at + FLAGS_BYTES + it] == NSIS_SIG[it] }
-        }?.toLong()
+        (0..head.size - FIRST_HEADER_BYTES)
+            .firstOrNull { at ->
+                NSIS_SIG.indices.all { head[at + FLAGS_BYTES + it] == NSIS_SIG[it] }
+            }
+            ?.toLong()
 
     private fun readNsisString(strings: ByteArray, offset: Int): String {
         if (offset < 0 || offset >= strings.size) return ""
@@ -102,13 +117,14 @@ object NsisUnpacker {
         val entriesOff = bb.getInt(blockAt(ENTRIES_BLOCK))
         val entriesNum = bb.getInt(blockAt(ENTRIES_BLOCK) + 4)
         val stringsOff = bb.getInt(blockAt(STRINGS_BLOCK))
-        val fits = entriesNum in 0..MAX_ENTRIES && entriesOff >= 0 &&
-            entriesOff.toLong() + entriesNum.toLong() * ENTRY_BYTES <= header.size &&
-            stringsOff in header.indices
+        val fits =
+            entriesNum in 0..MAX_ENTRIES &&
+                entriesOff >= 0 &&
+                entriesOff.toLong() + entriesNum.toLong() * ENTRY_BYTES <= header.size &&
+                stringsOff in header.indices
         if (!fits) return null
-        val stringsEnd = bb.getInt(blockAt(LANG_TABLES_BLOCK))
-            .takeIf { it in (stringsOff + 1)..header.size }
-            ?: header.size
+        val stringsEnd =
+            bb.getInt(blockAt(LANG_TABLES_BLOCK)).takeIf { it in (stringsOff + 1)..header.size } ?: header.size
         return EntryTable(entriesOff, entriesNum, header.copyOfRange(stringsOff, stringsEnd))
     }
 
@@ -125,14 +141,17 @@ object NsisUnpacker {
     /** The game data files the script extracts, in stream order; each takes the folder the last CreateDir set. */
     private fun parseItems(header: ByteArray, table: EntryTable): List<NsisItem> {
         val bb = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
-        val entries = (0 until table.count).map { idx ->
-            val at = table.offset + idx * ENTRY_BYTES
-            Entry(bb.getInt(at), bb.getInt(at + 4), bb.getInt(at + 8), bb.getInt(at + 12))
-        }
-        val dirs = entries.runningFold("") { dir, entry ->
-            if (entry.which == EW_CREATEDIR && entry.p1 != 0) path(table.strings, entry.p0) else dir
-        }
-        return entries.zip(dirs)
+        val entries =
+            (0 until table.count).map { idx ->
+                val at = table.offset + idx * ENTRY_BYTES
+                Entry(bb.getInt(at), bb.getInt(at + 4), bb.getInt(at + 8), bb.getInt(at + 12))
+            }
+        val dirs =
+            entries.runningFold("") { dir, entry ->
+                if (entry.which == EW_CREATEDIR && entry.p1 != 0) path(table.strings, entry.p0) else dir
+            }
+        return entries
+            .zip(dirs)
             .mapNotNull { (entry, dir) -> extractItem(entry, dir, table.strings) }
             .sortedBy { it.dataOffset }
     }
@@ -149,11 +168,12 @@ object NsisUnpacker {
             if (bis.read(props) < LZMA_PROBE_BYTES) return failure(UnpackError.STREAM_TRUNCATED)
             bis.reset()
 
-            val lzmaSkip = when (LZMA_PROPS) {
-                props[0] -> 0
-                props[1] -> 1
-                else -> return failure(UnpackError.UNSUPPORTED_COMPRESSION)
-            }
+            val lzmaSkip =
+                when (LZMA_PROPS) {
+                    props[0] -> 0
+                    props[1] -> 1
+                    else -> return failure(UnpackError.UNSUPPORTED_COMPRESSION)
+                }
             repeat(lzmaSkip) { bis.read() }
 
             val propByte = bis.read()

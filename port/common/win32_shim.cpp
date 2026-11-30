@@ -20,7 +20,8 @@ struct WindowClass
 {
     WNDPROC proc = nullptr;
 };
-// Built on first use, like Registry(): upstream global constructors may reach the shim before this file's globals exist.
+// Built on first use, like Registry(): upstream global constructors may reach the shim before this file's globals
+// exist.
 std::map<std::string, WindowClass>& Classes()
 {
     static std::map<std::string, WindowClass> classes;
@@ -147,7 +148,8 @@ void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp)
     m.lParam = lp;
     m.time = static_cast<DWORD>(gta2_port_now_ms());
     const bool queued = gQueue.TryPush(m);
-    GTA2_ASSERT(queued, "message 0x%x past kMaxMessages (%zu): the game stopped reading its messages", msg, kMaxMessages);
+    GTA2_ASSERT(queued, "message 0x%x past kMaxMessages (%zu): the game stopped reading its messages", msg,
+                kMaxMessages);
 }
 
 DWORD timeGetTime(void)
@@ -416,12 +418,12 @@ int GetDeviceCaps(HDC, int index)
 {
     switch (index)
     {
-        case BITSPIXEL:
-            return 32;
-        case HORZRES:
-            return 1920;
-        case VERTRES:
-            return 1080;
+    case BITSPIXEL:
+        return 32;
+    case HORZRES:
+        return 1920;
+    case VERTRES:
+        return 1080;
     }
     return 0;
 }
@@ -511,7 +513,8 @@ LONG RegDeleteValueA(HKEY key, LPCSTR name)
 
 HRESULT CoCreateInstance(REFCLSID, void*, DWORD, REFIID, LPVOID* ppv)
 {
-    if (ppv) *ppv = nullptr;
+    if (ppv)
+        *ppv = nullptr;
     return -1;
 }
 
@@ -522,7 +525,8 @@ UINT GetDriveTypeA(LPCSTR)
 
 int WideCharToMultiByte(UINT, DWORD, LPCWSTR src, int srcLen, LPSTR dst, int dstLen, LPCSTR, LPBOOL)
 {
-    if (!src) return 0;
+    if (!src)
+        return 0;
     int n = 0;
     while ((srcLen < 0 ? src[n] != 0 : n < srcLen))
     {
@@ -534,7 +538,8 @@ int WideCharToMultiByte(UINT, DWORD, LPCWSTR src, int srcLen, LPSTR dst, int dst
     }
     if (srcLen < 0)
     {
-        if (dst && dstLen > 0 && n < dstLen) dst[n] = 0;
+        if (dst && dstLen > 0 && n < dstLen)
+            dst[n] = 0;
         ++n;
     }
     return n;
@@ -548,7 +553,9 @@ LPSTR lstrcatA(LPSTR dst, LPCSTR src)
 } // extern "C"
 
 // The game's begin-scene callback for its ImGui debug overlay, which the port does not build.
-void ImGuiDebugDraw() {}
+void ImGuiDebugDraw()
+{
+}
 
 void Win32Shim::SetExportLookup(ExportLookup lookup)
 {

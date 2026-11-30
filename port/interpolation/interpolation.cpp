@@ -86,13 +86,15 @@ Sprite* Sprites()
 
 Camera* ViewCamera()
 {
-    return gGame_0x40_67E008 && gGame_0x40_67E008->field_1C_draw_player ? &gGame_0x40_67E008->field_1C_draw_player->field_14C_view_camera
-                                                                         : nullptr;
+    return gGame_0x40_67E008 && gGame_0x40_67E008->field_1C_draw_player
+               ? &gGame_0x40_67E008->field_1C_draw_player->field_14C_view_camera
+               : nullptr;
 }
 
 Pose PoseOf(const Sprite& s)
 {
-    return {s.field_14_xy.x.mValue, s.field_14_xy.y.mValue, s.field_1C_zpos.mValue, s.field_0_rotation.rValue, s.field_20_instance_id};
+    return {s.field_14_xy.x.mValue, s.field_14_xy.y.mValue, s.field_1C_zpos.mValue, s.field_0_rotation.rValue,
+            s.field_20_instance_id};
 }
 
 s32 Lerp(s32 from, s32 to, float alpha)
@@ -133,7 +135,8 @@ std::optional<Pose> Between(const Pose& before, const Pose& now, float alpha)
         return std::nullopt;
     }
     const s32 rot = ((now.rot - drawnTurn + Lerp(0, drawnTurn, alpha)) % kTurn + kTurn) % kTurn;
-    return Pose{Lerp(before.x, now.x, alpha), Lerp(before.y, now.y, alpha), Lerp(before.z, now.z, alpha), static_cast<s16>(rot), now.id};
+    return Pose{Lerp(before.x, now.x, alpha), Lerp(before.y, now.y, alpha), Lerp(before.z, now.z, alpha),
+                static_cast<s16>(rot), now.id};
 }
 
 bool CameraStepped(const CameraPos& before, const CameraPos& now)
@@ -157,12 +160,16 @@ using PortInterp::Plan;
 using PortInterp::Resync;
 constexpr PortInterp::StepMs kStep33 = *PortInterp::StepMs::Of(33);
 static_assert(!PortInterp::StepMs::Of(0));
-static_assert(Plan(1000, 1000, kStep33, Resync::IfFarBehind).steps == 1 && Plan(1000, 1000, kStep33, Resync::IfFarBehind).alpha == 0.0f);
-static_assert(Plan(1050, 1000, kStep33, Resync::IfFarBehind).steps == 2 && !Plan(1050, 1000, kStep33, Resync::IfFarBehind).restartAt);
+static_assert(Plan(1000, 1000, kStep33, Resync::IfFarBehind).steps == 1 &&
+              Plan(1000, 1000, kStep33, Resync::IfFarBehind).alpha == 0.0f);
+static_assert(Plan(1050, 1000, kStep33, Resync::IfFarBehind).steps == 2 &&
+              !Plan(1050, 1000, kStep33, Resync::IfFarBehind).restartAt);
 static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).steps == PortInterp::kMaxCatchUpSteps);
 static_assert(Plan(1132, 1000, kStep33, Resync::IfFarBehind).alpha == 1.0f);
-static_assert(Plan(1133, 1000, kStep33, Resync::IfFarBehind).restartAt == 1133u && Plan(1133, 1000, kStep33, Resync::IfFarBehind).steps == 1);
-static_assert(Plan(990, 1000, kStep33, Resync::IfFarBehind).steps == 0 && Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69f);
+static_assert(Plan(1133, 1000, kStep33, Resync::IfFarBehind).restartAt == 1133u &&
+              Plan(1133, 1000, kStep33, Resync::IfFarBehind).steps == 1);
+static_assert(Plan(990, 1000, kStep33, Resync::IfFarBehind).steps == 0 &&
+              Plan(990, 1000, kStep33, Resync::IfFarBehind).alpha > 0.69f);
 static_assert(Plan(990, 1000, kStep33, Resync::Now).restartAt == 990u);
 static_assert(Plan(5, 0xFFFFFFF0u, kStep33, Resync::IfFarBehind).steps == 1);
 } // namespace

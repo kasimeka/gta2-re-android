@@ -161,8 +161,8 @@ PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize r
     const auto w = static_cast<float>(released.width);
     const auto h = static_cast<float>(released.height);
     PressedUniforms u;
-    u.rect = {static_cast<float>(layer.left) / w, static_cast<float>(layer.top) / h, static_cast<float>(layer.width) / w,
-              static_cast<float>(layer.height) / h};
+    u.rect = {static_cast<float>(layer.left) / w, static_cast<float>(layer.top) / h,
+              static_cast<float>(layer.width) / w, static_cast<float>(layer.height) / h};
     for (int i = 0; i < layer.count; ++i)
     {
         if ((mask >> i) & 1u)
@@ -326,8 +326,8 @@ void PortRendering::Overlay::Draw(SurfaceSize surface)
         {
             glUniform4fv(gl.locPressedBoxes, pressed.count, pressed.boxes.data());
         }
-        const auto r = ClipRect(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height), surfaceW,
-                                surfaceH);
+        const auto r =
+            ClipRect(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height), surfaceW, surfaceH);
         glUniform4f(gl.locRect, r[0], r[1], r[2], r[3]);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }

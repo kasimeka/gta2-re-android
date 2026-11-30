@@ -34,7 +34,8 @@ void SetEnabledNative(JNIEnv*, jobject, jboolean on)
     PortDualScreen::SetEnabled(on != 0);
 }
 
-void SetPanelsNative(JNIEnv*, jobject, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB, jfloat rightL, jfloat rightT, jfloat rightR, jfloat rightB)
+void SetPanelsNative(JNIEnv*, jobject, jfloat leftL, jfloat leftT, jfloat leftR, jfloat leftB, jfloat rightL,
+                     jfloat rightT, jfloat rightR, jfloat rightB)
 {
     PortDualScreen::SetPanels(leftL, leftT, leftR, leftB, rightL, rightT, rightR, rightB);
 }
@@ -81,7 +82,8 @@ bool RegisterNatives(JNIEnv* env)
         return false;
     }
     gDualScreenClass = Jni::GlobalClass(env, kClass);
-    gOnHudContentChanged = gDualScreenClass ? env->GetStaticMethodID(gDualScreenClass, "onHudContentChanged", "(FF)V") : nullptr;
+    gOnHudContentChanged =
+        gDualScreenClass ? env->GetStaticMethodID(gDualScreenClass, "onHudContentChanged", "(FF)V") : nullptr;
     return gOnHudContentChanged != nullptr;
 }
 } // namespace PortDualScreen

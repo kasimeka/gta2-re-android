@@ -137,7 +137,8 @@ constexpr bool NeverClassFillsAndReleases()
     }
     pool.Release(a->id);
     const auto b = pool.Acquire(TextureClass::Image, {100});
-    return b && !b->evicted && !pool.Live(a->id) && pool.Live(b->id) && TinyPool::ClassOf(b->id.slot) == TextureClass::Image;
+    return b && !b->evicted && !pool.Live(a->id) && pool.Live(b->id) &&
+           TinyPool::ClassOf(b->id.slot) == TextureClass::Image;
 }
 static_assert(NeverClassFillsAndReleases());
 
@@ -187,8 +188,8 @@ Pool::Acquired Create(TextureClass c, TextureSize size, std::span<const uint8_t>
 {
     GTA2_ASSERT(size.w > 0 && size.h > 0 && rgba.size() == size.Bytes(), "texture %ux%u given %zu bytes", size.w,
                 size.h, rgba.size());
-    GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(c)].maxBytes, "texture %ux%u too big for class %d",
-                size.w, size.h, static_cast<int>(c));
+    GTA2_ASSERT(size.Bytes() <= kClasses[static_cast<size_t>(c)].maxBytes, "texture %ux%u too big for class %d", size.w,
+                size.h, static_cast<int>(c));
     const std::optional<Pool::Acquired> acquired = gPool.Acquire(c, Now());
     GTA2_ASSERT(acquired.has_value(), "texture class %d full: all %u slots drawn by the last two frames",
                 static_cast<int>(c), kClasses[static_cast<size_t>(c)].slots);

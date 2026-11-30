@@ -12,21 +12,25 @@ import com.gta2.android.R
 internal object GameDataSwapDialog {
     fun show(activity: Activity, picker: FolderPicker, onRestart: () -> Unit) {
         lateinit var dialog: AlertDialog
-        val host = activityImportHost(activity, picker) {
-            dialog.dismiss()
-            confirmRestart(activity, onRestart)
-        }
+        val host =
+            activityImportHost(activity, picker) {
+                dialog.dismiss()
+                confirmRestart(activity, onRestart)
+            }
         val screen = GameDataImportScreen(activity, host, ImportMode.SWAP, importTargetIn(activity))
         val pad = (16 * activity.resources.displayMetrics.density).toInt()
-        dialog = AlertDialog.Builder(activity)
-            .setTitle(R.string.swap_title)
-            .setView(ScrollView(activity).apply {
-                setPadding(pad, 0, pad, 0)
-                addView(screen.body)
-            })
-            .setNegativeButton(R.string.swap_close, null)
-            .setOnDismissListener { screen.cancel() }
-            .show()
+        dialog =
+            AlertDialog.Builder(activity)
+                .setTitle(R.string.swap_title)
+                .setView(
+                    ScrollView(activity).apply {
+                        setPadding(pad, 0, pad, 0)
+                        addView(screen.body)
+                    }
+                )
+                .setNegativeButton(R.string.swap_close, null)
+                .setOnDismissListener { screen.cancel() }
+                .show()
     }
 
     private fun confirmRestart(activity: Activity, onRestart: () -> Unit) {

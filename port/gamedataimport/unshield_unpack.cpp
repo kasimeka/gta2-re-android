@@ -104,8 +104,9 @@ std::expected<int, PortGameDataImport::UnpackError> PortGameDataImport::UnpackIn
 
     const std::string cabDir = std::string(outDir) + "/.cabs_tmp";
     MakeDirs(cabDir);
-    const bool sliced = std::ranges::all_of(
-        kEmbeddedFiles, [&](const EmbeddedFile& e) { return CopySlice(f, e.offset, e.length, CabPath(cabDir, e.name)); });
+    const bool sliced = std::ranges::all_of(kEmbeddedFiles, [&](const EmbeddedFile& e) {
+        return CopySlice(f, e.offset, e.length, CabPath(cabDir, e.name));
+    });
     fclose(f);
     if (!sliced)
     {
