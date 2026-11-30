@@ -1,18 +1,32 @@
 // Portrait dual-screen toggle, panel geometry, viewport-HUD scale, and HUD extents reported to Kotlin.
 #include <cmath>
+#include <optional>
 
 #include "common/jni_registry.h"
 #include "dualscreen/dual_screen.h"
-#include "rendering/gl_renderer.h"
+
+using PortDualScreen::HudExtents;
 
 namespace
 {
 constexpr const char* kClass = "com/gta2/android/dualscreen/DualScreenNative";
+// What DualScreenNative.onHudContentChanged takes for a side with no HUD drawn.
+constexpr jfloat kNoHudBottom = -1.0f;
 
 jclass gDualScreenClass = nullptr;
 jmethodID gOnHudContentChanged = nullptr;
-float gSentContentLeft = -2.0f;
-float gSentContentRight = -2.0f;
+std::optional<HudExtents> gSent;
+
+// Moves of less than a pixel are not worth a new panel layout.
+bool SameSide(std::optional<float> a, std::optional<float> b)
+{
+    return a && b ? std::fabs(*a - *b) < 1.0f : a.has_value() == b.has_value();
+}
+
+bool Same(const HudExtents& a, const HudExtents& b)
+{
+    return SameSide(a.left, b.left) && SameSide(a.right, b.right);
+}
 
 void SetEnabled(JNIEnv*, jobject, jboolean on)
 {
@@ -43,16 +57,14 @@ void AfterFrame(JNIEnv* env)
     {
         return;
     }
-    float left = -1.0f;
-    float right = -1.0f;
-    gta2_gl_hud_content_bottoms(&left, &right);
-    if (std::fabs(left - gSentContentLeft) < 1.0f && std::fabs(right - gSentContentRight) < 1.0f)
+    const HudExtents hud = MeasuredHud();
+    if (gSent && Same(*gSent, hud))
     {
         return;
     }
-    gSentContentLeft = left;
-    gSentContentRight = right;
-    env->CallStaticVoidMethod(gDualScreenClass, gOnHudContentChanged, static_cast<jfloat>(left), static_cast<jfloat>(right));
+    gSent = hud;
+    env->CallStaticVoidMethod(gDualScreenClass, gOnHudContentChanged, hud.left.value_or(kNoHudBottom),
+                              hud.right.value_or(kNoHudBottom));
 }
 
 bool RegisterNatives(JNIEnv* env)

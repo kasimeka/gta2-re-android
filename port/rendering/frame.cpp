@@ -2,7 +2,6 @@
 #include "rendering/frame.h"
 #include "rendering/game_textures.h"
 #include "rendering/gl_renderer.h"
-#include "dualscreen/dual_screen.h"
 
 #include <algorithm>
 #include <array>
@@ -93,17 +92,11 @@ void MarkUsed(std::optional<TextureId> texture)
     }
 }
 
-// The dual-screen slice takes command indices with 0 for none.
-int CmdIndex(std::optional<size_t> index)
-{
-    return static_cast<int>(index.value_or(0));
-}
-
 void Present(size_t which)
 {
     const FrameLists& f = gLists[which];
-    gta2_gl_set_hud_cmd_range(CmdIndex(f.hud.cmdStart), CmdIndex(f.hud.cmdEnd));
-    gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which]);
+    const std::optional<HudRange> hud = f.hud.cmdStart.transform([&](size_t start) { return HudRange{start, f.hud.cmdEnd}; });
+    gta2_gl_present(f.cmds.data(), f.cmds.size(), f.verts.data(), f.verts.size(), gWidths[which], hud);
 }
 
 // The batch new vertices with this texture and blend join: the last command when it matches, else a new one.

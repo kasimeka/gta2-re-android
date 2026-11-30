@@ -9,7 +9,6 @@
 #include "rendering/gl_program.h"
 #include "rendering/gpu_timer.h"
 #include "rendering/light_grid.h"
-#include "dualscreen/dual_screen.h"
 
 #include <GLES3/gl3.h>
 #include <android/log.h>
@@ -139,29 +138,11 @@ std::array<GLuint, kVertexRing> gVaos{};
 std::array<GLuint, kVertexRing> gVbos{};
 std::array<size_t, kVertexRing> gVboBytes{};
 int gVertexSlot = 0;
-int gSurfaceW = 1280;
-int gSurfaceH = 720;
+SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
 bool gGlReady = false;
 
 
 // ---- core ----
-
-struct Viewport
-{
-    int x, y, w, h; // GL pixels, origin bottom-left
-};
-
-// Where a refW x 480 frame goes on the surface: in portrait the full width, centred vertically (the HUD stays inside
-// the screen); in landscape as large as fits, centred.
-Viewport FitViewport(int surfaceW, int surfaceH, float refW)
-{
-    const float scale = surfaceH > surfaceW
-                            ? static_cast<float>(surfaceW) / refW
-                            : std::min(static_cast<float>(surfaceW) / refW, static_cast<float>(surfaceH) / kRefH);
-    const int w = std::max(1, static_cast<int>(std::lround(refW * scale)));
-    const int h = std::max(1, static_cast<int>(std::lround(kRefH * scale)));
-    return {(surfaceW - w) / 2, (surfaceH - h) / 2, w, h};
-}
 
 double NowMs()
 {
@@ -253,8 +234,9 @@ float Channel(uint8_t c)
 }
 
 // A clear command: its rect (reference space) scissored, or the whole viewport without one.
-void Clear(const FrameClear& c, const Viewport& vp, float scaleX, float scaleY)
+void Clear(const FrameClear& c, const ClearSpace& space)
 {
+    const GlRect& vp = space.viewport;
     glClearColor(Channel(c.colour.r), Channel(c.colour.g), Channel(c.colour.b), 1.0f);
     if (!c.rect)
     {
@@ -262,10 +244,10 @@ void Clear(const FrameClear& c, const Viewport& vp, float scaleX, float scaleY)
         return;
     }
     const ClearRect& r = *c.rect;
-    const int sx = vp.x + static_cast<int>(std::floor(static_cast<float>(r.Left()) * scaleX));
-    const int sy = vp.y + vp.h - static_cast<int>(std::ceil(static_cast<float>(r.Bottom()) * scaleY));
-    const int sw = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Right() - r.Left()) * scaleX)));
-    const int sh = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Bottom() - r.Top()) * scaleY)));
+    const int sx = vp.x + static_cast<int>(std::floor(static_cast<float>(r.Left()) * space.scaleX));
+    const int sy = vp.y + vp.h - static_cast<int>(std::ceil(static_cast<float>(r.Bottom()) * space.scaleY));
+    const int sw = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Right() - r.Left()) * space.scaleX)));
+    const int sh = std::max(1, static_cast<int>(std::ceil(static_cast<float>(r.Bottom() - r.Top()) * space.scaleY)));
     glEnable(GL_SCISSOR_TEST);
     glScissor(sx, sy, sw, sh);
     glClear(GL_COLOR_BUFFER_BIT);
@@ -299,6 +281,37 @@ void DrawTriangles(const FrameTriangles& t, Bound& bound)
     }
     glDrawArrays(GL_TRIANGLES, static_cast<GLint>(t.first), static_cast<GLsizei>(t.count));
 }
+
+void ApplyScissor(const std::optional<GlRect>& scissor)
+{
+    if (!scissor)
+    {
+        glDisable(GL_SCISSOR_TEST);
+        return;
+    }
+    glEnable(GL_SCISSOR_TEST);
+    glScissor(scissor->x, scissor->y, scissor->w, scissor->h);
+}
+
+void DrawPass(const FramePass& pass, std::span<const FrameCommand> cmds, const ClearSpace& clears, Bound& bound)
+{
+    ApplyScissor(pass.scissor);
+    if (pass.clear)
+    {
+        glClearColor(pass.clear->r, pass.clear->g, pass.clear->b, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glViewport(pass.viewport.x, pass.viewport.y, pass.viewport.w, pass.viewport.h);
+    glUniform4f(gLocView, pass.view.scaleX, pass.view.scaleY, pass.view.offsetX, pass.view.offsetY);
+    GTA2_ASSERT(pass.cmds.first <= pass.cmds.end && pass.cmds.end <= cmds.size(), "pass commands %zu..%zu past the frame's %zu",
+                pass.cmds.first, pass.cmds.end, cmds.size());
+    for (const FrameCommand& c : cmds.subspan(pass.cmds.first, pass.cmds.end - pass.cmds.first))
+    {
+        std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, bound); },
+                              [&](const FrameClear& clear) { Clear(clear, clears); }},
+                   c);
+    }
+}
 } // namespace
 
 extern "C" {
@@ -328,14 +341,12 @@ void gta2_gl_init()
     gGlReady = true;
     GameTextures::InitGl();
     GpuTimer::InitGl();
-    LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurfaceW, gSurfaceH);
+    LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurface.W(), gSurface.H());
 }
 
 void gta2_gl_resize(int width, int height)
 {
-    gSurfaceW = std::max(1, width);
-    gSurfaceH = std::max(1, height);
-    gta2_gl_set_surface_size(width, height);
+    gSurface = SurfaceSize::Of(width, height);
 }
 
 void gta2_gl_shutdown()
@@ -349,7 +360,8 @@ void gta2_gl_shutdown()
     ControlsLayer::LoseGl();
 }
 
-void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth)
+void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth,
+                     std::optional<HudRange> hud)
 {
     PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
@@ -359,61 +371,32 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     }
     GameTextures::FlushPending();
 
-    const float refW = refWidth.Units();
-    Viewport vp = FitViewport(gSurfaceW, gSurfaceH, refW);
-    const float scaleX = static_cast<float>(vp.w) / refW;
-    const float scaleY = static_cast<float>(vp.h) / kRefH;
-
     GpuTimer::Begin();
     glDisable(GL_SCISSOR_TEST);
-    glViewport(0, 0, gSurfaceW, gSurfaceH);
+    glViewport(0, 0, gSurface.W(), gSurface.H());
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
     times.acquiredMs = NowMs();
 
-    const bool dualActive = PortDualScreen::Active(cmdCount);
-    if (dualActive)
-    {
-        const PortDualScreen::Viewport dvp = PortDualScreen::WorldViewport();
-        vp = {dvp.x, dvp.y, dvp.w, dvp.h};
-        PortDualScreen::MeasureHudContent(std::span(cmds, static_cast<size_t>(cmdCount)),
-                                          std::span(verts, static_cast<size_t>(vertCount)), {vp.x, vp.y, vp.w, vp.h},
-                                          refW, kRefH);
-    }
+    const std::span<const FrameCommand> cmdList(cmds, static_cast<size_t>(cmdCount));
+    const FramePlan plan =
+        FrameLayout::Plan({gSurface, refWidth, hud, cmdList, std::span(verts, static_cast<size_t>(vertCount))});
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
-    gGta2PortViewRows = dualActive ? PortDualScreen::WorldViewRows({vp.x, vp.y, vp.w, vp.h}, refW) : kRefH;
-    glViewport(vp.x, vp.y, vp.w, vp.h);
+    gGta2PortViewRows = plan.ViewRows();
+
     glUseProgram(gProgram);
-    if (dualActive)
-    {
-        PortDualScreen::WorldViewUniform(gLocView, {vp.x, vp.y, vp.w, vp.h}, refW, kRefH);
-    }
-    else
-    {
-        glUniform4f(gLocView, 2.0f / refW, -2.0f / kRefH, -1.0f, 1.0f);
-    }
     glUniform1f(gLocGamma, gGamma);
     LightGrid::Apply();
     UploadVertices(verts, vertCount);
 
     Bound bound;
-    for (int i = 0; i < cmdCount; ++i)
+    for (const FramePass& pass : plan.Passes())
     {
-        if (dualActive && i == PortDualScreen::HudStartIdx())
-        {
-            PortDualScreen::BeginHudPass(gLocView, {vp.x, vp.y, vp.w, vp.h}, refW, kRefH);
-        }
-        else if (dualActive && PortDualScreen::HudEndIdx() > 0 && i == PortDualScreen::HudEndIdx())
-        {
-            PortDualScreen::BeginViewportHudPass(gLocView, {vp.x, vp.y, vp.w, vp.h}, refW, kRefH);
-        }
-        std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, bound); },
-                              [&](const FrameClear& c) { Clear(c, vp, scaleX, scaleY); }},
-                   cmds[i]);
+        DrawPass(pass, cmdList, plan.Clears(), bound);
     }
     times.sceneMs = NowMs();
-    glViewport(0, 0, gSurfaceW, gSurfaceH);
-    ControlsLayer::Draw(gSurfaceW, gSurfaceH);
+    glViewport(0, 0, gSurface.W(), gSurface.H());
+    ControlsLayer::Draw(gSurface.W(), gSurface.H());
     GpuTimer::End();
     times.doneMs = NowMs();
 
@@ -438,3 +421,8 @@ void gta2_gl_set_gamma(float gamma)
 }
 
 } // extern "C"
+
+SurfaceSize PortRendering::Surface()
+{
+    return gSurface;
+}

@@ -44,19 +44,39 @@ class DualScreenPanels {
 }
 
 /**
- * Lowest drawn HUD pixel left and right of the quadrant split, in view pixels; negative = unknown (the renderer
- * sends -1 while nothing is drawn on a side). Both sides share one Long, so the pair crosses threads in one write.
+ * Lowest drawn HUD pixel on one side of the quadrant split, in view pixels, or none while nothing is drawn there.
+ * An optional without the boxing a `Float?` costs: NaN, never a measured row, stands for none, and only [fold] reads it.
  */
 @JvmInline
-value class HudContent(val bits: Long) {
-    constructor(leftBottom: Float, rightBottom: Float) :
-        this((leftBottom.toRawBits().toLong() shl 32) or (rightBottom.toRawBits().toLong() and 0xFFFF_FFFFL))
+value class HudBottom @PublishedApi internal constructor(@PublishedApi internal val px: Float) {
+    inline fun <R> fold(none: () -> R, some: (Float) -> R): R = if (px.isNaN()) none() else some(px)
 
-    val leftBottom: Float get() = Float.fromBits((bits ushr 32).toInt())
-    val rightBottom: Float get() = Float.fromBits(bits.toInt())
+    /** The lower of the two sides' bottoms; none only when neither has one. */
+    fun lowest(other: HudBottom): HudBottom = when {
+        px.isNaN() -> other
+        other.px.isNaN() -> this
+        else -> HudBottom(max(px, other.px))
+    }
 
     companion object {
-        val UNKNOWN = HudContent(-1f, -1f)
+        val NONE = HudBottom(Float.NaN)
+
+        /** The native renderer sends a negative row for none. */
+        fun fromNative(px: Float): HudBottom = if (px < 0f) NONE else HudBottom(px)
+    }
+}
+
+/** Both sides' [HudBottom]s in one Long, so the pair crosses threads in one write. */
+@JvmInline
+value class HudContent(val bits: Long) {
+    constructor(left: HudBottom, right: HudBottom) :
+        this((left.px.toRawBits().toLong() shl 32) or (right.px.toRawBits().toLong() and 0xFFFF_FFFFL))
+
+    val left: HudBottom get() = HudBottom(Float.fromBits((bits ushr 32).toInt()))
+    val right: HudBottom get() = HudBottom(Float.fromBits(bits.toInt()))
+
+    companion object {
+        val UNKNOWN = HudContent(HudBottom.NONE, HudBottom.NONE)
     }
 }
 
@@ -76,8 +96,8 @@ object DualScreenLayout {
     fun classic(w: Float, h: Float, pad: Float, stick: Box, buttons: Box, hud: HudContent, out: DualScreenPanels) {
         val top = h * VIEWPORT_FRAC
         val split = ((stick.right + buttons.left) / 2f).coerceIn(w * MIN_SPLIT, w * MAX_SPLIT)
-        val leftBottom = hudBottomOverControls(top, h, pad, hud.leftBottom, stick)
-        val rightBottom = hudBottomOverControls(top, h, pad, hud.rightBottom, buttons)
+        val leftBottom = hudBottomOverControls(top, h, pad, hud.left, stick)
+        val rightBottom = hudBottomOverControls(top, h, pad, hud.right, buttons)
         out.hudLeft.set(0f, top, split, leftBottom)
         out.hudRight.set(split, top, w, rightBottom)
         out.firstSheet.set(0f, leftBottom, split, h)
@@ -89,7 +109,7 @@ object DualScreenLayout {
     fun compact(w: Float, h: Float, pad: Float, stripContent: Float, thumbs: Box, hud: HudContent, out: DualScreenPanels) {
         val top = h * VIEWPORT_FRAC
         val span = h - top
-        val hudSheet = hudHeight(max(hud.leftBottom, hud.rightBottom), top, h) + pad
+        val hudSheet = hudHeight(hud.left.lowest(hud.right), top, h) + pad
         val stripSheet = stripContent + 2f * pad
         val thumbsSheet = h - (thumbs.top - pad)
         val hudBottom = top + firstShare(span, hudSheet, stripSheet + thumbsSheet, h)
@@ -102,11 +122,11 @@ object DualScreenLayout {
         out.buttonsSheet.set(0f, thumbsTop, w, h)
     }
 
-    private fun hudBottomOverControls(top: Float, h: Float, pad: Float, hudContentBottom: Float, controls: Box): Float =
+    private fun hudBottomOverControls(top: Float, h: Float, pad: Float, hudContentBottom: HudBottom, controls: Box): Float =
         top + firstShare(h - top, hudHeight(hudContentBottom, top, h) + pad, h - (controls.top - pad), h)
 
-    private fun hudHeight(contentBottom: Float, top: Float, h: Float): Float =
-        if (contentBottom < 0f) h * UNKNOWN_HUD_FRAC else max(contentBottom - top, h * MIN_HUD_FRAC)
+    private fun hudHeight(contentBottom: HudBottom, top: Float, h: Float): Float =
+        contentBottom.fold({ h * UNKNOWN_HUD_FRAC }) { max(it - top, h * MIN_HUD_FRAC) }
 
     /**
      * Height of the first (HUD) sheet atop sheets holding [rest] in a column of height [span]. Spare space is shared

@@ -21,17 +21,17 @@ internal object DualScreenNative {
     /** Status bar and display cutout height at the top of the screen, in pixels; zone names sit just below it. */
     external fun setTopInset(px: Float)
 
-    /** Lowest HUD pixel left and right of the quadrant split, in view pixels; -1 when nothing is drawn there. */
     fun interface HudContentListener {
-        fun onHudContentChanged(left: Float, right: Float)
+        fun onHudContentChanged(content: HudContent)
     }
 
     /** Called on the game's thread when the HUD's extent changed by a pixel or more. */
     @Volatile
     var hudContentListener: HudContentListener? = null
 
+    /** Lowest HUD pixel left and right of the quadrant split, in view pixels; negative when nothing is drawn there. */
     @JvmStatic
     fun onHudContentChanged(left: Float, right: Float) {
-        hudContentListener?.onHudContentChanged(left, right)
+        hudContentListener?.onHudContentChanged(HudContent(HudBottom.fromNative(left), HudBottom.fromNative(right)))
     }
 }

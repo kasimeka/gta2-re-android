@@ -110,8 +110,8 @@ class TouchControlsOverlay(
     }
 
     /** Takes the HUD content the renderer measured; any thread (DualScreenNative calls it on the game's thread). */
-    internal val hudContentListener = DualScreenNative.HudContentListener { left, right ->
-        latestHudContent.set(HudContent(left, right).bits)
+    internal val hudContentListener = DualScreenNative.HudContentListener { content ->
+        latestHudContent.set(content.bits)
         if (hudContentPosted.compareAndSet(false, true)) post(applyHudContent)
     }
 

@@ -18,7 +18,7 @@ endforeach()
 set(PORT_SOURCES
     common/crt_compat.cpp common/win32_shim.cpp common/net_stub.cpp common/jni_onload.cpp common/gta2_assert.cpp
     game/game_jni.cpp game/game_thread.cpp
-    rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
+    rendering/gl_renderer.cpp rendering/gl_program.cpp rendering/game_textures.cpp rendering/light_grid.cpp rendering/gpu_timer.cpp rendering/controls_layer.cpp rendering/gbh.cpp rendering/frame.cpp rendering/frame_plan.cpp rendering/vid.cpp rendering/exports.cpp rendering/rendering_jni.cpp rendering/interpolation.cpp
     hud/hud_jni.cpp
     lighting/lighting_jni.cpp
     sound/audio.cpp sound/wav.cpp sound/miles.cpp sound/sound_jni.cpp

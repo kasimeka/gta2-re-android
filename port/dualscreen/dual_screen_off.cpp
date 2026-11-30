@@ -1,7 +1,8 @@
-// Built instead of the dual-screen slice when GTA2_ENABLE_DUAL_SCREEN=OFF. The patch hooks and the
-// renderer only see "never active", so the game draws its vanilla single-screen HUD.
+// Built instead of the dual-screen slice when GTA2_ENABLE_DUAL_SCREEN=OFF. The patch hooks only see "never
+// active" and every frame gets the single-screen plan, so the game draws its vanilla single-screen HUD.
 #include "common/jni_registry.h"
 #include "dualscreen/dual_screen.h"
+#include "rendering/frame_plan.h"
 
 extern "C" void gta2_gl_set_dual_screen(int) {}
 extern "C" void gta2_gl_set_dual_screen_panels(float, float, float, float, float, float, float, float) {}
@@ -16,17 +17,15 @@ extern "C" float gta2_gl_viewport_hud_top_lift()
 {
     return 0.0f;
 }
-extern "C" void gta2_gl_set_hud_cmd_range(int, int) {}
-extern "C" void gta2_gl_hud_content_bottoms(float* left, float* right)
-{
-    *left = -1.0f;
-    *right = -1.0f;
-}
 extern "C" void gta2_gl_reset_hud_content() {}
-extern "C" void gta2_gl_set_surface_size(int, int) {}
 extern "C" int gta2_gl_dual_screen_active()
 {
     return 0;
+}
+
+FramePlan FrameLayout::Plan(const FrameInputs& in)
+{
+    return SingleScreenPlan(in.surface, in.refWidth, in.cmds.size());
 }
 
 namespace
@@ -38,30 +37,11 @@ void IgnorePanels(JNIEnv*, jobject, jfloat, jfloat, jfloat, jfloat, jfloat, jflo
 
 namespace PortDualScreen
 {
-bool Active(int)
-{
-    return false;
-}
-Viewport WorldViewport()
+HudExtents MeasuredHud()
 {
     return {};
 }
-float WorldViewRows(const Viewport&, float)
-{
-    return kRefH;
-}
-void WorldViewUniform(int, const Viewport&, float, float) {}
-void BeginHudPass(int, const Viewport&, float, float) {}
-void BeginViewportHudPass(int, const Viewport&, float, float) {}
-void MeasureHudContent(std::span<const FrameCommand>, std::span<const FrameVertex>, const Viewport&, float, float) {}
-int HudStartIdx()
-{
-    return 0;
-}
-int HudEndIdx()
-{
-    return 0;
-}
+
 void AfterFrame(JNIEnv*) {}
 
 // Kotlin hides dual-screen when BuildConfig.DUAL_SCREEN is false; the natives stay bound so nothing is left unregistered.
