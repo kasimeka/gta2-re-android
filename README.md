@@ -78,7 +78,7 @@ detekt --input app/src/main/java --build-upon-default-config
 
 # C++: functions nothing calls, across the port and the patched game
 mkdir -p build/cppcheck && cppcheck --enable=unusedFunction --cppcheck-build-dir=build/cppcheck -j 8 --std=c++17 --language=c++ \
-  -DGTA2_PORT=1 -DGTA2_PORT_64BIT=1 -DGTA2_PORT_ANDROID=1 -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
+  -DGTA2_FANCY_LIGHTING=1 -DGTA2_WIDE_SPAWN=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_ALLOC_CHECK=0 \
   -Iport -Iport/compat -Iport/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 ```

@@ -146,9 +146,6 @@ target_compile_options(gta2native PRIVATE
     -Wno-c++11-narrowing
     -Wno-address-of-temporary
     -Wno-dynamic-exception-spec
-    -DGTA2_PORT=1
-    -DGTA2_PORT_64BIT=1
-    -DGTA2_PORT_ANDROID=1
     ${GTA2_FANCY_LIGHTING_DEF}
     ${GTA2_WIDE_SPAWN_DEF}
     ${GTA2_BIRDS_EYE_CAMERA_DEF}

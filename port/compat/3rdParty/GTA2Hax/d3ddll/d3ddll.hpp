@@ -27,9 +27,6 @@ struct STexture
     WORD* field_18_pPaltData;
     void* field_1C_ptr; // renderer-owned handle (a GL texture slot in the port)
 };
-#ifndef GTA2_PORT_64BIT
-static_assert(sizeof(STexture) == 0x20, "STexture layout");
-#endif
 
 /* Pre-transformed vertex: screen x/y, depth z, reciprocal w, colours, uv. */
 struct Vert

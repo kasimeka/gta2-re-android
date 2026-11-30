@@ -194,7 +194,7 @@ index a28964f..86df857 100644
      EXPORT static char_type __stdcall SkipWhitespace_4A7340(FILE* Stream);
  };
 diff --git a/Source/gtx_0x106C.cpp b/Source/gtx_0x106C.cpp
-index cdfcca6..b1afa64 100644
+index cdfcca6..6556256 100644
 --- a/Source/gtx_0x106C.cpp
 +++ b/Source/gtx_0x106C.cpp
 @@ -428,7 +428,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
@@ -206,24 +206,27 @@ index cdfcca6..b1afa64 100644
              total += pDst->field_4_deltas[i].field_4_len;
          }
  
-@@ -443,6 +443,8 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
+@@ -443,18 +443,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
  MATCH_FUNC(0x5AABF0)
  void gtx_0x106C::SetDeltaDataPtrs_5AABF0()
  {
+-    s32 size;
+-    delta_entry* pEntry = static_cast<delta_entry*>(field_50_delta_buffer);
+-
+-    for (u32 offset = 0; offset < static_cast<u32>(field_60_delta_len); offset += size)
+-    {
+-        for (u32 delta_idx = 0; delta_idx < pEntry->field_2_delta_count; delta_idx++)
+-        {
+-            *reinterpret_cast<u32*>(&pEntry->field_4_delta[4 * delta_idx]) += *reinterpret_cast<u32*>(&field_48_delta_store); // TODO: fix me
+-        }
+-        size = 8 * pEntry->field_2_delta_count + 4;
+-        pEntry = reinterpret_cast<delta_entry*>(reinterpret_cast<char_type*>(pEntry) + size);
+-    }
 +    // The port keeps each delta's offset into the store (sprite_delta::field_0_offset): nothing to relocate
-+#if !GTA2_PORT
-     s32 size;
-     delta_entry* pEntry = static_cast<delta_entry*>(field_50_delta_buffer);
- 
-@@ -455,6 +457,7 @@ void gtx_0x106C::SetDeltaDataPtrs_5AABF0()
-         size = 8 * pEntry->field_2_delta_count + 4;
-         pEntry = reinterpret_cast<delta_entry*>(reinterpret_cast<char_type*>(pEntry) + size);
-     }
-+#endif
  }
  
  MATCH_FUNC(0x5AAC40)
-@@ -487,7 +490,7 @@ void gtx_0x106C::build_delta_container_5AAC70()
+@@ -487,7 +476,7 @@ void gtx_0x106C::build_delta_container_5AAC70()
          pIter = reinterpret_cast<sprite_deltas*>(reinterpret_cast<u8*>(pIter) + size);
      }
  
@@ -232,7 +235,7 @@ index cdfcca6..b1afa64 100644
      field_54_del->field_0_count = maxSprite + 1;
  
      for (u32 i = 0; i < field_54_del->field_0_count; i++)
-@@ -618,8 +621,26 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
+@@ -618,8 +607,26 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
  MATCH_FUNC(0x5AAF80)
  void gtx_0x106C::load_sprite_index_5AAF80(u32 sprx_chunk_size)
  {
@@ -260,7 +263,7 @@ index cdfcca6..b1afa64 100644
      if ((sprx_chunk_size & ~7u) > 524280)
      {
          FatalError_4A38C0(Gta2Error::TooManySprites, "C:\\Splitting\\Gta2\\Source\\style.cpp", 1198, sprx_chunk_size >> 3);
-@@ -1110,28 +1131,18 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
+@@ -1110,28 +1117,18 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
  {
      // Inline asm in the original (lodsw, rep movsb). Each entry is a u16 offset from the end
      // of the previous run, a u8 length and that many bytes.
@@ -301,7 +304,7 @@ index cdfcca6..b1afa64 100644
      }
  }
  
-@@ -1141,41 +1152,25 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
+@@ -1141,41 +1138,25 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
  {
      // Inline asm in the original (lodsw / loop)
      // Each entry: u16 offset, u8 len, then len bytes written backwards from the end of the row

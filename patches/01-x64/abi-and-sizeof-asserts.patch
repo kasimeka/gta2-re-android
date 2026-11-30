@@ -1,8 +1,8 @@
 diff --git a/Source/Function.hpp b/Source/Function.hpp
-index 2c43a49..30a1051 100644
+index 2c43a49..a275d5b 100644
 --- a/Source/Function.hpp
 +++ b/Source/Function.hpp
-@@ -189,13 +189,20 @@ void __stdcall LogFuncAddr(u32 codeAddr, s32 mode);
+@@ -189,24 +189,18 @@ void __stdcall LogFuncAddr(u32 codeAddr, s32 mode);
      #define DEFINE_GLOBAL_INIT(type, name, value, addr) type name = value
  
      #define DEFINE_GLOBAL_ARRAY(type, name, size, addr) type name[size]
@@ -14,14 +14,23 @@ index 2c43a49..30a1051 100644
  #endif
  
 -#if defined(_MSC_VER)
-+#if GTA2_PORT_64BIT
-+    #include "compat/struct_sizes_64bit.h"
-+    // Sizes are the 32-bit ones: structs that hold pointers only have to grow, every other one keeps its size.
-+    #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize)                                               \
-+        static_assert(Gta2Port::kHoldsPointers<structureName> ? sizeof(structureName) > (expectedSize)          \
-+                                                              : sizeof(structureName) == (expectedSize),        \
-+                      "sizeof(" #structureName ") must be " #expectedSize " (or more if it holds pointers)");
-+#elif defined(_MSC_VER)
-     #if defined(__clang__) || (_MSC_VER <= 1200)
-         #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
-             typedef int static_assert_##structureName[sizeof(structureName) == expectedSize ? 1 : -1];
+-    #if defined(__clang__) || (_MSC_VER <= 1200)
+-        #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-            typedef int static_assert_##structureName[sizeof(structureName) == expectedSize ? 1 : -1];
+-    #else
+-        #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-            static_assert(sizeof(structureName) == expectedSize, "sizeof(" #structureName ") must be " #expectedSize);
+-    #endif
+-#else
+-    #define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize) \
+-        static_assert(sizeof(structureName) == expectedSize, "sizeof(" #structureName ") must be " #expectedSize);
+-#endif
++#include "compat/struct_sizes_64bit.h"
++// Sizes are the 32-bit ones: structs that hold pointers only have to grow, every other one keeps its size.
++#define GTA2_ASSERT_SIZEOF_ALWAYS(structureName, expectedSize)                                               \
++    static_assert(Gta2Port::kHoldsPointers<structureName> ? sizeof(structureName) > (expectedSize)          \
++                                                          : sizeof(structureName) == (expectedSize),        \
++                  "sizeof(" #structureName ") must be " #expectedSize " (or more if it holds pointers)");
+ 
+ #define GTA2_COUNTOF(x) (sizeof(x) / sizeof(*(x)))
+ #define GTA2_COUNTOF_S(x) (static_cast<s32>(GTA2_COUNTOF(x)))
