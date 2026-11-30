@@ -7,6 +7,7 @@ import com.gta2.android.common.packFloats
 import kotlin.math.abs
 import kotlin.math.hypot
 import kotlin.math.min
+import kotlin.math.sqrt
 
 /** What the touch stick does on foot: an 8-way analog stick, or a steering slider with GO and REV. */
 internal enum class WalkStick {
@@ -250,17 +251,17 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.HORN -> circle(m.rx - u * 4.05f, m.by + u * 0.25f, m.rSmall)
         ButtonId.WEAPON_PREV -> circle(m.rx - u * 3.1f, m.by - u * 3.05f, m.rSmall)
         ButtonId.WEAPON_NEXT -> circle(m.rx - u * 1.55f, m.by - u * 3.35f, m.rSmall)
-        // Portrait packs the small buttons into one honeycomb row above W-/W+ (FM-, FM+, ESC, PAUSE) with OPT below
-        // between ESC and PAUSE, so the dual-screen controls panel stays short; landscape puts them side by side at the
-        // bottom centre, clear of city names and corner HUDs.
+        // Portrait nests the small buttons like a honeycomb, each in the notch between two below it with the same gap:
+        // ESC between W+ and OPT, PAUSE between W- and W+, so the dual-screen controls panel stays short; landscape puts
+        // them side by side at the bottom centre, clear of city names and corner HUDs.
         ButtonId.ESCAPE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.875f, m.jumpY - u * 3.03f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.16f, m.jumpY - u * 2.4f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 1.6f, m.bottomY, small)
             }
         ButtonId.PAUSE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 0.625f, m.jumpY - u * 3.03f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 2.68f, m.jumpY - u * 2.09f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
             }
         ButtonId.OPTIONS ->
@@ -268,16 +269,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
-        // The radio pair, smaller still: portrait left of ESC in the honeycomb row, landscape left of the bottom row
-        // (HORN crowds its right at large scales).
+        // The radio pair, smaller still: portrait FM+ in the notch between PAUSE and ESC, FM- outside between W- and
+        // PAUSE; landscape left of the bottom row (HORN crowds its right at large scales).
         ButtonId.RADIO_NEXT ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 3.125f, m.jumpY - u * 3.03f, m.rRadio)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 2.08f, m.jumpY - u * 3.05f, m.rRadio)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 3.05f, m.bottomY, m.rRadio)
             }
         ButtonId.RADIO_PREV ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 4.375f, m.jumpY - u * 3.03f, m.rRadio)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 3.8f, m.jumpY - u * 1.98f, m.rRadio)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 4.5f, m.bottomY, m.rRadio)
             }
     }
@@ -288,7 +289,8 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
 @Suppress("MagicNumber")
 private fun compactRadio(m: Metrics, side: Side): Placement {
     val s = compactStick(m)
-    val corner = s.radius * 0.9f
+    // Diagonally off the stick's ring by a clear gap, not touching it.
+    val corner = (s.radius + m.rRadio + m.unit * 0.35f) / sqrt(2f)
     return circle(s.centre.x + side.sign * corner, s.centre.y - corner, m.rRadio)
 }
 
