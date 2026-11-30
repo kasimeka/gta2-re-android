@@ -25,8 +25,8 @@ namespace
 {
 // Frames mixed per pass; a callback asking for more is mixed in several passes.
 constexpr int kMixFrames = 2048;
-// A logic step sends about 100 (volume, pan, rate and place for each channel); the audio thread drains the ring
-// every 10-20 ms.
+// A logic step sends about 100 (volume, pan, rate and place for each channel); a refresh runs a few steps, whose
+// commands wait in the ring until the next refresh publishes them.
 constexpr size_t kMaxAudioCommands = 1024;
 // Decoded frames buffered per stream voice: about 3 s at 22.05 kHz, so music outlasts a long game-thread stall.
 constexpr uint32_t kMaxStreamFrames = 65536;
@@ -510,8 +510,9 @@ aaudio_data_callback_result_t AudioCallback(AAudioStream*, void*, void* audioDat
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 
-// Runs f on the game thread while the callback is not mixing, after every command sent so far was applied; the
-// voices are published after f. Waits at most for the mixing pass in progress.
+// Runs f on the game thread while the callback is not mixing, after every published command was applied (staged
+// ones wait for the next Pump or Sync); the voices are published after f. Waits at most for the mixing pass in
+// progress.
 template <typename F>
 void WithMixer(F&& f)
 {
@@ -522,16 +523,14 @@ void WithMixer(F&& f)
     const uint64_t applied = ApplyCommands();
     f();
     PublishStreams(applied);
-    GTA2_ASSERT(gApplied.load(std::memory_order_relaxed) == gPushed, "%llu of %llu audio commands applied",
-                static_cast<unsigned long long>(gApplied.load(std::memory_order_relaxed)),
-                static_cast<unsigned long long>(gPushed));
     gMixer.clear(std::memory_order_release);
 }
 
-// Returns the command's sequence number: it has been applied once gApplied reaches it.
+// Stages the command for the audio thread, which sees it at the next Pump or Sync. Returns its sequence number: it
+// has been applied once gApplied reaches it.
 uint64_t Push(const Command& command)
 {
-    if (!gCommands.TryPush(command))
+    if (!gCommands.TryStage(command))
     {
         // Nothing drains the ring while the output is paused, closed or disconnected.
         static bool logged = false;
@@ -541,7 +540,7 @@ uint64_t Push(const Command& command)
             logged = true;
         }
         Sync();
-        GTA2_ASSERT(gCommands.TryPush(command), "audio command ring full right after Sync");
+        GTA2_ASSERT(gCommands.TryStage(command), "audio command ring full right after Sync");
     }
     return ++gPushed;
 }
@@ -743,7 +742,10 @@ void SeekStream(StreamVoice voice, Ms position)
     StreamFile& f = Opened(voice);
     const size_t index = Index(voice);
     const Frames target = std::min(FramesAt(position, f.info.rateHz), f.info.length);
-    // The buffered frames are from the old position: restart the timeline while the callback can't read it.
+    // The buffered frames are from the old position: restart the timeline while the callback can't read it. Commands
+    // still staged for this voice (load: timeline at 0; play; tune) stay staged, so a volume set after the seek
+    // reaches the mixer with the start before it (sound_obj::HandleVocalStreamSwitching_57DF10 starts, seeks, then
+    // sets the volume).
     WithMixer([index] {
         if (std::optional<StreamTrack>& t = gStreamTracks[index])
         {
@@ -783,11 +785,18 @@ Ms StreamPosition(StreamVoice voice)
 
 void Sync()
 {
+    gCommands.Publish();
     WithMixer([] {});
+    GTA2_ASSERT(gApplied.load(std::memory_order_relaxed) == gPushed, "%llu of %llu audio commands applied",
+                static_cast<unsigned long long>(gApplied.load(std::memory_order_relaxed)),
+                static_cast<unsigned long long>(gPushed));
 }
 
 void Pump()
 {
+    // The game starts a sound and sets its volume in separate calls (cSampleManager::PlayVocal_58E510, then
+    // SetVocalVolume_58E6D0): published per refresh, both are applied before the sound is first mixed.
+    gCommands.Publish();
     for (size_t i = 0; i < kMaxStreamVoices; ++i)
     {
         if (std::optional<StreamFile>& f = gFiles[i])

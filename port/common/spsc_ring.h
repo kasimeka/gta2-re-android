@@ -1,5 +1,7 @@
 #pragma once
 // A fixed-capacity queue between exactly two threads: one pushes, the other pops. No locks, no allocation.
+#include "common/gta2_assert.h"
+
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -17,14 +19,35 @@ class SpscRing
     // Producer thread. False when the ring is full: the value was not queued.
     [[nodiscard]] bool TryPush(const T& value)
     {
-        const size_t tail = mTail.load(std::memory_order_relaxed);
-        if (tail - mHead.load(std::memory_order_acquire) == Capacity)
+        if (!TryStage(value))
         {
             return false;
         }
-        mSlots[tail & kMask] = value;
-        mTail.store(tail + 1, std::memory_order_release);
+        Publish();
         return true;
+    }
+
+    // Producer thread. Queues the value unseen by the consumer until the next Publish, so values staged together
+    // reach it together. False when the ring is full (staged values included): the value was not queued.
+    [[nodiscard]] bool TryStage(const T& value)
+    {
+        const size_t queued = mStaged - mHead.load(std::memory_order_acquire);
+        GTA2_ASSERT(queued <= Capacity, "SPSC ring holds %zu values, past its capacity %zu", queued, Capacity);
+        if (queued == Capacity)
+        {
+            return false;
+        }
+        mSlots[mStaged & kMask] = value;
+        ++mStaged;
+        return true;
+    }
+
+    // Producer thread. Hands the consumer every value staged so far.
+    void Publish()
+    {
+        GTA2_ASSERT(mStaged - mTail.load(std::memory_order_relaxed) <= Capacity, "SPSC ring staged past its capacity %zu",
+                    Capacity);
+        mTail.store(mStaged, std::memory_order_release);
     }
 
     // Consumer thread.
@@ -48,4 +71,6 @@ class SpscRing
     static constexpr size_t kCacheLine = 64;
     alignas(kCacheLine) std::atomic<size_t> mHead{0};
     alignas(kCacheLine) std::atomic<size_t> mTail{0};
+    // Producer only: mTail <= mStaged, the values in between staged but not yet published.
+    alignas(kCacheLine) size_t mStaged = 0;
 };

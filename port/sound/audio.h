@@ -321,6 +321,7 @@ void SeekStream(StreamVoice voice, Ms position);
 // call is no longer read. Waits at most for the mixing pass in progress.
 void Sync();
 
-// Once per refresh: decodes the open streams ahead of playback, a bounded chunk each.
+// Once per refresh: hands the mixer every command sent since the last Pump, all applied before its next mixing pass,
+// then decodes the open streams ahead of playback, a bounded chunk each.
 void Pump();
 } // namespace PortAudio
