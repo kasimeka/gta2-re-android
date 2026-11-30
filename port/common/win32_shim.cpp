@@ -1,7 +1,7 @@
 // The Win32 surface gta2_re uses, implemented for the single Android GL surface.
 //
 // One window, one message queue fed by the controls slice, an in-memory registry
-// (seeded at engine start by game/game_jni.cpp), and LoadLibrary/GetProcAddress
+// (seeded at engine start by the settings slice), and LoadLibrary/GetProcAddress
 // that hand out the port's renderer (gbh_*) and video (Vid_*) functions.
 #include <windows.h>
 #include <dinput.h>

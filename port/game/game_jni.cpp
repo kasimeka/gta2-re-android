@@ -18,6 +18,7 @@
 #include "rendering/frame.h"
 #include "rendering/gl_renderer.h"
 #include "rendering/interpolation.h"
+#include "settings/settings.h"
 #include "sound/audio.h"
 
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
@@ -27,8 +28,6 @@ int __stdcall WinMain_5E53F0(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR
 extern "C" int Gta2Port_RunLoopSlice();
 extern "C" void Gta2Port_StaticInit();
 extern "C" int gta2_port_get_view_width();
-extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
-extern "C" void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
 
 namespace PortDualScreen { void AfterFrame(JNIEnv* env); }
 
@@ -46,54 +45,6 @@ constexpr double kHitchMs = 25.0;
 bool gEngineStarted = false;
 bool gPaused = false;
 bool gExited = false;
-
-void SeedDefaultRegistry()
-{
-    const char* hkcuScreen = "hkcu\\software\\dma design ltd\\gta2\\screen";
-    const char* hklmScreen = "hklm\\software\\dma design ltd\\gta2\\screen";
-    const char* hkcuSound = "hkcu\\software\\dma design ltd\\gta2\\sound";
-    const char* hkcuOption = "hkcu\\software\\dma design ltd\\gta2\\option";
-    const char* hkcuControl = "hkcu\\software\\dma design ltd\\gta2\\control";
-
-    for (const char* screen : {hkcuScreen, hklmScreen})
-    {
-        gta2_port_reg_set_string(screen, "rendername", "d3ddll.dll");
-        gta2_port_reg_set_string(screen, "videoname", "dmavideo.dll");
-        gta2_port_reg_set_dword(screen, "window_width", 640);
-        gta2_port_reg_set_dword(screen, "window_height", 480);
-        gta2_port_reg_set_dword(screen, "full_width", 640);
-        gta2_port_reg_set_dword(screen, "full_height", 480);
-        gta2_port_reg_set_dword(screen, "start_mode", 0);
-        gta2_port_reg_set_dword(screen, "lighting", 1);
-        gta2_port_reg_set_dword(screen, "exploding_scores", 1);
-        gta2_port_reg_set_dword(screen, "text_speed", 3);
-        gta2_port_reg_set_dword(screen, "show_player_names", 1);
-        gta2_port_reg_set_dword(screen, "gamma", 10);
-        gta2_port_reg_set_dword(screen, "do_play_movie", 0);
-    }
-
-    gta2_port_reg_set_dword("hklm\\software\\freeloader.com\\gta2", "cityinstalled", 2);
-
-    gta2_port_reg_set_dword(hkcuSound, "sfxvolume", 100);
-    gta2_port_reg_set_dword(hkcuSound, "cdvolume", 80);
-    gta2_port_reg_set_dword(hkcuSound, "3dsound", 0);
-    gta2_port_reg_set_dword(hkcuSound, "do_audio", 1);
-
-    gta2_port_reg_set_string(hkcuOption, "language", "e");
-
-    // Default keyboard bindings (DIK scan codes)
-    gta2_port_reg_set_dword(hkcuControl, "0", 0xC8); // Up
-    gta2_port_reg_set_dword(hkcuControl, "1", 0xD0); // Down
-    gta2_port_reg_set_dword(hkcuControl, "2", 0xCB); // Left
-    gta2_port_reg_set_dword(hkcuControl, "3", 0xCD); // Right
-    gta2_port_reg_set_dword(hkcuControl, "4", 0x1D); // Attack (LControl)
-    gta2_port_reg_set_dword(hkcuControl, "5", 0x1C); // Enter/Exit (Enter)
-    gta2_port_reg_set_dword(hkcuControl, "6", 0x39); // Handbrake/Jump (Space)
-    gta2_port_reg_set_dword(hkcuControl, "7", 0x2C); // Prev weapon (Z)
-    gta2_port_reg_set_dword(hkcuControl, "8", 0x2D); // Next weapon (X)
-    gta2_port_reg_set_dword(hkcuControl, "9", 0x0F); // Special (Tab)
-    gta2_port_reg_set_dword(hkcuControl, "10", 0x2A); // Special 2 (LShift)
-}
 
 GameScreen ShownScreen()
 {
@@ -198,7 +149,7 @@ int StartEngine(const std::string& gameDir)
     }
 
     gta2_audio_init();
-    SeedDefaultRegistry();
+    PortSettings::SeedRegistryDefaults();
     Gta2Port_StaticInit();
 
     static char cmd[64] = "";

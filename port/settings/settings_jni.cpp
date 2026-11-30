@@ -2,9 +2,13 @@
 // open that screen.
 #include <windows.h>
 
+#include <variant>
+
 #include "common/jni_registry.h"
 #include "controls/controls.h"
 #include "game/game.h"
+#include "settings/game_registry.h"
+#include "settings/settings.h"
 
 #include "Frontend.hpp"
 #include "Hud.hpp"
@@ -13,6 +17,7 @@
 
 void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
 extern "C" void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
+extern "C" void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
 extern "C" void gta2_port_reg_delete(const char* path, const char* name);
 
 namespace
@@ -27,11 +32,14 @@ jint gApplied3dSound = -1;
 void ApplyGameOptions(JNIEnv*, jobject, jint lighting, jint explodingScores, jint maxFrameRate, jint showPlayerNames,
                       jint textSpeed, jint gamma, jint sfxVol, jint cdVol, jint do3dSound, jint playMovie)
 {
-    // Stored where the game reads each one, so the next start agrees with what is applied below.
-    const char* screen = "hkcu\\software\\dma design ltd\\gta2\\screen";
-    const char* sound = "hkcu\\software\\dma design ltd\\gta2\\sound";
-    const char* network = "hkcu\\software\\dma design ltd\\gta2\\network";
-    const char* option = "hkcu\\software\\dma design ltd\\gta2\\option";
+    using PortSettings::PathOf;
+    using PortSettings::RegistryKey;
+    // Stored where the game reads each one: Init_FrameRateLightingAndExplodingScores_5D8EB0 below and the game's own
+    // later reads (3D sound, volumes) take them from there.
+    const char* screen = PathOf(RegistryKey::Screen);
+    const char* sound = PathOf(RegistryKey::Sound);
+    const char* network = PathOf(RegistryKey::Network);
+    const char* option = PathOf(RegistryKey::Option);
     gta2_port_reg_set_dword(screen, "lighting", static_cast<DWORD>(lighting));
     gta2_port_reg_set_dword(screen, "exploding_on", static_cast<DWORD>(explodingScores));
     gta2_port_reg_set_dword(screen, "max_frame_rate", static_cast<DWORD>(maxFrameRate));
@@ -92,6 +100,25 @@ extern "C" void gta2_port_open_manager_ui()
 
 namespace PortSettings
 {
+namespace
+{
+struct WriteValue
+{
+    const char* path;
+    const char* name;
+    void operator()(DWORD value) const { gta2_port_reg_set_dword(path, name, value); }
+    void operator()(const char* value) const { gta2_port_reg_set_string(path, name, value); }
+};
+} // namespace
+
+void SeedRegistryDefaults()
+{
+    for (const RegistryDefault& d : kRegistryDefaults)
+    {
+        std::visit(WriteValue{PathOf(d.key), d.name}, d.value);
+    }
+}
+
 bool RegisterNatives(JNIEnv* env)
 {
     static const JNINativeMethod kMethods[] = {
