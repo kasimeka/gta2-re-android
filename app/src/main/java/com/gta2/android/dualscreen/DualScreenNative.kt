@@ -19,11 +19,16 @@ internal object DualScreenNative {
     external fun setTopInset(px: Float)
 
     /** Lowest HUD pixel left and right of the quadrant split, in view pixels; -1 when nothing is drawn there. */
+    fun interface HudContentListener {
+        fun onHudContentChanged(left: Float, right: Float)
+    }
+
+    /** Called on the game's thread when the HUD's extent changed by a pixel or more. */
     @Volatile
-    var hudContentListener: ((left: Float, right: Float) -> Unit)? = null
+    var hudContentListener: HudContentListener? = null
 
     @JvmStatic
     fun onHudContentChanged(left: Float, right: Float) {
-        hudContentListener?.invoke(left, right)
+        hudContentListener?.onHudContentChanged(left, right)
     }
 }

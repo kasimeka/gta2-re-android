@@ -8,6 +8,7 @@ import java.io.File
 import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import kotlin.math.min
 
 /**
  * Sprites and fonts read from one of the player's own GTA2 style files, so the touch controls can use
@@ -99,30 +100,37 @@ class StyFile private constructor(
  * Text drawn with one of the game's bitmap fonts in its own colours: nearest-neighbour when enlarged
  * so the pixels stay crisp, filtered when shrunk so strokes don't drop out.
  */
-class GameFont(private val sty: StyFile, private val font: Int) {
-    private val glyphs = HashMap<Char, Bitmap?>()
+class GameFont(sty: StyFile, font: Int) {
+    // Built once, off the UI thread (GameStyle.loadAsync). Fonts keep blank placeholders for characters they lack;
+    // font 1's '+' is one, so it is built from its '-'.
+    private val glyphs = Array(GLYPHS) { code -> sty.glyph(font, code.toChar())?.takeIf(::hasInk) }.also { g ->
+        if (g['+'.code] == null) g['+'.code] = g['-'.code]?.let(::plusFromDash)
+    }
     private val capHeight = sty.glyph(font, 'A')?.height?.toFloat()
     private val paint = Paint().apply { isFilterBitmap = false }
     private val dst = RectF()
 
-    // Fonts keep blank placeholders for characters they lack; font 1's '+' is one, so it is built from its '-'.
-    private fun glyph(ch: Char): Bitmap? = glyphs.getOrPut(ch) {
-        sty.glyph(font, ch)?.takeIf(::hasInk) ?: if (ch == '+') glyph('-')?.let(::plusFromDash) else null
-    }
+    private fun glyph(ch: Char): Bitmap? = if (ch.code < GLYPHS) glyphs[ch.code] else null
 
     private fun advance(ch: Char, scale: Float): Float = ((glyph(ch) ?: glyph('I'))?.width ?: 4) * scale
 
-    /** Width of [text] with capitals [height] pixels tall. */
-    fun width(text: String, height: Float): Float {
-        val cap = capHeight ?: return 0f
-        return text.sumOf { advance(it, height / cap).toDouble() }.toFloat()
+    // Width of [text] with capitals capHeight pixels tall, the font's own size.
+    private fun naturalWidth(text: String): Float {
+        var width = 0f
+        for (ch in text) width += advance(ch, 1f)
+        return width
     }
 
-    /** Draws [text] centred on ([cx], [cy]) with capitals [height] pixels tall. */
-    fun drawCentred(canvas: Canvas, text: String, cx: Float, cy: Float, height: Float, alpha: Int) {
+    /**
+     * Draws [text] centred on ([cx], [cy]) as large as fits: capitals at most [maxHeight] pixels tall, the whole at
+     * most [maxWidth] wide.
+     */
+    fun drawFitted(canvas: Canvas, text: String, cx: Float, cy: Float, maxWidth: Float, maxHeight: Float, alpha: Int) {
         val cap = capHeight ?: return
+        val natural = naturalWidth(text)
+        val height = min(maxHeight, maxHeight * maxWidth / (natural * maxHeight / cap).coerceAtLeast(1f))
         val scale = height / cap
-        var x = cx - width(text, height) / 2f
+        var x = cx - natural * scale / 2f
         paint.alpha = alpha
         paint.isFilterBitmap = scale < 1f
         for (ch in text) {
@@ -135,6 +143,9 @@ class GameFont(private val sty: StyFile, private val font: Int) {
         }
     }
 }
+
+// The glyph table covers ASCII, which every touch-control label is written in.
+private const val GLYPHS = 128
 
 internal fun pixelsOf(sprite: Bitmap): IntArray =
     IntArray(sprite.width * sprite.height).also { sprite.getPixels(it, 0, sprite.width, 0, 0, sprite.width, sprite.height) }

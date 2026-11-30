@@ -189,9 +189,7 @@ class MainActivity : AppCompatActivity() {
                 showStatusBarForTyping(mode == ControlMode.TEXT_ENTRY)
             }
         }
-        DualScreenNative.hudContentListener = { left, right ->
-            runOnUiThread { touchOverlay?.setHudContentBottoms(left, right) }
-        }
+        DualScreenNative.hudContentListener = overlay.hudContentListener
         SettingsNative.openGameSettingsListener = {
             runOnUiThread { openSettingsDialog(openManagerTab = true) }
         }

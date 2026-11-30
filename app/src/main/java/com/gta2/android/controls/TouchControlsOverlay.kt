@@ -9,9 +9,11 @@ import android.graphics.Paint
 import android.graphics.RectF
 import android.view.MotionEvent
 import android.view.View
-import java.nio.ByteBuffer
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 import androidx.core.graphics.createBitmap
 import androidx.core.graphics.withRotation
+import androidx.core.graphics.withTranslation
 import androidx.core.view.isVisible
 import com.gta2.android.dualscreen.Box
 import com.gta2.android.dualscreen.DualScreenLayout
@@ -94,14 +96,19 @@ class TouchControlsOverlay(
         // Half-size of a rectangular button; 0 means round (radius r).
         var halfW: Float = 0f,
         var halfH: Float = 0f,
-        var pressed: Boolean = false
-    )
+        var pressed: Boolean = false,
+        // Menu D-pad buttons show an arrow instead of their label.
+        val arrow: ArrowDirection? = null
+    ) {
+        val extentX: Float get() = if (halfW > 0f) halfW else r
+        val extentY: Float get() = if (halfW > 0f) halfH else r
+    }
 
     private val menuButtons = arrayOf(
-        ActionButton("m_up", "^", InputMapper.DIK_UP, 0x26),
-        ActionButton("m_down", "v", InputMapper.DIK_DOWN, 0x28),
-        ActionButton("m_left", "<", InputMapper.DIK_LEFT, 0x25),
-        ActionButton("m_right", ">", InputMapper.DIK_RIGHT, 0x27),
+        ActionButton("m_up", "^", InputMapper.DIK_UP, 0x26, arrow = ArrowDirection.UP),
+        ActionButton("m_down", "v", InputMapper.DIK_DOWN, 0x28, arrow = ArrowDirection.DOWN),
+        ActionButton("m_left", "<", InputMapper.DIK_LEFT, 0x25, arrow = ArrowDirection.LEFT),
+        ActionButton("m_right", ">", InputMapper.DIK_RIGHT, 0x27, arrow = ArrowDirection.RIGHT),
         ActionButton("m_ok", "OK", InputMapper.DIK_RETURN, 0x0D, 13, tintR = 20, tintG = 90, tintB = 40),
         ActionButton("m_back", "BACK", InputMapper.DIK_ESCAPE, 0x1B, 27, tintR = 110, tintG = 28, tintB = 28),
         ActionButton("m_cfg", "OPT", 0, 0, 0, isSettings = true)
@@ -126,6 +133,8 @@ class TouchControlsOverlay(
     private val compactButtons = gameButtons.filter { it.id != "go" && it.id != "rev" }.toTypedArray()
     private val walkButtons = gameButtons.filter { it.id != "go" }.toTypedArray()
     private val noButtons = emptyArray<ActionButton>()
+    private val stripButtons = gameButtons.filter { it.id in COMPACT_STRIP_IDS }.toTypedArray()
+    private val thumbButtons = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.toTypedArray()
 
     // Left stick geometry
     private var stickCx = 0f
@@ -205,17 +214,37 @@ class TouchControlsOverlay(
             }
         }
 
-    private var pushedPanels: DualScreenPanels? = null
+    // Laid out again only when the controls' layout or the HUD content changed.
+    private val panels = DualScreenPanels()
+    private var panelsStale = true
+    private val stickBounds = Box()
+    private val buttonsBounds = Box()
 
-    // Lowest HUD pixel left/right of the quadrant split, measured by the renderer; -1 = unknown.
-    private var hudContentLeft = -1f
-    private var hudContentRight = -1f
+    private var hudContent = HudContent.UNKNOWN
 
-    fun setHudContentBottoms(left: Float, right: Float) {
-        hudContentLeft = left
-        hudContentRight = right
-        redrawAll()
+    // The renderer's latest HUD content, written on the game's thread and read on the UI thread; at most one
+    // hand-over to the UI thread waits at a time.
+    private val latestHudContent = AtomicLong(HudContent.UNKNOWN.bits)
+    private val hudContentPosted = AtomicBoolean(false)
+    private val applyHudContent = Runnable {
+        hudContentPosted.set(false)
+        setHudContent(HudContent(latestHudContent.get()))
     }
+
+    /** Takes the HUD content the renderer measured; any thread (DualScreenNative calls it on the game's thread). */
+    internal val hudContentListener = DualScreenNative.HudContentListener { left, right ->
+        latestHudContent.set(HudContent(left, right).bits)
+        if (hudContentPosted.compareAndSet(false, true)) post(applyHudContent)
+    }
+
+    private fun setHudContent(content: HudContent) {
+        if (content == hudContent) return
+        hudContent = content
+        panelsStale = true
+        if (showsDualScreenPanels()) redrawAll()
+    }
+
+    private fun showsDualScreenPanels(): Boolean = dualScreenEnabled && height > width && controlMode != ControlMode.MENU
 
     private fun isPortraitCompact(): Boolean =
         if (height > width) portraitScheme == ControlScheme.COMPACT else landscapeScheme == ControlScheme.COMPACT
@@ -357,6 +386,7 @@ class TouchControlsOverlay(
         }
 
         textPaint.textSize = unit * 0.40f
+        panelsStale = true
     }
 
     // Panel colours are toned toward grey and darkened so they sit quietly next to the game at night.
@@ -386,53 +416,69 @@ class TouchControlsOverlay(
         strokePaint.strokeWidth = 3f
     }
 
-    private fun buttonBox(b: ActionButton) =
-        if (b.halfW > 0f) Box(b.cx - b.halfW, b.cy - b.halfH, b.cx + b.halfW, b.cy + b.halfH) else Box.circle(b.cx, b.cy, b.r)
+    /** [buttons]' boxes into [out]: left, top, right, bottom per button. */
+    private fun writeButtonBoxes(buttons: Array<ActionButton>, out: FloatArray) {
+        check(buttons.size * 4 <= out.size) { "${buttons.size} buttons, room for ${out.size / 4}" }
+        for (i in buttons.indices) {
+            val b = buttons[i]
+            out[i * 4] = b.cx - b.extentX
+            out[i * 4 + 1] = b.cy - b.extentY
+            out[i * 4 + 2] = b.cx + b.extentX
+            out[i * 4 + 3] = b.cy + b.extentY
+        }
+    }
+
+    private fun includeButtons(box: Box, buttons: Array<ActionButton>): Box {
+        for (b in buttons) box.include(b.cx - b.extentX, b.cy - b.extentY, b.cx + b.extentX, b.cy + b.extentY)
+        return box
+    }
+
+    /** The box holding all of [buttons] (at least one), in [out]. */
+    private fun boundsOf(buttons: Array<ActionButton>, out: Box): Box {
+        check(buttons.isNotEmpty()) { "bounds of no buttons" }
+        val first = buttons[0]
+        out.set(first.cx - first.extentX, first.cy - first.extentY, first.cx + first.extentX, first.cy + first.extentY)
+        return includeButtons(out, buttons)
+    }
 
     private fun hits(b: ActionButton, x: Float, y: Float): Boolean =
         if (b.halfW > 0f) abs(x - b.cx) <= b.halfW * 1.15f && abs(y - b.cy) <= b.halfH * 1.25f else hypot(x - b.cx, y - b.cy) <= b.r * 1.25f
 
     // Panels wrap the controls they hold, so they follow the touch-controls scale.
-    private fun dualScreenPanels(w: Float, h: Float): DualScreenPanels {
+    private fun layOutPanels(w: Float, h: Float) {
         val unit = (min(w, h) / 10f) * controlsScale
         val pad = unit * PANEL_PAD_UNITS
-        val stick = Box.circle(stickCx, stickCy, stickRadius)
-        val hud = HudContent(hudContentLeft, hudContentRight)
+        stickBounds.set(stickCx - stickRadius, stickCy - stickRadius, stickCx + stickRadius, stickCy + stickRadius)
         if (isPortraitCompact()) {
-            val stripButtons = gameButtons.filter { it.id in COMPACT_STRIP_IDS }
-            val strip = stripButtons.map(::buttonBox).reduce(Box::union)
-            val thumbs = gameButtons.filter { it.id in COMPACT_THUMB_IDS }.map(::buttonBox).fold(stick, Box::union)
-            val panels = DualScreenLayout.compact(w, h, pad, strip.bottom - strip.top, thumbs, hud)
+            val strip = boundsOf(stripButtons, buttonsBounds)
+            val thumbs = includeButtons(stickBounds, thumbButtons)
+            DualScreenLayout.compact(w, h, pad, strip.bottom - strip.top, thumbs, hudContent, panels)
             // The strip sheet may grow; keep its buttons centred in it.
-            val stripPanel = panels.controls.first { it.style == PanelStyle.STRIP }.box
-            val stripCy = (stripPanel.top + stripPanel.bottom) / 2f
+            val stripCy = (panels.firstSheet.top + panels.firstSheet.bottom) / 2f
             for (b in stripButtons) b.cy = stripCy
-            return panels
+        } else {
+            // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
+            stickBounds.include(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom)
+            DualScreenLayout.classic(w, h, pad, stickBounds, boundsOf(gameButtons, buttonsBounds), hudContent, panels)
         }
-        // Union of the 2D stick and the steering slider, so the panel doesn't jump between on foot and in car.
-        val stickArea = stick.union(Box(trackRect.left, trackRect.top, trackRect.right, trackRect.bottom))
-        val buttons = gameButtons.map(::buttonBox).reduce(Box::union)
-        return DualScreenLayout.classic(w, h, pad, stickArea, buttons, hud)
-    }
-
-    private fun pushPanels(panels: DualScreenPanels) {
-        if (panels.hudLeft == pushedPanels?.hudLeft && panels.hudRight == pushedPanels?.hudRight) return
-        pushedPanels = panels
         val l = panels.hudLeft
         val r = panels.hudRight
         DualScreenNative.setPanels(l.left, l.top, l.right, l.bottom, r.left, r.top, r.right, r.bottom)
     }
 
-    private fun drawDualScreenPanels(canvas: Canvas, panels: DualScreenPanels) {
+    private fun drawDualScreenPanels(canvas: Canvas) {
         // HUD quadrant fills are cleared in GL behind the HUD; only their bevels are drawn here.
         drawGta2Panel(canvas, panels.hudLeft, Color.TRANSPARENT, muted(255, 120, 110), muted(40, 6, 10))
         drawGta2Panel(canvas, panels.hudRight, Color.TRANSPARENT, muted(110, 160, 255), muted(6, 14, 40))
-        for (panel in panels.controls) {
-            when (panel.style) {
-                PanelStyle.STICK -> drawGta2Panel(canvas, panel.box, muted(22, 74, 90), muted(95, 190, 210), muted(6, 26, 34))
-                PanelStyle.BUTTONS -> drawGta2Panel(canvas, panel.box, muted(46, 53, 69), muted(135, 148, 175), muted(18, 22, 30))
-                PanelStyle.STRIP -> drawGta2Panel(canvas, panel.box, muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24))
-            }
+        drawSheet(canvas, panels.firstSheet, panels.firstSheetStyle)
+        drawSheet(canvas, panels.buttonsSheet, PanelStyle.BUTTONS)
+    }
+
+    private fun drawSheet(canvas: Canvas, box: Box, style: PanelStyle) {
+        when (style) {
+            PanelStyle.STICK -> drawGta2Panel(canvas, box, muted(22, 74, 90), muted(95, 190, 210), muted(6, 26, 34))
+            PanelStyle.BUTTONS -> drawGta2Panel(canvas, box, muted(46, 53, 69), muted(135, 148, 175), muted(18, 22, 30))
+            PanelStyle.STRIP -> drawGta2Panel(canvas, box, muted(34, 78, 58), muted(110, 185, 145), muted(14, 34, 24))
         }
     }
 
@@ -442,9 +488,16 @@ class TouchControlsOverlay(
     // which buttons are held and a stick move sends the knob's position, never pixels.
     private var released: Bitmap? = null
     private var pressed: Bitmap? = null
-    private val releasedBuffers = LayerBuffers()
-    private val pressedBuffers = LayerBuffers()
+    private val releasedCanvas = Canvas()
+    private val pressedCanvas = Canvas()
+    private val buttonBoxes = FloatArray(MAX_CONTROL_BUTTONS * 4)
     private var publishPending = false
+    private val publishTask = Runnable {
+        publishPending = false
+        publishLayer()
+    }
+    private val redrawTask = Runnable { redrawAll() }
+    private val uploads = ControlsLayerUploads(onFreedAfterRefusal = Runnable { post(redrawTask) })
 
     // The buttons the renderer's pressed layer holds, in its box order, and the mask last sent for them.
     private var publishedButtons = noButtons
@@ -461,49 +514,42 @@ class TouchControlsOverlay(
     private fun redrawAll() {
         if (publishPending) return
         publishPending = true
-        post {
-            publishPending = false
-            publishLayer()
-        }
+        post(publishTask)
     }
 
     private fun publishLayer() {
+        val toGameThread = onGameThread ?: return
         if (width <= 0 || height <= 0) return
+        // While both uploads wait for the game's thread, the uploads ask for this redraw again once one is taken.
+        val upload = uploads.claim() ?: return
         val w = width
         val h = height
         val base = released?.takeIf { it.width == w && it.height == h } ?: createBitmap(w, h).also { released = it }
         base.eraseColor(Color.TRANSPARENT)
         if (isVisible) {
-            drawBase(Canvas(base), pressedLook = false)
+            releasedCanvas.setBitmap(base)
+            drawBase(releasedCanvas, pressedLook = false)
         }
-        val baseBuffer = releasedBuffers.fill(base)
+        upload.keepReleased(base)
 
         // Drawn after the released look: the dual-screen layout places the strip buttons while drawing.
         val buttons = if (isVisible) activeButtons() else noButtons
-        val region = PressedRegion.of(buttons.map(::buttonBox), BUTTON_OUTLINE_PX, w, h)
-        publishedButtons = if (region != null) buttons else noButtons
-        val mask = pressedMask()
-        sentPressedMask = mask
-        if (region == null) {
-            onGameThread?.invoke {
-                ControlsNative.setControlsLayer(baseBuffer, w, h)
-                ControlsNative.clearControlsPressedLayer()
-            }
-        } else {
+        writeButtonBoxes(buttons, buttonBoxes)
+        val region = upload.region
+        if (region.fill(buttonBoxes, buttons.size, BUTTON_OUTLINE_PX, w, h)) {
+            publishedButtons = buttons
             val look = pressedBitmap(region.width, region.height)
             look.eraseColor(Color.TRANSPARENT)
-            val canvas = Canvas(look)
-            canvas.translate(-region.left.toFloat(), -region.top.toFloat())
-            drawBase(canvas, pressedLook = true)
-            val lookBuffer = pressedBuffers.fill(look)
-            val boxes = region.boxArray()
-            onGameThread?.invoke {
-                ControlsNative.setControlsLayer(baseBuffer, w, h)
-                ControlsNative.setControlsPressedLayer(
-                    lookBuffer, region.left, region.top, region.width, region.height, boxes, region.boxes.size, mask
-                )
-            }
+            pressedCanvas.setBitmap(look)
+            pressedCanvas.withTranslation(-region.left.toFloat(), -region.top.toFloat()) { drawBase(this, pressedLook = true) }
+            sentPressedMask = pressedMask()
+            upload.keepPressed(look, sentPressedMask)
+        } else {
+            publishedButtons = noButtons
+            sentPressedMask = 0
+            upload.keepNoPressed()
         }
+        uploads.send(upload, toGameThread)
         syncKnob()
     }
 
@@ -553,12 +599,12 @@ class TouchControlsOverlay(
 
     /** Everything but the knob; buttons all pressed when [pressedLook], else all released. */
     private fun drawBase(canvas: Canvas, pressedLook: Boolean) {
-        val w = width.toFloat()
-        val h = height.toFloat()
-        if (dualScreenEnabled && h > w && controlMode != ControlMode.MENU) {
-            val panels = dualScreenPanels(w, h)
-            pushPanels(panels)
-            drawDualScreenPanels(canvas, panels)
+        if (showsDualScreenPanels()) {
+            if (panelsStale) {
+                layOutPanels(width.toFloat(), height.toFloat())
+                panelsStale = false
+            }
+            drawDualScreenPanels(canvas)
         }
         val a = (overlayAlpha * 255).toInt()
 
@@ -569,8 +615,8 @@ class TouchControlsOverlay(
             if (use2DStick()) {
                 canvas.drawCircle(stickCx, stickCy, stickRadius, fillPaint)
                 drawBevelRing(canvas, stickCx, stickCy, stickRadius, a)
-                for (angle in listOf(0f, 90f, 180f, 270f)) {
-                    drawArrow(canvas, stickCx, stickCy, angle, stickRadius * 0.76f, stickRadius * 0.3f, a, fallback = null)
+                repeat(4) { quarter ->
+                    drawArrow(canvas, stickCx, stickCy, quarter * 90f, stickRadius * 0.76f, stickRadius * 0.3f, a, fallback = null)
                 }
             } else {
                 canvas.drawRoundRect(trackRect, stickHalfH, stickHalfH, fillPaint)
@@ -589,8 +635,8 @@ class TouchControlsOverlay(
 
     private fun drawButton(canvas: Canvas, b: ActionButton, a: Int, pressed: Boolean) {
         val rect = b.halfW > 0f
-        val halfW = if (rect) b.halfW else b.r
-        val halfH = if (rect) b.halfH else b.r
+        val halfW = b.extentX
+        val halfH = b.extentY
         val corner = halfH * 0.35f
         val face = gameStyle?.pressedFace
         spriteDst.set(b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH)
@@ -604,9 +650,9 @@ class TouchControlsOverlay(
         if (rect) drawBevelRect(canvas, b.cx - halfW, b.cy - halfH, b.cx + halfW, b.cy + halfH, a) else drawBevelRing(canvas, b.cx, b.cy, b.r, a)
 
         val label = displayLabel(b)
-        val direction = MENU_ARROW_ANGLES[label]
-        if (direction != null) {
-            drawArrow(canvas, b.cx, b.cy, direction, 0f, halfH * 0.9f, a, fallback = label)
+        val arrow = b.arrow
+        if (arrow != null) {
+            drawArrow(canvas, b.cx, b.cy, arrow.degrees, 0f, halfH * 0.9f, a, fallback = label)
             return
         }
         val font = gameStyle?.labelFont
@@ -615,8 +661,7 @@ class TouchControlsOverlay(
             // button so it stays readable at low opacity settings.
             val maxHeight = halfH * if (rect) 1.3f else 0.8f
             val maxWidth = halfW * if (rect) 1.85f else 1.75f
-            val height = min(maxHeight, maxHeight * maxWidth / font.width(label, maxHeight).coerceAtLeast(1f))
-            font.drawCentred(canvas, label, b.cx, b.cy, height, (a * 1.4f).toInt().coerceAtMost(255))
+            font.drawFitted(canvas, label, b.cx, b.cy, maxWidth, maxHeight, (a * 1.4f).toInt().coerceAtMost(255))
         } else {
             textPaint.alpha = a
             canvas.drawText(label, b.cx, b.cy - (textPaint.descent() + textPaint.ascent()) / 2f, textPaint)
@@ -819,24 +864,9 @@ private const val MAX_POINTERS = 32
 // How far a button's outline reaches past its box (bevel strokes are 3 px wide, centred on the edge).
 private const val BUTTON_OUTLINE_PX = 2f
 
-/** Direct buffers handed to the GL thread in turn: one may still wait there while the other is refilled. */
-private class LayerBuffers {
-    private val buffers = arrayOfNulls<ByteBuffer>(2)
-    private var index = 0
+/** Where a menu D-pad button's arrow points, in degrees clockwise from up. */
+private enum class ArrowDirection(val degrees: Float) { UP(0f), RIGHT(90f), DOWN(180f), LEFT(270f) }
 
-    /** A buffer holding [bitmap]'s pixels, reusing the older of the two when it is big enough. */
-    fun fill(bitmap: Bitmap): ByteBuffer {
-        val bytes = bitmap.byteCount
-        index = 1 - index
-        val buffer = buffers[index]?.takeIf { it.capacity() >= bytes }
-            ?: ByteBuffer.allocateDirect(bytes).also { buffers[index] = it }
-        buffer.clear()
-        bitmap.copyPixelsToBuffer(buffer)
-        buffer.rewind()
-        return buffer
-    }
-}
-private val MENU_ARROW_ANGLES = mapOf("^" to 0f, ">" to 90f, "v" to 180f, "<" to 270f)
 private const val PANEL_SATURATION = 0.4f
 private const val PANEL_BRIGHTNESS = 0.75f
 // Left to right along the compact layout's utility strip.
