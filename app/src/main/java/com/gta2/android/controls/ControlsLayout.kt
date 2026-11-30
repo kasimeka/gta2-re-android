@@ -250,16 +250,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
         ButtonId.HORN -> circle(m.rx - u * 4.05f, m.by + u * 0.25f, m.rSmall)
         ButtonId.WEAPON_PREV -> circle(m.rx - u * 3.1f, m.by - u * 3.05f, m.rSmall)
         ButtonId.WEAPON_NEXT -> circle(m.rx - u * 1.55f, m.by - u * 3.35f, m.rSmall)
-        // Portrait stacks OPT, ESC and PAUSE on the right above JUMP; landscape puts them side by side at the bottom
-        // centre, clear of city names and corner HUDs.
+        // Portrait puts OPT above JUMP and PAUSE above OPT, with ESC to PAUSE's left; landscape puts them side by side
+        // at the bottom centre, clear of city names and corner HUDs.
         ButtonId.ESCAPE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 3.55f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 3.55f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 1.6f, m.bottomY, small)
             }
         ButtonId.PAUSE ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 5.15f, small)
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 3.55f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
             }
         ButtonId.OPTIONS ->
@@ -267,16 +267,16 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
-        // The radio pair, smaller still: portrait beside PAUSE and ESC, landscape left of the bottom row (HORN
-        // crowds its right at large scales).
+        // The radio pair, smaller still: portrait in a row above ESC and PAUSE, landscape left of the bottom row
+        // (HORN crowds its right at large scales).
         ButtonId.RADIO_NEXT ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 5.15f, m.rRadio)
+                Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 5.15f, m.rRadio)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 3.05f, m.bottomY, m.rRadio)
             }
         ButtonId.RADIO_PREV ->
             when (m.orientation) {
-                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 3.55f, m.rRadio)
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.6f, m.jumpY - u * 5.15f, m.rRadio)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 4.5f, m.bottomY, m.rRadio)
             }
     }
