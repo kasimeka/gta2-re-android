@@ -11,10 +11,23 @@ constexpr int kCells = 16;
 // Lights listed per cell at most.
 constexpr int kSlots = 16;
 
-// A new GL context, with the scene program linked: its uniforms, the grid on texture unit 2.
-void InitGl(GLuint program);
+// The grid's texture (on texture unit 2) and the scene program's lighting uniforms, in one GL context.
+struct Gl
+{
+    GLuint cellsTex;
+    GLint ambient;
+    GLint lightScale;
+    GLint lightCount;
+    GLint posRad;
+    GLint colDx;
+    GLint dyWBeamCeil;
+    GLint grid;
+};
+
+// A new GL context, with the scene program linked: the grid uploaded as it stands.
+Gl BuildGl(GLuint program);
 // With the scene program in use: the frame's ambient, lights and grid.
-void Apply();
+void Apply(const Gl& gl);
 // Lights in this frame (GTA2_PERF).
 int Count();
 } // namespace LightGrid

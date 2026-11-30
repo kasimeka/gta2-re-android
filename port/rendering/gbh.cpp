@@ -16,6 +16,7 @@
 #include <string.h>
 
 #include <array>
+#include <limits>
 #include <optional>
 #include <span>
 #include <utility>
@@ -272,22 +273,18 @@ std::array<u32, kMaxTextureRecords> gFreeTextureRecords{};
 u32 gFreeTextureRecordCount = 0;
 u32 gFreshTextureRecords = 0; // records [0, this) have been handed out at least once
 
+// A texture's id is its record's index: unique among live textures.
+static_assert(kMaxTextureRecords - 1 <= std::numeric_limits<decltype(STexture::field_0_id)>::max());
+
 STexture* NewTexture(s32 w, s32 h, BYTE* data)
 {
-    STexture* t = nullptr;
-    if (gFreeTextureRecordCount > 0)
-    {
-        t = &gTextureRecords[gFreeTextureRecords[--gFreeTextureRecordCount]];
-        *t = STexture{};
-    }
-    else
-    {
-        GTA2_ASSERT(gFreshTextureRecords < kMaxTextureRecords, "more than kMaxTextureRecords (%u) textures",
-                    kMaxTextureRecords);
-        t = &gTextureRecords[gFreshTextureRecords++];
-    }
-    static u16 sNextId = 0;
-    t->field_0_id = sNextId++;
+    GTA2_ASSERT(gFreeTextureRecordCount > 0 || gFreshTextureRecords < kMaxTextureRecords,
+                "more than kMaxTextureRecords (%u) textures", kMaxTextureRecords);
+    const u32 index =
+        gFreeTextureRecordCount > 0 ? gFreeTextureRecords[--gFreeTextureRecordCount] : gFreshTextureRecords++;
+    STexture* t = &gTextureRecords[index];
+    *t = STexture{};
+    t->field_0_id = static_cast<u16>(index);
     t->field_E_width = static_cast<u16>(w);
     t->field_10_height = static_cast<u16>(h);
     t->field_14_original_pixel_data_ptr = data;

@@ -92,32 +92,47 @@ struct Held
     uint32_t pressedMask = 0;
 };
 
-// Pixels kept for the next GL context, and their texture in the current one. Storage only grows.
-struct Texture
+struct LayerSize
 {
-    int width = 0;
-    int height = 0;
-    std::vector<uint8_t> pixels;
-    GLuint name = 0;
-    int uploadedWidth = 0;
-    int uploadedHeight = 0;
+    int width, height; // surface pixels, both > 0
+    bool operator==(const LayerSize&) const = default;
 };
 
-GLuint gProgram = 0;
-GLuint gVao = 0;
-GLuint gVbo = 0;
-GLint gLocRect = -1;
-GLint gLocPressedRect = -1;
-GLint gLocPressedCount = -1;
-GLint gLocPressedBoxes = -1;
-GLint gLocDisc = -1;
-GLint gLocColour = -1;
-GLint gLocEdge = -1;
-bool gGlLive = false;
+// Pixels kept for the next GL context. Storage only grows.
+struct Kept
+{
+    std::optional<LayerSize> size; // empty until the first layer arrives
+    std::vector<uint8_t> pixels;
+};
+
+// A kept layer's texture in the current GL context, at the size it was last allocated.
+struct LayerTexture
+{
+    GLuint name;
+    LayerSize size;
+};
+
+// The layer's GL objects in one context, built whole once the program links; the textures once their layers arrive.
+struct Pipeline
+{
+    GLuint program;
+    GLuint vao;
+    GLuint vbo;
+    GLint locRect;
+    GLint locPressedRect;
+    GLint locPressedCount;
+    GLint locPressedBoxes;
+    GLint locDisc;
+    GLint locColour;
+    GLint locEdge;
+    std::optional<LayerTexture> released;
+    std::optional<LayerTexture> pressed;
+};
 
 // GL thread only.
-Texture gReleased;
-Texture gPressedPixels;
+std::optional<Pipeline> gGl;
+Kept gReleased;
+Kept gPressedPixels;
 std::optional<PressedLayer> gPressed;
 
 std::mutex gHeldMu;
@@ -141,10 +156,10 @@ struct PressedUniforms
 };
 
 // The held buttons' boxes and the pressed layer's rectangle, in the released layer's 0..1 coordinates.
-PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, int layerW, int layerH)
+PressedUniforms PressedFor(const PressedLayer& layer, uint32_t mask, LayerSize released)
 {
-    const auto w = static_cast<float>(layerW);
-    const auto h = static_cast<float>(layerH);
+    const auto w = static_cast<float>(released.width);
+    const auto h = static_cast<float>(released.height);
     PressedUniforms u;
     u.rect = {static_cast<float>(layer.left) / w, static_cast<float>(layer.top) / h, static_cast<float>(layer.width) / w,
               static_cast<float>(layer.height) / h};
@@ -173,52 +188,77 @@ std::array<float, 4> PremultipliedColour(uint32_t argb)
 
 // ---- shell: GL objects ----
 
-void Upload(Texture& t)
+void Upload(std::optional<LayerTexture>& texture, const Kept& kept)
 {
-    if (!gGlLive || t.pixels.empty())
+    if (!kept.size)
     {
-        return; // uploaded when the context comes up (InitGl)
+        return;
     }
-    const bool fresh = t.name == 0;
-    if (fresh)
-    {
-        glGenTextures(1, &t.name);
-    }
+    const LayerSize size = *kept.size;
     glActiveTexture(GL_TEXTURE0);
-    glBindTexture(GL_TEXTURE_2D, t.name);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 4);
-    if (fresh || t.width != t.uploadedWidth || t.height != t.uploadedHeight)
+    if (texture && texture->size == size)
     {
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, t.width, t.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, t.pixels.data());
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-        t.uploadedWidth = t.width;
-        t.uploadedHeight = t.height;
+        glBindTexture(GL_TEXTURE_2D, texture->name);
+        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, size.width, size.height, GL_RGBA, GL_UNSIGNED_BYTE, kept.pixels.data());
+        return;
+    }
+    if (!texture)
+    {
+        GLuint name = 0;
+        glGenTextures(1, &name);
+        texture = LayerTexture{name, size};
     }
     else
     {
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, t.width, t.height, GL_RGBA, GL_UNSIGNED_BYTE, t.pixels.data());
+        texture->size = size;
     }
+    glBindTexture(GL_TEXTURE_2D, texture->name);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.width, size.height, 0, GL_RGBA, GL_UNSIGNED_BYTE, kept.pixels.data());
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
-void Keep(Texture& t, const void* rgba, int width, int height)
+void Keep(Kept& kept, const void* rgba, int width, int height)
 {
     Check(rgba != nullptr && width > 0 && height > 0, "layer pixels missing or empty");
     const size_t bytes = static_cast<size_t>(width) * static_cast<size_t>(height) * 4;
-    t.width = width;
-    t.height = height;
-    t.pixels.resize(bytes); // grows to the largest layer once, then reuses its storage
-    std::memcpy(t.pixels.data(), rgba, bytes);
-    Upload(t);
+    kept.size = LayerSize{width, height};
+    kept.pixels.resize(bytes); // grows to the largest layer once, then reuses its storage
+    std::memcpy(kept.pixels.data(), rgba, bytes);
 }
 
-void Forget(Texture& t)
+Pipeline PipelineFor(GLuint program)
 {
-    t.name = 0;
-    t.uploadedWidth = 0;
-    t.uploadedHeight = 0;
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "uLayer"), 0);
+    glUniform1i(glGetUniformLocation(program, "uPressed"), 1);
+
+    constexpr std::array<float, 8> kQuad = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
+    GLuint vao = 0;
+    GLuint vbo = 0;
+    glGenVertexArrays(1, &vao);
+    glGenBuffers(1, &vbo);
+    glBindVertexArray(vao);
+    glBindBuffer(GL_ARRAY_BUFFER, vbo);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuad), kQuad.data(), GL_STATIC_DRAW);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+
+    return {program,
+            vao,
+            vbo,
+            glGetUniformLocation(program, "uRect"),
+            glGetUniformLocation(program, "uPressedRect"),
+            glGetUniformLocation(program, "uPressedCount"),
+            glGetUniformLocation(program, "uPressedBoxes"),
+            glGetUniformLocation(program, "uDisc"),
+            glGetUniformLocation(program, "uColour"),
+            glGetUniformLocation(program, "uEdge"),
+            std::nullopt,
+            std::nullopt};
 }
 
 Held HeldNow()
@@ -232,81 +272,65 @@ namespace ControlsLayer
 {
 void InitGl()
 {
+    GTA2_ASSERT(!gGl, "controls layer given a GL context twice");
     const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_BUTTONS", kMaxControlButtons}});
-    gProgram = GlProgram::Link(kVertSrc, frag.c_str());
-    gLocRect = glGetUniformLocation(gProgram, "uRect");
-    gLocPressedRect = glGetUniformLocation(gProgram, "uPressedRect");
-    gLocPressedCount = glGetUniformLocation(gProgram, "uPressedCount");
-    gLocPressedBoxes = glGetUniformLocation(gProgram, "uPressedBoxes");
-    gLocDisc = glGetUniformLocation(gProgram, "uDisc");
-    gLocColour = glGetUniformLocation(gProgram, "uColour");
-    gLocEdge = glGetUniformLocation(gProgram, "uEdge");
-    glUseProgram(gProgram);
-    glUniform1i(glGetUniformLocation(gProgram, "uLayer"), 0);
-    glUniform1i(glGetUniformLocation(gProgram, "uPressed"), 1);
-
-    constexpr std::array<float, 8> kQuad = {0.0f, 0.0f, 1.0f, 0.0f, 0.0f, 1.0f, 1.0f, 1.0f};
-    glGenVertexArrays(1, &gVao);
-    glGenBuffers(1, &gVbo);
-    glBindVertexArray(gVao);
-    glBindBuffer(GL_ARRAY_BUFFER, gVbo);
-    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuad), kQuad.data(), GL_STATIC_DRAW);
-    glEnableVertexAttribArray(0);
-    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
-
+    gGl = GlProgram::Link(kVertSrc, frag.c_str()).transform(PipelineFor);
+    if (!gGl)
+    {
+        return;
+    }
     // A new context has none of the old objects: the kept layers go up again.
-    gGlLive = true;
-    Forget(gReleased);
-    Forget(gPressedPixels);
-    Upload(gReleased);
+    Upload(gGl->released, gReleased);
     if (gPressed)
     {
-        Upload(gPressedPixels);
+        Upload(gGl->pressed, gPressedPixels);
     }
 }
 
 void LoseGl()
 {
-    gGlLive = false;
-    gProgram = 0;
-    gVao = 0;
-    gVbo = 0;
-    Forget(gReleased);
-    Forget(gPressedPixels);
+    gGl.reset();
 }
 
 void Draw(int surfaceW, int surfaceH)
 {
+    if (!gGl)
+    {
+        return;
+    }
+    const Pipeline& gl = *gGl;
     const Held held = HeldNow();
-    const bool layer = gReleased.name != 0;
-    if (gProgram == 0 || (!layer && !held.knob))
+    if (!gl.released && !held.knob)
     {
         return;
     }
     glDisable(GL_SCISSOR_TEST);
     glEnable(GL_BLEND);
     glBlendFunc(GL_ONE, GL_ONE_MINUS_SRC_ALPHA);
-    glUseProgram(gProgram);
-    glBindVertexArray(gVao);
-    glUniform1i(gLocDisc, 0);
-    if (layer)
+    glUseProgram(gl.program);
+    glBindVertexArray(gl.vao);
+    glUniform1i(gl.locDisc, 0);
+    if (gl.released)
     {
-        const PressedUniforms pressed = gPressed && gPressedPixels.name != 0
-                                            ? PressedFor(*gPressed, held.pressedMask, gReleased.width, gReleased.height)
-                                            : PressedUniforms{};
-        glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, gPressedPixels.name);
+        const LayerSize size = gl.released->size;
+        const PressedUniforms pressed =
+            gPressed && gl.pressed ? PressedFor(*gPressed, held.pressedMask, size) : PressedUniforms{};
+        if (gl.pressed)
+        {
+            glActiveTexture(GL_TEXTURE1);
+            glBindTexture(GL_TEXTURE_2D, gl.pressed->name);
+        }
         glActiveTexture(GL_TEXTURE0);
-        glBindTexture(GL_TEXTURE_2D, gReleased.name);
-        glUniform4fv(gLocPressedRect, 1, pressed.rect.data());
-        glUniform1i(gLocPressedCount, pressed.count);
+        glBindTexture(GL_TEXTURE_2D, gl.released->name);
+        glUniform4fv(gl.locPressedRect, 1, pressed.rect.data());
+        glUniform1i(gl.locPressedCount, pressed.count);
         if (pressed.count > 0)
         {
-            glUniform4fv(gLocPressedBoxes, pressed.count, pressed.boxes.data());
+            glUniform4fv(gl.locPressedBoxes, pressed.count, pressed.boxes.data());
         }
-        const auto r = ClipRect(0.0f, 0.0f, static_cast<float>(gReleased.width), static_cast<float>(gReleased.height),
-                                surfaceW, surfaceH);
-        glUniform4f(gLocRect, r[0], r[1], r[2], r[3]);
+        const auto r = ClipRect(0.0f, 0.0f, static_cast<float>(size.width), static_cast<float>(size.height), surfaceW,
+                                surfaceH);
+        glUniform4f(gl.locRect, r[0], r[1], r[2], r[3]);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
     if (held.knob)
@@ -314,10 +338,10 @@ void Draw(int surfaceW, int surfaceH)
         const Knob& k = *held.knob;
         const auto r = ClipRect(k.cx - k.r, k.cy - k.r, 2.0f * k.r, 2.0f * k.r, surfaceW, surfaceH);
         const auto colour = PremultipliedColour(k.argb);
-        glUniform1i(gLocDisc, 1);
-        glUniform4fv(gLocColour, 1, colour.data());
-        glUniform1f(gLocEdge, 1.0f / k.r);
-        glUniform4f(gLocRect, r[0], r[1], r[2], r[3]);
+        glUniform1i(gl.locDisc, 1);
+        glUniform4fv(gl.locColour, 1, colour.data());
+        glUniform1f(gl.locEdge, 1.0f / k.r);
+        glUniform4f(gl.locRect, r[0], r[1], r[2], r[3]);
         glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
     }
 }
@@ -328,6 +352,10 @@ extern "C" {
 void gta2_gl_set_controls_layer(const void* rgba, int width, int height)
 {
     Keep(gReleased, rgba, width, height);
+    if (gGl)
+    {
+        Upload(gGl->released, gReleased);
+    }
 }
 
 void gta2_gl_set_controls_pressed_layer(const void* rgba, int left, int top, int width, int height, const float* boxes,
@@ -335,7 +363,8 @@ void gta2_gl_set_controls_pressed_layer(const void* rgba, int left, int top, int
 {
     Check(count > 0 && count <= kMaxControlButtons, "button count outside 1..kMaxControlButtons");
     Check(boxes != nullptr, "button boxes missing");
-    Check(left >= 0 && top >= 0 && left + width <= gReleased.width && top + height <= gReleased.height,
+    Check(gReleased.size && left >= 0 && top >= 0 && left + width <= gReleased.size->width &&
+              top + height <= gReleased.size->height,
           "pressed layer outside the released layer");
     PressedLayer layer{left, top, width, height, {}, count};
     for (int i = 0; i < count; ++i)
@@ -345,6 +374,10 @@ void gta2_gl_set_controls_pressed_layer(const void* rgba, int left, int top, int
     }
     gPressed = layer;
     Keep(gPressedPixels, rgba, width, height);
+    if (gGl)
+    {
+        Upload(gGl->pressed, gPressedPixels);
+    }
     gta2_gl_set_controls_pressed(pressedMask);
 }
 

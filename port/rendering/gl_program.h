@@ -3,6 +3,7 @@
 #include <GLES3/gl3.h>
 
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -18,5 +19,6 @@ struct Define
 // a shader follow the C++ constants that bound them.
 std::string WithDefines(std::string_view src, std::initializer_list<Define> defines);
 
-GLuint Link(const char* vert, const char* frag);
+// Nothing when a shader fails to compile or the program to link; the driver's message is logged.
+std::optional<GLuint> Link(const char* vert, const char* frag);
 } // namespace GlProgram

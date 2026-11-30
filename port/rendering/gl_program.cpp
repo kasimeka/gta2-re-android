@@ -3,26 +3,38 @@
 
 #include <android/log.h>
 
+#include <array>
+
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GL", __VA_ARGS__)
 
 namespace
 {
 constexpr std::string_view kVersionLine = "#version 300 es\n";
 
-GLuint Compile(GLenum type, const char* src)
+std::optional<GLuint> Compile(GLenum type, const char* src)
 {
     const GLuint s = glCreateShader(type);
     glShaderSource(s, 1, &src, nullptr);
     glCompileShader(s);
     GLint ok = 0;
     glGetShaderiv(s, GL_COMPILE_STATUS, &ok);
-    if (!ok)
+    if (ok)
     {
-        char log[512];
-        glGetShaderInfoLog(s, sizeof(log), nullptr, log);
-        LOGE("Shader compile failed: %s", log);
+        return s;
     }
-    return s;
+    std::array<char, 512> log{};
+    glGetShaderInfoLog(s, static_cast<GLsizei>(log.size()), nullptr, log.data());
+    LOGE("Shader compile failed: %s", log.data());
+    glDeleteShader(s);
+    return std::nullopt;
+}
+
+void Drop(std::optional<GLuint> shader)
+{
+    if (shader)
+    {
+        glDeleteShader(*shader);
+    }
 }
 } // namespace
 
@@ -47,24 +59,32 @@ std::string WithDefines(std::string_view src, std::initializer_list<Define> defi
     return out;
 }
 
-GLuint Link(const char* vert, const char* frag)
+std::optional<GLuint> Link(const char* vert, const char* frag)
 {
-    const GLuint vs = Compile(GL_VERTEX_SHADER, vert);
-    const GLuint fs = Compile(GL_FRAGMENT_SHADER, frag);
+    const std::optional<GLuint> vs = Compile(GL_VERTEX_SHADER, vert);
+    const std::optional<GLuint> fs = Compile(GL_FRAGMENT_SHADER, frag);
+    if (!vs || !fs)
+    {
+        Drop(vs);
+        Drop(fs);
+        return std::nullopt;
+    }
     const GLuint program = glCreateProgram();
-    glAttachShader(program, vs);
-    glAttachShader(program, fs);
+    glAttachShader(program, *vs);
+    glAttachShader(program, *fs);
     glLinkProgram(program);
-    glDeleteShader(vs);
-    glDeleteShader(fs);
+    Drop(vs);
+    Drop(fs);
     GLint ok = 0;
     glGetProgramiv(program, GL_LINK_STATUS, &ok);
-    if (!ok)
+    if (ok)
     {
-        char log[512];
-        glGetProgramInfoLog(program, sizeof(log), nullptr, log);
-        LOGE("Program link failed: %s", log);
+        return program;
     }
-    return program;
+    std::array<char, 512> log{};
+    glGetProgramInfoLog(program, static_cast<GLsizei>(log.size()), nullptr, log.data());
+    LOGE("Program link failed: %s", log.data());
+    glDeleteProgram(program);
+    return std::nullopt;
 }
 } // namespace GlProgram

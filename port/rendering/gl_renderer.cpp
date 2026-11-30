@@ -126,20 +126,36 @@ void main() {
 }
 )";
 
-GLuint gProgram = 0;
-GLint gLocView = -1;
-GLint gLocBlend = -1;
-GLint gLocGamma = -1;
-float gGamma = 1.0f;
 // Vertex buffers in a ring, each with its own vertex array: a frame never writes into a buffer the GPU may still
 // be reading for an earlier one, and a buffer only grows, so the driver neither waits nor reallocates per frame.
-constexpr int kVertexRing = 3;
-std::array<GLuint, kVertexRing> gVaos{};
-std::array<GLuint, kVertexRing> gVbos{};
-std::array<size_t, kVertexRing> gVboBytes{};
-int gVertexSlot = 0;
+constexpr size_t kVertexRing = 3;
+
+struct VertexRing
+{
+    std::array<GLuint, kVertexRing> vaos;
+    std::array<GLuint, kVertexRing> vbos;
+    std::array<size_t, kVertexRing> bytes; // each buffer's size
+    size_t slot;                           // the buffer last written
+};
+
+// The scene's GL objects in one context, built whole once the program links.
+struct Scene
+{
+    GLuint program;
+    GLint locView;
+    GLint locBlend;
+    GLint locGamma;
+    LightGrid::Gl lights;
+    VertexRing ring;
+};
+
+// Presents between GTA2_PERF lines when nothing is slow.
+constexpr unsigned kPerfLogEvery = 120;
+
+std::optional<Scene> gScene;
+float gGamma = 1.0f;
 SurfaceSize gSurface = SurfaceSize::Of(1280, 720);
-bool gGlReady = false;
+unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 
 
 // ---- core ----
@@ -169,16 +185,16 @@ void VertexAttrib(GLuint location, GLint size, GLenum type, GLboolean normalised
     glVertexAttribPointer(location, size, type, normalised, sizeof(FrameVertex), reinterpret_cast<void*>(offset));
 }
 
-void InitVertexRing()
+VertexRing BuildVertexRing()
 {
-    glGenVertexArrays(kVertexRing, gVaos.data());
-    glGenBuffers(kVertexRing, gVbos.data());
-    gVboBytes.fill(0);
+    VertexRing ring{};
+    glGenVertexArrays(static_cast<GLsizei>(kVertexRing), ring.vaos.data());
+    glGenBuffers(static_cast<GLsizei>(kVertexRing), ring.vbos.data());
     static_assert(std::is_same_v<std::underlying_type_t<LitKind>, uint32_t>);
-    for (int slot = 0; slot < kVertexRing; ++slot)
+    for (size_t slot = 0; slot < kVertexRing; ++slot)
     {
-        glBindVertexArray(gVaos[slot]);
-        glBindBuffer(GL_ARRAY_BUFFER, gVbos[slot]);
+        glBindVertexArray(ring.vaos[slot]);
+        glBindBuffer(GL_ARRAY_BUFFER, ring.vbos[slot]);
         VertexAttrib(0, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, x));
         VertexAttrib(1, 1, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, w));
         VertexAttrib(2, 2, GL_FLOAT, GL_FALSE, offsetof(FrameVertex, u));
@@ -187,31 +203,33 @@ void InitVertexRing()
         // Not normalised: the shader reads the LitKind's own value as a float.
         VertexAttrib(5, 1, GL_UNSIGNED_INT, GL_FALSE, offsetof(FrameVertex, lit));
     }
+    return ring;
 }
 
 // This frame's vertices into the next buffer of the ring, left bound.
-void UploadVertices(const FrameVertex* verts, int vertCount)
+void UploadVertices(VertexRing& ring, const FrameVertex* verts, int vertCount)
 {
-    gVertexSlot = (gVertexSlot + 1) % kVertexRing;
-    glBindVertexArray(gVaos[gVertexSlot]);
-    glBindBuffer(GL_ARRAY_BUFFER, gVbos[gVertexSlot]);
+    ring.slot = (ring.slot + 1) % kVertexRing;
+    glBindVertexArray(ring.vaos[ring.slot]);
+    glBindBuffer(GL_ARRAY_BUFFER, ring.vbos[ring.slot]);
     if (vertCount <= 0 || !verts)
     {
         return;
     }
     const size_t bytes = static_cast<size_t>(vertCount) * sizeof(FrameVertex);
-    if (bytes > gVboBytes[gVertexSlot])
+    size_t& capacity = ring.bytes[ring.slot];
+    if (bytes > capacity)
     {
         // Grown with headroom, so it settles at the busiest frame's size and stays there.
-        gVboBytes[gVertexSlot] = bytes + bytes / 2;
-        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(gVboBytes[gVertexSlot]), nullptr, GL_STREAM_DRAW);
+        capacity = bytes + bytes / 2;
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(capacity), nullptr, GL_STREAM_DRAW);
     }
     glBufferSubData(GL_ARRAY_BUFFER, 0, static_cast<GLsizeiptr>(bytes), verts);
 }
 
-void ApplyBlend(Blend blend)
+void ApplyBlend(GLint locBlend, Blend blend)
 {
-    glUniform1i(gLocBlend, static_cast<GLint>(blend));
+    glUniform1i(locBlend, static_cast<GLint>(blend));
     switch (blend)
     {
     case Blend::Opaque:
@@ -261,7 +279,7 @@ struct Bound
     std::optional<GLuint> texture;
 };
 
-void DrawTriangles(const FrameTriangles& t, Bound& bound)
+void DrawTriangles(const FrameTriangles& t, GLint locBlend, Bound& bound)
 {
     if (t.count == 0)
     {
@@ -270,7 +288,7 @@ void DrawTriangles(const FrameTriangles& t, Bound& bound)
     if (bound.blend != t.blend)
     {
         bound.blend = t.blend;
-        ApplyBlend(t.blend);
+        ApplyBlend(locBlend, t.blend);
     }
     const GLuint tex = GameTextures::GlName(t.texture);
     if (bound.texture != tex)
@@ -293,7 +311,8 @@ void ApplyScissor(const std::optional<GlRect>& scissor)
     glScissor(scissor->x, scissor->y, scissor->w, scissor->h);
 }
 
-void DrawPass(const FramePass& pass, std::span<const FrameCommand> cmds, const ClearSpace& clears, Bound& bound)
+void DrawPass(const Scene& scene, const FramePass& pass, std::span<const FrameCommand> cmds, const ClearSpace& clears,
+              Bound& bound)
 {
     ApplyScissor(pass.scissor);
     if (pass.clear)
@@ -302,15 +321,35 @@ void DrawPass(const FramePass& pass, std::span<const FrameCommand> cmds, const C
         glClear(GL_COLOR_BUFFER_BIT);
     }
     glViewport(pass.viewport.x, pass.viewport.y, pass.viewport.w, pass.viewport.h);
-    glUniform4f(gLocView, pass.view.scaleX, pass.view.scaleY, pass.view.offsetX, pass.view.offsetY);
+    glUniform4f(scene.locView, pass.view.scaleX, pass.view.scaleY, pass.view.offsetX, pass.view.offsetY);
     GTA2_ASSERT(pass.cmds.first <= pass.cmds.end && pass.cmds.end <= cmds.size(), "pass commands %zu..%zu past the frame's %zu",
                 pass.cmds.first, pass.cmds.end, cmds.size());
     for (const FrameCommand& c : cmds.subspan(pass.cmds.first, pass.cmds.end - pass.cmds.first))
     {
-        std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, bound); },
+        std::visit(Overloaded{[&](const FrameTriangles& t) { DrawTriangles(t, scene.locBlend, bound); },
                               [&](const FrameClear& clear) { Clear(clear, clears); }},
                    c);
     }
+}
+
+Scene SceneFor(GLuint program)
+{
+    glUseProgram(program);
+    glUniform1i(glGetUniformLocation(program, "uTexture"), 0);
+    return {program,
+            glGetUniformLocation(program, "uView"),
+            glGetUniformLocation(program, "uBlend"),
+            glGetUniformLocation(program, "uGamma"),
+            LightGrid::BuildGl(program),
+            BuildVertexRing()};
+}
+
+std::optional<Scene> BuildScene()
+{
+    const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_LIGHTS", kMaxGlLights},
+                                                               {"GRID_SLOTS", LightGrid::kSlots},
+                                                               {"GRID_CELLS", LightGrid::kCells}});
+    return GlProgram::Link(kVertSrc, frag.c_str()).transform(SceneFor);
 }
 } // namespace
 
@@ -318,30 +357,17 @@ extern "C" {
 
 void gta2_gl_init()
 {
-    if (gProgram)
-    {
-        glDeleteProgram(gProgram);
-        gProgram = 0;
-    }
-    const std::string frag = GlProgram::WithDefines(kFragSrc, {{"MAX_LIGHTS", kMaxGlLights},
-                                                               {"GRID_SLOTS", LightGrid::kSlots},
-                                                               {"GRID_CELLS", LightGrid::kCells}});
-    gProgram = GlProgram::Link(kVertSrc, frag.c_str());
-    gLocView = glGetUniformLocation(gProgram, "uView");
-    gLocBlend = glGetUniformLocation(gProgram, "uBlend");
-    gLocGamma = glGetUniformLocation(gProgram, "uGamma");
-    glUseProgram(gProgram);
-    glUniform1i(glGetUniformLocation(gProgram, "uTexture"), 0);
-    LightGrid::InitGl(gProgram);
-    InitVertexRing();
+    GTA2_ASSERT(!gScene, "GL initialised twice without a shutdown");
+    gScene = BuildScene();
     ControlsLayer::InitGl();
-
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
-    gGlReady = true;
     GameTextures::InitGl();
     GpuTimer::InitGl();
-    LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurface.W(), gSurface.H());
+    if (gScene)
+    {
+        LOGI("OpenGL ES 3.0 renderer initialized (%dx%d)", gSurface.W(), gSurface.H());
+    }
 }
 
 void gta2_gl_resize(int width, int height)
@@ -351,11 +377,7 @@ void gta2_gl_resize(int width, int height)
 
 void gta2_gl_shutdown()
 {
-    gGlReady = false;
-    gProgram = 0;
-    gVaos.fill(0);
-    gVbos.fill(0);
-    gVboBytes.fill(0);
+    gScene.reset();
     GameTextures::LoseGl();
     ControlsLayer::LoseGl();
 }
@@ -365,10 +387,11 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
 {
     PresentTimes times{NowMs(), 0.0, 0.0, 0.0};
     const int pendingTexCount = GameTextures::PendingCount();
-    if (!gGlReady || !gProgram)
+    if (!gScene)
     {
         return;
     }
+    Scene& scene = *gScene;
     GameTextures::FlushPending();
 
     GpuTimer::Begin();
@@ -384,15 +407,15 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     // The camera sizes its view bounds from this (02-opengl camera-view-bounds patch); read next frame.
     gGta2PortViewRows = plan.ViewRows();
 
-    glUseProgram(gProgram);
-    glUniform1f(gLocGamma, gGamma);
-    LightGrid::Apply();
-    UploadVertices(verts, vertCount);
+    glUseProgram(scene.program);
+    glUniform1f(scene.locGamma, gGamma);
+    LightGrid::Apply(scene.lights);
+    UploadVertices(scene.ring, verts, vertCount);
 
     Bound bound;
     for (const FramePass& pass : plan.Passes())
     {
-        DrawPass(pass, cmdList, plan.Clears(), bound);
+        DrawPass(scene, pass, cmdList, plan.Clears(), bound);
     }
     times.sceneMs = NowMs();
     glViewport(0, 0, gSurface.W(), gSurface.H());
@@ -403,8 +426,8 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
     const double cpuMs = times.doneMs - times.startMs;
     // Waiting for a buffer is where a paced frame idles, so a slow frame is one whose own work took long.
     const double workMs = times.doneMs - times.acquiredMs;
-    static int sFrameCounter = 0;
-    if (workMs > 8.0 || pendingTexCount > 0 || (++sFrameCounter % 120) == 0)
+    gPresentsSincePerfLog = (gPresentsSincePerfLog + 1) % kPerfLogEvery;
+    if (workMs > 8.0 || pendingTexCount > 0 || gPresentsSincePerfLog == 0)
     {
         __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
                             "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "

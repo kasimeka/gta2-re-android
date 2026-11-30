@@ -8,8 +8,10 @@
 #include <algorithm>
 #include <array>
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 #include <limits>
+#include <optional>
 #include <ranges>
 #include <span>
 #include <type_traits>
@@ -46,19 +48,35 @@ struct Saved
 using SpriteSlot = u16;
 static_assert(kNumSprites <= std::numeric_limits<SpriteSlot>::max(), "sprite slots fit SpriteSlot");
 
-// Static and all zero, so they sit in .bss; nothing is allocated per step or per draw.
-std::array<Pose, kNumSprites> sBefore; // each sprite slot's place before the last step
-// The slots holding a sprite then: only those can be drawn between two steps.
+// Static and all zero, so they sit in .bss; nothing is allocated per step or per draw. Read only while sSnapshot
+// holds: each sprite slot's place before the last step, and the slots holding a sprite then (only those can be drawn
+// between two steps).
+std::array<Pose, kNumSprites> sBefore;
 std::array<SpriteSlot, kNumSprites> sLive;
-size_t sLiveCount = 0;
 // What a draw moved, put back after it; a subset of the live slots.
 std::array<Saved, kNumSprites> sSaved;
 size_t sSavedCount = 0;
-bool sValid = false;
-Camera* spCamera = nullptr;
-CameraPos sCameraBefore{};
-Camera* spAppliedCamera = nullptr;
-alignas(Camera) unsigned char sCameraBytes[sizeof(Camera)];
+
+// The places the last step started from.
+struct Snapshot
+{
+    Camera* camera;
+    CameraPos cameraBefore;
+    std::span<const SpriteSlot> live; // into sLive
+};
+
+// The view camera's bytes before a draw moved it, copied whole: moving it also moves its view bounds.
+struct SavedCamera
+{
+    Camera* camera;
+    alignas(Camera) std::array<std::byte, sizeof(Camera)> before;
+};
+// Putting the bytes back is Camera's own (trivial) assignment; only its empty destructor keeps it from being
+// trivially copyable, and no Camera is created or destroyed here.
+static_assert(std::is_trivially_copy_assignable_v<Camera>);
+
+std::optional<Snapshot> sSnapshot;
+std::optional<SavedCamera> sSavedCamera;
 unsigned sStepsSinceDraw = 1;
 unsigned sTotalSteps = 0;
 
@@ -100,11 +118,11 @@ void SetPose(Sprite& s, const Pose& p)
 
 // Where a sprite is drawn alpha of the way from its place before the step to its place now; nothing for a sprite
 // that did not move, is new in its slot, or jumped.
-bool Between(const Pose& before, const Pose& now, float alpha, Pose* pOut)
+std::optional<Pose> Between(const Pose& before, const Pose& now, float alpha)
 {
     if (!now.id || now.id != before.id)
     {
-        return false;
+        return std::nullopt;
     }
     const s32 turn = TurnBetween(before.rot, now.rot);
     const s32 drawnTurn = std::abs(turn) > kMaxStepTurn ? 0 : turn;
@@ -113,11 +131,10 @@ bool Between(const Pose& before, const Pose& now, float alpha, Pose* pOut)
                         std::abs(now.z - before.z) > kMaxStepMove;
     if ((!moved && !drawnTurn) || jumped)
     {
-        return false;
+        return std::nullopt;
     }
     const s32 rot = ((now.rot - drawnTurn + Lerp(0, drawnTurn, alpha)) % kTurn + kTurn) % kTurn;
-    *pOut = {Lerp(before.x, now.x, alpha), Lerp(before.y, now.y, alpha), Lerp(before.z, now.z, alpha), static_cast<s16>(rot), now.id};
-    return true;
+    return Pose{Lerp(before.x, now.x, alpha), Lerp(before.y, now.y, alpha), Lerp(before.z, now.z, alpha), static_cast<s16>(rot), now.id};
 }
 
 bool CameraStepped(const CameraPos& before, const CameraPos& now)
@@ -126,76 +143,82 @@ bool CameraStepped(const CameraPos& before, const CameraPos& now)
            std::abs(now.field_4_y.mValue - before.field_4_y.mValue) <= kMaxCameraStepMove &&
            std::abs(now.field_8_z.mValue - before.field_8_z.mValue) <= kMaxCameraStepMove;
 }
+
+CameraPos LerpCamera(const CameraPos& before, const CameraPos& now, float alpha)
+{
+    CameraPos at = now;
+    at.field_0_x.mValue = Lerp(before.field_0_x.mValue, now.field_0_x.mValue, alpha);
+    at.field_4_y.mValue = Lerp(before.field_4_y.mValue, now.field_4_y.mValue, alpha);
+    at.field_8_z.mValue = Lerp(before.field_8_z.mValue, now.field_8_z.mValue, alpha);
+    at.field_C_zoom.mValue = Lerp(before.field_C_zoom.mValue, now.field_C_zoom.mValue, alpha);
+    return at;
+}
 } // namespace
 
 extern "C" {
 
 void gta2_interp_snapshot()
 {
+    sSnapshot.reset();
     Sprite* sprites = Sprites();
-    spCamera = ViewCamera();
-    sValid = sprites && spCamera;
-    if (!sValid)
+    Camera* camera = ViewCamera();
+    if (!sprites || !camera)
     {
         return;
     }
     std::transform(sprites, sprites + kNumSprites, sBefore.begin(), PoseOf);
-    sLiveCount = 0;
+    size_t liveCount = 0;
     for (size_t i = 0; i < kNumSprites; ++i)
     {
         if (sBefore[i].id)
         {
-            sLive[sLiveCount++] = static_cast<SpriteSlot>(i);
+            sLive[liveCount++] = static_cast<SpriteSlot>(i);
         }
     }
-    sCameraBefore = spCamera->field_98_cur_pos;
+    sSnapshot = Snapshot{camera, camera->field_98_cur_pos, std::span(sLive).first(liveCount)};
 }
 
 void gta2_interp_clear()
 {
-    sValid = false;
+    sSnapshot.reset();
 }
 
 void gta2_interp_apply(float alpha)
 {
     sSavedCount = 0;
-    spAppliedCamera = nullptr;
+    sSavedCamera.reset();
     Sprite* sprites = Sprites();
-    if (!sValid || !sprites || ViewCamera() != spCamera)
+    if (!sSnapshot || !sprites || ViewCamera() != sSnapshot->camera)
     {
         return;
     }
-    GTA2_ASSERT(sLiveCount <= sLive.size(), "%zu live sprites past the pool's %zu", sLiveCount, sLive.size());
-    for (const SpriteSlot i : std::span(sLive).first(sLiveCount))
+    for (const SpriteSlot i : sSnapshot->live)
     {
         const Pose now = PoseOf(sprites[i]);
-        Pose drawn{};
-        if (Between(sBefore[i], now, alpha, &drawn))
+        if (const std::optional<Pose> drawn = Between(sBefore[i], now, alpha))
         {
             sSaved[sSavedCount++] = {&sprites[i], now};
-            SetPose(sprites[i], drawn);
+            SetPose(sprites[i], *drawn);
         }
     }
 
-    const CameraPos now = spCamera->field_98_cur_pos;
-    if (CameraStepped(sCameraBefore, now))
+    Camera& camera = *sSnapshot->camera;
+    const CameraPos now = camera.field_98_cur_pos;
+    if (CameraStepped(sSnapshot->cameraBefore, now))
     {
-        std::memcpy(sCameraBytes, static_cast<const void*>(spCamera), sizeof(Camera));
-        spAppliedCamera = spCamera;
-        spCamera->field_98_cur_pos.field_0_x.mValue = Lerp(sCameraBefore.field_0_x.mValue, now.field_0_x.mValue, alpha);
-        spCamera->field_98_cur_pos.field_4_y.mValue = Lerp(sCameraBefore.field_4_y.mValue, now.field_4_y.mValue, alpha);
-        spCamera->field_98_cur_pos.field_8_z.mValue = Lerp(sCameraBefore.field_8_z.mValue, now.field_8_z.mValue, alpha);
-        spCamera->field_98_cur_pos.field_C_zoom.mValue = Lerp(sCameraBefore.field_C_zoom.mValue, now.field_C_zoom.mValue, alpha);
-        spCamera->UpdateBoundaries_435B90();
+        SavedCamera& saved = sSavedCamera.emplace(&camera);
+        std::memcpy(saved.before.data(), static_cast<const void*>(&camera), sizeof(Camera));
+        camera.field_98_cur_pos = LerpCamera(sSnapshot->cameraBefore, now, alpha);
+        camera.UpdateBoundaries_435B90();
     }
 }
 
 void gta2_interp_restore()
 {
-    if (spAppliedCamera)
+    if (sSavedCamera)
     {
-        std::memcpy(static_cast<void*>(spAppliedCamera), sCameraBytes, sizeof(Camera));
-        spAppliedCamera = nullptr;
+        std::memcpy(static_cast<void*>(sSavedCamera->camera), sSavedCamera->before.data(), sizeof(Camera));
+        sSavedCamera.reset();
     }
     GTA2_ASSERT(sSavedCount <= sSaved.size(), "%zu saved poses past the pool's %zu", sSavedCount, sSaved.size());
     std::ranges::for_each(std::span(sSaved).first(sSavedCount) | std::views::reverse,

@@ -60,6 +60,6 @@ void Release(TextureId id);
 bool Live(TextureId id);
 // Drawn by the frame being recorded: not evicted until two presents later.
 void MarkUsed(TextureId id);
-// The GL name to draw with: a 1x1 white texture for untextured primitives and stale ids.
+// With a GL context: the GL name to draw with, a 1x1 white texture for untextured primitives and stale ids.
 GLuint GlName(std::optional<TextureId> id);
 } // namespace GameTextures

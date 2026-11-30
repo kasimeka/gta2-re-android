@@ -43,19 +43,18 @@ constexpr size_t kKeptBytes = [] {
     return n;
 }();
 
-struct SlotGl
+// The textures in one GL context: a 1x1 white for untextured draws, and each slot's name once uploaded into it.
+struct ContextTextures
 {
-    TextureSize size;
-    std::optional<GLuint> name; // empty while there is no context, or before the first upload into one
+    GLuint white;
+    std::array<std::optional<GLuint>, Pool::kSlots> names;
 };
 
 // All zero until used, so they stay in .bss.
 Pool gPool;
-std::array<SlotGl, Pool::kSlots> gSlots{};
+std::array<TextureSize, Pool::kSlots> gSizes{};
 alignas(16) std::array<uint8_t, kKeptBytes> gKept{};
-
-bool gGlLive = false;
-GLuint gWhite = 0;
+std::optional<ContextTextures> gGl;
 int gPendingCount = 0;
 
 PresentCount Now()
@@ -68,40 +67,32 @@ std::span<uint8_t> Kept(uint32_t slot, TextureSize size)
     return std::span(gKept).subspan(KeptOffset(slot), size.Bytes());
 }
 
-void UploadNow(uint32_t slot)
+void UploadNow(ContextTextures& gl, uint32_t slot)
 {
-    SlotGl& s = gSlots[slot];
-    if (!s.name)
+    std::optional<GLuint>& name = gl.names[slot];
+    if (!name)
     {
         GLuint fresh = 0;
         glGenTextures(1, &fresh);
-        s.name = fresh;
+        name = fresh;
     }
-    glBindTexture(GL_TEXTURE_2D, *s.name);
+    const TextureSize size = gSizes[slot];
+    glBindTexture(GL_TEXTURE_2D, *name);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, s.size.w, s.size.h, 0, GL_RGBA, GL_UNSIGNED_BYTE,
-                 Kept(slot, s.size).data());
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.w, size.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, Kept(slot, size).data());
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
 
-void ForgetNames()
-{
-    for (SlotGl& s : gSlots)
-    {
-        s.name.reset();
-    }
-}
-
-void UploadLiveWithoutName()
+void UploadLiveWithoutName(ContextTextures& gl)
 {
     for (uint32_t slot = 0; slot < Pool::kSlots; ++slot)
     {
-        if (gPool.At(slot) && !gSlots[slot].name)
+        if (gPool.At(slot) && !gl.names[slot])
         {
-            UploadNow(slot);
+            UploadNow(gl, slot);
         }
     }
     gPendingCount = 0;
@@ -162,22 +153,20 @@ namespace GameTextures
 {
 void InitGl()
 {
-    ForgetNames();
-    glGenTextures(1, &gWhite);
-    glBindTexture(GL_TEXTURE_2D, gWhite);
-    const uint32_t white = 0xFFFFFFFFu;
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &white);
+    GTA2_ASSERT(!gGl, "game textures given a GL context twice");
+    GLuint white = 0;
+    glGenTextures(1, &white);
+    glBindTexture(GL_TEXTURE_2D, white);
+    constexpr uint32_t kWhite = 0xFFFFFFFFu;
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, &kWhite);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-    gGlLive = true;
-    UploadLiveWithoutName();
+    UploadLiveWithoutName(gGl.emplace(white));
 }
 
 void LoseGl()
 {
-    gGlLive = false;
-    ForgetNames();
-    gWhite = 0;
+    gGl.reset();
 }
 
 int PendingCount()
@@ -187,9 +176,9 @@ int PendingCount()
 
 void FlushPending()
 {
-    if (gGlLive && gPendingCount > 0)
+    if (gGl && gPendingCount > 0)
     {
-        UploadLiveWithoutName();
+        UploadLiveWithoutName(*gGl);
     }
 }
 
@@ -203,11 +192,11 @@ Pool::Acquired Create(TextureClass c, TextureSize size, std::span<const uint8_t>
     GTA2_ASSERT(acquired.has_value(), "texture class %d full: all %u slots drawn by the last two frames",
                 static_cast<int>(c), kClasses[static_cast<size_t>(c)].slots);
     const uint32_t slot = acquired->id.slot;
-    gSlots[slot].size = size;
+    gSizes[slot] = size;
     std::ranges::copy(rgba, Kept(slot, size).begin());
-    if (gGlLive)
+    if (gGl)
     {
-        UploadNow(slot);
+        UploadNow(*gGl, slot);
     }
     else
     {
@@ -222,12 +211,15 @@ void Release(TextureId id)
     {
         return;
     }
-    SlotGl& s = gSlots[id.slot];
-    if (gGlLive && s.name)
+    if (gGl)
     {
-        glDeleteTextures(1, &*s.name);
+        std::optional<GLuint>& name = gGl->names[id.slot];
+        if (name)
+        {
+            glDeleteTextures(1, &*name);
+            name.reset();
+        }
     }
-    s.name.reset();
     gPool.Release(id);
 }
 
@@ -243,11 +235,12 @@ void MarkUsed(TextureId id)
 
 GLuint GlName(std::optional<TextureId> id)
 {
+    GTA2_ASSERT(gGl.has_value(), "game texture drawn without a GL context");
+    const ContextTextures& gl = *gGl;
     if (!id || !gPool.Live(*id))
     {
-        return gWhite;
+        return gl.white;
     }
-    const std::optional<GLuint>& name = gSlots[id->slot].name;
-    return name ? *name : gWhite;
+    return gl.names[id->slot].value_or(gl.white);
 }
 } // namespace GameTextures

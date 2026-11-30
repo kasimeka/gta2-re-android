@@ -22,14 +22,36 @@ namespace
 {
 SVideo* gVideo = nullptr;
 SVideoFunctions* gFuncs = nullptr;
-SDisplayMode gMode = {};
-SDevice gDevice = {};
 s32 gEnumIdx = 0;
 SVidVersion gVersion = {0x3FE7AE14, "GTA2 Android port video driver"};
 constexpr s32 kModeId = 1;
 // The one mode the game sees: the 640x480 reference box, 16-bit.
 constexpr s32 kModeWidth = RefWidth::kMin;
 constexpr s32 kModeBits = 16;
+// Read-only, handed out through the driver's non-const pointers: the game only reads the device's flags
+// (Vid_FindDevice_5D9290) and never asks for the mode.
+constexpr SDisplayMode kMode = {
+    .field_0_display_mode_idx = kModeId,
+    .field_4_deviceId = 0,
+    .field_8_width = kModeWidth,
+    .field_C_height = kRefRows,
+    .field_10_pitch = kModeWidth * (kModeBits / 8),
+    .field_14_rgb_bit_count = kModeBits,
+    .field_18 = {},
+    .field_38_pnext = nullptr,
+    .field_3C = 0,
+};
+constexpr SDevice kDevice = {
+    .field_0_id = 1,
+    .field_4_flags = 1, // keeps the game from minimising on focus loss
+    .field_8_driver_name = nullptr,
+    .field_C_driver_desc = nullptr,
+    .field_10_next_ptr = nullptr,
+    .field_14_pDeviceGuid = nullptr,
+    .field_18_guid = {},
+    .field_28_dwVidMemTotal = 0,
+    .field_2C_end_buffer = 0,
+};
 RefWidth gViewWidth = RefWidth::Classic();
 // 1 = the original view; 2 sees twice as far.
 constexpr float kMinCameraZoom = 0.5f;
@@ -104,13 +126,6 @@ SVideo* CC Vid_Init_SYS(HINSTANCE param1, u16 flags)
     gVideo->field_18_num_guids = 2;
     gVideo->field_78 = static_cast<u32>(reinterpret_cast<uintptr_t>(param1));
     gVideo->field_84_from_initDLL = gFuncs;
-    gMode.field_0_display_mode_idx = kModeId;
-    gMode.field_8_width = kModeWidth;
-    gMode.field_C_height = kRefRows;
-    gMode.field_10_pitch = kModeWidth * (kModeBits / 8);
-    gMode.field_14_rgb_bit_count = kModeBits;
-    gDevice.field_0_id = 1;
-    gDevice.field_4_flags = 1; // keeps the game from minimising on focus loss
     gVideo->field_1C_num_display_modes = 1;
     return gVideo;
 }
@@ -131,7 +146,7 @@ s32 CC Vid_CheckMode(SVideo* v, s32 width, s32 height, s32)
 
 SDevice* CC Vid_FindDevice(SVideo*, s32)
 {
-    return &gDevice;
+    return const_cast<SDevice*>(&kDevice);
 }
 
 s32 CC Vid_SetDevice(SVideo*, s32)
@@ -141,7 +156,7 @@ s32 CC Vid_SetDevice(SVideo*, s32)
 
 SDisplayMode* CC Vid_FindMode(SVideo* v, s32 modeId)
 {
-    return v && modeId == kModeId ? &gMode : nullptr;
+    return v && modeId == kModeId ? const_cast<SDisplayMode*>(&kMode) : nullptr;
 }
 
 s32 CC Vid_FindFirstMode(SVideo* v, s32)

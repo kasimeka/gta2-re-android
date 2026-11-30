@@ -130,74 +130,63 @@ std::array<Light, kMaxGlLights> gLights{};
 int gLightCount = 0;
 LightUniforms gUniforms;
 LightCells gCells;
-bool gCellsDirty = true;
+bool gCellsDirty = false; // the cells changed since their last upload
 
-GLuint gCellsTex = 0;
-GLint gLocAmbient = -1;
-GLint gLocLightScale = -1;
-GLint gLocLightCount = -1;
-GLint gLocPosRad = -1;
-GLint gLocColDx = -1;
-GLint gLocDyWBeamCeil = -1;
-GLint gLocGrid = -1;
+constexpr GLsizei kCellsTexW = LightGrid::kCells * LightGrid::kSlots;
 
-// Texture unit 2 holds the light cells.
-void SyncCells()
+void UploadCells(GLuint cellsTex)
 {
-    constexpr GLsizei kTexW = LightGrid::kCells * LightGrid::kSlots;
-    if (!gCellsTex)
-    {
-        glGenTextures(1, &gCellsTex);
-        glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, gCellsTex);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kTexW, LightGrid::kCells, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
-        gCellsDirty = true;
-    }
-    if (gCellsDirty)
-    {
-        glActiveTexture(GL_TEXTURE2);
-        glBindTexture(GL_TEXTURE_2D, gCellsTex);
-        glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
-        glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kTexW, LightGrid::kCells, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
-                        gCells.slots.data());
-        gCellsDirty = false;
-    }
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, cellsTex);
+    glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
+    glTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, kCellsTexW, LightGrid::kCells, GL_RED_INTEGER, GL_UNSIGNED_BYTE,
+                    gCells.slots.data());
     glActiveTexture(GL_TEXTURE0);
-    glUniform4f(gLocGrid, gCells.originX, gCells.originY, gCells.cellsPerBlock, static_cast<float>(gCells.cellsX));
+    gCellsDirty = false;
 }
 } // namespace
 
 namespace LightGrid
 {
-void InitGl(GLuint program)
+Gl BuildGl(GLuint program)
 {
-    gLocAmbient = glGetUniformLocation(program, "uAmbient");
-    gLocLightScale = glGetUniformLocation(program, "uLightScale");
-    gLocLightCount = glGetUniformLocation(program, "uLightCount");
-    gLocPosRad = glGetUniformLocation(program, "uLightPosRad");
-    gLocColDx = glGetUniformLocation(program, "uLightColDx");
-    gLocDyWBeamCeil = glGetUniformLocation(program, "uLightDyWBeamCeil");
-    gLocGrid = glGetUniformLocation(program, "uLightGrid");
     glUseProgram(program);
     glUniform1i(glGetUniformLocation(program, "uLightCells"), 2);
-    gCellsTex = 0; // a new context has none
+    GLuint cellsTex = 0;
+    glGenTextures(1, &cellsTex);
+    glActiveTexture(GL_TEXTURE2);
+    glBindTexture(GL_TEXTURE_2D, cellsTex);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_R8UI, kCellsTexW, LightGrid::kCells, 0, GL_RED_INTEGER, GL_UNSIGNED_BYTE, nullptr);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    UploadCells(cellsTex);
+    return {cellsTex,
+            glGetUniformLocation(program, "uAmbient"),
+            glGetUniformLocation(program, "uLightScale"),
+            glGetUniformLocation(program, "uLightCount"),
+            glGetUniformLocation(program, "uLightPosRad"),
+            glGetUniformLocation(program, "uLightColDx"),
+            glGetUniformLocation(program, "uLightDyWBeamCeil"),
+            glGetUniformLocation(program, "uLightGrid")};
 }
 
-void Apply()
+void Apply(const Gl& gl)
 {
-    glUniform3f(gLocAmbient, gAmbient.r, gAmbient.g, gAmbient.b);
-    glUniform1f(gLocLightScale, gLightScale);
-    glUniform1i(gLocLightCount, gLightCount);
-    SyncCells();
+    glUniform3f(gl.ambient, gAmbient.r, gAmbient.g, gAmbient.b);
+    glUniform1f(gl.lightScale, gLightScale);
+    glUniform1i(gl.lightCount, gLightCount);
+    if (gCellsDirty)
+    {
+        UploadCells(gl.cellsTex);
+    }
+    glUniform4f(gl.grid, gCells.originX, gCells.originY, gCells.cellsPerBlock, static_cast<float>(gCells.cellsX));
     if (gLightCount == 0)
     {
         return;
     }
-    glUniform4fv(gLocPosRad, gLightCount, gUniforms.posRad.data());
-    glUniform4fv(gLocColDx, gLightCount, gUniforms.colDx.data());
-    glUniform4fv(gLocDyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
+    glUniform4fv(gl.posRad, gLightCount, gUniforms.posRad.data());
+    glUniform4fv(gl.colDx, gLightCount, gUniforms.colDx.data());
+    glUniform4fv(gl.dyWBeamCeil, gLightCount, gUniforms.dyWbc.data());
 }
 
 int Count()
