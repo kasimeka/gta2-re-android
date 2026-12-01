@@ -16,33 +16,16 @@
 
 #include "CpuInfo.h"
 
-#include <bitset>
 #include <cstdlib>
 #include <cstring>
 #include <limits>
+#include <string>
 
 namespace {
 
 bool startsWith(std::string &mainStr, const char *toMatch) {
     // std::string::find returns 0 if toMatch is found at beginning
     return mainStr.find(toMatch) == 0;
-}
-
-std::vector<std::string> split(const std::string &s, char c) {
-    std::vector<std::string> v;
-    std::string::size_type i = 0;
-    std::string::size_type j = s.find(c);
-
-    while (j != std::string::npos) {
-        v.push_back(s.substr(i, j - i));
-        i = ++j;
-        j = s.find(c, j);
-
-        if (j == std::string::npos) {
-            v.push_back(s.substr(i, s.length()));
-        }
-    }
-    return v;
 }
 
 std::string ReadFile(const std::string &path) {
@@ -76,7 +59,6 @@ CpuInfo::CpuInfo() {
         return;
     }
 
-    long mMaxFrequency = 0;
     long mMinFrequency = std::numeric_limits<long>::max();
 
     while (fgets(buf, BUFFER_LENGTH, fp) != NULL) {
@@ -90,35 +72,23 @@ CpuInfo::CpuInfo() {
             auto core_path =
                 std::string("/sys/devices/system/cpu/cpu") + to_string(core.id);
 
-            auto package_id =
-                ReadFile(core_path + "/topology/physical_package_id");
             auto frequency = ReadFile(core_path + "/cpufreq/cpuinfo_max_freq");
 
-            core.package_id = atol(package_id.c_str());
             core.frequency = atol(frequency.c_str());
 
             mMinFrequency = std::min(mMinFrequency, core.frequency);
-            mMaxFrequency = std::max(mMaxFrequency, core.frequency);
 
             mCpus.push_back(core);
-        } else if (startsWith(line, "Hardware")) {
-            mHardware = split(line, ':')[1];
         }
     }
     fclose(fp);
 
     CPU_ZERO(&mLittleCoresMask);
-    CPU_ZERO(&mBigCoresMask);
 
     for (auto cpu : mCpus) {
         if (cpu.frequency == mMinFrequency) {
             ++mNumberOfLittleCores;
-            cpu.type = Cpu::Type::Little;
             CPU_SET(cpu.id, &mLittleCoresMask);
-        } else {
-            ++mNumberOfBigCores;
-            cpu.type = Cpu::Type::Big;
-            CPU_SET(cpu.id, &mBigCoresMask);
         }
     }
 }

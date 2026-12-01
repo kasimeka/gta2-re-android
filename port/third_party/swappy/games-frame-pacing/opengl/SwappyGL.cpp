@@ -15,13 +15,6 @@
  */
 
 #include "SwappyGL.h"
-#define LOG_TAG "SwappyGL"
-
-#include <cinttypes>
-#include <cmath>
-#include <cstdlib>
-
-#include "SwappyLog.h"
 #include "Thread.h"
 #include "Trace.h"
 #include "system_utils.h"
@@ -37,12 +30,10 @@ std::unique_ptr<SwappyGL> SwappyGL::sInstance;
 bool SwappyGL::init(JNIEnv *env, jobject jactivity) {
     std::lock_guard<std::mutex> lock(sInstanceMutex);
     if (sInstance) {
-        SWAPPY_LOGE("Attempted to initialize SwappyGL twice");
         return false;
     }
     sInstance = std::make_unique<SwappyGL>(env, jactivity, ConstructorTag{});
     if (!sInstance->mEnableSwappy) {
-        SWAPPY_LOGE("Failed to initialize SwappyGL");
         return false;
     }
 
@@ -54,7 +45,6 @@ bool SwappyGL::setWindow(ANativeWindow *window) {
 
     SwappyGL *swappy = getInstance();
     if (!swappy) {
-        SWAPPY_LOGE("Failed to get SwappyGL instance in setWindow");
         return false;
     }
 
@@ -82,7 +72,6 @@ bool SwappyGL::lastFrameIsComplete(EGLDisplay display) {
                          SwappyCommon::PipelineMode::On);
     if (!getEgl()->lastFrameIsComplete(display, pipelineMode)) {
         gamesdk::ScopedTrace trace("lastFrameIncomplete");
-        SWAPPY_LOGV("lastFrameIncomplete");
         return false;
     }
     return true;
@@ -162,19 +151,17 @@ EGL *SwappyGL::getEgl() {
 }
 
 SwappyGL::SwappyGL(JNIEnv *env, jobject jactivity, ConstructorTag)
-    : mFrameStatistics(nullptr), mCommonBase(env, jactivity) {
+    : mCommonBase(env, jactivity) {
     {
         std::lock_guard<std::mutex> lock(mEglMutex);
         mEgl = EGL::create(mCommonBase.getFenceTimeout());
         if (!mEgl) {
-            SWAPPY_LOGE("Failed to load EGL functions");
             mEnableSwappy = false;
             return;
         }
     }
 
     if (!mCommonBase.isValid()) {
-        SWAPPY_LOGE("SwappyCommon could not initialize correctly.");
         mEnableSwappy = false;
         return;
     }
@@ -182,19 +169,9 @@ SwappyGL::SwappyGL(JNIEnv *env, jobject jactivity, ConstructorTag)
     mEnableSwappy =
         !gamesdk::GetSystemPropAsBool(SWAPPY_SYSTEM_PROP_KEY_DISABLE, false);
     if (!enabled()) {
-        SWAPPY_LOGI("Swappy is disabled");
         return;
     }
 
-    if (mEgl->statsSupported()) {
-        mFrameStatistics =
-            std::make_unique<FrameStatisticsGL>(*mEgl, mCommonBase);
-        mCommonBase.setLastLatencyRecordedCallback(
-            [this]() { return this->mFrameStatistics->lastLatencyRecorded(); });
-    } else {
-        SWAPPY_LOGI("stats are not suppored on this platform");
-    }
-    SWAPPY_LOGI("SwappyGL initialized successfully");
 }
 
 bool SwappyGL::setPresentationTime(EGLDisplay display, EGLSurface surface) {

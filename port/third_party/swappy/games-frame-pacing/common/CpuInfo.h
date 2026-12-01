@@ -18,22 +18,18 @@
 
 #include <sched.h>
 
-#include <map>
 #include <string>
 #include <vector>
 
 namespace swappy {
 
+std::string to_string(int value);
+
 class CpuInfo {
  public:
   struct Cpu {
-    enum class Type { Little, Big };
-
     int id;
-    int package_id;
     long frequency;
-
-    Type type;
   };
 
   CpuInfo();
@@ -46,13 +42,10 @@ class CpuInfo {
 
  private:
   std::vector<Cpu> mCpus;
-  std::string mHardware;
 
   unsigned int mNumberOfLittleCores = 0;
-  unsigned int mNumberOfBigCores = 0;
 
   cpu_set_t mLittleCoresMask;
-  cpu_set_t mBigCoresMask;
 };
 
 }  // namespace swappy

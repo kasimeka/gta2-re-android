@@ -8,6 +8,10 @@ Each project is kept only as far as the port builds and calls it; everything els
   window are fixed rings (`games-frame-pacing/common/FixedRing.h`), so a frame allocates nothing; the
   choreographer shim no longer redeclares functions NDK 29 already declares; its display listener is the app's Kotlin
   `com.gta2.android.framepacing.SwappyDisplayManager`, loaded through the app's class loader
-  (`ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE`).
+  (`ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE`). Runtime paths this app never takes are gone too: with minSdk 28, OpenGL
+  only and stats never enabled, only the NDK choreographer remains (no Java/no-choreographer threads, no dex class
+  loading), with no frame statistics or buffer-stuffing fix, no settings without a caller (affinity, auto swap
+  interval, pipeline mode, pacing toggles, external threads), and no compiled-out logging; tracing calls
+  `<android/trace.h>` directly.
 - `unshield/`: [twogood/unshield](https://github.com/twogood/unshield) `main` at `3914dffb`, MIT (`unshield/LICENSE`).
   Only the library; `lib/libunshield_export.h` is the header unshield's CMake generates.

@@ -19,12 +19,6 @@
 #include <Trace.h>
 #include <dlfcn.h>
 
-#include <vector>
-
-#define LOG_TAG "Swappy::EGL"
-
-#include "SwappyLog.h"
-
 using namespace std::chrono_literals;
 
 namespace swappy {
@@ -32,20 +26,17 @@ namespace swappy {
 std::unique_ptr<EGL> EGL::create(std::chrono::nanoseconds fenceTimeout) {
     auto eglLib = dlopen("libEGL.so", RTLD_LAZY | RTLD_LOCAL);
     if (eglLib == nullptr) {
-        SWAPPY_LOGE("Can't load libEGL");
         return nullptr;
     }
     auto eglGetProcAddress = reinterpret_cast<eglGetProcAddress_type>(
         dlsym(eglLib, "eglGetProcAddress"));
     if (eglGetProcAddress == nullptr) {
-        SWAPPY_LOGE("Failed to load eglGetProcAddress");
         return nullptr;
     }
 
     auto eglSwapBuffers =
         reinterpret_cast<eglSwapBuffers_type>(dlsym(eglLib, "eglSwapBuffers"));
     if (eglSwapBuffers == nullptr) {
-        SWAPPY_LOGE("Failed to load eglSwapBuffers");
         return nullptr;
     }
 
@@ -53,65 +44,25 @@ std::unique_ptr<EGL> EGL::create(std::chrono::nanoseconds fenceTimeout) {
         reinterpret_cast<eglPresentationTimeANDROID_type>(
             eglGetProcAddress("eglPresentationTimeANDROID"));
     if (eglPresentationTimeANDROID == nullptr) {
-        SWAPPY_LOGE("Failed to load eglPresentationTimeANDROID");
         return nullptr;
     }
 
     auto eglCreateSyncKHR = reinterpret_cast<eglCreateSyncKHR_type>(
         eglGetProcAddress("eglCreateSyncKHR"));
     if (eglCreateSyncKHR == nullptr) {
-        SWAPPY_LOGE("Failed to load eglCreateSyncKHR");
         return nullptr;
     }
 
     auto eglDestroySyncKHR = reinterpret_cast<eglDestroySyncKHR_type>(
         eglGetProcAddress("eglDestroySyncKHR"));
     if (eglDestroySyncKHR == nullptr) {
-        SWAPPY_LOGE("Failed to load eglDestroySyncKHR");
-        return nullptr;
-    }
-
-    auto eglGetSyncAttribKHR = reinterpret_cast<eglGetSyncAttribKHR_type>(
-        eglGetProcAddress("eglGetSyncAttribKHR"));
-    if (eglGetSyncAttribKHR == nullptr) {
-        SWAPPY_LOGE("Failed to load eglGetSyncAttribKHR");
         return nullptr;
     }
 
     auto eglClientWaitSyncKHR = reinterpret_cast<eglClientWaitSyncKHR_type>(
         eglGetProcAddress("eglClientWaitSyncKHR"));
     if (eglClientWaitSyncKHR == nullptr) {
-        SWAPPY_LOGE("Failed to load eglClientWaitSyncKHR");
         return nullptr;
-    }
-
-    auto eglGetError =
-        reinterpret_cast<eglGetError_type>(eglGetProcAddress("eglGetError"));
-    if (eglGetError == nullptr) {
-        SWAPPY_LOGE("Failed to load eglGetError");
-        return nullptr;
-    }
-
-    auto eglSurfaceAttrib = reinterpret_cast<eglSurfaceAttrib_type>(
-        eglGetProcAddress("eglSurfaceAttrib"));
-    if (eglSurfaceAttrib == nullptr) {
-        SWAPPY_LOGE("Failed to load eglSurfaceAttrib");
-        return nullptr;
-    }
-
-    // stats may not be supported on all versions
-    auto eglGetNextFrameIdANDROID =
-        reinterpret_cast<eglGetNextFrameIdANDROID_type>(
-            eglGetProcAddress("eglGetNextFrameIdANDROID"));
-    if (eglGetNextFrameIdANDROID == nullptr) {
-        SWAPPY_LOGI("Failed to load eglGetNextFrameIdANDROID");
-    }
-
-    auto eglGetFrameTimestampsANDROID =
-        reinterpret_cast<eglGetFrameTimestampsANDROID_type>(
-            eglGetProcAddress("eglGetFrameTimestampsANDROID"));
-    if (eglGetFrameTimestampsANDROID == nullptr) {
-        SWAPPY_LOGI("Failed to load eglGetFrameTimestampsANDROID");
     }
 
     auto egl = std::make_unique<EGL>(fenceTimeout, eglGetProcAddress,
@@ -123,11 +74,6 @@ std::unique_ptr<EGL> EGL::create(std::chrono::nanoseconds fenceTimeout) {
     egl->eglCreateSyncKHR = eglCreateSyncKHR;
     egl->eglClientWaitSyncKHR = eglClientWaitSyncKHR;
     egl->eglDestroySyncKHR = eglDestroySyncKHR;
-    egl->eglGetSyncAttribKHR = eglGetSyncAttribKHR;
-    egl->eglGetError = eglGetError;
-    egl->eglSurfaceAttrib = eglSurfaceAttrib;
-    egl->eglGetNextFrameIdANDROID = eglGetNextFrameIdANDROID;
-    egl->eglGetFrameTimestampsANDROID = eglGetFrameTimestampsANDROID;
 
     std::lock_guard<std::mutex> lock(egl->mWaiterThreadContext.lock);
     egl->mWaiterThreadContext.thread =
@@ -151,10 +97,7 @@ EGL::~EGL() {
         mWaitPendingSyncs.pop_front();
         // There is no need to wait here as the API allows for queueing pending
         // sync for deleting.
-        EGLBoolean result = eglDestroySyncKHR(sync.display, sync.fence);
-        if (result == EGL_FALSE) {
-            SWAPPY_LOGE("Failed to destroy sync fence");
-        }
+        eglDestroySyncKHR(sync.display, sync.fence);
     }
     if (eglLib) {
         dlclose(eglLib);
@@ -168,11 +111,6 @@ bool EGL::setPresentationTime(EGLDisplay display, EGLSurface surface,
     return EGL_TRUE;
 }
 
-bool EGL::statsSupported() {
-    return (eglGetNextFrameIdANDROID != nullptr &&
-            eglGetFrameTimestampsANDROID != nullptr);
-}
-
 void EGL::insertSyncFence(EGLDisplay display) {
     EGLSyncKHR sync_fence =
         eglCreateSyncKHR(display, EGL_SYNC_FENCE_KHR, nullptr);
@@ -184,22 +122,12 @@ void EGL::insertSyncFence(EGLDisplay display) {
         if (mWaitPendingSyncs.full()) {
             // This frame's GPU time goes unmeasured rather than the queue
             // growing.
-            SWAPPY_LOGE("Too many pending sync fences");
-            eglDestroySyncKHR(display, sync_fence);
-            return;
-        }
-        if (mWaitPendingSyncs.full()) {
-            // This frame's GPU time goes unmeasured rather than the queue
-            // growing.
-            SWAPPY_LOGE("Too many pending sync fences");
             eglDestroySyncKHR(display, sync_fence);
             return;
         }
         mWaitPendingSyncs.push_back(sync);
         mWaiterThreadContext.hasPendingWork = true;
         mWaiterThreadContext.condition.notify_all();
-    } else {
-        SWAPPY_LOGE("Failed to create sync fence");
     }
 }
 
@@ -250,16 +178,8 @@ void EGL::waitForFenceThreadMain() {
             gamesdk::ScopedTrace tracer("Swappy: GPU frame time");
             const auto startTime = std::chrono::steady_clock::now();
 
-            EGLBoolean result = eglClientWaitSyncKHR(sync.display, sync.fence,
-                                                     0, mFenceTimeout.count());
-            switch (result) {
-                case EGL_FALSE:
-                    SWAPPY_LOGE("Failed to wait sync");
-                    break;
-                case EGL_TIMEOUT_EXPIRED_KHR:
-                    SWAPPY_LOGE("Timeout waiting for fence");
-                    break;
-            }
+            eglClientWaitSyncKHR(sync.display, sync.fence, 0,
+                                 mFenceTimeout.count());
 
             mFencePendingTime = std::chrono::steady_clock::now() - startTime;
 
@@ -270,10 +190,7 @@ void EGL::waitForFenceThreadMain() {
                 // Once the wait has timed out/succeeded, we can submit it for
                 // deletion as the API allows for pending syncs to be queued for
                 // deletion.
-                result = eglDestroySyncKHR(sync.display, sync.fence);
-                if (result == EGL_FALSE) {
-                    SWAPPY_LOGE("Failed to destroy sync fence");
-                }
+                eglDestroySyncKHR(sync.display, sync.fence);
                 waitingSyncsEmpty = mWaitPendingSyncs.empty();
             }
         }

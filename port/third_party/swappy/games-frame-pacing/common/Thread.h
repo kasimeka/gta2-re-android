@@ -18,7 +18,7 @@
 
 #include <cstdint>
 #include <functional>
-#include <memory>
+#include <thread>
 
 // Enable thread safety attributes only with clang.
 // The attributes can be safely erased when compiling with other compilers.
@@ -48,26 +48,21 @@
 
 namespace swappy {
 
-enum class Affinity { None, Even, Odd };
-
 int32_t getNumCpus();
 void setAffinity(int32_t cpu);
 
-struct ThreadImpl;
-
 class Thread {
-  std::unique_ptr<ThreadImpl> impl_;
+  std::thread thread_;
 
  public:
-  Thread() noexcept;
-  Thread(std::function<void()>&& fn) noexcept;
-  Thread(Thread&& rhs) noexcept;
-  Thread(const Thread&) = delete;
-  Thread& operator=(Thread&& rhs) noexcept;
-  Thread& operator=(const Thread& rhs) = delete;
-  ~Thread();
-  void join();
-  bool joinable();
+  Thread() noexcept = default;
+  Thread(std::function<void()>&& fn) noexcept : thread_(std::move(fn)) {}
+  Thread(Thread&& rhs) noexcept = default;
+  Thread& operator=(Thread&& rhs) noexcept = default;
+  void join() {
+    if (thread_.joinable()) thread_.join();
+  }
+  bool joinable() { return thread_.joinable(); }
 };
 
 }  // namespace swappy

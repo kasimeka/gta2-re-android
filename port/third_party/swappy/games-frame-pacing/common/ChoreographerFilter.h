@@ -44,10 +44,9 @@ class ChoreographerFilter {
 
   void onSettingsChanged();
 
-  void threadMain(bool useAffinity, int32_t thread);
+  void threadMain(int32_t thread);
 
   std::mutex mThreadPoolMutex;
-  bool mUseAffinity = true;
   std::vector<Thread> mThreadPool;
 
   std::mutex mMutex;

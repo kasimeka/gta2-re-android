@@ -16,17 +16,14 @@
 
 #include "ChoreographerFilter.h"
 
-#define LOG_TAG "ChoreographerFilter"
-
 #include <sched.h>
 #include <unistd.h>
 
-#include <deque>
 #include <string>
 #include <thread>
 
+#include "CpuInfo.h"
 #include "Settings.h"
-#include "SwappyLog.h"
 #include "Thread.h"
 #include "Trace.h"
 
@@ -103,7 +100,6 @@ class Timer {
     time_point mBaseTime = std::chrono::steady_clock::now();
 
     time_point mLastTimestamp = std::chrono::steady_clock::now();
-    std::optional<std::chrono::nanoseconds> mSfToVsyncDelay;
     int32_t mRepeatCount = 0;
 };
 
@@ -120,7 +116,6 @@ ChoreographerFilter::ChoreographerFilter(std::chrono::nanoseconds refreshPeriod,
     Settings::getInstance()->addListener([this]() { onSettingsChanged(); });
 
     std::lock_guard<std::mutex> lock(mThreadPoolMutex);
-    mUseAffinity = Settings::getInstance()->getUseAffinity();
     launchThreadsLocked();
 }
 
@@ -147,7 +142,7 @@ void ChoreographerFilter::launchThreadsLocked() {
     const int32_t numThreads = getNumCpus() > 2 ? 2 : 1;
     for (int32_t thread = 0; thread < numThreads; ++thread) {
         mThreadPool.push_back(
-            Thread([this, thread]() { threadMain(mUseAffinity, thread); }));
+            Thread([this, thread]() { threadMain(thread); }));
     }
 }
 
@@ -165,29 +160,20 @@ void ChoreographerFilter::terminateThreadsLocked() {
 }
 
 void ChoreographerFilter::onSettingsChanged() {
-    const bool useAffinity = Settings::getInstance()->getUseAffinity();
     const Settings::DisplayTimings& displayTimings =
         Settings::getInstance()->getDisplayTimings();
     std::lock_guard<std::mutex> lock(mThreadPoolMutex);
-    if (useAffinity == mUseAffinity &&
-        mRefreshPeriod == displayTimings.refreshPeriod) {
+    if (mRefreshPeriod == displayTimings.refreshPeriod) {
         return;
     }
 
     terminateThreadsLocked();
-    mUseAffinity = useAffinity;
     mRefreshPeriod = displayTimings.refreshPeriod;
     mAppToSfDelay = displayTimings.sfOffset - displayTimings.appOffset;
-    SWAPPY_LOGV(
-        "onSettingsChanged(): refreshPeriod=%lld, appOffset=%lld, "
-        "sfOffset=%lld",
-        (long long)displayTimings.refreshPeriod.count(),
-        (long long)displayTimings.appOffset.count(),
-        (long long)displayTimings.sfOffset.count());
     launchThreadsLocked();
 }
 
-void ChoreographerFilter::threadMain(bool useAffinity, int32_t thread) {
+void ChoreographerFilter::threadMain(int32_t thread) {
     Timer timer(mRefreshPeriod, mAppToSfDelay);
 
     {

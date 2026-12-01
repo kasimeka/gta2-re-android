@@ -18,14 +18,12 @@
 
 #include "SwappyDisplayManager.h"
 
-#include <android/looper.h>
 #include <jni.h>
 
 #include <map>
 
 #include "JNIUtil.h"
 #include "Settings.h"
-#include "SwappyLog.h"
 
 namespace swappy {
 
@@ -54,17 +52,7 @@ const JNINativeMethod SwappyDisplayManager::SDMNativeMethods[] = {
      (void
           *)&Java_com_google_androidgamesdk_SwappyDisplayManager_nOnRefreshPeriodChanged}};
 
-bool SwappyDisplayManager::usesMinSdkOrLater(SdkVersion sdkVersion) {
-    return sdkVersion.sdkInt >= MIN_SDK_VERSION;
-}
-
 bool SwappyDisplayManager::useSwappyDisplayManager(SdkVersion sdkVersion) {
-    // SwappyDisplayManager uses APIs introduced in SDK 23 and we get spurious
-    // window messages for SDK < 28, so restrict here.
-    if (!usesMinSdkOrLater(sdkVersion)) {
-        return false;
-    }
-
     // SDK 31 and above doesn't need SwappyDisplayManager as it has native
     // support in NDK. SDK 30 has partial native support
     // (AChoreographer_registerRefreshRateCallback) but lacks synchronization
@@ -148,8 +136,6 @@ void SwappyDisplayManagerJNI::onRefreshPeriodChanged(jlong /*cookie*/,
                                                      long refreshPeriod,
                                                      long appOffset,
                                                      long sfOffset) {
-    SWAPPY_LOGV("onRefreshPeriodChanged: refresh rate: %.0fHz",
-                1e9f / refreshPeriod);
     using std::chrono::nanoseconds;
     Settings::DisplayTimings displayTimings;
     displayTimings.refreshPeriod = nanoseconds(refreshPeriod);

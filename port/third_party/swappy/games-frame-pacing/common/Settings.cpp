@@ -66,11 +66,6 @@ std::chrono::nanoseconds Settings::getSwapDuration() const {
     return mSwapDuration;
 }
 
-bool Settings::getUseAffinity() const {
-    std::lock_guard<std::mutex> lock(mMutex);
-    return mUseAffinity;
-}
-
 void Settings::notifyListeners() {
     // Grab a local copy of the listeners
     std::vector<Listener> listeners;

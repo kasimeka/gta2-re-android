@@ -22,7 +22,6 @@
 #include <mutex>
 
 #include "EGL.h"
-#include "FrameStatisticsGL.h"
 #include "SwappyCommon.h"
 #include "swappy/swappyGL.h"
 #include "swappy/swappyGL_extra.h"
@@ -82,8 +81,6 @@ class SwappyGL {
 
   std::mutex mEglMutex;
   std::unique_ptr<EGL> mEgl;
-
-  std::unique_ptr<FrameStatisticsGL> mFrameStatistics;
 
   SwappyCommon mCommonBase;
 };

@@ -38,13 +38,6 @@ class EGL {
   struct ConstructorTag {};
 
  public:
-  struct FrameTimestamps {
-    EGLnsecsANDROID requested;
-    EGLnsecsANDROID renderingCompleted;
-    EGLnsecsANDROID compositionLatched;
-    EGLnsecsANDROID presented;
-  };
-
   using eglGetProcAddress_type = void (*(*)(const char *))(void);
 
   explicit EGL(std::chrono::nanoseconds fenceTimeout,
@@ -61,8 +54,6 @@ class EGL {
     return mFencePendingTime.load();
   }
 
-  // for stats
-  bool statsSupported();
   EGLBoolean swapBuffers(EGLDisplay dpy, EGLSurface surface) {
     return this->eglSwapBuffers(dpy, surface);
   }
@@ -80,28 +71,9 @@ class EGL {
   eglCreateSyncKHR_type eglCreateSyncKHR = nullptr;
   using eglDestroySyncKHR_type = EGLBoolean (*)(EGLDisplay, EGLSyncKHR);
   eglDestroySyncKHR_type eglDestroySyncKHR = nullptr;
-  using eglGetSyncAttribKHR_type = EGLBoolean (*)(EGLDisplay, EGLSyncKHR,
-                                                  EGLint, EGLint *);
-  eglGetSyncAttribKHR_type eglGetSyncAttribKHR = nullptr;
-
   using eglClientWaitSyncKHR_type = EGLBoolean (*)(EGLDisplay, EGLSyncKHR,
                                                    EGLint, EGLTimeKHR);
   eglClientWaitSyncKHR_type eglClientWaitSyncKHR = nullptr;
-
-  using eglGetError_type = EGLint (*)(void);
-  eglGetError_type eglGetError = nullptr;
-  using eglSurfaceAttrib_type = EGLBoolean (*)(EGLDisplay, EGLSurface, EGLint,
-                                               EGLint);
-  eglSurfaceAttrib_type eglSurfaceAttrib = nullptr;
-  using eglGetNextFrameIdANDROID_type = EGLBoolean (*)(EGLDisplay, EGLSurface,
-                                                       EGLuint64KHR *);
-  eglGetNextFrameIdANDROID_type eglGetNextFrameIdANDROID = nullptr;
-  using eglGetFrameTimestampsANDROID_type = EGLBoolean (*)(EGLDisplay,
-                                                           EGLSurface,
-                                                           EGLuint64KHR, EGLint,
-                                                           const EGLint *,
-                                                           EGLnsecsANDROID *);
-  eglGetFrameTimestampsANDROID_type eglGetFrameTimestampsANDROID = nullptr;
 
   std::chrono::nanoseconds mFenceTimeout;
 

@@ -20,12 +20,8 @@
 #include <cstdlib>
 #include <cstring>
 
-#include "Settings.h"
 #include "Thread.h"
 #include "Trace.h"
-
-#define LOG_TAG "SwappyCommon"
-#include "SwappyLog.h"
 
 namespace swappy {
 
@@ -41,34 +37,11 @@ constexpr int SwappyCommon::NON_PIPELINE_PERCENT;
 constexpr int SwappyCommon::FRAME_DROP_THRESHOLD;
 constexpr std::chrono::nanoseconds
     SwappyCommon::FrameDurations::FRAME_DURATION_SAMPLE_SECONDS;
-
-#if __ANDROID_API__ < 30
-// Define ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_* to allow compilation on older
-// versions
-enum {
-    /**
-     * There are no inherent restrictions on the frame rate of this window.
-     */
-    ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT = 0,
-    /**
-     * This window is being used to display content with an inherently fixed
-     * frame rate, e.g. a video that has a specific frame rate. When the system
-     * selects a frame rate other than what the app requested, the app will need
-     * to do pull down or use some other technique to adapt to the system's
-     * frame rate. The user experience is likely to be worse (e.g. more frame
-     * stuttering) than it would be if the system had chosen the app's requested
-     * frame rate.
-     */
-    ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_FIXED_SOURCE = 1
-};
-#endif
+constexpr std::chrono::nanoseconds SwappyCommon::AUTO_SWAP_INTERVAL_THRESHOLD;
 
 bool SwappyCommonSettings::getFromApp(JNIEnv* env, jobject jactivity,
                                       SwappyCommonSettings* out) {
     if (out == nullptr) return false;
-
-    SWAPPY_LOGI("Swappy version %d.%d", SWAPPY_MAJOR_VERSION,
-                SWAPPY_MINOR_VERSION);
 
     out->sdkVersion = getSDKVersion(env);
 
@@ -92,25 +65,11 @@ bool SwappyCommonSettings::getFromApp(JNIEnv* env, jobject jactivity,
 
     jmethodID getAppVsyncOffsetNanos =
         env->GetMethodID(displayClass, "getAppVsyncOffsetNanos", "()J");
-
-    // getAppVsyncOffsetNanos was only added in API 21.
-    // Return gracefully if this device doesn't support it.
-    if (getAppVsyncOffsetNanos == 0 || env->ExceptionOccurred()) {
-        SWAPPY_LOGE("Error while getting method: getAppVsyncOffsetNanos");
-        env->ExceptionClear();
-        return false;
-    }
     const long appVsyncOffsetNanos =
         env->CallLongMethod(display, getAppVsyncOffsetNanos);
 
     jmethodID getPresentationDeadlineNanos =
         env->GetMethodID(displayClass, "getPresentationDeadlineNanos", "()J");
-
-    if (getPresentationDeadlineNanos == 0 || env->ExceptionOccurred()) {
-        SWAPPY_LOGE("Error while getting method: getPresentationDeadlineNanos");
-        return false;
-    }
-
     const long vsyncPresentationDeadlineNanos =
         env->CallLongMethod(display, getPresentationDeadlineNanos);
 
@@ -137,7 +96,6 @@ SwappyCommon::SwappyCommon(JNIEnv* env, jobject jactivity)
       mValid(false) {
     mLibAndroid = dlopen("libandroid.so", RTLD_NOW | RTLD_LOCAL);
     if (mLibAndroid == nullptr) {
-        SWAPPY_LOGE("FATAL: cannot open libandroid.so: %s", strerror(errno));
         return;
     }
 
@@ -145,11 +103,6 @@ SwappyCommon::SwappyCommon(JNIEnv* env, jobject jactivity)
         return;
 
     env->GetJavaVM(&mJVM);
-
-    if (isDeviceUnsupported()) {
-        SWAPPY_LOGE("Device is unsupported");
-        return;
-    }
 
     if (!SwappyDisplayManager::useSwappyDisplayManager(
             mCommonSettings.sdkVersion)) {
@@ -165,26 +118,23 @@ SwappyCommon::SwappyCommon(JNIEnv* env, jobject jactivity)
             return wakeClient(sfToVsyncDelay);
         });
 
-    mChoreographerThread = ChoreographerThread::createChoreographerThread(
-        ChoreographerThread::Type::Swappy, mJVM, jactivity,
+    // Where SwappyDisplayManager reports refresh rate changes, the
+    // choreographer does not need to.
+    mChoreographerThread = std::make_unique<ChoreographerThread>(
         [this](std::optional<std::chrono::nanoseconds> sfToVsyncDelay) {
             mChoreographerFilter->onChoreographer(sfToVsyncDelay);
         },
-        [this] { onRefreshRateChanged(); }, mCommonSettings.sdkVersion);
+        SwappyDisplayManager::useSwappyDisplayManager(
+            mCommonSettings.sdkVersion)
+            ? ChoreographerThread::RefreshRateChangedCallback()
+            : [this] { onRefreshRateChanged(); });
     if (!mChoreographerThread->isInitialized()) {
-        SWAPPY_LOGE("failed to initialize ChoreographerThread");
         return;
     }
-    if (USE_DISPLAY_MANAGER &&
-        SwappyDisplayManager::usesMinSdkOrLater(mCommonSettings.sdkVersion)) {
-        mDisplayManager =
-            std::make_unique<SwappyDisplayManager>(mJVM, jactivity);
-
-        if (!mDisplayManager->isInitialized()) {
-            mDisplayManager = nullptr;
-            SWAPPY_LOGE("failed to initialize DisplayManager");
-            return;
-        }
+    mDisplayManager = std::make_unique<SwappyDisplayManager>(mJVM, jactivity);
+    if (!mDisplayManager->isInitialized()) {
+        mDisplayManager = nullptr;
+        return;
     }
 
     Settings::getInstance()->addListener([this]() { onSettingsChanged(); });
@@ -192,13 +142,6 @@ SwappyCommon::SwappyCommon(JNIEnv* env, jobject jactivity)
                                                 mCommonSettings.appVsyncOffset,
                                                 mCommonSettings.sfVsyncOffset});
 
-    mInitialRefreshPeriod = mCommonSettings.refreshPeriod;
-    SWAPPY_LOGI(
-        "Initialized Swappy with vsyncPeriod=%lld, appOffset=%lld, "
-        "sfOffset=%lld",
-        (long long)mCommonSettings.refreshPeriod.count(),
-        (long long)mCommonSettings.appVsyncOffset.count(),
-        (long long)mCommonSettings.sfVsyncOffset.count());
     mValid = true;
 }
 
@@ -224,19 +167,14 @@ void SwappyCommon::onRefreshRateChanged() {
     JNIEnv* env;
     mJVM->AttachCurrentThread(&env, nullptr);
 
-    SWAPPY_LOGV("onRefreshRateChanged");
-
     SwappyCommonSettings settings;
     if (!SwappyCommonSettings::getFromApp(env, mJactivity, &settings)) {
-        SWAPPY_LOGE("failed to query display timings");
         return;
     }
 
     Settings::getInstance()->setDisplayTimings({settings.refreshPeriod,
                                                 settings.appVsyncOffset,
                                                 settings.sfVsyncOffset});
-    SWAPPY_LOGV("onRefreshRateChanged: refresh rate: %.0fHz",
-                1e9f / settings.refreshPeriod.count());
 }
 
 nanoseconds SwappyCommon::wakeClient(
@@ -259,17 +197,6 @@ bool SwappyCommon::waitForNextFrame(const SwapHandlers& h) {
     int lateFrames = 0;
     bool presentationTimeIsNeeded;
 
-    // We do not want to hold the mutex while waiting, so make a local copy of
-    // the flags.
-    mMutex.lock();
-    bool localAutoSwapIntervalEnabled = mAutoSwapIntervalEnabled;
-    bool localFramePacingEnabled = mFramePacingEnabled;
-
-    // We do the blocking wait when pacing or request by the app when not
-    // pacing.
-    bool localBlockingWaitEnabled = mBlockingWaitEnabled || mFramePacingEnabled;
-    mMutex.unlock();
-
     const nanoseconds cpuTime =
         (mStartFrameTime.time_since_epoch().count() == 0)
             ? 0ns
@@ -278,24 +205,20 @@ bool SwappyCommon::waitForNextFrame(const SwapHandlers& h) {
 
     preWaitCallbacks();
 
-    // if we are running slower than the threshold (if auto swap interval is
-    // enabled) there is no point to sleep,
+    // if we are running slower than the threshold there is no point to sleep,
     // just let the app run as fast as it can
     if (mCommonSettings.refreshPeriod * mAutoSwapInterval <=
-            mAutoSwapIntervalThreshold.load() ||
-        !localAutoSwapIntervalEnabled) {
-        if (localFramePacingEnabled) waitUntilTargetFrame();
+        AUTO_SWAP_INTERVAL_THRESHOLD) {
+        waitUntilTargetFrame();
 
-        if (localBlockingWaitEnabled) {
-            // wait for the previous frame to be rendered
-            while (!h.lastFrameIsComplete()) {
-                lateFrames++;
-                waitOneFrame();
-            }
+        // wait for the previous frame to be rendered
+        while (!h.lastFrameIsComplete()) {
+            lateFrames++;
+            waitOneFrame();
         }
 
         mPresentationTime += lateFrames * mCommonSettings.refreshPeriod;
-        presentationTimeIsNeeded = localFramePacingEnabled;
+        presentationTimeIsNeeded = true;
     } else {
         presentationTimeIsNeeded = false;
     }
@@ -304,9 +227,7 @@ bool SwappyCommon::waitForNextFrame(const SwapHandlers& h) {
     const nanoseconds gpuTime =
         (h.lastFrameIsComplete()) ? h.getPrevFrameGpuTime() : -1ns;
 
-    // Keep track of durations only if frame pacing is enabled.
-    if (localFramePacingEnabled)
-        addFrameDuration({cpuTime, gpuTime, mCurrentFrame > mTargetFrame});
+    addFrameDuration({cpuTime, gpuTime, mCurrentFrame > mTargetFrame});
 
     postWaitCallbacks(cpuTime, gpuTime);
 
@@ -321,25 +242,6 @@ void SwappyCommon::updateDisplayTimings() {
     }
 
     std::lock_guard<std::mutex> lock(mMutex);
-    SWAPPY_LOGW_ONCE_IF(!mWindow,
-                        "ANativeWindow not configured, frame rate will not be "
-                        "reported to Android platform");
-
-    if (mFramePacingToggleRequested) {
-        // In case frame pacing is toggled, set the update here.
-        mFramePacingEnabled = !mFramePacingEnabled;
-        mFramePacingToggleRequested = false;
-    }
-    if (mFramePacingResetRequested) {
-        // In case of reset, just issue the update for setting refresh period.
-        setPreferredRefreshPeriod(mInitialRefreshPeriod);
-        mFramePacingResetRequested = false;
-        return;
-    }
-
-    if (!mFramePacingEnabled) {
-        return;
-    }
 
     if (!mTimingSettingsNeedUpdate && !mWindowChanged) {
         return;
@@ -371,8 +273,7 @@ void SwappyCommon::updateDisplayTimings() {
         mSwapDuration != mNextTimingSettings.swapDuration;
 
     mSwapDuration = mNextTimingSettings.swapDuration;
-    if (!mAutoSwapIntervalEnabled || swapIntervalChangedBySettings ||
-        !swapIntervalValid) {
+    if (swapIntervalChangedBySettings || !swapIntervalValid) {
         mAutoSwapInterval =
             calculateSwapInterval(mSwapDuration, mCommonSettings.refreshPeriod);
         mPipelineMode = PipelineMode::On;
@@ -393,9 +294,7 @@ void SwappyCommon::updateDisplayTimings() {
 }
 
 void SwappyCommon::onPreSwap(const SwapHandlers& h) {
-    if (!mUsingExternalChoreographer) {
-        mChoreographerThread->postFrameCallbacks();
-    }
+    mChoreographerThread->postFrameCallbacks();
 
     // for non pipeline mode where both cpu and gpu work is done at the same
     // stage wait for next frame will happen after swap
@@ -404,7 +303,7 @@ void SwappyCommon::onPreSwap(const SwapHandlers& h) {
     } else {
         mPresentationTimeNeeded =
             (mCommonSettings.refreshPeriod * mAutoSwapInterval <=
-             mAutoSwapIntervalThreshold.load());
+             AUTO_SWAP_INTERVAL_THRESHOLD);
     }
 
     mSwapTime = std::chrono::steady_clock::now();
@@ -502,10 +401,6 @@ void SwappyCommon::FrameDurations::clear() {
 }
 
 void SwappyCommon::addFrameDuration(FrameDuration duration) {
-    SWAPPY_LOGV("cpuTime = %.2f", duration.getCpuTime().count() / 1e6f);
-    SWAPPY_LOGV("gpuTime = %.2f", duration.getGpuTime().count() / 1e6f);
-    SWAPPY_LOGV("frame %s", duration.frameMiss() ? "MISS" : "on time");
-
     std::lock_guard<std::mutex> lock(mMutex);
     mFrameDurations.add(duration);
 }
@@ -514,13 +409,12 @@ bool SwappyCommon::swapSlower(const FrameDuration& averageFrameTime,
                               const nanoseconds& upperBound,
                               int newSwapInterval) {
     bool swappedSlower = false;
-    SWAPPY_LOGV("Rendering takes too much time for the given config");
 
     const auto frameFitsUpperBound =
         averageFrameTime.getTime(PipelineMode::On) <= upperBound;
     const auto swapDurationWithinThreshold =
         mCommonSettings.refreshPeriod * mAutoSwapInterval <=
-        mAutoSwapIntervalThreshold.load() + FRAME_MARGIN;
+        AUTO_SWAP_INTERVAL_THRESHOLD + FRAME_MARGIN;
 
     // Check if turning on pipeline is not enough
     if ((mPipelineMode == PipelineMode::On || !frameFitsUpperBound) &&
@@ -532,14 +426,11 @@ bool SwappyCommon::swapSlower(const FrameDuration& averageFrameTime,
             mAutoSwapInterval++;
         }
         if (mAutoSwapInterval != originalAutoSwapInterval) {
-            SWAPPY_LOGV("Changing Swap interval to %d from %d",
-                        mAutoSwapInterval, originalAutoSwapInterval);
             swappedSlower = true;
         }
     }
 
     if (mPipelineMode == PipelineMode::Off) {
-        SWAPPY_LOGV("turning on pipelining");
         mPipelineMode = PipelineMode::On;
     }
 
@@ -554,12 +445,8 @@ bool SwappyCommon::swapFaster(int newSwapInterval) {
     }
 
     if (mAutoSwapInterval != originalAutoSwapInterval) {
-        SWAPPY_LOGV("Rendering is much shorter for the given config");
-        SWAPPY_LOGV("Changing Swap interval to %d from %d", mAutoSwapInterval,
-                    originalAutoSwapInterval);
         // since we changed the swap interval, we may need to turn on pipeline
         // mode
-        SWAPPY_LOGV("Turning on pipelining");
         mPipelineMode = PipelineMode::On;
         swappedFaster = true;
     }
@@ -569,18 +456,6 @@ bool SwappyCommon::swapFaster(int newSwapInterval) {
 
 bool SwappyCommon::updateSwapInterval() {
     std::lock_guard<std::mutex> lock(mMutex);
-
-    // A request to reset the frame-pacing is made, so reset the internal swap
-    // state to the initial state and clear the frame durations collected.
-    if (mFramePacingResetRequested) {
-        mAutoSwapInterval = 1;
-        mMeasuredSwapDuration = 0ns;
-        mSwapDuration = 0ns;
-        mCommonSettings.refreshPeriod = mInitialRefreshPeriod;
-        mFrameDurations.clear();
-        return true;
-    }
-    if (!mAutoSwapIntervalEnabled) return false;
 
     if (!mFrameDurations.hasEnoughSamples()) return false;
 
@@ -603,17 +478,7 @@ bool SwappyCommon::updateSwapInterval() {
 
     const int missedFramesPercent = mFrameDurations.getMissedFramePercent();
 
-    SWAPPY_LOGV("mPipelineMode = %d", static_cast<int>(mPipelineMode));
-    SWAPPY_LOGV("Average cpu frame time = %.2f",
-                (averageFrameTime.getCpuTime().count()) / 1e6f);
-    SWAPPY_LOGV("Average gpu frame time = %.2f",
-                (averageFrameTime.getGpuTime().count()) / 1e6f);
-    SWAPPY_LOGV("upperBound = %.2f", upperBoundForThisRefresh.count() / 1e6f);
-    SWAPPY_LOGV("lowerBound = %.2f", lowerBoundForThisRefresh.count() / 1e6f);
-    SWAPPY_LOGV("frame missed = %d%%", missedFramesPercent);
-
     bool configChanged = false;
-    SWAPPY_LOGV("pipelineFrameTime = %.2f", pipelineFrameTime.count() / 1e6f);
     const auto nonPipelinePercent = (100.f + NON_PIPELINE_PERCENT) / 100.f;
 
     // Make sure the frame time fits in the current config to avoid missing
@@ -636,11 +501,9 @@ bool SwappyCommon::updateSwapInterval() {
     // However we might be in pipeline mode and we could turn it off if we still
     // fit. To be very conservative, switch to non-pipeline if frame time * 50%
     // fits
-    else if (mPipelineModeAutoMode && mPipelineMode == PipelineMode::On &&
+    else if (mPipelineMode == PipelineMode::On &&
              nonPipelineFrameTime * nonPipelinePercent <
                  upperBoundForThisRefresh) {
-        SWAPPY_LOGV(
-            "Rendering time fits the current swap interval without pipelining");
         mPipelineMode = PipelineMode::Off;
         configChanged = true;
     }
@@ -658,19 +521,6 @@ template <typename Tracers, typename Func>
 void addToTracers(Tracers& tracers, Func func, void* userData) {
     if (func != nullptr) {
         tracers.push_back({func, userData});
-    }
-}
-
-template <typename Tracers, typename Func>
-void removeFromTracers(Tracers& tracers, Func func) {
-    if (func != nullptr) {
-        for (auto it = tracers.begin(); it != tracers.end();) {
-            auto jt = it;
-            it++;
-            if (jt->function == func) {
-                tracers.erase(jt);
-            }
-        }
     }
 }
 
@@ -727,7 +577,6 @@ void SwappyCommon::setPreferredDisplayModeId(int modeId) {
 
     mNextModeId = modeId;
     mDisplayManager->setPreferredDisplayModeId(modeId);
-    SWAPPY_LOGV("setPreferredDisplayModeId set to %d", modeId);
 }
 
 int SwappyCommon::calculateSwapInterval(nanoseconds frameTime,
@@ -752,7 +601,6 @@ void SwappyCommon::setPreferredRefreshPeriod(nanoseconds frameTime) {
         if (std::abs(mLatestFrameRateVote - frameRate) >
             FRAME_RATE_VOTE_MARGIN) {
             mLatestFrameRateVote = frameRate;
-            SWAPPY_LOGV("ANativeWindow_setFrameRate(%.2f)", frameRate);
             mANativeWindow_setFrameRate(
                 mWindow, frameRate,
                 ANATIVEWINDOW_FRAME_RATE_COMPATIBILITY_DEFAULT);
@@ -827,37 +675,9 @@ void SwappyCommon::startFrame() {
         sfToVsyncDelay = mSfToVsyncDelay;
     }
 
-    // Whether to add a wait to fix buffer stuffing.
-    bool waitFrame = false;
-
     const int intervals = (mPipelineMode == PipelineMode::On) ? 2 : 1;
 
-    // Use frame statistics to fix any buffer stuffing
-    if (mBufferStuffingFixWait > 0 && mLastLatencyRecorded) {
-        int32_t lastLatency = mLastLatencyRecorded();
-        int expectedLatency = mAutoSwapInterval * intervals;
-        if (sfToVsyncDelay) {
-            expectedLatency += *sfToVsyncDelay / mCommonSettings.refreshPeriod;
-        }
-        TRACE_INT("ExpectedLatency", expectedLatency);
-        if (mBufferStuffingFixCounter == 0) {
-            if (lastLatency > expectedLatency) {
-                mMissedFrameCounter++;
-                if (mMissedFrameCounter >= mBufferStuffingFixWait) {
-                    waitFrame = true;
-                    mBufferStuffingFixCounter = 2 * lastLatency;
-                    TRACE_INT("BufferStuffingFix", mBufferStuffingFixCounter);
-                }
-            } else {
-                mMissedFrameCounter = 0;
-            }
-        } else {
-            --mBufferStuffingFixCounter;
-            TRACE_INT("BufferStuffingFix", mBufferStuffingFixCounter);
-        }
-    }
     mTargetFrame = currentFrame + mAutoSwapInterval;
-    if (waitFrame) mTargetFrame += 1;
 
     // If available, use the SF to Vsync delay to target the specific
     // vsync instead of guessing when the vsync is going to be
@@ -885,9 +705,7 @@ void SwappyCommon::waitUntil(int32_t target) {
     std::unique_lock<std::mutex> lock(mWaitingMutex);
     mWaitingCondition.wait(lock, [&]() {
         if (mCurrentFrame < target) {
-            if (!mUsingExternalChoreographer) {
-                mChoreographerThread->postFrameCallbacks();
-            }
+            mChoreographerThread->postFrameCallbacks();
             return false;
         }
         return true;
@@ -902,41 +720,32 @@ SdkVersion SwappyCommonSettings::getSDKVersion(JNIEnv* env) {
     const jclass buildClass = env->FindClass("android/os/Build$VERSION");
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get Build.VERSION class");
         return SdkVersion{0, 0};
     }
 
     const jfieldID sdkInt = env->GetStaticFieldID(buildClass, "SDK_INT", "I");
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get Build.VERSION.SDK_INT field");
         return SdkVersion{0, 0};
     }
 
     const jint sdk = env->GetStaticIntField(buildClass, sdkInt);
     if (env->ExceptionCheck()) {
         env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get SDK version");
         return SdkVersion{0, 0};
     }
 
-    jint sdkPreview = 0;
-    if (sdk >= 23) {
-        const jfieldID previewSdkInt =
-            env->GetStaticFieldID(buildClass, "PREVIEW_SDK_INT", "I");
-        if (env->ExceptionCheck()) {
-            env->ExceptionClear();
-            SWAPPY_LOGE("Failed to get Build.VERSION.PREVIEW_SDK_INT field");
-        }
-
-        sdkPreview = env->GetStaticIntField(buildClass, previewSdkInt);
-        if (env->ExceptionCheck()) {
-            env->ExceptionClear();
-            SWAPPY_LOGE("Failed to get preview SDK version");
-        }
+    const jfieldID previewSdkInt =
+        env->GetStaticFieldID(buildClass, "PREVIEW_SDK_INT", "I");
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
     }
 
-    SWAPPY_LOGI("SDK version = %d preview = %d", sdk, sdkPreview);
+    jint sdkPreview = env->GetStaticIntField(buildClass, previewSdkInt);
+    if (env->ExceptionCheck()) {
+        env->ExceptionClear();
+    }
+
     return SdkVersion{sdk, sdkPreview};
 }
 
@@ -956,85 +765,6 @@ void SwappyCommon::setANativeWindow(ANativeWindow* window) {
         mWindowChanged = true;
         mLatestFrameRateVote = 0;
     }
-}
-
-namespace {
-
-static std::string GetStaticStringField(JNIEnv* env, jclass clz,
-                                        const char* name) {
-    const jfieldID fieldId =
-        env->GetStaticFieldID(clz, name, "Ljava/lang/String;");
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get string field %s", name);
-        return "";
-    }
-
-    const jstring jstr = (jstring)env->GetStaticObjectField(clz, fieldId);
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get string %s", name);
-        return "";
-    }
-    auto cstr = env->GetStringUTFChars(jstr, nullptr);
-    auto length = env->GetStringUTFLength(jstr);
-    std::string retValue(cstr, length);
-    env->ReleaseStringUTFChars(jstr, cstr);
-    env->DeleteLocalRef(jstr);
-    return retValue;
-}
-
-struct DeviceIdentifier {
-    std::string manufacturer;
-    std::string model;
-    std::string display;
-    // Empty fields match against any value and we match the beginning of the
-    // input, e.g.
-    //  A37 matches A37f, A37fw, etc.
-    bool match(const std::string& manufacturer_in, const std::string& model_in,
-               const std::string& display_in) {
-        if (!matchStartOfString(manufacturer, manufacturer_in)) return false;
-        if (!matchStartOfString(model, model_in)) return false;
-        if (!matchStartOfString(display, display_in)) return false;
-        return true;
-    }
-    bool matchStartOfString(const std::string& start,
-                            const std::string& sample) {
-        return start.empty() || start == sample.substr(0, start.length());
-    }
-};
-
-}  // anonymous namespace
-
-bool SwappyCommon::isDeviceUnsupported() {
-    JNIEnv* env;
-    mJVM->AttachCurrentThread(&env, nullptr);
-
-    // List of unsupported models
-    static std::vector<DeviceIdentifier> unsupportedDevices = {
-        {"OPPO", "A37", ""}};
-
-    const jclass buildClass = env->FindClass("android/os/Build");
-    if (env->ExceptionCheck()) {
-        env->ExceptionClear();
-        SWAPPY_LOGE("Failed to get Build class");
-        return false;
-    }
-
-    auto manufacturer = GetStaticStringField(env, buildClass, "MANUFACTURER");
-    if (manufacturer.empty()) return false;
-
-    auto model = GetStaticStringField(env, buildClass, "MODEL");
-    if (model.empty()) return false;
-
-    auto display = GetStaticStringField(env, buildClass, "DISPLAY");
-    if (display.empty()) return false;
-
-    for (auto& device : unsupportedDevices) {
-        if (device.match(manufacturer, model, display)) return true;
-    }
-
-    return false;
 }
 
 int SwappyCommon::getSupportedRefreshPeriodsNS(uint64_t* out_refreshrates,

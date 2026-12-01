@@ -20,7 +20,6 @@
 #include <cstdint>
 #include <memory>
 #include <mutex>
-#include <string>
 #include <vector>
 
 #include "Thread.h"
@@ -56,7 +55,6 @@ class Settings {
 
   const DisplayTimings& getDisplayTimings() const;
   std::chrono::nanoseconds getSwapDuration() const;
-  bool getUseAffinity() const;
 
  private:
   void notifyListeners();
@@ -69,7 +67,6 @@ class Settings {
   DisplayTimings mDisplayTimings GUARDED_BY(mMutex);
   std::chrono::nanoseconds mSwapDuration GUARDED_BY(mMutex) =
       std::chrono::nanoseconds(16'666'667L);
-  bool mUseAffinity GUARDED_BY(mMutex) = true;
 };
 
 }  // namespace swappy

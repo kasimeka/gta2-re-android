@@ -16,49 +16,70 @@
 
 #pragma once
 
-#include <jni.h>
+#include <android/choreographer.h>
+#include <android/looper.h>
 
+#include <chrono>
+#include <condition_variable>
 #include <mutex>
+#include <optional>
 
-#include "SwappyDisplayManager.h"
 #include "Thread.h"
 
 namespace swappy {
 
+// Registers with the NDK AChoreographer on a looper thread of its own.
 class ChoreographerThread {
  public:
-  enum class Type {
-    // choreographer ticks are provided by application
-    App,
-
-    // register internally with choreographer
-    Swappy,
-  };
-
-  static const char* CT_CLASS;
-  static const JNINativeMethod CTNativeMethods[];
-  static constexpr int CTNativeMethodsSize = 1;
-
   using RefreshRateChangedCallback = std::function<void()>;
   using ChoreographerCallback = std::function<void(
       std::optional<std::chrono::nanoseconds> sfToVsyncDelay)>;
 
-  static std::unique_ptr<ChoreographerThread> createChoreographerThread(
-      Type type, JavaVM* vm, jobject jactivity,
-      ChoreographerCallback onChoreographer,
-      RefreshRateChangedCallback onRefreshRateChanged, SdkVersion sdkVersion);
+  ChoreographerThread(ChoreographerCallback onChoreographer,
+                      RefreshRateChangedCallback onRefreshRateChanged);
+  ~ChoreographerThread();
 
-  virtual ~ChoreographerThread() = 0;
-
-  virtual void postFrameCallbacks();
+  void postFrameCallbacks();
 
   bool isInitialized() { return mInitialized; }
 
- protected:
-  ChoreographerThread(ChoreographerCallback onChoreographer);
-  virtual void scheduleNextFrameCallback() REQUIRES(mWaitingMutex) = 0;
-  virtual void onChoreographer(
-      std::optional<std::chrono::nanoseconds> sfToVsyncDelay);
+ private:
+  void looperThread();
+  void scheduleNextFrameCallback() REQUIRES(mWaitingMutex);
+  void onChoreographer(std::optional<std::chrono::nanoseconds> sfToVsyncDelay);
+
+  // API 30 and 33, above this app's minSdk, so looked up at runtime.
+  using PFN_AChoreographer_postVsyncCallback =
+      void (*)(AChoreographer *choreographer,
+               AChoreographer_vsyncCallback callback, void *data);
+  using PFN_AChoreographerFrameCallbackData_getPreferredFrameTimelineIndex =
+      size_t (*)(const AChoreographerFrameCallbackData *data);
+  using PFN_AChoreographerFrameCallbackData_getFrameTimelineNanos =
+      int64_t (*)(const AChoreographerFrameCallbackData *data, size_t index);
+  using PFN_AChoreographer_refreshRateCallback =
+      void (*)(AChoreographer *choreographer,
+               AChoreographer_refreshRateCallback callback, void *data);
+
+  PFN_AChoreographer_postVsyncCallback mAChoreographer_postVsyncCallback =
+      nullptr;
+  PFN_AChoreographerFrameCallbackData_getPreferredFrameTimelineIndex
+      mAChoreographerFrameCallbackData_getPreferredFrameTimelineIndex = nullptr;
+  PFN_AChoreographerFrameCallbackData_getFrameTimelineNanos
+      mAChoreographerFrameCallbackData_getFrameTimelineExpectedPresentationTimeNanos =
+          nullptr;
+  PFN_AChoreographerFrameCallbackData_getFrameTimelineNanos
+      mAChoreographerFrameCallbackData_getFrameTimelineDeadlineNanos = nullptr;
+  PFN_AChoreographer_refreshRateCallback
+      mAChoreographer_registerRefreshRateCallback = nullptr;
+  PFN_AChoreographer_refreshRateCallback
+      mAChoreographer_unregisterRefreshRateCallback = nullptr;
+  void *mLibAndroid = nullptr;
+  Thread mThread;
+  std::condition_variable mWaitingCondition;
+  ALooper *mLooper GUARDED_BY(mWaitingMutex) = nullptr;
+  bool mThreadRunning GUARDED_BY(mWaitingMutex) = false;
+  AChoreographer *mChoreographer GUARDED_BY(mWaitingMutex) = nullptr;
+  RefreshRateChangedCallback mOnRefreshRateChanged;
 
   std::mutex mWaitingMutex;
   int mCallbacksBeforeIdle GUARDED_BY(mWaitingMutex) = 0;

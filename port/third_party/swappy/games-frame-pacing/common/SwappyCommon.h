@@ -29,14 +29,15 @@
 #include "ChoreographerThread.h"
 #include "FixedRing.h"
 #include "SwappyDisplayManager.h"
+#include "Settings.h"
 #include "Thread.h"
 #include "swappy/swappyGL.h"
 #include "swappy/swappyGL_extra.h"
 
 namespace swappy {
 
-// ANativeWindow_setFrameRate is supported from API 30. To allow compilation for
-// minSDK < 30 we need runtime support to call this API.
+// ANativeWindow_setFrameRate is API 30, above this app's minSdk, so it is
+// looked up at runtime.
 using PFN_ANativeWindow_setFrameRate = int32_t (*)(ANativeWindow* window,
                                                    float frameRate,
                                                    int8_t compatibility);
@@ -53,11 +54,9 @@ struct SwappyCommonSettings {
   static bool getFromApp(JNIEnv* env, jobject jactivity,
                          SwappyCommonSettings* out);
   static SdkVersion getSDKVersion(JNIEnv* env);
-  static bool queryDisplayTimings(JNIEnv* env, jobject jactivity,
-                                  SwappyCommonSettings* out);
 };
 
-// Common part between OpenGL and Vulkan implementations.
+// The pacing logic, independent of the graphics API.
 class SwappyCommon {
  public:
   enum class PipelineMode { Off, On };
@@ -101,18 +100,10 @@ class SwappyCommon {
 
   std::chrono::nanoseconds getFenceTimeout() const { return mFenceTimeout; }
 
-  bool isDeviceUnsupported();
-
   void setANativeWindow(ANativeWindow* window);
 
   int getSupportedRefreshPeriodsNS(uint64_t* out_refreshrates,
                                    int allocated_entries);
-
-  void setLastLatencyRecordedCallback(std::function<int32_t()> callback) {
-    mLastLatencyRecorded = callback;
-  }
-
- protected:
 
  private:
   class FrameDuration {
@@ -221,7 +212,6 @@ class SwappyCommon {
 
   std::unique_ptr<ChoreographerFilter> mChoreographerFilter;
 
-  bool mUsingExternalChoreographer = false;
   std::unique_ptr<ChoreographerThread> mChoreographerThread;
 
   std::mutex mWaitingMutex;
@@ -259,9 +249,6 @@ class SwappyCommon {
 
   FrameDurations mFrameDurations GUARDED_BY(mMutex);
 
-  bool mAutoSwapIntervalEnabled GUARDED_BY(mMutex) = true;
-  bool mPipelineModeAutoMode GUARDED_BY(mMutex) = true;
-
   static constexpr std::chrono::nanoseconds FRAME_MARGIN = 1ms;
   static constexpr std::chrono::nanoseconds DURATION_ROUNDING_MARGIN = 1us;
   static constexpr int NON_PIPELINE_PERCENT = 50;  // 50%
@@ -269,8 +256,9 @@ class SwappyCommon {
 
   std::chrono::nanoseconds mSwapDuration = 0ns;
   int32_t mAutoSwapInterval;
-  std::atomic<std::chrono::nanoseconds> mAutoSwapIntervalThreshold = {
-      50ms};  // 20FPS
+  // Slower than this, frames are not paced at all.
+  static constexpr std::chrono::nanoseconds AUTO_SWAP_INTERVAL_THRESHOLD =
+      50ms;  // 20FPS
   static constexpr std::chrono::nanoseconds REFRESH_RATE_MARGIN = 500ns;
 
   std::chrono::steady_clock::time_point mStartFrameTime;
@@ -296,7 +284,6 @@ class SwappyCommon {
 
   std::chrono::nanoseconds mFenceTimeout = std::chrono::nanoseconds(50ms);
 
-  constexpr static bool USE_DISPLAY_MANAGER = true;
   std::unique_ptr<SwappyDisplayManager> mDisplayManager;
   int mNextModeId = -1;
 
@@ -330,29 +317,6 @@ class SwappyCommon {
   bool mWindowChanged GUARDED_BY(mMutex) = false;
   float mLatestFrameRateVote GUARDED_BY(mMutex) = 0.f;
   static constexpr float FRAME_RATE_VOTE_MARGIN = 1.f;  // 1Hz
-
-  // Callback for last latency recorded - used for buffer stuffing fix.
-  // Latency is returned in number of V-syncs
-  std::function<int32_t()> mLastLatencyRecorded;
-
-  // If zero, don't apply the double buffering fix. If non-zero, apply
-  // the fix after this number of bad frames.
-  int mBufferStuffingFixWait = 0;
-  // When zero, buffer stuffing fixing may occur.
-  // After a fix has been applied, this is non-zero and counts down to avoid
-  // consecutive fixes.
-  int mBufferStuffingFixCounter = 0;
-  // Counts the number of consecutive missed frames (as judged by expected
-  // latency).
-  int mMissedFrameCounter = 0;
-
-  bool mFramePacingResetRequested GUARDED_BY(mMutex) = false;
-
-  std::chrono::nanoseconds mInitialRefreshPeriod;
-
-  bool mFramePacingToggleRequested GUARDED_BY(mMutex) = false;
-  bool mFramePacingEnabled GUARDED_BY(mMutex) = true;
-  bool mBlockingWaitEnabled GUARDED_BY(mMutex) = true;
 };
 
 }  // namespace swappy

@@ -18,6 +18,7 @@
 
 #include <jni.h>
 
+#include <chrono>
 #include <condition_variable>
 #include <functional>
 #include <map>
@@ -36,10 +37,10 @@ class SwappyDisplayManager {
   static const char* SDM_CLASS;
   static const JNINativeMethod SDMNativeMethods[];
   static constexpr int SDMNativeMethodsSize = 2;
-  static constexpr int MIN_SDK_VERSION = 28;
 
+  // Whether this class, rather than the NDK, reports refresh rate changes and
+  // picks the refresh rate.
   static bool useSwappyDisplayManager(SdkVersion sdkVersion);
-  static bool usesMinSdkOrLater(SdkVersion sdkVersion);
 
   SwappyDisplayManager(JavaVM*, jobject mainActivity);
   ~SwappyDisplayManager();

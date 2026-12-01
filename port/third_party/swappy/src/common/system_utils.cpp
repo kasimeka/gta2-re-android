@@ -16,15 +16,12 @@
 
 #include "system_utils.h"
 
-#include <android/api-level.h>
 #include <stdlib.h>
 #include <sys/system_properties.h>
 
 namespace gamesdk {
 
-#if __ANDROID_API__ >= 26
-std::string getSystemPropViaCallback(const char* key,
-                                     const char* default_value = "") {
+std::string GetSystemProp(const char* key, const char* default_value) {
     const prop_info* prop = __system_property_find(key);
     if (prop == nullptr) {
         return default_value;
@@ -39,25 +36,6 @@ std::string getSystemPropViaCallback(const char* key,
     };
     __system_property_read_callback(prop, thunk, &return_value);
     return return_value;
-}
-#else
-std::string getSystemPropViaGet(const char* key,
-                                const char* default_value = "") {
-    char buffer[PROP_VALUE_MAX + 1] = "";  // +1 for terminator
-    int bufferLen = __system_property_get(key, buffer);
-    if (bufferLen > 0)
-        return buffer;
-    else
-        return "";
-}
-#endif
-
-std::string GetSystemProp(const char* key, const char* default_value) {
-#if __ANDROID_API__ >= 26
-    return getSystemPropViaCallback(key, default_value);
-#else
-    return getSystemPropViaGet(key, default_value);
-#endif
 }
 
 int GetSystemPropAsInt(const char* key, int default_value) {
