@@ -14,5 +14,4 @@ void ReleaseAllKeys();
 void AfterFrame(JNIEnv* env);
 // Forces the next AfterFrame to report the mode again, e.g. after a new GL surface.
 void ResendControlMode();
-bool RegisterNatives(JNIEnv* env);
 } // namespace PortControls

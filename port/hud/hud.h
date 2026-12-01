@@ -9,12 +9,3 @@ namespace PortHud
 // The in-game HUD's size as a multiple of the game's own, 0.5 to 3 (Kotlin's HUD scale setting).
 float Scale();
 } // namespace PortHud
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortHud
-{
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortHud
-#endif

@@ -51,13 +51,3 @@ void SetAmbient(float ambient, bool duskLighting);
 // The port's lights in the tile area [min, max].
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting);
 } // namespace PortLighting
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortLighting
-{
-// Binds nothing when the slice is compiled out (lighting_off.cpp).
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortLighting
-#endif

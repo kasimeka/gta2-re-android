@@ -10,7 +10,6 @@ void BeforeBankReload();
 } // namespace PortSound
 
 #if __cplusplus > 201703L
-#include <jni.h>
 
 #include <algorithm>
 #include <array>
@@ -141,6 +140,5 @@ SpeakerGains Place(const Source3d& source, Volume volume, OutputLayout layout);
 
 namespace PortSound
 {
-bool RegisterNatives(JNIEnv* env);
 } // namespace PortSound
 #endif

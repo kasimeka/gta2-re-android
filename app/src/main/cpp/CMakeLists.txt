@@ -14,15 +14,17 @@ foreach(rel ${CORE_REL_SOURCES})
     endif()
 endforeach()
 
-# Port sources: the host's registration list (jni_onload.cpp) plus every slice's port/<slice>/sources.cmake, which
+# Port sources: every slice's port/<slice>/sources.cmake (the host's registration list is port/android), which
 # appends its sources (relative to port/), any feature defines, include paths and link options, so adding a slice
 # touches only its own folder and the registration list.
-set(PORT_SOURCES jni_onload.cpp)
+set(PORT_SOURCES "")
 set(PORT_DEFINES "")
 set(PORT_INCLUDES "")
 set(PORT_LINK_OPTIONS "")
 file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/*/sources.cmake")
-foreach(slice_list ${SLICE_SOURCE_LISTS})
+# The Android host comes last: its slices read the feature switches the portable ones set.
+list(REMOVE_ITEM SLICE_SOURCE_LISTS "${GTA2_PORT}/android/sources.cmake")
+foreach(slice_list ${SLICE_SOURCE_LISTS} "${GTA2_PORT}/android/sources.cmake")
     include("${slice_list}")
 endforeach()
 

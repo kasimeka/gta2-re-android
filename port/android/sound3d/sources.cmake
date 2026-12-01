@@ -1,0 +1,5 @@
+if(GTA2_ENABLE_SOUND_3D)
+    list(APPEND PORT_SOURCES android/sound3d/sound3d_jni.cpp)
+else()
+    list(APPEND PORT_SOURCES android/sound3d/sound3d_jni_off.cpp)
+endif()

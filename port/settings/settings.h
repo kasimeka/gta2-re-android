@@ -10,12 +10,3 @@ void OpenGameSettings();
 // Writes the port's defaults where the game reads them; before the game starts, on the game's thread.
 void SeedRegistryDefaults();
 } // namespace PortSettings
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortSettings
-{
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortSettings
-#endif

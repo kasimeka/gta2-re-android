@@ -1,1 +1,1 @@
-list(APPEND PORT_SOURCES gamedataimport/unshield_unpack.cpp gamedataimport/gamedataimport_jni.cpp)
+list(APPEND PORT_SOURCES gamedataimport/unshield_unpack.cpp)

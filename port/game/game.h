@@ -7,7 +7,6 @@
 
 namespace PortGame
 {
-bool RegisterNatives(JNIEnv* env);
 
 // The engine was started: the game's objects and sound exist (also after its loop ended).
 bool IsStarted();

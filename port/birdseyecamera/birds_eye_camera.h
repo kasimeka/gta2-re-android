@@ -14,8 +14,9 @@ enum class CameraHeight : int32_t
     BirdsEye = 1, // held at a fast cruise's height and centred on the player
 };
 
-// The selected height (Kotlin sets it).
+// The selected height (Kotlin sets it through port/android/birdseyecamera).
 CameraHeight Height();
+void SetHeight(CameraHeight height);
 
 // Blocks above the usual height the camera stays at: about what a car going 0.25 blocks a tick gets, a fast cruise
 // for most cars (nyc.gci max_speed: median 0.30), as ApplyCarVelocityCameraOffset raises it (16 * speed).
@@ -32,12 +33,3 @@ constexpr int32_t LiftBlocks(CameraHeight height)
 }
 static_assert(LiftBlocks(CameraHeight::Rising) == 0);
 } // namespace PortBirdsEyeCamera
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortBirdsEyeCamera
-{
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortBirdsEyeCamera
-#endif

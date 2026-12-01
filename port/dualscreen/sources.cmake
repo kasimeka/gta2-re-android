@@ -1,6 +1,6 @@
 option(GTA2_ENABLE_DUAL_SCREEN "Portrait dual-screen HUD layout" ON)
 if(GTA2_ENABLE_DUAL_SCREEN)
-    list(APPEND PORT_SOURCES dualscreen/dual_screen.cpp dualscreen/dualscreen_jni.cpp)
+    list(APPEND PORT_SOURCES dualscreen/dual_screen.cpp)
     list(APPEND PORT_DEFINES -DGTA2_DUAL_SCREEN=1)
 else()
     list(APPEND PORT_SOURCES dualscreen/dual_screen_off.cpp)

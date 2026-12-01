@@ -97,12 +97,4 @@ constexpr StepPlan Plan(uint32_t now, uint32_t nextStepAt, StepMs step, Resync r
 }
 } // namespace PortInterp
 
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortInterp
-{
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortInterp
-#endif
 #endif

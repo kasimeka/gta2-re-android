@@ -40,15 +40,7 @@ static_assert(Multiple::Nearest(0.5f).Value() == Multiple::kMin);
 static_assert(Multiple::Nearest(1.5f).Value() == 1.5f);
 static_assert(Multiple::Nearest(__builtin_nanf("")).Value() == 1.0f);
 
-// The selected multiple (Kotlin sets it).
+// The selected multiple (Kotlin sets it through port/android/spawndistance).
 Multiple Selected();
+void Select(Multiple multiple);
 } // namespace PortSpawnDistance
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortSpawnDistance
-{
-bool RegisterNatives(JNIEnv* env);
-} // namespace PortSpawnDistance
-#endif

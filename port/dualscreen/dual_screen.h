@@ -25,14 +25,3 @@ float ViewportHudTopLift();
 void ReserveHudRightBottom(float y);
 } // namespace PortDualScreen
 #endif
-
-#if __cplusplus > 201703L
-#include <jni.h>
-
-namespace PortDualScreen
-{
-bool RegisterNatives(JNIEnv* env);
-// After each refresh, on the game's thread: tells Kotlin when the HUD's measured extents moved.
-void AfterFrame(JNIEnv* env);
-} // namespace PortDualScreen
-#endif

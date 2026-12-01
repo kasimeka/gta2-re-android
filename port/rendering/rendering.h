@@ -10,7 +10,6 @@ void MarkHudEnd();
 } // namespace PortRendering
 
 #if __cplusplus > 201703L
-#include <jni.h>
 #include <stdint.h>
 #include <windows.h>
 
@@ -19,8 +18,6 @@ void MarkHudEnd();
 
 namespace PortRendering
 {
-bool RegisterNatives(JNIEnv* env);
-
 // The port's function for a name the game looks up in d3ddll.dll or dmavideo.dll; nullptr if there is none.
 FARPROC FindExport(const char* name);
 

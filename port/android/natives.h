@@ -1,0 +1,60 @@
+#pragma once
+// Each slice's JNI registrar (port/android/<slice>), bound by JNI_OnLoad (jni_onload.cpp), and the Android hooks the
+// game's thread calls after each refresh.
+#include <jni.h>
+
+namespace PortGame
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortGame
+namespace PortRendering
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortRendering
+namespace PortBirdsEyeCamera
+{
+// Binds nothing when the slice is compiled out, as do the other optional features' registrars.
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortBirdsEyeCamera
+namespace PortSpawnDistance
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortSpawnDistance
+namespace PortInterp
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortInterp
+namespace PortHud
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortHud
+namespace PortDualScreen
+{
+bool RegisterNatives(JNIEnv* env);
+// After each refresh: tells Kotlin when the HUD's measured extents moved.
+void AfterFrame(JNIEnv* env);
+} // namespace PortDualScreen
+namespace PortLighting
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortLighting
+namespace PortSound
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortSound
+namespace PortSound3d
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortSound3d
+namespace PortControls
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortControls
+namespace PortGameDataImport
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortGameDataImport
+namespace PortSettings
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortSettings
