@@ -8,7 +8,7 @@
 #include <jni.h>
 
 #include <array>
-#include <cstdint>
+#include <optional>
 
 #include "common/gta2_assert.h"
 #include "controls/controls.h"
@@ -21,37 +21,23 @@ constexpr const char* kClass = "com/gta2/android/settings/SettingsNative";
 jclass gSettingsClass = nullptr;
 jmethodID gOnOpenGameSettings = nullptr;
 
-auto ParseGameOptions(jboolean duskLighting, jboolean explodingScores, jboolean maxFrameRate, jboolean showPlayerNames,
-                      jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume, jboolean sound3d)
-    -> PortSettings::GameOptions
-{
-    GTA2_ASSERT(textSpeed >= PortSettings::kMinTextSpeed && textSpeed <= PortSettings::kMaxTextSpeed,
-                "text speed %d outside %d..%d", textSpeed, PortSettings::kMinTextSpeed, PortSettings::kMaxTextSpeed);
-    GTA2_ASSERT(gamma >= 0 && gamma <= PortSettings::kMaxGamma, "gamma %d outside 0..%d", gamma,
-                PortSettings::kMaxGamma);
-    GTA2_ASSERT(sfxVolume >= 0 && sfxVolume <= PortSettings::kMaxVolume, "sfx volume %d outside 0..%d", sfxVolume,
-                PortSettings::kMaxVolume);
-    GTA2_ASSERT(musicVolume >= 0 && musicVolume <= PortSettings::kMaxVolume, "music volume %d outside 0..%d",
-                musicVolume, PortSettings::kMaxVolume);
-    return {
-        .duskLighting = duskLighting != JNI_FALSE,
-        .explodingScores = explodingScores != JNI_FALSE,
-        .maxFrameRate = maxFrameRate != JNI_FALSE,
-        .showPlayerNames = showPlayerNames != JNI_FALSE,
-        .textSpeed = static_cast<uint32_t>(textSpeed),
-        .gamma = gamma,
-        .sfxVolume = static_cast<uint8_t>(sfxVolume),
-        .musicVolume = static_cast<uint8_t>(musicVolume),
-        .sound3d = sound3d != JNI_FALSE,
-    };
-}
-
 void ApplyGameOptionsNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean duskLighting, jboolean explodingScores,
                             jboolean maxFrameRate, jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume,
                             jint musicVolume, jboolean sound3d)
 {
-    PortSettings::ApplyGameOptions(ParseGameOptions(duskLighting, explodingScores, maxFrameRate, showPlayerNames,
-                                                    textSpeed, gamma, sfxVolume, musicVolume, sound3d));
+    const std::optional<PortSettings::GameOptions> options =
+        PortSettings::GameOptions::Of({.duskLighting = duskLighting != JNI_FALSE,
+                                       .explodingScores = explodingScores != JNI_FALSE,
+                                       .maxFrameRate = maxFrameRate != JNI_FALSE,
+                                       .showPlayerNames = showPlayerNames != JNI_FALSE,
+                                       .textSpeed = textSpeed,
+                                       .gamma = gamma,
+                                       .sfxVolume = sfxVolume,
+                                       .musicVolume = musicVolume,
+                                       .sound3d = sound3d != JNI_FALSE});
+    GTA2_ASSERT(options.has_value(), "game options out of range: text speed %d, gamma %d, volumes %d and %d", textSpeed,
+                gamma, sfxVolume, musicVolume);
+    PortSettings::ApplyGameOptions(*options);
 }
 } // namespace
 

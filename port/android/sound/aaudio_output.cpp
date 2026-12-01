@@ -20,8 +20,7 @@ size_t gChannels = 2;
 auto Callback(AAudioStream* /*unused*/, void* /*unused*/, void* audioData, int32_t numFrames)
     -> aaudio_data_callback_result_t
 {
-    PortAudio::MixOutput(std::span(static_cast<int16_t*>(audioData), static_cast<size_t>(numFrames) * gChannels),
-                         numFrames);
+    PortAudio::MixOutput(std::span(static_cast<int16_t*>(audioData), static_cast<size_t>(numFrames) * gChannels));
     return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
 

@@ -13,5 +13,3 @@ auto PortAudio::Placement3d::Place(const Source3d& /*unused*/, Volume /*unused*/
     GTA2_ASSERT(false, "3D sound placed without the sound3d slice");
     return {};
 }
-
-// Kotlin builds its sound3d stub without natives: nothing to bind.

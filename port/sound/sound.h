@@ -1,4 +1,4 @@
-// The sound slice's facade: the AAudio output's lifecycle and settings, and the 3D placement the sound3d slice
+// The sound slice's facade: the platform audio output's lifecycle and settings, and the 3D placement the sound3d slice
 // provides for the game's 3D sounds. The game's sources are gnu++17 and see only the first part.
 #pragma once
 
@@ -137,8 +137,4 @@ bool Available();
 SpeakerGains Place(const Source3d& source, Volume volume, OutputLayout layout);
 } // namespace Placement3d
 } // namespace PortAudio
-
-namespace PortSound
-{
-} // namespace PortSound
 #endif

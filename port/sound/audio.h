@@ -1,4 +1,4 @@
-// The AAudio mixer. Voices live in a fixed pool owned by the audio thread; the game thread sends them commands
+// The mixer. Voices live in a fixed pool owned by the audio thread; the game thread sends them commands
 // through a lock-free ring. Sample PCM is borrowed from the game's sound bank; stream PCM is decoded by the game
 // thread, a chunk at a time, into a fixed ring per stream voice.
 #pragma once

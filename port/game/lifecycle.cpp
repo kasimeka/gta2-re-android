@@ -9,6 +9,7 @@
 #include <variant>
 
 #include "Game.hpp"
+#include "common/gta2_assert.h"
 #include "common/log.h"
 #include "rendering/view.h"
 #include "winmain.hpp"
@@ -188,6 +189,14 @@ Engine gEngine = NotStarted{Activity::Active};
 // The last played refresh; none after a pause, the menus or a start.
 std::optional<RefreshTimes> gLastRefresh;
 
+PortGame::PlatformHooks* gHooks = nullptr;
+
+auto Hooks() -> PortGame::PlatformHooks&
+{
+    GTA2_ASSERT(gHooks != nullptr, "the engine was driven before the platform set its hooks");
+    return *gHooks;
+}
+
 auto ShownScreen() -> GameScreen
 {
     return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
@@ -224,8 +233,14 @@ auto BootGame(const std::string& gameDir) -> StartResult
 
 namespace PortGame
 {
+void SetPlatformHooks(PlatformHooks& hooks)
+{
+    gHooks = &hooks;
+}
+
 void OnGlContext()
 {
+    Hooks().ControlModeStale();
     PortRendering::InitGl();
 }
 
@@ -238,6 +253,7 @@ auto StartEngine(const std::string& gameDir) -> std::expected<void, StartError>
 {
     if (HasGame(gEngine))
     {
+        Hooks().ControlModeStale();
         PortAudio::Resume();
         return {};
     }
@@ -281,6 +297,7 @@ auto Refresh() -> GameScreen
     {
         outcome = runSlice(outcome.slices + 1);
     }
+    Hooks().AfterFrame();
     if (PortRendering::PresentCount() == before)
     {
         PortRendering::RePresent();

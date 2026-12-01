@@ -9,9 +9,9 @@
 
 namespace PortAudio
 {
-// The output's thread: fills out (frames of the open layout's channels, interleaved) from the voices; no allocation,
-// no waiting.
-void MixOutput(std::span<int16_t> out, int32_t frames);
+// The output's thread: fills out (whole frames of the open layout's channels, interleaved) from the voices; no
+// allocation, no waiting.
+void MixOutput(std::span<int16_t> out);
 } // namespace PortAudio
 
 namespace AudioOutput

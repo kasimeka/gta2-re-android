@@ -53,7 +53,27 @@ constexpr EngineStartId StartId(const std::expected<void, StartError>& started)
     return EngineStartId::GameExitedEarly;
 }
 
+// The platform's side of the engine (on Android, what port/android/game reports to the app). Game thread.
+class PlatformHooks
+{
+  public:
+    // After each active refresh's engine slices, before the frame is shown again or timed.
+    virtual void AfterFrame() = 0;
+    // The app must hear the control mode again: a new GL context, or the engine brought back.
+    virtual void ControlModeStale() = 0;
+
+  protected:
+    PlatformHooks() = default;
+    ~PlatformHooks() = default;
+    PlatformHooks(const PlatformHooks&) = default;
+    PlatformHooks& operator=(const PlatformHooks&) = default;
+    PlatformHooks(PlatformHooks&&) = default;
+    PlatformHooks& operator=(PlatformHooks&&) = default;
+};
+
 // Called by the game's thread (game_thread.cpp), which owns the GL context; all on that thread.
+// The hooks the calls below use; set before the first, and kept alive while the thread makes them.
+void SetPlatformHooks(PlatformHooks& hooks);
 // A GL context became current (the first, or one replacing a lost one).
 void OnGlContext();
 // The window's size in pixels.

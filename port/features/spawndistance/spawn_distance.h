@@ -1,7 +1,6 @@
 // The spawn-distance slice's facade: how far past the view's edges cars and peds spawn and despawn, as a multiple of
 // the original distance (06-spawn-distance patch). Compiled out with GTA2_ENABLE_SPAWN_DISTANCE=OFF
-// (GTA2_SPAWN_DISTANCE=0): the patch then leaves its hook out and spawn_distance_off.cpp binds nothing. The game's
-// sources are gnu++17 and see only the first part.
+// (GTA2_SPAWN_DISTANCE=0): the patch then leaves its hook out and port/android/spawndistance binds nothing.
 #pragma once
 #include <algorithm>
 

@@ -46,24 +46,45 @@ constexpr std::size_t kGameOptionWrites = 9;
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
 // later reads (3D sound, volumes) take them from there.
-constexpr auto RegistryWrites(const GameOptions& options) -> std::array<RegistryWrite, kGameOptionWrites>
+constexpr auto RegistryWrites(const GameOptions& checked) -> std::array<RegistryWrite, kGameOptionWrites>
 {
+    const PortSettings::GameOptionValues& options = checked.Values();
     return {{
         {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{options.duskLighting}},
         {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{options.explodingScores}},
         {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{options.maxFrameRate}},
         {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{options.showPlayerNames}},
-        {.key = RegistryKey::Option, .name = "text_speed", .change = DWORD{options.textSpeed}},
+        {.key = RegistryKey::Option, .name = "text_speed", .change = static_cast<DWORD>(options.textSpeed)},
         {.key = RegistryKey::Screen, .name = "gamma", .change = static_cast<DWORD>(options.gamma)},
-        {.key = RegistryKey::Sound, .name = "SFXVol", .change = DWORD{options.sfxVolume}},
-        {.key = RegistryKey::Sound, .name = "CDVol", .change = DWORD{options.musicVolume}},
+        {.key = RegistryKey::Sound, .name = "SFXVol", .change = static_cast<DWORD>(options.sfxVolume)},
+        {.key = RegistryKey::Sound, .name = "CDVol", .change = static_cast<DWORD>(options.musicVolume)},
         // 3D sound is on when the value exists at all, whatever it holds.
         {.key = RegistryKey::Sound,
          .name = "do_3d_sound",
          .change = options.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
     }};
 }
-static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
+constexpr PortSettings::GameOptionValues kTestValues{.duskLighting = false,
+                                                     .explodingScores = false,
+                                                     .maxFrameRate = false,
+                                                     .showPlayerNames = false,
+                                                     .textSpeed = 3,
+                                                     .gamma = 10,
+                                                     .sfxVolume = 127,
+                                                     .musicVolume = 0,
+                                                     .sound3d = false};
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
+static_assert(std::holds_alternative<Remove>(RegistryWrites(*GameOptions::Of(kTestValues)).back().change));
+static_assert(!GameOptions::Of({.duskLighting = false,
+                                .explodingScores = false,
+                                .maxFrameRate = false,
+                                .showPlayerNames = false,
+                                .textSpeed = 0,
+                                .gamma = 0,
+                                .sfxVolume = 0,
+                                .musicVolume = 0,
+                                .sound3d = false}));
 
 void Write(const RegistryWrite& w)
 {
@@ -76,12 +97,13 @@ void Write(const RegistryWrite& w)
 }
 
 // Applies everything to the running game, which itself only reads most of these at start-up.
-void ApplyToRunningGame(const GameOptions& options)
+void ApplyToRunningGame(const GameOptions& checked)
 {
+    const PortSettings::GameOptionValues& options = checked.Values();
     Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, dusk lighting, exploding scores
     SetGamma_5D9910(options.gamma);
-    gRoot_sound_66B038.SetSfxVol_40F0B0(options.sfxVolume);
-    gRoot_sound_66B038.SetCDVol_40F0F0(options.musicVolume);
+    gRoot_sound_66B038.SetSfxVol_40F0B0(static_cast<u8>(options.sfxVolume));
+    gRoot_sound_66B038.SetCDVol_40F0F0(static_cast<u8>(options.musicVolume));
     // Switching 3D sound reallocates every sound channel, cutting off what plays (a car's engine), and without a 3D
     // provider it falls back and reallocates again on every apply: only switch it when the setting changes.
     if (gApplied3dSound != options.sound3d)
@@ -93,7 +115,7 @@ void ApplyToRunningGame(const GameOptions& options)
     bShow_player_names_67D54C = options.showPlayerNames;
     if (gHud_2B00_706620 != nullptr)
     {
-        gHud_2B00_706620->field_13C4_text_speed = options.textSpeed;
+        gHud_2B00_706620->field_13C4_text_speed = static_cast<u32>(options.textSpeed);
     }
 }
 

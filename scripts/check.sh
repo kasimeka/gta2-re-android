@@ -90,7 +90,7 @@ fi
 
 # Only port/android (and the vendored code) reaches Android: its headers, JNI, AAudio and Swappy.
 step "Android code only in port/android"
-stray=$(git grep -nE '^[ \t]*#[ \t]*include[ \t]*<(jni\.h|android/|aaudio/|swappy/)' -- 'port/*' \
+stray=$(git grep --untracked -nE '^[ \t]*#[ \t]*include[ \t]*[<"](jni\.h|android/|aaudio/|swappy/)' -- 'port/*' \
   ':!port/android' ':!port/third_party' || true)
 if [[ -n ${stray} ]]; then
   printf '%s\n' "${stray}"

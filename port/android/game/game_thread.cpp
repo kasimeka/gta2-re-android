@@ -183,6 +183,27 @@ void CheckRefreshAllocations(std::optional<uint64_t> played, AllocCheck::Counts 
 }
 #endif
 
+// What the engine reports to Kotlin, through this thread's JNI environment.
+class AppHooks final : public PortGame::PlatformHooks
+{
+  public:
+    explicit AppHooks(JNIEnv* env) : env_(env)
+    {
+    }
+    void AfterFrame() override
+    {
+        PortControls::AfterFrame(env_);
+        PortDualScreen::AfterFrame(env_);
+    }
+    void ControlModeStale() override
+    {
+        PortControls::ResendControlMode();
+    }
+
+  private:
+    JNIEnv* env_;
+};
+
 struct Egl
 {
     EGLDisplay display = EGL_NO_DISPLAY;
@@ -359,9 +380,9 @@ void Run()
 
     std::optional<Egl> egl = InitEgl();
     GTA2_ASSERT(egl.has_value() && MakeIdle(*egl), "no GL context");
+    AppHooks hooks(env);
+    PortGame::SetPlatformHooks(hooks);
     PortGame::OnGlContext();
-    // Kotlin hears the control mode again for the new context (a new activity may be listening).
-    PortControls::ResendControlMode();
 
     std::optional<Target> target;
     std::optional<PortGame::GameScreen> shown;
@@ -430,7 +451,6 @@ void Run()
         if (!started)
         {
             started = PortGame::StartEngine(gGameDir);
-            PortControls::ResendControlMode();
             CallStatic(env, gOnEngineStarted, static_cast<jint>(PortGame::StartId(*started)));
         }
         // Checked every refresh: the display's rates are known only some time after start, and may change.
@@ -453,8 +473,6 @@ void Run()
             LogPace(startMs, periods);
         }
         const PortGame::GameScreen screen = PortGame::Refresh();
-        PortControls::AfterFrame(env);
-        PortDualScreen::AfterFrame(env);
         if (shown != screen)
         {
             shown = screen;

@@ -494,13 +494,13 @@ void PublishStreams(uint64_t applied)
 } // namespace
 
 // The audio thread: no allocation, no waiting.
-void MixOutput(std::span<int16_t> out, int32_t numFrames)
+void MixOutput(std::span<int16_t> out)
 {
     static std::array<float, size_t{kMixFrames} * kMaxOutChannels> mix;
     const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
     const size_t nch = ChannelsOf(gOutLayout);
-    GTA2_ASSERT(out.size() == static_cast<size_t>(numFrames) * nch, "%zu samples for %d frames of %zu channels",
-                out.size(), numFrames, nch);
+    GTA2_ASSERT(out.size() % nch == 0, "%zu samples are not whole frames of %zu channels", out.size(), nch);
+    const auto numFrames = static_cast<int>(out.size() / nch);
     if (gMixer.test_and_set(std::memory_order_acquire))
     {
         std::ranges::fill(out, int16_t{0});
