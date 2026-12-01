@@ -1,36 +1,16 @@
 #include "internal.h"
-#if USE_OUR_OWN_MD5
 #include "md5/global.h"
 #include "md5/md5.h"
-#else
-#include <openssl/evp.h>
-#endif
 #include "cabfile.h"
 #include "log.h"
 #include <stdlib.h>
 #include <string.h>
 
-#if !defined(_MSC_VER)
 #include <sys/param.h>    /* for MIN(a,b) */
-#endif
-
-#ifdef _WIN32
-#define fseek _fseeki64
-#define ftell _ftelli64
-#endif
-
-#ifndef MIN /* missing in some platforms */
-#define MIN(a,b) (((a)<(b))?(a):(b))
-#endif
 
 #include <zlib.h>
 
 #define VERBOSE 3
-
-#define ror8(x,n)   (((x) >> ((int)(n))) | ((x) << (8 - (int)(n))))
-#define rol8(x,n)   (((x) << ((int)(n))) | ((x) >> (8 - (int)(n))))
-
-static const uint8_t END_OF_CHUNK[4] = { 0x00, 0x00, 0xff, 0xff };
 
 static FileDescriptor* unshield_read_file_descriptor(Unshield* unshield, int index)
 {
@@ -40,105 +20,43 @@ static FileDescriptor* unshield_read_file_descriptor(Unshield* unshield, int ind
   uint8_t* saved_p = NULL;
   FileDescriptor* fd = NEW1(FileDescriptor);
 
-  switch (header->major_version)
+  saved_p = p = header->data +
+      header->common.cab_descriptor_offset +
+      header->cab.file_table_offset +
+      header->cab.file_table_offset2 +
+      index * 0x57;
+  
+#if VERBOSE
+  unshield_trace("File descriptor offset: %08x", p - header->data);
+#endif
+  fd->flags             = READ_UINT16(p); p += 2;
+  fd->expanded_size     = READ_UINT64(p); p += 8;
+  fd->compressed_size   = READ_UINT64(p); p += 8;
+  fd->data_offset       = READ_UINT64(p); p += 8;
+  memcpy(fd->md5, p, 0x10); p += 0x10;
+  p += 0x10;
+  fd->name_offset       = READ_UINT32(p); p += 4;
+  fd->directory_index   = READ_UINT16(p); p += 2;
+  UNSHIELD_ASSERT(fd->directory_index < unshield_directory_count(unshield));
+
+  UNSHIELD_ASSERT((p - saved_p) == 0x40);
+  
+  p += 0xc;
+  fd->link_previous     = READ_UINT32(p); p += 4;
+  fd->link_next         = READ_UINT32(p); p += 4;
+  fd->link_flags        = *p; p ++;
+
+#if VERBOSE
+  if (fd->link_flags != LINK_NONE)
   {
-    case 0:
-    case 5:
-      saved_p = p = header->data +
-          header->common.cab_descriptor_offset +
-          header->cab.file_table_offset +
-          header->file_table[header->cab.directory_count + index];
-
-#if VERBOSE
-      unshield_trace("File descriptor offset %i: %08x", index, p - header->data);
-#endif
- 
-      fd->volume            = header->index;
-
-      fd->name_offset       = READ_UINT32(p); p += 4;
-      fd->directory_index   = READ_UINT16(p); p += 2;
-      UNSHIELD_ASSERT(fd->directory_index < unshield_directory_count(unshield));
-
-      p += 2;
-      fd->flags             = READ_UINT16(p); p += 2;
-
-      fd->expanded_size     = READ_UINT32(p); p += 4;
-      fd->compressed_size   = READ_UINT32(p); p += 4;
-      p += 0x14;
-      fd->data_offset       = READ_UINT32(p); p += 4;
-      
-#if VERBOSE >= 2
-      unshield_trace("Name offset:      %08x", fd->name_offset);
-      unshield_trace("Directory index:  %08x", fd->directory_index);
-      unshield_trace("Flags:            %04x", fd->flags);
-      unshield_trace("Expanded size:    %08x", fd->expanded_size);
-      unshield_trace("Compressed size:  %08x", fd->compressed_size);
-      unshield_trace("Data offset:      %08x", fd->data_offset);
-#endif
-
-      if (header->major_version == 5)
-      {
-        memcpy(fd->md5, p, 0x10); p += 0x10;
-        UNSHIELD_ASSERT((p - saved_p) == 0x3a);
-      }
-
-      break;
-
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    default:
-      saved_p = p = header->data +
-          header->common.cab_descriptor_offset +
-          header->cab.file_table_offset +
-          header->cab.file_table_offset2 +
-          index * 0x57;
-      
-#if VERBOSE
-      unshield_trace("File descriptor offset: %08x", p - header->data);
-#endif
-      fd->flags             = READ_UINT16(p); p += 2;
-      fd->expanded_size     = READ_UINT64(p); p += 8;
-      fd->compressed_size   = READ_UINT64(p); p += 8;
-      fd->data_offset       = READ_UINT64(p); p += 8;
-      memcpy(fd->md5, p, 0x10); p += 0x10;
-      p += 0x10;
-      fd->name_offset       = READ_UINT32(p); p += 4;
-      fd->directory_index   = READ_UINT16(p); p += 2;
-      UNSHIELD_ASSERT(fd->directory_index < unshield_directory_count(unshield));
-
-      UNSHIELD_ASSERT((p - saved_p) == 0x40);
-      
-      p += 0xc;
-      fd->link_previous     = READ_UINT32(p); p += 4;
-      fd->link_next         = READ_UINT32(p); p += 4;
-      fd->link_flags        = *p; p ++;
-
-#if VERBOSE
-      if (fd->link_flags != LINK_NONE)
-      {
-        unshield_trace("Link: previous=%i, next=%i, flags=%i",
-            fd->link_previous, fd->link_next, fd->link_flags);
-      }
-#endif
-      
-      fd->volume            = READ_UINT16(p); p += 2;
-
-      UNSHIELD_ASSERT((p - saved_p) == 0x57);
-      break;
+    unshield_trace("Link: previous=%i, next=%i, flags=%i",
+        fd->link_previous, fd->link_next, fd->link_flags);
   }
+#endif
+  
+  fd->volume            = READ_UINT16(p); p += 2;
 
-  if (!(fd->flags & UNSHIELD_FILE_COMPRESSED) &&
-      fd->compressed_size != fd->expanded_size)
-  {
-    unshield_warning("File is not compressed but compressed size is %08x and expanded size is %08x",
-        fd->compressed_size, fd->expanded_size);
-  }
+  UNSHIELD_ASSERT((p - saved_p) == 0x57);
 
   return fd;
 }
@@ -185,7 +103,7 @@ const char* unshield_file_name (Unshield* unshield, int index)/*{{{*/
     /* XXX: multi-volume support... */
     Header* header = unshield->header_list;
 
-    return unshield_get_utf8_string(header, 
+    return (const char*)(
         header->data +
         header->common.cab_descriptor_offset +
         header->cab.file_table_offset +
@@ -262,17 +180,12 @@ typedef struct
   FileDescriptor*   file_descriptor;
   int               volume;
   FILE*             volume_file;
-  VolumeHeader      volume_header;
   unsigned          volume_bytes_left;
-  unsigned          obfuscation_offset;
 } UnshieldReader;
 
 static bool unshield_reader_open_volume(UnshieldReader* reader, int volume)/*{{{*/
 {
   bool success = false;
-  uint64_t data_offset = 0;
-  uint64_t volume_bytes_left_compressed;
-  uint64_t volume_bytes_left_expanded;
   CommonHeader common_header;
 
 #if VERBOSE >= 2
@@ -299,157 +212,19 @@ static bool unshield_reader_open_volume(UnshieldReader* reader, int volume)/*{{{
       goto exit;
   }
  
-  memset(&reader->volume_header, 0, sizeof(VolumeHeader));
-
-  switch (reader->unshield->header_list->major_version)
   {
-    case 0:
-    case 5:
-      {
-        uint8_t five_header[VOLUME_HEADER_SIZE_V5];
-        uint8_t* p = five_header;
+    /* The volume header is not needed for whole files */
+    uint8_t six_header[VOLUME_HEADER_SIZE_V6];
 
-        if (VOLUME_HEADER_SIZE_V5 !=
-            unshield_fread(reader->unshield, &five_header, 1, VOLUME_HEADER_SIZE_V5, reader->volume_file))
-          goto exit;
-
-        reader->volume_header.data_offset                = READ_UINT32(p); p += 4;
-#if VERBOSE
-        if (READ_UINT32(p))
-          unshield_trace("Unknown = %08x", READ_UINT32(p));
-#endif
-        /* unknown */                                                      p += 4;
-        reader->volume_header.first_file_index           = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_index            = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_offset          = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_expanded   = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_compressed = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_offset           = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_expanded    = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_compressed  = READ_UINT32(p); p += 4;
-
-        if (reader->volume_header.last_file_offset == 0)
-          reader->volume_header.last_file_offset = INT32_MAX;
-      }
-      break;
-
-    case 6:
-    case 7:
-    case 8:
-    case 9:
-    case 10:
-    case 11:
-    case 12:
-    case 13:
-    default:
-      {
-        uint8_t six_header[VOLUME_HEADER_SIZE_V6];
-        uint8_t* p = six_header;
-
-        if (VOLUME_HEADER_SIZE_V6 !=
-            unshield_fread(reader->unshield, &six_header, 1, VOLUME_HEADER_SIZE_V6, reader->volume_file))
-          goto exit;
-
-        reader->volume_header.data_offset                       = READ_UINT32(p); p += 4;
-        reader->volume_header.data_offset_high                  = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_index                  = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_index                   = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_offset                 = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_offset_high            = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_expanded          = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_expanded_high     = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_compressed        = READ_UINT32(p); p += 4;
-        reader->volume_header.first_file_size_compressed_high   = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_offset                  = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_offset_high             = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_expanded           = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_expanded_high      = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_compressed         = READ_UINT32(p); p += 4;
-        reader->volume_header.last_file_size_compressed_high    = READ_UINT32(p); p += 4;
-      }
-      break;
-  }
-  
-#if VERBOSE >= 2
-  unshield_trace("First file index = %i, last file index = %i",
-      reader->volume_header.first_file_index, reader->volume_header.last_file_index);
-  unshield_trace("First file offset = %08x, last file offset = %08x",
-      reader->volume_header.first_file_offset, reader->volume_header.last_file_offset);
-#endif
-
-  /* enable support for split archives for IS5 */
-  if (reader->unshield->header_list->major_version == 5)
-  {
-    if (reader->index < (reader->unshield->header_list->cab.file_count - 1) &&
-        reader->index == reader->volume_header.last_file_index && 
-        reader->volume_header.last_file_size_compressed != reader->file_descriptor->compressed_size)
-    {
-      unshield_trace("IS5 split file last in volume");
-      reader->file_descriptor->flags |= UNSHIELD_FILE_SPLIT;
-    }
-    else if (reader->index > 0 &&
-        reader->index == reader->volume_header.first_file_index && 
-        reader->volume_header.first_file_size_compressed != reader->file_descriptor->compressed_size)
-    {
-      unshield_trace("IS5 split file first in volume");
-      reader->file_descriptor->flags |= UNSHIELD_FILE_SPLIT;
-    }
-  }
-
-  if (reader->file_descriptor->flags & UNSHIELD_FILE_SPLIT)
-  {   
-#if VERBOSE
-    unshield_trace(/*"Total bytes left = 0x08%x, "*/"previous data offset = 0x08%x",
-        /*total_bytes_left, */data_offset); 
-#endif
-
-    if (reader->index == reader->volume_header.last_file_index && reader->volume_header.last_file_offset != 0x7FFFFFFF)
-    {
-      /* can be first file too... */
-#if VERBOSE
-      unshield_trace("Index %i is last file in cabinet file %i",
-          reader->index, volume);
-#endif
-
-      data_offset                   = reader->volume_header.last_file_offset;
-      volume_bytes_left_expanded    = reader->volume_header.last_file_size_expanded;
-      volume_bytes_left_compressed  = reader->volume_header.last_file_size_compressed;
-    }
-    else if (reader->index == reader->volume_header.first_file_index)
-    {
-#if VERBOSE
-      unshield_trace("Index %i is first file in cabinet file %i",
-          reader->index, volume);
-#endif
-
-      data_offset                   = reader->volume_header.first_file_offset;
-      volume_bytes_left_expanded    = reader->volume_header.first_file_size_expanded;
-      volume_bytes_left_compressed  = reader->volume_header.first_file_size_compressed;
-    }
-    else
-    {
-      success = true;
+    if (VOLUME_HEADER_SIZE_V6 !=
+        unshield_fread(reader->unshield, &six_header, 1, VOLUME_HEADER_SIZE_V6, reader->volume_file))
       goto exit;
-    }
-
-#if VERBOSE
-    unshield_trace("Will read 0x%08x bytes from offset 0x%08x",
-        volume_bytes_left_compressed, data_offset);
-#endif
-  }
-  else
-  {
-    data_offset                  = reader->file_descriptor->data_offset;
-    volume_bytes_left_expanded   = reader->file_descriptor->expanded_size;
-    volume_bytes_left_compressed = reader->file_descriptor->compressed_size;
   }
 
-  if (reader->file_descriptor->flags & UNSHIELD_FILE_COMPRESSED)
-    reader->volume_bytes_left = volume_bytes_left_compressed;
-  else
-    reader->volume_bytes_left = volume_bytes_left_expanded;
+  reader->volume_bytes_left = reader->file_descriptor->compressed_size;
 
-  unshield_fseek(reader->unshield, reader->volume_file, data_offset, SEEK_SET);
+  unshield_fseek(reader->unshield, reader->volume_file,
+      reader->file_descriptor->data_offset, SEEK_SET);
 
   reader->volume = volume;
   success = true;
@@ -457,23 +232,6 @@ static bool unshield_reader_open_volume(UnshieldReader* reader, int volume)/*{{{
 exit:
   return success;
 }/*}}}*/
-
-void unshield_deobfuscate(unsigned char* buffer, size_t size, unsigned* seed)
-{
-  unsigned tmp_seed = *seed;
-  
-  for (; size > 0; size--, buffer++, tmp_seed++)
-  {
-    *buffer = ror8(*buffer ^ 0xd5, 2) - (tmp_seed % 0x47);
-  }
-
-  *seed = tmp_seed;
-}
-
-static void unshield_reader_deobfuscate(UnshieldReader* reader, uint8_t* buffer, size_t size)
-{
-  unshield_deobfuscate(buffer, size, &reader->obfuscation_offset);
-}
 
 static bool unshield_reader_read(UnshieldReader* reader, void* buffer, size_t size)/*{{{*/
 {
@@ -486,20 +244,18 @@ static bool unshield_reader_read(UnshieldReader* reader, void* buffer, size_t si
         bytes_left, reader->volume_bytes_left);
 #endif
 
-  for (;;)
   {
-    /* 
-       Read as much as possible from this volume
-     */
     size_t bytes_to_read = MIN(bytes_left, reader->volume_bytes_left);
 
 #if VERBOSE >= 3
     unshield_trace("Trying to read 0x%x bytes from offset %08x in volume %i", 
         bytes_to_read, unshield_ftell(reader->unshield, reader->volume_file), reader->volume);
 #endif
-    if (bytes_to_read == 0)
+    /* Only split files continue in the next volume */
+    if (bytes_to_read != bytes_left)
     {
-      unshield_error("bytes_to_read can't be zero");
+      unshield_error("File %i continues past the end of volume %i",
+          reader->index, reader->volume);
       goto exit;
     }
 
@@ -512,33 +268,8 @@ static bool unshield_reader_read(UnshieldReader* reader, void* buffer, size_t si
       goto exit;
     }
 
-    bytes_left -= bytes_to_read;
     reader->volume_bytes_left -= bytes_to_read;
-
-#if VERBOSE >= 3
-    unshield_trace("bytes_left = %i, volume_bytes_left = %i", 
-        bytes_left, reader->volume_bytes_left);
-#endif
-
-    if (!bytes_left)
-      break;
-
-    p += bytes_to_read;
-
-    /*
-       Open next volume
-     */
-
-    if (!unshield_reader_open_volume(reader, reader->volume + 1))
-    {
-      unshield_error("Failed to open volume %i to read %i more bytes",
-          reader->volume + 1, bytes_to_read);
-      goto exit;
-    }
   }
-
-  if (reader->file_descriptor->flags & UNSHIELD_FILE_OBFUSCATED)
-    unshield_reader_deobfuscate(reader, buffer, size);
 
   success = true;
 
@@ -561,26 +292,12 @@ static UnshieldReader* unshield_reader_create(/*{{{*/
   reader->index             = index;
   reader->file_descriptor   = file_descriptor;
 
-  for (;;)
+  if (!unshield_reader_open_volume(reader, file_descriptor->volume))
   {
-    if (!unshield_reader_open_volume(reader, file_descriptor->volume))
-    {
-      unshield_error("Failed to open volume %i",
-          file_descriptor->volume);
-      goto exit;
-    }
-
-    /* Start with the correct volume for IS5 cabinets */
-    if (reader->unshield->header_list->major_version <= 5 &&
-        index > (int)reader->volume_header.last_file_index)
-    {
-      unshield_trace("Trying next volume...");
-      file_descriptor->volume++;
-      continue;
-    }
-      
-    break;  
-  };
+    unshield_error("Failed to open volume %i",
+        file_descriptor->volume);
+    goto exit;
+  }
 
   success = true;
 
@@ -617,14 +334,8 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
   UnshieldReader* reader = NULL;
   FileDescriptor* file_descriptor;
 
-#if USE_OUR_OWN_MD5
   MD5_CTX md5;
   MD5Init(&md5);
-#else
-  EVP_MD_CTX *md5 = EVP_MD_CTX_new();
-  EVP_MD_CTX_init(md5);
-  EVP_DigestInit_ex(md5, EVP_md5(), NULL);
-#endif
 
   if (!unshield)
     goto exit;
@@ -644,6 +355,14 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
   if (file_descriptor->link_flags & LINK_PREV)
   {
     success = unshield_file_save(unshield, file_descriptor->link_previous, filename);
+    goto exit;
+  }
+
+  /* GTA2's cabinets hold only whole, compressed, plain files */
+  if ((file_descriptor->flags & (UNSHIELD_FILE_SPLIT | UNSHIELD_FILE_OBFUSCATED)) ||
+      !(file_descriptor->flags & UNSHIELD_FILE_COMPRESSED))
+  {
+    unshield_error("File %i has unsupported flags %04x", index, file_descriptor->flags);
     goto exit;
   }
 
@@ -670,10 +389,7 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
     }
   }
 
-  if (file_descriptor->flags & UNSHIELD_FILE_COMPRESSED)
-    bytes_left = file_descriptor->compressed_size;
-  else
-    bytes_left = file_descriptor->expanded_size;
+  bytes_left = file_descriptor->compressed_size;
 
   /*unshield_trace("Bytes to read: %i", bytes_left);*/
 
@@ -682,7 +398,6 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
     uLong bytes_to_write = BUFFER_SIZE;
     int result;
 
-    if (file_descriptor->flags & UNSHIELD_FILE_COMPRESSED)
     {
       uLong read_bytes;
       uint16_t bytes_to_read = 0;
@@ -699,7 +414,6 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
       if (bytes_to_read == 0)
       {
         unshield_error("bytes_to_read can't be zero");
-        unshield_error("HINT: Try unshield_file_save_old() or -O command line parameter!");
         goto exit;
       }
 
@@ -721,10 +435,6 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
       {
         unshield_error("Decompression failed with code %i. bytes_to_read=%i, volume_bytes_left=%i, volume=%i, read_bytes=%i", 
             result, bytes_to_read, reader->volume_bytes_left, file_descriptor->volume, read_bytes);
-        if (result == Z_DATA_ERROR)
-        {
-          unshield_error("HINT: Try unshield_file_save_old() or -O command line parameter!");
-        }
         goto exit;
       }
 
@@ -736,27 +446,7 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
       bytes_left -= 2;
       bytes_left -= bytes_to_read;
     }
-    else
-    {
-      bytes_to_write = MIN(bytes_left, BUFFER_SIZE);
-
-      if (!unshield_reader_read(reader, output_buffer, bytes_to_write))
-      {
-#if VERBOSE
-        unshield_error("Failed to read %i bytes from input cabinet file %i", 
-            bytes_to_write, file_descriptor->volume);
-#endif
-        goto exit;
-      }
-
-      bytes_left -= bytes_to_write;
-    }
-
-#if USE_OUR_OWN_MD5
     MD5Update(&md5, output_buffer, bytes_to_write);
-#else
-    EVP_DigestUpdate(md5, output_buffer, bytes_to_write);
-#endif
 
     if (output)
     {
@@ -777,14 +467,9 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
     goto exit;
   }
 
-  if (unshield->header_list->major_version >= 6)
   {
     unsigned char md5result[16];
-#if USE_OUR_OWN_MD5
     MD5Final(md5result, &md5);
-#else
-    EVP_DigestFinal_ex(md5, md5result, NULL);
-#endif
 
     if (0 != memcmp(md5result, file_descriptor->md5, 16))
     {
@@ -797,10 +482,6 @@ bool unshield_file_save (Unshield* unshield, int index, const char* filename)/*{
   success = true;
   
 exit:
-#ifndef USE_OUR_OWN_MD5
-  EVP_MD_CTX_free(md5);
-  md5 = NULL;
-#endif
   unshield_reader_destroy(reader);
   FCLOSE(unshield, output);
   FREE(input_buffer);
@@ -819,12 +500,3 @@ int unshield_file_directory(Unshield* unshield, int index)/*{{{*/
   else
     return -1;
 }/*}}}*/
-
-/*}}}*/
-
-/*}}}*/
-
-/*}}}*/
-
-/*}}}*/
-

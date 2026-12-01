@@ -12,16 +12,9 @@
 
 #include <stdbool.h>
 #include <stdio.h>  /* for FILE */
+#include <dirent.h>
 
 #include "cabfile.h"
-
-typedef struct _StringBuffer StringBuffer;
-
-struct _StringBuffer
-{
-  StringBuffer* next;
-  char* string;
-};
 
 typedef struct _Header Header;
 
@@ -39,30 +32,15 @@ struct _Header
   uint32_t*       file_table;
   FileDescriptor** file_descriptors;
 
-  int component_count;
-  UnshieldComponent** components;
-
   int file_group_count;
   UnshieldFileGroup** file_groups;
-
-  StringBuffer* string_buffer;
 };
 
 struct _Unshield
 {
   Header* header_list;
   char* filename_pattern;
-  const UnshieldIoCallbacks* io_callbacks;
-  void* io_userdata;
 };
-
-/*
-   Internal component functions
- */
-
-UnshieldComponent* unshield_component_new(Header* header, uint32_t offset);
-void unshield_component_destroy(UnshieldComponent* self);
-
 
 /* 
    Internal file group functions
@@ -82,54 +60,38 @@ FILE* unshield_fopen_for_reading(Unshield* unshield, int index, const char* suff
 long long unshield_fsize(Unshield* unshield, FILE* file);
 bool unshield_read_common_header(uint8_t** buffer, CommonHeader* common);
 
-const char* unshield_get_utf8_string(Header* header, const void* buffer);
 const char* unshield_header_get_string(Header* header, uint32_t offset);
 uint8_t* unshield_header_get_buffer(Header* header, uint32_t offset);
 char *unshield_get_last_path_separator(char *path);
 
 static inline void* unshield_fopen(Unshield* unshield, const char *filename, const char *modes)
 {
-    return unshield->io_callbacks->fopen(filename, modes, unshield->io_userdata);
+    return fopen(filename, modes);
 }
 
 static inline int unshield_fseek(Unshield* unshield, void *file, long int offset, int whence)
 {
-    return unshield->io_callbacks->fseek(file, offset, whence, unshield->io_userdata);
+    return fseek(file, offset, whence);
 }
 
 static inline long int unshield_ftell(Unshield* unshield, void *file)
 {
-    return unshield->io_callbacks->ftell(file, unshield->io_userdata);
+    return ftell(file);
 }
 
 static inline size_t unshield_fread(Unshield* unshield, void *ptr, size_t size, size_t n, void *file)
 {
-    return unshield->io_callbacks->fread(ptr, size, n, file, unshield->io_userdata);
+    return fread(ptr, size, n, file);
 }
 
 static inline size_t unshield_fwrite(Unshield* unshield, const void *ptr, size_t size, size_t n, void *file)
 {
-    return unshield->io_callbacks->fwrite(ptr, size, n, file, unshield->io_userdata);
+    return fwrite(ptr, size, n, file);
 }
 
 static inline int unshield_fclose(Unshield* unshield, void *ptr)
 {
-    return unshield->io_callbacks->fclose(ptr, unshield->io_userdata);
-}
-
-static inline void * unshield_opendir(Unshield* unshield, const char *name)
-{
-    return unshield->io_callbacks->opendir(name, unshield->io_userdata);
-}
-
-static inline int unshield_closedir(Unshield* unshield, void *dir)
-{
-    return unshield->io_callbacks->closedir(dir, unshield->io_userdata);
-}
-
-static inline struct dirent* unshield_readdir(Unshield* unshield, void *dir)
-{
-    return unshield->io_callbacks->readdir(dir, unshield->io_userdata);
+    return fclose(ptr);
 }
 
 /*

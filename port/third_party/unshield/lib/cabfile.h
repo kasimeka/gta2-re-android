@@ -7,7 +7,6 @@
 #define MSCF_SIGNATURE 0x4643534d
 
 #define COMMON_HEADER_SIZE      20
-#define VOLUME_HEADER_SIZE_V5   40
 #define VOLUME_HEADER_SIZE_V6   64
 
 #define MAX_FILE_GROUP_COUNT    71
@@ -21,27 +20,6 @@ typedef struct
   uint32_t cab_descriptor_offset;
   uint32_t cab_descriptor_size;     /* 10 */
 } CommonHeader;
-
-
-typedef struct
-{
-  uint32_t data_offset;
-  uint32_t data_offset_high;
-  uint32_t first_file_index;
-  uint32_t last_file_index;
-  uint32_t first_file_offset;
-  uint32_t first_file_offset_high;
-  uint32_t first_file_size_expanded;
-  uint32_t first_file_size_expanded_high;
-  uint32_t first_file_size_compressed;
-  uint32_t first_file_size_compressed_high;
-  uint32_t last_file_offset;
-  uint32_t last_file_offset_high;
-  uint32_t last_file_size_expanded;
-  uint32_t last_file_size_expanded_high;
-  uint32_t last_file_size_compressed;
-  uint32_t last_file_size_compressed_high;
-} VolumeHeader;
 
 
 typedef struct

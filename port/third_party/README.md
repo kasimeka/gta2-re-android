@@ -14,4 +14,8 @@ Each project is kept only as far as the port builds and calls it; everything els
   interval, pipeline mode, pacing toggles, external threads), and no compiled-out logging; tracing calls
   `<android/trace.h>` directly.
 - `unshield/`: [twogood/unshield](https://github.com/twogood/unshield) `main` at `3914dffb`, MIT (`unshield/LICENSE`).
-  Only the library; `lib/libunshield_export.h` is the header unshield's CMake generates.
+  Only the library; `lib/libunshield_export.h` is the header unshield's CMake generates. Pruned by measured coverage
+  of the full pack's cabinets (InstallShield 7, `data1.hdr` + two volumes; gtamp.com's installer is NSIS and never
+  reaches unshield): only InstallShield 6 to 15 cabinets with a separate `.hdr`, whole compressed plain files and
+  linked files remain; IS5 and older, Unicode (17+) headers, split, obfuscated or stored files, components, custom I/O
+  and log callbacks fail cleanly or are gone.
