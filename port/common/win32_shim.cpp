@@ -9,7 +9,6 @@
 #include <cstdio>
 #include <cstdarg>
 #include <windows.h>
-#include <android/log.h>
 #include <algorithm>
 #include <array>
 #include <map>
@@ -17,6 +16,7 @@
 #include <vector>
 
 #include "common/fixed_ring.h"
+#include "common/log.h"
 #include "common/port_api.h"
 #include "ImGuiDebug.hpp"
 
@@ -209,8 +209,8 @@ void OutputDebugStringA(LPCSTR text)
 auto MessageBoxA(HWND /*unused*/, LPCSTR text, LPCSTR caption, UINT /*unused*/) -> int
 {
     fprintf(stderr, "[MessageBox] %s: %s\n", (caption != nullptr) ? caption : "", (text != nullptr) ? text : "");
-    __android_log_print(ANDROID_LOG_INFO, "GTA2", "MsgBox: %s - %s", (caption != nullptr) ? caption : "",
-                        (text != nullptr) ? text : "");
+    PortLog::Print(PortLog::Level::Info, "GTA2", "MsgBox: %s - %s", (caption != nullptr) ? caption : "",
+                   (text != nullptr) ? text : "");
     return IDOK;
 }
 auto CoInitialize(LPVOID /*unused*/) -> HRESULT

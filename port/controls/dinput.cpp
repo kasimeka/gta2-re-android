@@ -9,12 +9,12 @@
 #include <cstdint>
 #include <windows.h>
 #include <dinput.h>
-#include <android/log.h>
 #include <algorithm>
 #include <array>
 #include <utility>
 
 #include "common/fixed_ring.h"
+#include "common/log.h"
 #include "common/port_api.h"
 #include "controls/keyboard.h"
 
@@ -65,10 +65,9 @@ void PushKeyEvent(Keyboard::Dik dik, BYTE state)
     {
         gKeyEventsOverflowed = true;
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-        __android_log_print(
-            ANDROID_LOG_INFO, "GTA2_INPUT",
-            "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
-            kMaxKeyEvents);
+        PortLog::Print(PortLog::Level::Info, "GTA2_INPUT",
+                       "keyboard event buffer full (kMaxKeyEvents = %zu): newer events dropped until the game reads it",
+                       kMaxKeyEvents);
     }
 }
 

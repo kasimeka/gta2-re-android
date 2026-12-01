@@ -1,5 +1,6 @@
 // Native Android AAudio mixer for GTA2 (SFX samples + PCM / IMA ADPCM WAV streams).
 #include "sound/audio.h"
+#include "common/log.h"
 #include "sound/sound.h"
 #include "common/overloaded.h"
 #include "sound/wav.h"
@@ -8,7 +9,6 @@
 #include "common/spsc_ring.h"
 
 #include <aaudio/AAudio.h>
-#include <android/log.h>
 #include <cstdint>
 #include <array>
 #include <cstddef>
@@ -27,8 +27,8 @@
 #include <variant>
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_AUDIO", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_AUDIO", __VA_ARGS__)
+#define LOGI(...) PortLog::Print(PortLog::Level::Info, "GTA2_AUDIO", __VA_ARGS__)
+#define LOGE(...) PortLog::Print(PortLog::Level::Error, "GTA2_AUDIO", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace PortAudio

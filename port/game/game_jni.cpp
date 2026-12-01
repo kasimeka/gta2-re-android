@@ -1,5 +1,4 @@
 // Engine lifecycle: start, GL surface, one engine slice per frame, pause and shutdown.
-#include <android/log.h>
 #include <android/native_window_jni.h>
 #include <expected>
 #include <jni.h>
@@ -12,6 +11,7 @@
 #include <variant>
 
 #include "Game.hpp"
+#include "common/log.h"
 #include "rendering/view.h"
 #include "winmain.hpp"
 #include "common/jni_registry.h"
@@ -32,8 +32,8 @@
 #include "sound/sound.h"
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_JNI", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_JNI", __VA_ARGS__)
+#define LOGI(...) PortLog::Print(PortLog::Level::Info, "GTA2_JNI", __VA_ARGS__)
+#define LOGE(...) PortLog::Print(PortLog::Level::Error, "GTA2_JNI", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
@@ -364,8 +364,8 @@ auto Refresh(JNIEnv* env) -> GameScreen
         if (const std::optional<Hitch> hitch = FindHitch(*gLastRefresh, now))
         {
             // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-            __android_log_print(ANDROID_LOG_INFO, "GTA2_HITCH", "gap=%.1fms work=%.1fms outside=%.1fms steps=%u",
-                                hitch->gapMs, hitch->workMs, hitch->outsideMs, gta2_interp_total_steps() - stepsBefore);
+            PortLog::Print(PortLog::Level::Info, "GTA2_HITCH", "gap=%.1fms work=%.1fms outside=%.1fms steps=%u",
+                           hitch->gapMs, hitch->workMs, hitch->outsideMs, gta2_interp_total_steps() - stepsBefore);
         }
     }
     gLastRefresh = shown == GameScreen::Play ? std::optional{now} : std::nullopt;

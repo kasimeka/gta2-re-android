@@ -2,9 +2,9 @@
 // call in the library through the __wrap_ functions here (-Wl,--wrap, CMakeLists.txt), and every replacement
 // operator new and delete allocates through those, so each allocation is counted once.
 #include "common/alloc_check.h"
+#include "common/log.h"
 #include "common/gta2_assert.h"
 
-#include <android/log.h>
 #include <dlfcn.h>
 #include <pthread.h>
 #include <unwind.h>
@@ -171,7 +171,7 @@ void ReportSite(size_t size)
         line.Text("+0x");
         line.Number(known ? address - std::bit_cast<uintptr_t>(info.dli_fbase) : address, kHex);
     }
-    __android_log_write(ANDROID_LOG_WARN, "GTA2_ALLOC", line.CString());
+    PortLog::Write(PortLog::Level::Warn, "GTA2_ALLOC", line.CString());
 }
 
 void CountAllocation(size_t size)

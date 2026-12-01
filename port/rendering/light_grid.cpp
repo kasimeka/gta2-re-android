@@ -1,9 +1,9 @@
 // Clustered lighting (see light_grid.h).
 #include "rendering/light_grid.h"
+#include "common/log.h"
 #include "rendering/gl_renderer.h"
 
 #include <GLES3/gl3.h>
-#include <android/log.h>
 
 #include <algorithm>
 #include <array>
@@ -256,8 +256,8 @@ void gta2_gl_set_lighting(SceneLights::Rgb ambient, float lightScale, std::span<
     if (cells.dropped > 0 && gCells.dropped == 0)
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-        __android_log_print(ANDROID_LOG_WARN, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",
-                            cells.dropped, LightGrid::kSlots);
+        PortLog::Print(PortLog::Level::Warn, "GTA2_GL", "light grid: %d light-cell entries past kSlots (%d) left out",
+                       cells.dropped, LightGrid::kSlots);
     }
     if (cells.slots != gCells.slots)
     {

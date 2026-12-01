@@ -3,6 +3,7 @@
 // resolution and refresh. Its parts: the game's textures (game_textures), clustered lighting (light_grid), the overlay
 // drawn over the frame (the touch controls, set by the host), GPU timing (gpu_timer).
 #include "rendering/gl_renderer.h"
+#include "common/log.h"
 #include "rendering/frame.h"
 #include "rendering/frame_plan.h"
 #include "rendering/game_textures.h"
@@ -14,7 +15,6 @@
 #include "rendering/texture_traffic.h"
 
 #include <GLES3/gl3.h>
-#include <android/log.h>
 #include <cstdint>
 #include <ctime>
 
@@ -33,7 +33,7 @@
 #include "rendering/view.h"
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GL", __VA_ARGS__)
+#define LOGI(...) PortLog::Print(PortLog::Level::Info, "GTA2_GL", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
@@ -463,15 +463,15 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
             TextureTraffic::Measure(cmdList, std::span(verts, static_cast<size_t>(vertCount)));
         const std::array<uint32_t, kTextureClassCount> made = GameTextures::TakeCreatedCounts();
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-        __android_log_print(ANDROID_LOG_INFO, "GTA2_PERF",
-                            "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
-                            "texUp=%d texSwitch=%u blendSwitch=%u textures=%u onePageCmds=%u repeatVerts=%u "
-                            "made=%u/%u/%u/%u",
-                            cpuMs, times.acquiredMs - times.startMs, times.sceneMs - times.acquiredMs,
-                            times.doneMs - times.sceneMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount,
-                            LightGrid::Count(), pendingTexCount, traffic.textureSwitches, traffic.blendSwitches,
-                            traffic.distinctTextures, traffic.onePageCommands, traffic.repeatingVertices, made[0],
-                            made[1], made[2], made[3]);
+        PortLog::Print(PortLog::Level::Info, "GTA2_PERF",
+                       "cpu=%.2fms (acquire=%.2f scene=%.2f controls=%.2f) gpu=%.2fms cmds=%d verts=%d lights=%d "
+                       "texUp=%d texSwitch=%u blendSwitch=%u textures=%u onePageCmds=%u repeatVerts=%u "
+                       "made=%u/%u/%u/%u",
+                       cpuMs, times.acquiredMs - times.startMs, times.sceneMs - times.acquiredMs,
+                       times.doneMs - times.sceneMs, GpuTimer::LastMs().value_or(0.0), cmdCount, vertCount,
+                       LightGrid::Count(), pendingTexCount, traffic.textureSwitches, traffic.blendSwitches,
+                       traffic.distinctTextures, traffic.onePageCommands, traffic.repeatingVertices, made[0], made[1],
+                       made[2], made[3]);
     }
 }
 

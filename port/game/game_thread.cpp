@@ -1,5 +1,6 @@
 // The game's thread (see game_thread.h).
 #include "game/game_thread.h"
+#include "common/log.h"
 #include "common/gta2_assert.h"
 #include "common/jni_registry.h"
 #include "common/overloaded.h"
@@ -14,7 +15,6 @@
 
 #include <EGL/egl.h>
 #include <EGL/eglplatform.h>
-#include <android/log.h>
 #include <android/native_window.h>
 #include <string>
 #include <jni.h>
@@ -37,8 +37,8 @@
 #include <variant>
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_GAME", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GAME", __VA_ARGS__)
+#define LOGI(...) PortLog::Print(PortLog::Level::Info, "GTA2_GAME", __VA_ARGS__)
+#define LOGE(...) PortLog::Print(PortLog::Level::Error, "GTA2_GAME", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace

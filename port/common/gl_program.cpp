@@ -1,8 +1,8 @@
 // Shader programs (see gl_program.h).
 #include "common/gl_program.h"
+#include "common/log.h"
 
 #include <GLES3/gl3.h>
-#include <android/log.h>
 
 #include <array>
 #include <cstddef>
@@ -12,7 +12,7 @@
 #include <string>
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_GL", __VA_ARGS__)
+#define LOGE(...) PortLog::Print(PortLog::Level::Error, "GTA2_GL", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace

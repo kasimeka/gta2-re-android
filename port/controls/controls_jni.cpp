@@ -2,7 +2,6 @@
 //
 // Keys and the stick arrive on the UI thread, which only queues them (gPending); the game's thread applies them at
 // the start of each refresh, so all input state below belongs to the game's thread and takes no lock.
-#include <android/log.h>
 #include <algorithm>
 #include <array>
 #include <atomic>
@@ -17,6 +16,7 @@
 #include <variant>
 
 #include "Frontend.hpp"
+#include "common/log.h"
 #include "Game.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
@@ -392,9 +392,9 @@ void DrainPending()
     if (gPendingOverflowed.exchange(false, std::memory_order_acquire))
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-        __android_log_print(ANDROID_LOG_WARN, "GTA2_INPUT",
-                            "input queue was full (kMaxPendingInputEvents = %zu): every key released",
-                            kMaxPendingInputEvents);
+        PortLog::Print(PortLog::Level::Warn, "GTA2_INPUT",
+                       "input queue was full (kMaxPendingInputEvents = %zu): every key released",
+                       kMaxPendingInputEvents);
         ReleaseAll();
     }
 }
@@ -405,9 +405,9 @@ void Queue(const InputEvent& event)
     if (!gPending.TryPush(event) && !gPendingOverflowed.exchange(true, std::memory_order_release))
     {
         // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): the Android log is printf-style
-        __android_log_print(ANDROID_LOG_WARN, "GTA2_INPUT",
-                            "input queue full (kMaxPendingInputEvents = %zu): dropping input until the game catches up",
-                            kMaxPendingInputEvents);
+        PortLog::Print(PortLog::Level::Warn, "GTA2_INPUT",
+                       "input queue full (kMaxPendingInputEvents = %zu): dropping input until the game catches up",
+                       kMaxPendingInputEvents);
     }
 }
 

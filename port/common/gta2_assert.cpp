@@ -1,7 +1,6 @@
 // Always-on assertions (see gta2_assert.h).
 #include "common/gta2_assert.h"
-
-#include <android/log.h>
+#include "common/log.h"
 
 #include <array>
 #include <cstdarg>
@@ -21,6 +20,6 @@ extern "C" void gta2_assert_failed(const char* file, int line, const char* condi
     va_start(args, format);
     std::vsnprintf(message.data(), message.size(), format, args);
     va_end(args);
-    __android_log_assert(condition, "GTA2_ASSERT", "%s:%d: %s [%s]", file, line, message.data(), condition);
+    PortLog::Fatal("GTA2_ASSERT", "%s:%d: %s [%s]", file, line, message.data(), condition);
 }
 // NOLINTEND(cppcoreguidelines-pro-type-vararg,bugprone-easily-swappable-parameters)

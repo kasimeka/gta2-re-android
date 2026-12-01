@@ -1,8 +1,8 @@
 // Native InstallShield SFX unpacker for GTA2 Rockstar Classics installer.
 #include "gamedataimport/unshield_unpack.h"
+#include "common/log.h"
 
 #include <algorithm>
-#include <android/log.h>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -26,8 +26,8 @@ extern "C" {
 }
 
 // NOLINTBEGIN(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg): a template would lose -Wformat
-#define LOGI(...) __android_log_print(ANDROID_LOG_INFO, "GTA2_UNPACK", __VA_ARGS__)
-#define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, "GTA2_UNPACK", __VA_ARGS__)
+#define LOGI(...) PortLog::Print(PortLog::Level::Info, "GTA2_UNPACK", __VA_ARGS__)
+#define LOGE(...) PortLog::Print(PortLog::Level::Error, "GTA2_UNPACK", __VA_ARGS__)
 // NOLINTEND(cppcoreguidelines-macro-usage,cppcoreguidelines-pro-type-vararg)
 
 namespace
