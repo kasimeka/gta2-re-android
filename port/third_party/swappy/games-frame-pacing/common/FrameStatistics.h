@@ -43,20 +43,10 @@ class FrameStatistics {
  public:
   ~FrameStatistics() = default;
 
-  void enableStats(bool enabled);
-  void updateFrameStats(FrameTimings currentFrameTimings,
-                        uint64_t refreshPeriod);
-  SwappyStats getStats();
-  void clearStats();
-  void invalidateLastFrame();
-
   int32_t lastLatencyRecorded() { return mLastLatency; }
 
  private:
   static constexpr std::chrono::nanoseconds LOG_EVERY_N_NS = 1s;
-  void logFrames() REQUIRES(mMutex);
-
-  int32_t getFrameDelta(int64_t deltaTimeNS, uint64_t refreshPeriod);
 
   std::mutex mMutex;
   SwappyStats mStats GUARDED_BY(mMutex) = {};

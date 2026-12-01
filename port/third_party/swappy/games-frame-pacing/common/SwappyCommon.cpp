@@ -202,41 +202,6 @@ SwappyCommon::SwappyCommon(JNIEnv* env, jobject jactivity)
     mValid = true;
 }
 
-// Used by tests
-SwappyCommon::SwappyCommon(const SwappyCommonSettings& settings)
-    : mJactivity(nullptr),
-      mCommonSettings(settings),
-      mMeasuredSwapDuration(nanoseconds(0)),
-      mAutoSwapInterval(1),
-      mValid(true) {
-    mChoreographerFilter = std::make_unique<ChoreographerFilter>(
-        mCommonSettings.refreshPeriod,
-        mCommonSettings.sfVsyncOffset - mCommonSettings.appVsyncOffset,
-        [this](std::optional<std::chrono::nanoseconds> sfToVsyncDelay) {
-            return wakeClient(sfToVsyncDelay);
-        });
-    mUsingExternalChoreographer = true;
-    mChoreographerThread = ChoreographerThread::createChoreographerThread(
-        ChoreographerThread::Type::App, nullptr, nullptr,
-        [this](std::optional<std::chrono::nanoseconds> sfToVsyncDelay) {
-            mChoreographerFilter->onChoreographer(sfToVsyncDelay);
-        },
-        [] {}, mCommonSettings.sdkVersion);
-
-    Settings::getInstance()->addListener([this]() { onSettingsChanged(); });
-    Settings::getInstance()->setDisplayTimings({mCommonSettings.refreshPeriod,
-                                                mCommonSettings.appVsyncOffset,
-                                                mCommonSettings.sfVsyncOffset});
-
-    mInitialRefreshPeriod = mCommonSettings.refreshPeriod;
-    SWAPPY_LOGI(
-        "Initialized Swappy with vsyncPeriod=%lld, appOffset=%lld, "
-        "sfOffset=%lld",
-        (long long)mCommonSettings.refreshPeriod.count(),
-        (long long)mCommonSettings.appVsyncOffset.count(),
-        (long long)mCommonSettings.sfVsyncOffset.count());
-}
-
 SwappyCommon::~SwappyCommon() {
     // Remove the settings' listeners before destroying Choreographer objects
     // because the listeners may contain references to the objects
@@ -288,22 +253,6 @@ nanoseconds SwappyCommon::wakeClient(
     mSfToVsyncDelay = sfToVsyncDelay;
     mWaitingCondition.notify_all();
     return mMeasuredSwapDuration;
-}
-
-void SwappyCommon::onChoreographer(int64_t frameTimeNanos) {
-    TRACE_CALL();
-
-    if (!mUsingExternalChoreographer) {
-        mUsingExternalChoreographer = true;
-        mChoreographerThread = ChoreographerThread::createChoreographerThread(
-            ChoreographerThread::Type::App, nullptr, nullptr,
-            [this](std::optional<std::chrono::nanoseconds> sfToVsyncDelay) {
-                mChoreographerFilter->onChoreographer(sfToVsyncDelay);
-            },
-            [this] { onRefreshRateChanged(); }, mCommonSettings.sdkVersion);
-    }
-
-    mChoreographerThread->postFrameCallbacks();
 }
 
 bool SwappyCommon::waitForNextFrame(const SwapHandlers& h) {
@@ -738,16 +687,6 @@ void SwappyCommon::addTracerCallbacks(const SwappyTracer& tracer) {
                  tracer.swapIntervalChanged, tracer.userData);
 }
 
-void SwappyCommon::removeTracerCallbacks(const SwappyTracer& tracer) {
-    removeFromTracers(mInjectedTracers.preWait, tracer.preWait);
-    removeFromTracers(mInjectedTracers.postWait, tracer.postWait);
-    removeFromTracers(mInjectedTracers.preSwapBuffers, tracer.preSwapBuffers);
-    removeFromTracers(mInjectedTracers.postSwapBuffers, tracer.postSwapBuffers);
-    removeFromTracers(mInjectedTracers.startFrame, tracer.startFrame);
-    removeFromTracers(mInjectedTracers.swapIntervalChanged,
-                      tracer.swapIntervalChanged);
-}
-
 template <typename T, typename... Args>
 void executeTracers(T& tracers, Args... args) {
     for (const auto& tracer : tracers) {
@@ -779,27 +718,6 @@ void SwappyCommon::startFrameCallbacks() {
 
 void SwappyCommon::swapIntervalChangedCallbacks() {
     executeTracers(mInjectedTracers.swapIntervalChanged);
-}
-
-void SwappyCommon::setAutoSwapInterval(bool enabled) {
-    std::lock_guard<std::mutex> lock(mMutex);
-    mAutoSwapIntervalEnabled = enabled;
-
-    // non pipeline mode is not supported when auto mode is disabled
-    if (!enabled) {
-        mPipelineMode = PipelineMode::On;
-        TRACE_INT("mPipelineMode", static_cast<int>(mPipelineMode));
-    }
-}
-
-void SwappyCommon::setAutoPipelineMode(bool enabled) {
-    std::lock_guard<std::mutex> lock(mMutex);
-    mPipelineModeAutoMode = enabled;
-    TRACE_INT("mPipelineModeAutoMode", mPipelineModeAutoMode);
-    if (!enabled) {
-        mPipelineMode = PipelineMode::On;
-        TRACE_INT("mPipelineMode", static_cast<int>(mPipelineMode));
-    }
 }
 
 void SwappyCommon::setPreferredDisplayModeId(int modeId) {
@@ -1136,29 +1054,6 @@ int SwappyCommon::getSupportedRefreshPeriodsNS(uint64_t* out_refreshrates,
     }
 
     return (*mSupportedRefreshPeriods).size();
-}
-
-void SwappyCommon::resetFramePacing() {
-    std::lock_guard<std::mutex> lock(mMutex);
-
-    // Just set the flag here, we actually reset at the end of the frame.
-    mFramePacingResetRequested = true;
-}
-
-void SwappyCommon::enableFramePacing(bool enable) {
-    std::lock_guard<std::mutex> lock(mMutex);
-
-    // Set flags that are applied at the end of the frame.
-    if (mFramePacingEnabled != enable) {
-        mFramePacingToggleRequested = true;
-        mFramePacingResetRequested = true;
-    }
-}
-
-void SwappyCommon::enableBlockingWait(bool enable) {
-    std::lock_guard<std::mutex> lock(mMutex);
-
-    mBlockingWaitEnabled = enable;
 }
 
 }  // namespace swappy

@@ -32,7 +32,6 @@ extern "C" {
 
 typedef struct _Unshield Unshield;
 
-
 /*
    Logging
  */
@@ -46,9 +45,7 @@ typedef struct _Unshield Unshield;
 #define UNSHIELD_LOG_LEVEL_HIGHEST   4
 
 typedef void (UnshieldLogCallback)(void* userdata, int level, const char* file, int line, const char* format, va_list ap);
-UNSHIELD_API void unshield_set_log_level(int level);
-UNSHIELD_API void unshield_set_log_handler(UnshieldLogCallback* handler, void* userdata);
-
+UNSHIELD_API UNSHIELD_API 
 /*
    Open/close functions
  */
@@ -70,8 +67,7 @@ typedef struct
     struct dirent* (*readdir)(void *dir, void *userdata);
 } UnshieldIoCallbacks;
 
-UNSHIELD_API Unshield* unshield_open2(const char* filename, const UnshieldIoCallbacks* callbacks, void* userdata);
-UNSHIELD_API Unshield* unshield_open2_force_version(const char* filename, int version, const UnshieldIoCallbacks* callbacks, void* userdata);
+UNSHIELD_API UNSHIELD_API Unshield* unshield_open2_force_version(const char* filename, int version, const UnshieldIoCallbacks* callbacks, void* userdata);
 
 /*
    Component functions
@@ -84,9 +80,7 @@ typedef struct
   const char** file_group_names;
 } UnshieldComponent;
 
-UNSHIELD_API int         unshield_component_count    (Unshield* unshield);
-UNSHIELD_API const char* unshield_component_name     (Unshield* unshield, int index);
-
+UNSHIELD_API UNSHIELD_API 
 /*
    File group functions
  */
@@ -100,9 +94,7 @@ typedef struct
 
 UNSHIELD_API int                 unshield_file_group_count (Unshield* unshield);
 UNSHIELD_API UnshieldFileGroup*  unshield_file_group_get   (Unshield* unshield, int index);
-UNSHIELD_API UnshieldFileGroup*  unshield_file_group_find  (Unshield* unshield, const char* name);
-UNSHIELD_API const char*         unshield_file_group_name  (Unshield* unshield, int index);
-
+UNSHIELD_API UNSHIELD_API 
 /*
    Directory functions
  */
@@ -125,23 +117,17 @@ UNSHIELD_API const char* unshield_file_name          (Unshield* unshield, int in
 UNSHIELD_API bool        unshield_file_is_valid      (Unshield* unshield, int index);
 UNSHIELD_API bool        unshield_file_save          (Unshield* unshield, int index, const char* filename);
 UNSHIELD_API int         unshield_file_directory     (Unshield* unshield, int index);
-UNSHIELD_API size_t      unshield_file_size          (Unshield* unshield, int index);
-UNSHIELD_API uint64_t    unshield_file_size_compressed(Unshield* unshield, int index);
-/** Raw file flags (UNSHIELD_FILE_* bits), or 0 if the index is invalid. */
-UNSHIELD_API uint16_t    unshield_file_flags_raw      (Unshield* unshield, int index);
-
+UNSHIELD_API UNSHIELD_API /** Raw file flags (UNSHIELD_FILE_* bits), or 0 if the index is invalid. */
+UNSHIELD_API 
 /** For investigation of compressed data */
-UNSHIELD_API bool unshield_file_save_raw(Unshield* unshield, int index, const char* filename);
-
+UNSHIELD_API 
 /** Maybe it's just gzip without size? */
-UNSHIELD_API bool unshield_file_save_old(Unshield* unshield, int index, const char* filename);
-
+UNSHIELD_API 
 /** Deobfuscate a buffer. Seed is 0 at file start */
 UNSHIELD_API void unshield_deobfuscate(unsigned char* buffer, size_t size, unsigned* seed);
 
 /** Is the archive Unicode-capable? */
-UNSHIELD_API bool unshield_is_unicode(Unshield* unshield);
-
+UNSHIELD_API 
 #ifdef __cplusplus
 }
 #endif

@@ -15,11 +15,6 @@
   #define unshield_native_ftell ftell
 #endif
 
-void unshield_set_log_level(int level)
-{
-  _unshield_set_log_level(level);
-}
-
 void *unshield_default_fopen(const char *filename, const char *modes, void *userdata)
 {
   (void)userdata;
@@ -453,10 +448,7 @@ Unshield* unshield_open_force_version(const char* filename, int version)/*{{{*/
   return unshield_open2_force_version(filename, version, NULL, NULL);
 }/*}}}*/
 
-Unshield* unshield_open2(const char* filename, const UnshieldIoCallbacks* callbacks, void* userdata)/*{{{*/
-{
-  return unshield_open2_force_version(filename, -1, callbacks, userdata);
-}/*}}}*/
+/*}}}*/
 
 Unshield* unshield_open2_force_version(const char* filename, int version, const UnshieldIoCallbacks* callbacks, void* userdata)/*{{{*/
 {
@@ -488,7 +480,6 @@ error:
   unshield_close(unshield);
   return NULL;
 }/*}}}*/
-
 
 static void unshield_free_string_buffers(Header* header)
 {
@@ -551,14 +542,3 @@ void unshield_close(Unshield* unshield)/*{{{*/
   }
 }/*}}}*/
 
-bool unshield_is_unicode(Unshield* unshield)
-{
-  if (unshield)
-  {
-    Header* header = unshield->header_list;
-
-    return header->major_version >= 17;
-  }
-  else
-    return false;
-}

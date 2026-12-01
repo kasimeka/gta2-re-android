@@ -74,8 +74,6 @@ class SwappyCommon {
 
   std::chrono::nanoseconds getSwapDuration();
 
-  void onChoreographer(int64_t frameTimeNanos);
-
   void onPreSwap(const SwapHandlers& h);
 
   bool needToSetPresentationTime() { return mPresentationTimeNeeded; }
@@ -92,15 +90,6 @@ class SwappyCommon {
 
   void addTracerCallbacks(const SwappyTracer& tracer);
 
-  void removeTracerCallbacks(const SwappyTracer& tracer);
-
-  void setAutoSwapInterval(bool enabled);
-  void setAutoPipelineMode(bool enabled);
-
-  void setMaxAutoSwapDuration(std::chrono::nanoseconds swapDuration) {
-    mAutoSwapIntervalThreshold = swapDuration;
-  }
-
   std::chrono::steady_clock::time_point getPresentationTime() {
     return mPresentationTime;
   }
@@ -111,15 +100,10 @@ class SwappyCommon {
   bool isValid() { return mValid; }
 
   std::chrono::nanoseconds getFenceTimeout() const { return mFenceTimeout; }
-  void setFenceTimeout(std::chrono::nanoseconds t) { mFenceTimeout = t; }
 
   bool isDeviceUnsupported();
 
   void setANativeWindow(ANativeWindow* window);
-
-  void setBufferStuffingFixWait(int32_t nFrames) {
-    mBufferStuffingFixWait = std::max(0, nFrames);
-  }
 
   int getSupportedRefreshPeriodsNS(uint64_t* out_refreshrates,
                                    int allocated_entries);
@@ -128,14 +112,7 @@ class SwappyCommon {
     mLastLatencyRecorded = callback;
   }
 
-  void resetFramePacing();
-
-  void enableFramePacing(bool enable);
-  void enableBlockingWait(bool enable);
-
  protected:
-  // Used for testing
-  SwappyCommon(const SwappyCommonSettings& settings);
 
  private:
   class FrameDuration {
@@ -150,9 +127,6 @@ class SwappyCommon {
       mCpuTime = std::min(mCpuTime, MAX_DURATION);
       mGpuTime = std::min(mGpuTime, MAX_DURATION);
     }
-
-    std::chrono::nanoseconds getCpuTime() const { return mCpuTime; }
-    std::chrono::nanoseconds getGpuTime() const { return mGpuTime; }
 
     bool frameMiss() const { return mFrameMissedDeadline; }
 
@@ -346,9 +320,6 @@ class SwappyCommon {
              (swapDuration != other.swapDuration);
     }
 
-    bool operator==(const TimingSettings& other) const {
-      return !(*this != other);
-    }
   };
   TimingSettings mNextTimingSettings GUARDED_BY(mMutex) = {};
   bool mTimingSettingsNeedUpdate GUARDED_BY(mMutex) = false;

@@ -16,6 +16,8 @@ val sound3d = feature("sound3d")
 val textureAtlas = feature("textureAtlas")
 // Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
 val allocCheck = feature("allocCheck", default = false)
+// Developer variant, off by default: `-Pgta2.deadCodeMap=true` builds for scripts/strip_dead_code.py.
+val deadCodeMap = feature("deadCodeMap", default = false)
 
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
@@ -86,6 +88,7 @@ android {
                     listOf(
                         "-DANDROID_STL=c++_static",
                         "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
+                        "-DGTA2_DEAD_CODE_MAP=${onOff(deadCodeMap)}",
                         "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
                         "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
                         "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",

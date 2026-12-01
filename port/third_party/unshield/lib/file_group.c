@@ -53,27 +53,5 @@ UnshieldFileGroup* unshield_file_group_get(Unshield* unshield, int index)
     return NULL;
 }
 
-UnshieldFileGroup* unshield_file_group_find(Unshield* unshield, const char* name)
-{
-  Header* header = unshield->header_list;
-  int i;
-
-  for (i = 0; i < header->file_group_count; i++)
-  {
-    if (STREQ(header->file_groups[i]->name, name))
-      return header->file_groups[i];
-  }
-
-  return NULL;
-}
-
-const char* unshield_file_group_name(Unshield* unshield, int index)/*{{{*/
-{
-  Header* header = unshield->header_list;
-
-  if (index >= 0 && index < header->file_group_count)
-    return header->file_groups[index]->name;
-  else
-    return NULL;
-}/*}}}*/
+/*}}}*/
 

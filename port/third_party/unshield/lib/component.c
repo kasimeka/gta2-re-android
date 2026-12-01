@@ -3,22 +3,6 @@
 #include <stdlib.h>
 #include <string.h>
 
-int unshield_component_count(Unshield* unshield)
-{
-  Header* header = unshield->header_list;
-  return header->component_count;
-}
-
-const char* unshield_component_name(Unshield* unshield, int index)
-{
-  Header* header = unshield->header_list;
-
-  if (index >= 0 && index < header->component_count)
-    return header->components[index]->name;
-  else
-    return NULL;
-}
-
 UnshieldComponent* unshield_component_new(Header* header, uint32_t offset)
 {
   UnshieldComponent* self = NEW1(UnshieldComponent);
@@ -75,5 +59,4 @@ void unshield_component_destroy(UnshieldComponent* self)
     free(self);
   }
 }
-
 

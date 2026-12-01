@@ -36,11 +36,6 @@ class FrameStatisticsGL {
   FrameStatisticsGL(const EGL& egl, const SwappyCommon& swappyCommon);
   ~FrameStatisticsGL() = default;
 
-  void enableStats(bool enabled);
-  void capture(EGLDisplay dpy, EGLSurface surface);
-  SwappyStats getStats();
-  void clearStats();
-
   int32_t lastLatencyRecorded();
 
  protected:
@@ -49,7 +44,6 @@ class FrameStatisticsGL {
     TimePoint startTime;
     std::unique_ptr<EGL::FrameTimestamps> stats;
   };
-  ThisFrame getThisFrame(EGLDisplay dpy, EGLSurface surface);
 
   const EGL& mEgl;
   const SwappyCommon& mSwappyCommon;

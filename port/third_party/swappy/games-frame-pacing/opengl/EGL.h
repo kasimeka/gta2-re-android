@@ -63,10 +63,6 @@ class EGL {
 
   // for stats
   bool statsSupported();
-  std::pair<bool, EGLuint64KHR> getNextFrameId(EGLDisplay dpy,
-                                               EGLSurface surface) const;
-  std::unique_ptr<FrameTimestamps> getFrameTimestamps(
-      EGLDisplay dpy, EGLSurface surface, EGLuint64KHR frameId) const;
   EGLBoolean swapBuffers(EGLDisplay dpy, EGLSurface surface) {
     return this->eglSwapBuffers(dpy, surface);
   }

@@ -47,43 +47,18 @@ class SwappyGL {
 
   static bool setWindow(ANativeWindow *window);
 
-  static void onChoreographer(int64_t frameTimeNanos);
-
   static bool swap(EGLDisplay display, EGLSurface surface);
 
   // Pass callbacks for tracing within the swap function
   static void addTracer(const SwappyTracer *tracer);
 
-  static void removeTracer(const SwappyTracer *tracer);
-
   static std::chrono::nanoseconds getSwapDuration();
-
-  static void setAutoSwapInterval(bool enabled);
-
-  static void setAutoPipelineMode(bool enabled);
-
-  static void setMaxAutoSwapDuration(std::chrono::nanoseconds maxDuration);
-
-  static void enableStats(bool enabled);
-  static void recordFrameStart(EGLDisplay display, EGLSurface surface);
-  static void getStats(SwappyStats *stats);
-  static void clearStats();
 
   static bool isEnabled();
   static void destroyInstance();
 
-  static void setFenceTimeout(std::chrono::nanoseconds t);
-  static std::chrono::nanoseconds getFenceTimeout();
-
-  static void setBufferStuffingFixWait(int32_t n_frames);
-
   static int getSupportedRefreshPeriodsNS(uint64_t *out_refreshrates,
                                           int allocated_entries);
-
-  static void resetFramePacing();
-
-  static void enableFramePacing(bool enable);
-  static void enableBlockingWait(bool enable);
 
  private:
   static SwappyGL *getInstance();

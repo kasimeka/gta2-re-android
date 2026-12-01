@@ -33,7 +33,6 @@ typedef uint32_t codepoint_t;
 // The number of bits of SURROGATE_CODEPOINT_MASK
 #define SURROGATE_CODEPOINT_BITS 10
 
-
 // The highest codepoint that can be encoded with 1 byte in UTF-8
 #define UTF8_1_MAX 0x7F
 // The highest codepoint that can be encoded with 2 bytes in UTF-8
@@ -72,7 +71,6 @@ static const utf8_pattern utf8_leading_bytes[] =
 
 // The number of elements in utf8_leading_bytes
 #define UTF8_LEADING_BYTES_LEN 4
-
 
 // Gets a codepoint from a UTF-16 string
 // utf16: The UTF-16 string
@@ -195,147 +193,3 @@ size_t utf16_to_utf8(utf16_t const* utf16, size_t utf16_len, utf8_t* utf8, size_
     return utf8_index;
 }
 
-// Gets a codepoint from a UTF-8 string
-// utf8: The UTF-8 string
-// len: The length of the UTF-8 string, in UTF-8 characters
-// index:
-// A pointer to the current index on the string.
-// When the function returns, this will be left at the index of the last character
-// that composes the returned codepoint.
-// For example, for a 3-byte codepoint, the index will be left at the third character.
-static codepoint_t decode_utf8(utf8_t const* utf8, size_t len, size_t* index)
-{
-    utf8_t leading = utf8[*index];
-
-    // The number of bytes that are used to encode the codepoint
-    int encoding_len = 0;
-    // The pattern of the leading byte
-    utf8_pattern leading_pattern;
-    // If the leading byte matches the current leading pattern
-    bool matches = false;
-    
-    do
-    {
-        encoding_len++;
-        leading_pattern = utf8_leading_bytes[encoding_len - 1];
-
-        matches = (leading & leading_pattern.mask) == leading_pattern.value;
-
-    } while (!matches && encoding_len < UTF8_LEADING_BYTES_LEN);
-
-    // Leading byte doesn't match any known pattern, consider it invalid
-    if (!matches)
-        return INVALID_CODEPOINT;
-
-    codepoint_t codepoint = leading & ~leading_pattern.mask;
-
-    for (int i = 0; i < encoding_len - 1; i++)
-    {
-        // String ended before all continuation bytes were found
-        // Invalid encoding
-        if (*index + 1 >= len)
-            return INVALID_CODEPOINT;
-
-        utf8_t continuation = utf8[*index + 1];
-
-        // Number of continuation bytes not the same as advertised on the leading byte
-        // Invalid encoding
-        if ((continuation & UTF8_CONTINUATION_MASK) != UTF8_CONTINUATION_VALUE)
-            return INVALID_CODEPOINT;
-
-        codepoint <<= UTF8_CONTINUATION_CODEPOINT_BITS;
-        codepoint |= continuation & ~UTF8_CONTINUATION_MASK;
-
-        (*index)++;
-    }
-
-    int proper_len = calculate_utf8_len(codepoint);
-
-    // Overlong encoding: too many bytes were used to encode a short codepoint
-    // Invalid encoding
-    if (proper_len != encoding_len)
-        return INVALID_CODEPOINT;
-
-    // Surrogates are invalid Unicode codepoints, and should only be used in UTF-16
-    // Invalid encoding
-    if (codepoint < BMP_END && (codepoint & GENERIC_SURROGATE_MASK) == GENERIC_SURROGATE_VALUE)
-        return INVALID_CODEPOINT;
-
-    // UTF-8 can encode codepoints larger than the Unicode standard allows
-    // Invalid encoding
-    if (codepoint > UNICODE_MAX)
-        return INVALID_CODEPOINT;
-
-    return codepoint;
-}
-
-// Calculates the number of UTF-16 characters it would take to encode a codepoint
-// The codepoint won't be checked for validity, that should be done beforehand.
-static int calculate_utf16_len(codepoint_t codepoint)
-{
-    if (codepoint <= BMP_END)
-        return 1;
-
-    return 2;
-}
-
-// Encodes a codepoint in a UTF-16 string.
-// The codepoint won't be checked for validity, that should be done beforehand.
-//
-// codepoint: The codepoint to be encoded.
-// utf16: The UTF-16 string
-// len: The length of the UTF-16 string, in UTF-16 characters
-// index: The first empty index on the string.
-//
-// return: The number of characters written to the string.
-static size_t encode_utf16(codepoint_t codepoint, utf16_t* utf16, size_t len, size_t index)
-{
-    // Not enough space on the string
-    if (index >= len)
-        return 0;
-
-    if (codepoint <= BMP_END)
-    {
-        utf16[index] = codepoint;
-        return 1;
-    }
-
-    // Not enough space on the string for two surrogates
-    if (index + 1 >= len)
-        return 0;
-
-    codepoint -= SURROGATE_CODEPOINT_OFFSET;
-
-    utf16_t low = LOW_SURROGATE_VALUE;
-    low |= codepoint & SURROGATE_CODEPOINT_MASK;
-
-    codepoint >>= SURROGATE_CODEPOINT_BITS;
-
-    utf16_t high = HIGH_SURROGATE_VALUE;
-    high |= codepoint & SURROGATE_CODEPOINT_MASK;
-
-    utf16[index] = high;
-    utf16[index + 1] = low;
-
-    return 2;
-}
-
-
-size_t utf8_to_utf16(utf8_t const* utf8, size_t utf8_len, utf16_t* utf16, size_t utf16_len)
-{
-    // The next codepoint that will be written in the UTF-16 string
-    // or the size of the required buffer if utf16 is NULL
-    size_t utf16_index = 0;
-
-    for (size_t utf8_index = 0; utf8_index < utf8_len; utf8_index++)
-    {
-        codepoint_t codepoint = decode_utf8(utf8, utf8_len, &utf8_index);
-
-        if (utf16 == NULL)
-            utf16_index += calculate_utf16_len(codepoint);
-        else
-            utf16_index += encode_utf16(codepoint, utf16, utf16_len, utf16_index);
-    }
-
-    return utf16_index;
-}

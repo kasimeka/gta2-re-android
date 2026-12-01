@@ -125,27 +125,10 @@ CpuInfo::CpuInfo() {
 
 unsigned int CpuInfo::getNumberOfCpus() const { return mCpus.size(); }
 
-const std::vector<CpuInfo::Cpu> &CpuInfo::getCpus() const { return mCpus; }
-
-const std::string CpuInfo::getHardware() const { return mHardware; }
-
 unsigned int CpuInfo::getNumberOfLittleCores() const {
     return mNumberOfLittleCores;
 }
 
-unsigned int CpuInfo::getNumberOfBigCores() const { return mNumberOfBigCores; }
-
 cpu_set_t CpuInfo::getLittleCoresMask() const { return mLittleCoresMask; }
-
-cpu_set_t CpuInfo::getBigCoresMask() const { return mBigCoresMask; }
-
-unsigned int to_mask(cpu_set_t cpu_set) {
-    std::bitset<32> mask;
-
-    for (int i = 0; i < CPU_SETSIZE; ++i) {
-        if (CPU_ISSET(i, &cpu_set)) mask[i] = 1;
-    }
-    return (int)mask.to_ulong();
-}
 
 }  // namespace swappy

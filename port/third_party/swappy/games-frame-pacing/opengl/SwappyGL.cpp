@@ -49,17 +49,6 @@ bool SwappyGL::init(JNIEnv *env, jobject jactivity) {
     return true;
 }
 
-void SwappyGL::onChoreographer(int64_t frameTimeNanos) {
-    TRACE_CALL();
-
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-
-    swappy->mCommonBase.onChoreographer(frameTimeNanos);
-}
-
 bool SwappyGL::setWindow(ANativeWindow *window) {
     TRACE_CALL();
 
@@ -134,15 +123,6 @@ void SwappyGL::addTracer(const SwappyTracer *tracer) {
         swappy->mCommonBase.addTracerCallbacks(*tracer);
 }
 
-void SwappyGL::removeTracer(const SwappyTracer *tracer) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->enabled() && tracer != nullptr)
-        swappy->mCommonBase.removeTracerCallbacks(*tracer);
-}
-
 nanoseconds SwappyGL::getSwapDuration() {
     SwappyGL *swappy = getInstance();
     if (!swappy || !swappy->enabled()) {
@@ -150,74 +130,6 @@ nanoseconds SwappyGL::getSwapDuration() {
     }
     return swappy->mCommonBase.getSwapDuration();
 };
-
-void SwappyGL::setAutoSwapInterval(bool enabled) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->enabled()) swappy->mCommonBase.setAutoSwapInterval(enabled);
-}
-
-void SwappyGL::setAutoPipelineMode(bool enabled) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->enabled()) swappy->mCommonBase.setAutoPipelineMode(enabled);
-}
-
-void SwappyGL::setMaxAutoSwapDuration(std::chrono::nanoseconds maxDuration) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->enabled())
-        swappy->mCommonBase.setMaxAutoSwapDuration(maxDuration);
-}
-
-void SwappyGL::enableStats(bool enabled) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-
-    if (swappy->mFrameStatistics) {
-        swappy->mFrameStatistics->enableStats(enabled);
-    }
-}
-
-void SwappyGL::recordFrameStart(EGLDisplay display, EGLSurface surface) {
-    TRACE_CALL();
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-
-    if (swappy->mFrameStatistics) {
-        swappy->mFrameStatistics->capture(display, surface);
-    }
-}
-
-void SwappyGL::getStats(SwappyStats *stats) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->mFrameStatistics) {
-        *stats = swappy->mFrameStatistics->getStats();
-    }
-}
-
-void SwappyGL::clearStats() {
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    if (swappy->mFrameStatistics) {
-        swappy->mFrameStatistics->clearStats();
-    }
-}
 
 SwappyGL *SwappyGL::getInstance() {
     std::lock_guard<std::mutex> lock(sInstanceMutex);
@@ -238,22 +150,6 @@ bool SwappyGL::isEnabled() {
 void SwappyGL::destroyInstance() {
     std::lock_guard<std::mutex> lock(sInstanceMutex);
     sInstance.reset();
-}
-
-void SwappyGL::setFenceTimeout(std::chrono::nanoseconds t) {
-    SwappyGL *swappy = getInstance();
-    if (!swappy || !swappy->enabled()) {
-        return;
-    }
-    swappy->mCommonBase.setFenceTimeout(t);
-}
-
-std::chrono::nanoseconds SwappyGL::getFenceTimeout() {
-    SwappyGL *swappy = getInstance();
-    if (!swappy || !swappy->enabled()) {
-        return std::chrono::nanoseconds(0);
-    }
-    return swappy->mCommonBase.getFenceTimeout();
 }
 
 EGL *SwappyGL::getEgl() {
@@ -316,15 +212,6 @@ bool SwappyGL::setPresentationTime(EGLDisplay display, EGLSurface surface) {
                                          mCommonBase.getPresentationTime());
 }
 
-void SwappyGL::setBufferStuffingFixWait(int32_t n_frames) {
-    TRACE_CALL();
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    swappy->mCommonBase.setBufferStuffingFixWait(n_frames);
-}
-
 int SwappyGL::getSupportedRefreshPeriodsNS(uint64_t *out_refreshrates,
                                            int allocated_entries) {
     TRACE_CALL();
@@ -334,33 +221,6 @@ int SwappyGL::getSupportedRefreshPeriodsNS(uint64_t *out_refreshrates,
     }
     return swappy->mCommonBase.getSupportedRefreshPeriodsNS(out_refreshrates,
                                                             allocated_entries);
-}
-
-void SwappyGL::resetFramePacing() {
-    TRACE_CALL();
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    swappy->mCommonBase.resetFramePacing();
-}
-
-void SwappyGL::enableFramePacing(bool enable) {
-    TRACE_INT("enableFramePacing", (int)enable);
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    swappy->mCommonBase.enableFramePacing(enable);
-}
-
-void SwappyGL::enableBlockingWait(bool enable) {
-    TRACE_INT("enableBlockingWait", (int)enable);
-    SwappyGL *swappy = getInstance();
-    if (!swappy) {
-        return;
-    }
-    swappy->mCommonBase.enableBlockingWait(enable);
 }
 
 }  // namespace swappy

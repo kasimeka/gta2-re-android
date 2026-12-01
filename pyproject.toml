@@ -22,6 +22,7 @@ ignore = [
 "scripts/fetch_upstream.py" = ["T201"]
 "scripts/patches.py" = ["T201"]
 "scripts/alloc_sites.py" = ["T201"]
+"scripts/strip_dead_code.py" = ["T201"]
 
 [tool.basedpyright]
 include = ["scripts"]

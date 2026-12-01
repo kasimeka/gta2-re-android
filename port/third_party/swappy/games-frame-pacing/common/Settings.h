@@ -53,7 +53,6 @@ class Settings {
 
   void setDisplayTimings(const DisplayTimings& displayTimings);
   void setSwapDuration(uint64_t swapNs);
-  void setUseAffinity(bool);
 
   const DisplayTimings& getDisplayTimings() const;
   std::chrono::nanoseconds getSwapDuration() const;

@@ -40,14 +40,9 @@ class CpuInfo {
 
   unsigned int getNumberOfCpus() const;
 
-  const std::vector<Cpu>& getCpus() const;
-  const std::string getHardware() const;
-
   unsigned int getNumberOfLittleCores() const;
-  unsigned int getNumberOfBigCores() const;
 
   cpu_set_t getLittleCoresMask() const;
-  cpu_set_t getBigCoresMask() const;
 
  private:
   std::vector<Cpu> mCpus;
@@ -59,7 +54,5 @@ class CpuInfo {
   cpu_set_t mLittleCoresMask;
   cpu_set_t mBigCoresMask;
 };
-
-unsigned int to_mask(cpu_set_t cpu_set);
 
 }  // namespace swappy

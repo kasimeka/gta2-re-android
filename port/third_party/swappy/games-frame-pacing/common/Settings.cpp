@@ -56,15 +56,6 @@ void Settings::setSwapDuration(uint64_t swapNs) {
     notifyListeners();
 }
 
-void Settings::setUseAffinity(bool tf) {
-    {
-        std::lock_guard<std::mutex> lock(mMutex);
-        mUseAffinity = tf;
-    }
-    // Notify the listeners without the lock held
-    notifyListeners();
-}
-
 const Settings::DisplayTimings& Settings::getDisplayTimings() const {
     std::lock_guard<std::mutex> lock(mMutex);
     return mDisplayTimings;

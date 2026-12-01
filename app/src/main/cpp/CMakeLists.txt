@@ -39,9 +39,16 @@ list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 # Code generation shared by every target. Optimisation only in release builds; frame pointers always, so simpleperf
 # and crash unwinding walk the stack through optimised code.
 set(GTA2_OPTIMISED "$<CONFIG:Release,RelWithDebInfo>")
+# Developer variant for scripts/strip_dead_code.py: unoptimised and without LTO, so every function in use gets its own
+# section, and the link map records which sections --gc-sections kept.
+option(GTA2_DEAD_CODE_MAP "Build unoptimised without LTO and write the link map" OFF)
+if(GTA2_DEAD_CODE_MAP)
+    set(GTA2_OPTIMISED "0")
+endif()
 add_library(gta2_codegen INTERFACE)
 target_compile_options(gta2_codegen INTERFACE
     "$<${GTA2_OPTIMISED}:-O3;-flto=thin>"
+    "$<$<BOOL:${GTA2_DEAD_CODE_MAP}>:-O0>"
     -fno-omit-frame-pointer
     -ffunction-sections
     -fdata-sections
@@ -154,6 +161,7 @@ target_link_options(gta2native PRIVATE
     -Wl,--exclude-libs,ALL
     "-Wl,--version-script=${GTA2_EXPORTS}"
     ${PORT_LINK_OPTIONS}
+    "$<$<BOOL:${GTA2_DEAD_CODE_MAP}>:-Wl,-Map=${CMAKE_BINARY_DIR}/gta2native.map>"
 )
 set_target_properties(gta2native PROPERTIES LINK_DEPENDS "${GTA2_EXPORTS}")
 

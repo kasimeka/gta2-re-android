@@ -79,6 +79,13 @@ adb logcat -d -s GTA2_ALLOC > alloc.log
 python3 scripts/alloc_sites.py app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a/libgta2native.so alloc.log
 ```
 
+The code under `port/third_party` is kept only as far as the app uses it. After changing what the app calls, cut what
+it no longer uses (this builds the app several times):
+
+```bash
+python3 -m scripts.strip_dead_code
+```
+
 ## Checks
 
 The linters and formatters are configured in the repository and come with the dev shell. Format before committing:

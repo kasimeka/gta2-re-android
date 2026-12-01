@@ -53,28 +53,6 @@ void setAffinity(int32_t cpu) {
     sched_setaffinity(gettid(), sizeof(cpuSet), &cpuSet);
 }
 
-void setAffinity(Affinity affinity) {
-    const int32_t numCpus = getNumCpus();
-
-    cpu_set_t cpuSet;
-    CPU_ZERO(&cpuSet);
-    for (int32_t cpu = 0; cpu < numCpus; ++cpu) {
-        switch (affinity) {
-            case Affinity::None:
-                CPU_SET(cpu, &cpuSet);
-                break;
-            case Affinity::Even:
-                if (cpu % 2 == 0) CPU_SET(cpu, &cpuSet);
-                break;
-            case Affinity::Odd:
-                if (cpu % 2 == 1) CPU_SET(cpu, &cpuSet);
-                break;
-        }
-    }
-
-    sched_setaffinity(gettid(), sizeof(cpuSet), &cpuSet);
-}
-
 static const SwappyThreadFunctions* s_ext_thread_manager = nullptr;
 
 struct ThreadImpl {
@@ -144,6 +122,3 @@ bool Thread::joinable() {
 
 }  // namespace swappy
 
-extern "C" void Swappy_setThreadFunctions(const SwappyThreadFunctions* mgr) {
-    swappy::s_ext_thread_manager = mgr;
-}
