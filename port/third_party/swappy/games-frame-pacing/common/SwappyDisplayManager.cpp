@@ -44,7 +44,7 @@ Java_com_google_androidgamesdk_SwappyDisplayManager_nOnRefreshPeriodChanged(
 }
 
 const char *SwappyDisplayManager::SDM_CLASS =
-    "com/google/androidgamesdk/SwappyDisplayManager";
+    "com/gta2/android/framepacing/SwappyDisplayManager";
 
 const JNINativeMethod SwappyDisplayManager::SDMNativeMethods[] = {
     {"nSetSupportedRefreshPeriods", "(J[J[I)V",

@@ -113,8 +113,6 @@ android {
                 "sound3d" to sound3d,
             )
             .forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
-        // Swappy's display-manager class, which its native half loads through the app's class loader.
-        java.directories.add("../port/third_party/swappy/java")
     }
 
     signingConfigs {

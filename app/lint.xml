@@ -8,8 +8,4 @@
     <issue id="IconLauncherShape">
         <ignore path="src/main/res/mipmap-xxxhdpi/ic_launcher.png" />
     </issue>
-    <!-- Vendored code keeps its upstream form (port/third_party/README.md). -->
-    <issue id="all">
-        <ignore regexp=".*/port/third_party/.*" />
-    </issue>
 </lint>
