@@ -15,14 +15,13 @@ import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
+import android.widget.SeekBar
 import android.widget.TextView
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
-import com.google.android.material.slider.LabelFormatter
-import com.google.android.material.slider.Slider as MaterialSlider
 import com.gta2.android.R
 import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Feature
@@ -215,30 +214,40 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     }
 
     /** [slider]'s title with its current value, its description, then the slider itself. */
-    // The Material 3 slider with − and + icon buttons at its ends, which step one unit per tap and keep stepping while
-    // held: a drag lands on an exact value only by luck.
+    // − and + icon buttons at the slider's ends (Material 3 slider guidelines) step one unit per tap and keep stepping
+    // while held: a drag lands on an exact value only by luck.
     private fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit) {
         fun labelText(value: Int) = context.getString(R.string.slider_value, slider.title, value, slider.unit)
         val label = titleView(labelText(initial)).apply { setPadding(0, pad / 2, 0, 0) }
         val bar =
-            MaterialSlider(context).apply {
-                valueFrom = slider.range.first.toFloat()
-                valueTo = slider.range.last.toFloat()
-                stepSize = 1f
-                value = initial.toFloat()
-                labelBehavior = LabelFormatter.LABEL_GONE
-                addOnChangeListener { _, value, _ ->
-                    label.text = labelText(value.toInt())
-                    onChange(value.toInt())
-                }
+            SeekBar(context).apply {
+                min = slider.range.first
+                max = slider.range.last
+                progress = initial
+                setOnSeekBarChangeListener(
+                    object : SeekBar.OnSeekBarChangeListener {
+                        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                            label.text = labelText(p)
+                            onChange(p)
+                        }
+
+                        override fun onStartTrackingTouch(sb: SeekBar?) {
+                            // Only the value matters, not when dragging starts.
+                        }
+
+                        override fun onStopTrackingTouch(sb: SeekBar?) {
+                            // Every value was already taken in onProgressChanged.
+                        }
+                    }
+                )
             }
         val row =
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(stepButton(bar, -1f, R.drawable.ic_remove, R.string.slider_decrease, slider.title))
+                addView(stepButton(bar, -1, R.drawable.ic_remove, R.string.slider_decrease, slider.title))
                 addView(bar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(stepButton(bar, 1f, R.drawable.ic_add, R.string.slider_increase, slider.title))
+                addView(stepButton(bar, 1, R.drawable.ic_add, R.string.slider_increase, slider.title))
             }
         parent.addView(label)
         parent.addView(summaryView(slider.summary))
@@ -248,14 +257,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     // The touch listener only ends a hold's repeating; taps and accessibility actions go through the click listener.
     @SuppressLint("ClickableViewAccessibility")
     private fun stepButton(
-        bar: MaterialSlider,
-        step: Float,
+        bar: SeekBar,
+        step: Int,
         @DrawableRes icon: Int,
         @StringRes description: Int,
         title: String,
     ): MaterialButton {
+        // SeekBar clamps the progress to its range.
         fun stepOnce() {
-            bar.value = (bar.value + step).coerceIn(bar.valueFrom, bar.valueTo)
+            bar.progress += step
         }
         return MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
             setIconResource(icon)
