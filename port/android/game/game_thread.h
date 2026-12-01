@@ -16,7 +16,8 @@ using Pacing::FrameCap;
 using Pacing::Uncapped;
 
 // UI thread, once: frame pacing for this activity, and the thread, which starts the engine in gameDir when it first
-// has a window. Later calls (a new activity) do nothing.
+// has a window. A later call comes from a new activity (the system recreated it, e.g. for a new navigation mode): the
+// thread tells it again how the start went, the screen shown, the control mode and the HUD's extents.
 void Start(JNIEnv* env, jobject activity, const std::string& gameDir);
 // UI thread: the window to draw into (a reference is kept), its size, and its end; ClearWindow returns once the
 // thread no longer touches it, as SurfaceHolder.Callback.surfaceDestroyed requires.

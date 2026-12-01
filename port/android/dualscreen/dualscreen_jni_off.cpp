@@ -10,6 +10,10 @@ void AfterFrame(JNIEnv* /*unused*/)
 {
 }
 
+void ResendHudContent()
+{
+}
+
 auto RegisterNatives(JNIEnv* /*unused*/) -> bool
 {
     return true;

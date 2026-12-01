@@ -73,6 +73,11 @@ void AfterFrame(JNIEnv* env)
                               hud.right.value_or(kNoHudBottom));
 }
 
+void ResendHudContent()
+{
+    gSent.reset();
+}
+
 auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const auto kMethods = std::to_array({

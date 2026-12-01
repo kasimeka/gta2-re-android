@@ -77,7 +77,11 @@ struct ClearWindowEvent
 {
     unsigned ticket; // ClearWindow waits until the thread has handled this one
 };
-using Event = std::variant<SetWindowEvent, ResizeEvent, ClearWindowEvent>;
+// A new activity listens now; it has heard nothing yet.
+struct NewActivityEvent
+{
+};
+using Event = std::variant<SetWindowEvent, ResizeEvent, ClearWindowEvent, NewActivityEvent>;
 
 // Under gMu.
 struct Inbox
@@ -433,6 +437,15 @@ void Run()
                                }
                                gCleared.notify_all();
                            },
+                           [&](const NewActivityEvent& /*unused*/) {
+                               if (started)
+                               {
+                                   CallStatic(env, gOnEngineStarted, static_cast<jint>(PortGame::StartId(*started)));
+                               }
+                               shown.reset();
+                               PortControls::ResendControlMode();
+                               PortDualScreen::ResendHudContent();
+                           },
                        },
                        inbox.events[i]);
         }
@@ -502,6 +515,7 @@ void Start(JNIEnv* env, jobject activity, const std::string& gameDir)
 {
     if (gThread)
     {
+        Post(NewActivityEvent{});
         return;
     }
     gGameNative = Jni::GlobalClass(env, kGameNative);

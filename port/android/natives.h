@@ -33,6 +33,8 @@ namespace PortDualScreen
 bool RegisterNatives(JNIEnv* env);
 // After each refresh: tells Kotlin when the HUD's measured extents moved.
 void AfterFrame(JNIEnv* env);
+// Forces the next AfterFrame to report the extents again, e.g. to a new activity.
+void ResendHudContent();
 } // namespace PortDualScreen
 namespace PortLighting
 {
@@ -51,7 +53,7 @@ namespace PortControls
 bool RegisterNatives(JNIEnv* env);
 // After each refresh: tells Kotlin when the player switches between menu, on foot, in a car and typing.
 void AfterFrame(JNIEnv* env);
-// Forces the next AfterFrame to report the mode again, e.g. after a new GL surface.
+// Forces the next AfterFrame to report the mode again, e.g. after a new GL surface or to a new activity.
 void ResendControlMode();
 } // namespace PortControls
 namespace PortGameDataImport
