@@ -5,36 +5,15 @@
 #include <android/native_window.h>
 #include <jni.h>
 
-#include <optional>
 #include <string>
-#include <variant>
+
+#include "game/pacing.h"
 
 namespace GameThread
 {
-struct Uncapped
-{
-};
-// A positive frame rate; Of is the only way in.
-class Fps
-{
-  public:
-    static constexpr std::optional<Fps> Of(int fps)
-    {
-        return fps > 0 ? std::optional{Fps{fps}} : std::nullopt;
-    }
-    constexpr int Value() const
-    {
-        return fps_;
-    }
-
-  private:
-    constexpr explicit Fps(int fps) : fps_(fps)
-    {
-    }
-    int fps_;
-};
-// How often frames may be drawn.
-using FrameCap = std::variant<Uncapped, Fps>;
+using Pacing::Fps;
+using Pacing::FrameCap;
+using Pacing::Uncapped;
 
 // UI thread, once: frame pacing for this activity, and the thread, which starts the engine in gameDir when it first
 // has a window. Later calls (a new activity) do nothing.

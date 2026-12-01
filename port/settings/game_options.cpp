@@ -1,0 +1,141 @@
+// Game options from the settings screen, written to the game's registry and applied to the running game.
+#include "settings/game_options.h"
+
+#include <Function.hpp>
+#include <types.hpp>
+#include <windows.h>
+
+#include <array>
+#include <cstddef>
+#include <optional>
+#include <variant>
+
+#include "common/overloaded.h"
+#include "common/port_api.h"
+#include "game/game.h"
+#include "settings/game_registry.h"
+#include "settings/settings.h"
+
+#include "Frontend.hpp"
+#include "Hud.hpp"
+#include "debug.hpp"
+#include "root_sound.hpp"
+
+void __stdcall Init_FrameRateLightingAndExplodingScores_5D8EB0();
+
+namespace
+{
+using PortSettings::GameOptions;
+using PortSettings::RegistryKey;
+
+// The 3D sound setting last applied to the running game; none before the first apply.
+std::optional<bool> gApplied3dSound;
+
+struct Remove
+{
+};
+// A registry value set to a number, or removed.
+using RegistryChange = std::variant<DWORD, Remove>;
+struct RegistryWrite
+{
+    RegistryKey key{};
+    const char* name{};
+    RegistryChange change;
+};
+constexpr std::size_t kGameOptionWrites = 9;
+
+// Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
+// later reads (3D sound, volumes) take them from there.
+constexpr auto RegistryWrites(const GameOptions& options) -> std::array<RegistryWrite, kGameOptionWrites>
+{
+    return {{
+        {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{options.duskLighting}},
+        {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{options.explodingScores}},
+        {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{options.maxFrameRate}},
+        {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{options.showPlayerNames}},
+        {.key = RegistryKey::Option, .name = "text_speed", .change = DWORD{options.textSpeed}},
+        {.key = RegistryKey::Screen, .name = "gamma", .change = static_cast<DWORD>(options.gamma)},
+        {.key = RegistryKey::Sound, .name = "SFXVol", .change = DWORD{options.sfxVolume}},
+        {.key = RegistryKey::Sound, .name = "CDVol", .change = DWORD{options.musicVolume}},
+        // 3D sound is on when the value exists at all, whatever it holds.
+        {.key = RegistryKey::Sound,
+         .name = "do_3d_sound",
+         .change = options.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
+    }};
+}
+static_assert(std::holds_alternative<Remove>(RegistryWrites(GameOptions{}).back().change));
+
+void Write(const RegistryWrite& w)
+{
+    const char* path = PortSettings::PathOf(w.key);
+    std::visit(Overloaded{
+                   [&](DWORD value) { gta2_port_reg_set_dword(path, w.name, value); },
+                   [&](Remove) { gta2_port_reg_delete(path, w.name); },
+               },
+               w.change);
+}
+
+// Applies everything to the running game, which itself only reads most of these at start-up.
+void ApplyToRunningGame(const GameOptions& options)
+{
+    Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, dusk lighting, exploding scores
+    SetGamma_5D9910(options.gamma);
+    gRoot_sound_66B038.SetSfxVol_40F0B0(options.sfxVolume);
+    gRoot_sound_66B038.SetCDVol_40F0F0(options.musicVolume);
+    // Switching 3D sound reallocates every sound channel, cutting off what plays (a car's engine), and without a 3D
+    // provider it falls back and reallocates again on every apply: only switch it when the setting changes.
+    if (gApplied3dSound != options.sound3d)
+    {
+        gApplied3dSound = options.sound3d;
+        gRoot_sound_66B038.Set3DSound_40F160(static_cast<char_type>(options.sound3d));
+        bDo_3d_sound_67D6C2 = options.sound3d;
+    }
+    bShow_player_names_67D54C = options.showPlayerNames;
+    if (gHud_2B00_706620 != nullptr)
+    {
+        gHud_2B00_706620->field_13C4_text_speed = options.textSpeed;
+    }
+}
+
+} // namespace
+
+void PortSettings::ApplyGameOptions(const GameOptions& options)
+{
+    for (const RegistryWrite& w : RegistryWrites(options))
+    {
+        Write(w);
+    }
+    if (PortGame::IsStarted())
+    {
+        ApplyToRunningGame(options);
+    }
+}
+
+namespace PortSettings
+{
+namespace
+{
+struct WriteValue
+{
+    const char* path;
+    const char* name;
+    void operator()(DWORD value) const
+    {
+        gta2_port_reg_set_dword(path, name, value);
+    }
+    void operator()(const char* value) const
+    {
+        gta2_port_reg_set_string(path, name, value);
+    }
+};
+} // namespace
+
+void SeedRegistryDefaults()
+{
+    for (const RegistryDefault& entry : kRegistryDefaults)
+    {
+        std::visit(WriteValue{.path = PathOf(entry.key), .name = entry.name}, entry.value);
+    }
+}
+
+} // namespace PortSettings

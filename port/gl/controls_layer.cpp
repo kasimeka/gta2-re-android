@@ -1,6 +1,6 @@
 // The touch controls over each frame (see controls_layer.h).
-#include "controls/controls_layer.h"
-#include "common/gl_program.h"
+#include "gl/controls_layer.h"
+#include "gl/gl_program.h"
 #include "rendering/frame_plan.h"
 #include "rendering/rendering.h"
 

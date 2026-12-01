@@ -49,6 +49,10 @@ bool RegisterNatives(JNIEnv* env);
 namespace PortControls
 {
 bool RegisterNatives(JNIEnv* env);
+// After each refresh: tells Kotlin when the player switches between menu, on foot, in a car and typing.
+void AfterFrame(JNIEnv* env);
+// Forces the next AfterFrame to report the mode again, e.g. after a new GL surface.
+void ResendControlMode();
 } // namespace PortControls
 namespace PortGameDataImport
 {

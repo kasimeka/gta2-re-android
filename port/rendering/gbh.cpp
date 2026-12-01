@@ -10,7 +10,7 @@
 // Semantics (flags, palette layout, lighting, tile UV rotation) follow the
 // documented behaviour of the original driver interface.
 #include "rendering/frame.h"
-#include "rendering/gl_renderer.h"
+#include "gl/gl_renderer.h"
 #include <3rdParty/GTA2Hax/d3ddll/d3ddll.hpp>
 #include <3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp>
 #include <cmath>
@@ -32,7 +32,7 @@
 #include "gbh_graphics.hpp"
 #include "rendering/content_table.h"
 #include "rendering/frame_list.h"
-#include "rendering/game_textures.h"
+#include "gl/game_textures.h"
 #include "rendering/scene_lights.h"
 #include "rendering/texture_pool.h"
 

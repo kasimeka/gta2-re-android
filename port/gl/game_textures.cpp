@@ -1,5 +1,5 @@
 // The game's textures (see game_textures.h).
-#include "rendering/game_textures.h"
+#include "gl/game_textures.h"
 #include "atlas/atlas.h"
 
 #include <GLES3/gl3.h>

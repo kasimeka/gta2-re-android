@@ -2,14 +2,14 @@
 // FrameVertex in reference space, refW x 480; FrameCommand batches of triangles or clears), drawn at the display's
 // resolution and refresh. Its parts: the game's textures (game_textures), clustered lighting (light_grid), the overlay
 // drawn over the frame (the touch controls, set by the host), GPU timing (gpu_timer).
-#include "rendering/gl_renderer.h"
+#include "gl/gl_renderer.h"
 #include "common/log.h"
 #include "rendering/frame.h"
 #include "rendering/frame_plan.h"
-#include "rendering/game_textures.h"
-#include "common/gl_program.h"
-#include "rendering/gpu_timer.h"
-#include "rendering/light_grid.h"
+#include "gl/game_textures.h"
+#include "gl/gl_program.h"
+#include "gl/gpu_timer.h"
+#include "gl/light_grid.h"
 #include "rendering/rendering.h"
 #include "rendering/texture_pool.h"
 #include "rendering/texture_traffic.h"

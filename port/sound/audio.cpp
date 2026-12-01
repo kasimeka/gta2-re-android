@@ -1,5 +1,7 @@
-// Native Android AAudio mixer for GTA2 (SFX samples + PCM / IMA ADPCM WAV streams).
+// The mixer for GTA2 (SFX samples + PCM / IMA ADPCM WAV streams); the platform's output (sound/audio_output.h) pulls
+// its frames.
 #include "sound/audio.h"
+#include "sound/audio_output.h"
 #include "common/log.h"
 #include "sound/sound.h"
 #include "common/overloaded.h"
@@ -8,7 +10,6 @@
 #include "common/gta2_assert.h"
 #include "common/spsc_ring.h"
 
-#include <aaudio/AAudio.h>
 #include <cstdint>
 #include <array>
 #include <cstddef>
@@ -166,7 +167,6 @@ std::array<PublishedStream, kMaxStreamVoices> gPublished;
 std::array<StreamBuffer, kMaxStreamVoices> gStreamBuffers;
 
 std::atomic<float> gMasterVol{1.0F};
-AAudioStream* gOutStream = nullptr;
 // The open stream's rate, the device's own (asking for another puts a resampler and the slow path in between).
 // Until the stream opens and reports the device's rate.
 constexpr int kDefaultOutRate = 48000;
@@ -491,18 +491,20 @@ void PublishStreams(uint64_t applied)
     gApplied.store(gApplied.load(std::memory_order_relaxed) + applied, std::memory_order_release);
 }
 
+} // namespace
+
 // The audio thread: no allocation, no waiting.
-auto AudioCallback(AAudioStream* /*unused*/, void* /*unused*/, void* audioData, int32_t numFrames)
-    -> aaudio_data_callback_result_t
+void MixOutput(std::span<int16_t> out, int32_t numFrames)
 {
     static std::array<float, size_t{kMixFrames} * kMaxOutChannels> mix;
     const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
     const size_t nch = ChannelsOf(gOutLayout);
-    const std::span<int16_t> out(static_cast<int16_t*>(audioData), static_cast<size_t>(numFrames) * nch);
+    GTA2_ASSERT(out.size() == static_cast<size_t>(numFrames) * nch, "%zu samples for %d frames of %zu channels",
+                out.size(), numFrames, nch);
     if (gMixer.test_and_set(std::memory_order_acquire))
     {
         std::ranges::fill(out, int16_t{0});
-        return AAUDIO_CALLBACK_RESULT_CONTINUE;
+        return;
     }
     const uint64_t applied = ApplyCommands();
     const MixFormat format{.layout = gOutLayout,
@@ -535,8 +537,10 @@ auto AudioCallback(AAudioStream* /*unused*/, void* /*unused*/, void* audioData, 
     PublishStreams(applied);
     gMixer.clear(std::memory_order_release);
     AllocCheck::AssertNoneSince(allocsBefore, "audio callback");
-    return AAUDIO_CALLBACK_RESULT_CONTINUE;
 }
+
+namespace
+{
 
 // Runs f on the game thread while the callback is not mixing, after every published command was applied (staged
 // ones wait for the next Pump or Sync); the voices are published after f. Waits at most for the mixing pass in
@@ -852,85 +856,32 @@ void Pump()
 
 void Init()
 {
-    if (gOutStream != nullptr)
+    if (AudioOutput::IsOpen())
     {
         return;
     }
-    AAudioStreamBuilder* builder = nullptr;
-    if (AAudio_createStreamBuilder(&builder) != AAUDIO_OK || (builder == nullptr))
+    if (const std::optional<int32_t> rate = AudioOutput::Open(gOutLayout))
     {
-        return;
-    }
-
-    const auto channels = static_cast<int32_t>(ChannelsOf(gOutLayout));
-    AAudioStreamBuilder_setDirection(builder, AAUDIO_DIRECTION_OUTPUT);
-    AAudioStreamBuilder_setFormat(builder, AAUDIO_FORMAT_PCM_I16);
-    // Six channels are taken as 5.1; the game usage lets the system spatialize them for headphones.
-    AAudioStreamBuilder_setChannelCount(builder, channels);
-    AAudioStreamBuilder_setUsage(builder, AAUDIO_USAGE_GAME);
-    AAudioStreamBuilder_setContentType(builder, AAUDIO_CONTENT_TYPE_SONIFICATION);
-    // The device's own rate (none requested) and normal buffers: callbacks every 10-20 ms rather than every couple,
-    // still well inside one 33 ms game step.
-    AAudioStreamBuilder_setPerformanceMode(builder, AAUDIO_PERFORMANCE_MODE_NONE);
-    AAudioStreamBuilder_setDataCallback(builder, AudioCallback, nullptr);
-
-    aaudio_result_t const res = AAudioStreamBuilder_openStream(builder, &gOutStream);
-    AAudioStreamBuilder_delete(builder);
-    if (res == AAUDIO_OK && (gOutStream != nullptr))
-    {
-        gOutRate.store(AAudioStream_getSampleRate(gOutStream), std::memory_order_relaxed);
-        AAudioStream_requestStart(gOutStream);
-        LOGI("AAudio mixer started at %d Hz, %d channels, %d frames a burst", gOutRate.load(), channels,
-             AAudioStream_getFramesPerBurst(gOutStream));
-    }
-    else
-    {
-        LOGE("AAudio openStream failed: %d", res);
-        gOutStream = nullptr;
+        gOutRate.store(*rate, std::memory_order_relaxed);
     }
 }
 
 void Shutdown()
 {
-    if (gOutStream != nullptr)
-    {
-        AAudioStream_requestStop(gOutStream);
-        AAudioStream_close(gOutStream);
-        gOutStream = nullptr;
-    }
+    AudioOutput::Close();
 }
 
 void Pause()
 {
-    if (gOutStream != nullptr)
-    {
-        AAudioStream_requestPause(gOutStream);
-    }
+    AudioOutput::Pause();
 }
 
 void Resume()
 {
-    if (gOutStream != nullptr)
+    if (const std::optional<int32_t> rate = AudioOutput::Resume(gOutLayout))
     {
-        aaudio_stream_state_t const state = AAudioStream_getState(gOutStream);
-        if (state == AAUDIO_STREAM_STATE_DISCONNECTED || state == AAUDIO_STREAM_STATE_CLOSED ||
-            state == AAUDIO_STREAM_STATE_CLOSING || state == AAUDIO_STREAM_STATE_UNKNOWN)
-        {
-            AAudioStream_close(gOutStream);
-            gOutStream = nullptr;
-        }
-        else
-        {
-            aaudio_result_t const r = AAudioStream_requestStart(gOutStream);
-            if (r == AAUDIO_OK)
-            {
-                return;
-            }
-            AAudioStream_close(gOutStream);
-            gOutStream = nullptr;
-        }
+        gOutRate.store(*rate, std::memory_order_relaxed);
     }
-    Init();
 }
 
 void SetMasterVolume(Volume volume)
@@ -944,13 +895,8 @@ void SetOutputLayout(OutputLayout layout)
     {
         return;
     }
-    const bool wasOpen = gOutStream != nullptr;
-    if (wasOpen)
-    {
-        AAudioStream_requestStop(gOutStream);
-        AAudioStream_close(gOutStream);
-        gOutStream = nullptr;
-    }
+    const bool wasOpen = AudioOutput::IsOpen();
+    AudioOutput::Close();
     gOutLayout = layout;
     if (wasOpen)
     {

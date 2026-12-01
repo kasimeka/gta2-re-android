@@ -5,7 +5,9 @@
 #include "android/common/jni_registry.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
+#include "android/natives.h"
 #include "game/game.h"
+#include "game/pacing.h"
 #include "game/win_main.h"
 #if GTA2_ALLOC_CHECK
 #include "common/alloc_check.h"
@@ -43,17 +45,18 @@
 
 namespace
 {
-using GameThread::FrameCap;
+using Pacing::FrameCap;
+using Pacing::FrameTimeMs;
+using Pacing::kMaxRefreshRates;
+using Pacing::RefreshPeriods;
+using Pacing::Shortest;
+using Pacing::SwapIntervalNs;
 
 constexpr const char* kGameNative = "com/gta2/android/game/GameNative";
 // Window events waiting for the thread at most; a surface change sends two or three.
 constexpr size_t kMaxEvents = 16;
-// A presentation time further ahead than this is not believed (a stall, a mismatch): the frame is drawn for now.
-constexpr double kMaxAheadMs = 100.0;
 // A GTA2_PACE line every this many refreshes.
 constexpr unsigned kPaceLogEvery = 600;
-// Refresh rates the display offers, at most.
-constexpr int kMaxRefreshRates = 16;
 #if GTA2_ALLOC_CHECK
 // Allocation check (common/alloc_check.h): refreshes in play, counted from the one that loads the level, that may
 // still allocate; every later refresh in play must allocate nothing.
@@ -136,58 +139,6 @@ void Post(const Event& event)
     }
     gWake.notify_one();
 }
-
-constexpr uint64_t kNsPerSecond = 1'000'000'000;
-
-// The shortest time between frames a cap allows, given the display's refresh periods (shortest first).
-constexpr auto SwapIntervalNs(const FrameCap& cap, uint64_t shortestRefreshNs) -> uint64_t
-{
-    return std::visit(Overloaded{
-                          [&](GameThread::Uncapped) { return shortestRefreshNs; },
-                          [](GameThread::Fps fps) { return kNsPerSecond / static_cast<uint64_t>(fps.Value()); },
-                      },
-                      cap);
-}
-
-// The refresh periods the display offers, as Swappy reports them.
-class RefreshPeriods
-{
-  public:
-    using Array = std::array<uint64_t, kMaxRefreshRates>;
-    // reported is what Swappy returned: how many it wrote, or a negative error.
-    constexpr RefreshPeriods(const Array& periodsNs, int reported)
-        : ns_(periodsNs), count_(static_cast<size_t>(std::clamp(reported, 0, kMaxRefreshRates)))
-    {
-    }
-    [[nodiscard]] constexpr auto All() const -> std::span<const uint64_t>
-    {
-        return std::span{ns_}.first(count_);
-    }
-
-  private:
-    Array ns_;
-    size_t count_;
-};
-
-constexpr auto Shortest(const RefreshPeriods& periods) -> std::optional<uint64_t>
-{
-    const std::span<const uint64_t> all = periods.All();
-    return all.empty() ? std::nullopt : std::optional{*std::ranges::min_element(all)};
-}
-
-// When the frame being drawn will be shown, in ms: Swappy's presentation time when it is believable, else now.
-constexpr auto FrameTimeMs(double nowMs, std::optional<double> presentMs) -> uint32_t
-{
-    const bool believable = presentMs && *presentMs >= nowMs && *presentMs - nowMs <= kMaxAheadMs;
-    return static_cast<uint32_t>(believable ? *presentMs : nowMs);
-}
-
-// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
-static_assert(FrameTimeMs(1000.0, std::nullopt) == 1000);
-static_assert(FrameTimeMs(1000.0, 1016.0) == 1016);
-static_assert(FrameTimeMs(1000.0, 1000.0 + kMaxAheadMs + 1.0) == 1000);
-static_assert(FrameTimeMs(1000.0, 990.0) == 1000);
-// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
 #if GTA2_ALLOC_CHECK
 // Refreshes shown in play in a row, the level loading in the first; none outside play.
@@ -409,6 +360,8 @@ void Run()
     std::optional<Egl> egl = InitEgl();
     GTA2_ASSERT(egl.has_value() && MakeIdle(*egl), "no GL context");
     PortGame::OnGlContext();
+    // Kotlin hears the control mode again for the new context (a new activity may be listening).
+    PortControls::ResendControlMode();
 
     std::optional<Target> target;
     std::optional<PortGame::GameScreen> shown;
@@ -477,6 +430,7 @@ void Run()
         if (!started)
         {
             started = PortGame::StartEngine(gGameDir);
+            PortControls::ResendControlMode();
             CallStatic(env, gOnEngineStarted, static_cast<jint>(PortGame::StartId(*started)));
         }
         // Checked every refresh: the display's rates are known only some time after start, and may change.
@@ -498,7 +452,9 @@ void Run()
         {
             LogPace(startMs, periods);
         }
-        const PortGame::GameScreen screen = PortGame::Refresh(env);
+        const PortGame::GameScreen screen = PortGame::Refresh();
+        PortControls::AfterFrame(env);
+        PortDualScreen::AfterFrame(env);
         if (shown != screen)
         {
             shown = screen;

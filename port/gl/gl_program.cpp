@@ -1,5 +1,5 @@
 // Shader programs (see gl_program.h).
-#include "common/gl_program.h"
+#include "gl/gl_program.h"
 #include "common/log.h"
 
 #include <GLES3/gl3.h>

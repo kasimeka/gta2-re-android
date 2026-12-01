@@ -1,6 +1,6 @@
 #pragma once
 // The game slice's facade: engine lifecycle state that other slices read or change.
-#include <jni.h>
+#include <cstdint>
 
 #include <expected>
 #include <string>
@@ -16,7 +16,7 @@ void Pause();
 void Resume();
 
 // What a refresh showed; matches GameScreen ids in Kotlin, which picks each one's frame cap.
-enum class GameScreen : jint
+enum class GameScreen : int32_t
 {
     Play = 0,
     Menus = 1, // the frontend: steps every 33 ms (Frontend::Run_4AEDB0) and draws nothing in between
@@ -30,7 +30,7 @@ enum class StartError
 };
 
 // How a start went, as it crosses to Kotlin; matches EngineStart there.
-enum class EngineStartId : jint
+enum class EngineStartId : int32_t
 {
     Running = 0,
     NoGameDir = 1,
@@ -61,7 +61,7 @@ void OnResize(int width, int height);
 // Starts the engine in gameDir once; later calls (a new thread) only bring an already started one back.
 std::expected<void, StartError> StartEngine(const std::string& gameDir);
 // One refresh: the game runs until it shows a frame, or the last one is shown again.
-GameScreen Refresh(JNIEnv* env);
+GameScreen Refresh();
 // The thread is ending: sound and GL go.
 void Shutdown();
 } // namespace PortGame

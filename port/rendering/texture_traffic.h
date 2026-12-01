@@ -3,7 +3,7 @@
 // (GTA2_PERF), to size texture atlases. With the atlas built in, commands are already merged per page and atlas UVs
 // are page UVs: switches count each draw call's first texture, and repeating vertices count only off-page textures.
 #include "rendering/frame.h"
-#include "rendering/game_textures.h"
+#include "gl/game_textures.h"
 
 #include <array>
 #include <bitset>

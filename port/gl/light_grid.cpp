@@ -1,7 +1,7 @@
 // Clustered lighting (see light_grid.h).
-#include "rendering/light_grid.h"
+#include "gl/light_grid.h"
 #include "common/log.h"
-#include "rendering/gl_renderer.h"
+#include "gl/gl_renderer.h"
 
 #include <GLES3/gl3.h>
 

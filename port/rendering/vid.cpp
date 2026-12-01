@@ -13,7 +13,7 @@
 
 #include "3rdParty/GTA2Hax/DmaVideo/DmaVideo.hpp"
 #include "rendering/frame_list.h"
-#include "rendering/gl_renderer.h"
+#include "gl/gl_renderer.h"
 #include "rendering/view.h"
 #include "rendering/view_settings.h"
 #include "Game.hpp"
