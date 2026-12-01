@@ -109,7 +109,7 @@
               pkgs.osv-scanner
               # The scripts and the NDK's simpleperf scripts (libclang for scripts/strip_dead_code.py); perfetto for heap
               # and trace profiles
-              (pkgs.python3.withPackages (ps: [ ps.libclang ]))
+              (pkgs.python315.withPackages (ps: [ ps.libclang ]))
               pkgs.perfetto
               traceProcessor
             ];

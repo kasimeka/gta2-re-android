@@ -2,11 +2,11 @@
 [project]
 name = "gta2-re-android-scripts"
 version = "0"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 
 [tool.ruff]
 line-length = 120
-target-version = "py312"
+target-version = "py315"
 include = ["scripts/*.py"]
 
 [tool.ruff.lint]
@@ -26,5 +26,5 @@ ignore = [
 
 [tool.basedpyright]
 include = ["scripts"]
-pythonVersion = "3.12"
+pythonVersion = "3.15"
 typeCheckingMode = "all"
