@@ -21,6 +21,8 @@
 -keepclassmembers class com.gta2.android.dualscreen.DualScreenNative {
     static void onHudContentChanged(float, float);
 }
+# Swappy's native half (port/third_party/swappy) loads it by name and binds its natives.
+-keep public class com.google.androidgamesdk.SwappyDisplayManager { *; }
 
 -assumenosideeffects class kotlin.jvm.internal.Intrinsics {
     public static void checkNotNull(java.lang.Object);

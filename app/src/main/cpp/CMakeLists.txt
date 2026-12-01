@@ -157,16 +157,40 @@ target_link_options(gta2native PRIVATE
 )
 set_target_properties(gta2native PROPERTIES LINK_DEPENDS "${GTA2_EXPORTS}")
 
-# Swappy's static library, unpacked from its AAR into GTA2_SWAPPY_DIR by app/build.gradle.kts.
-set(GTA2_SWAPPY_LIB "${GTA2_SWAPPY_DIR}/libs/android.${ANDROID_ABI}/libswappy_static.a")
-if(NOT EXISTS "${GTA2_SWAPPY_LIB}")
-    message(FATAL_ERROR "${GTA2_SWAPPY_LIB} is missing: run gradle's unpackSwappy task first")
-endif()
-add_library(swappy_static STATIC IMPORTED)
-set_target_properties(swappy_static PROPERTIES
-    IMPORTED_LOCATION "${GTA2_SWAPPY_LIB}"
-    INTERFACE_INCLUDE_DIRECTORIES "${GTA2_SWAPPY_DIR}/include"
+# Swappy, the OpenGL half only (port/third_party/README.md). Its Java class comes from the app's class loader
+# (app/build.gradle.kts), not a dex linked into the library.
+set(SWAPPY_DIR "${GTA2_PORT}/third_party/swappy")
+add_library(swappy_static STATIC
+    "${SWAPPY_DIR}/games-frame-pacing/common/ChoreographerFilter.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/ChoreographerThread.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/CpuInfo.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/CPUTracer.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/FrameStatistics.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/Settings.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/swappy_c.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/SwappyCommon.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/SwappyDisplayManager.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/common/Thread.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/opengl/EGL.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/opengl/FrameStatisticsGL.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/opengl/SwappyGL.cpp"
+    "${SWAPPY_DIR}/games-frame-pacing/opengl/swappyGL_c.cpp"
+    "${SWAPPY_DIR}/src/common/system_utils.cpp"
 )
+target_include_directories(swappy_static
+    PUBLIC "${SWAPPY_DIR}/include"
+    PRIVATE
+        "${SWAPPY_DIR}/src/common"
+        "${SWAPPY_DIR}/games-frame-pacing/common"
+        "${SWAPPY_DIR}/games-frame-pacing/opengl"
+)
+target_compile_features(swappy_static PRIVATE cxx_std_17)
+target_compile_options(swappy_static PRIVATE
+    -w
+    -fshort-wchar # ThinLTO refuses to link modules whose wchar_t sizes differ
+)
+target_compile_definitions(swappy_static PRIVATE ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE)
+target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
 target_link_libraries(gta2native PRIVATE
     swappy_static

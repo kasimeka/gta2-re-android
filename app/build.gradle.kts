@@ -21,25 +21,6 @@ fun onOff(on: Boolean) = if (on) "ON" else "OFF"
 
 val abis = listOf("arm64-v8a")
 
-// Swappy's static library and headers, unpacked from its AAR for CMake (GTA2_SWAPPY_DIR). Not through prefab:
-// prefab refuses swappy_static with c++_static because the AAR labels it as built against c++_shared.
-val swappy: Configuration by configurations.creating {
-    isCanBeConsumed = false
-    isTransitive = false
-}
-val swappyDir = layout.buildDirectory.dir("swappy")
-val swappyModule = "prefab/modules/swappy_static/"
-val unpackSwappy by
-    tasks.registering(Sync::class) {
-        from({ zipTree(swappy.singleFile) }) {
-            include("${swappyModule}include/**")
-            abis.forEach { include("${swappyModule}libs/android.$it/libswappy_static.a") }
-            eachFile { path = path.removePrefix(swappyModule) }
-        }
-        includeEmptyDirs = false
-        into(swappyDir)
-    }
-
 // detekt (the dev shell's, configured by detekt.yml) over every Kotlin source, feature stubs and build scripts
 // included; any finding fails `check` and `lintRelease`.
 val detektSources = listOf("app/src", "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle")
@@ -64,9 +45,6 @@ val detekt =
     }
 
 tasks.configureEach {
-    if (name.startsWith("configureCMake")) {
-        dependsOn(unpackSwappy)
-    }
     if (name == "check" || name == "lintRelease") {
         dependsOn(detekt)
     }
@@ -107,7 +85,6 @@ android {
                 arguments +=
                     listOf(
                         "-DANDROID_STL=c++_static",
-                        "-DGTA2_SWAPPY_DIR=${swappyDir.get().asFile}",
                         "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
                         "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
                         "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
@@ -133,6 +110,8 @@ android {
                 "sound3d" to sound3d,
             )
             .forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
+        // Swappy's display-manager class, which its native half loads through the app's class loader.
+        java.directories.add("../port/third_party/swappy/java")
     }
 
     signingConfigs {
@@ -232,7 +211,5 @@ dependencies {
     implementation(libs.xz)
     // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
     runtimeOnly(libs.androidx.profileinstaller)
-    // Swappy: frames paced to the display, each with its presentation time (port/game/game_thread.cpp).
-    swappy(variantOf(libs.games.frame.pacing) { artifactType("aar") })
     debugRuntimeOnly(libs.leakcanary)
 }
