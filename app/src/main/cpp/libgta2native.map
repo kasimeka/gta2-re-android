@@ -1,4 +1,4 @@
-/* JNI_OnLoad is the library's one entry point: each slice binds its natives from it (port/jni_onload.cpp). */
+/* JNI_OnLoad is the library's one entry point: each slice binds its natives from it (port/android/jni_onload.cpp). */
 {
   global:
     JNI_OnLoad;

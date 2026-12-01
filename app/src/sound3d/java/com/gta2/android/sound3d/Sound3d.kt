@@ -23,7 +23,7 @@ internal object Sound3d {
     fun setSpatialized(on: Boolean) = Sound3dNative.setSpatialized(on)
 }
 
-/** Bound by port/sound3d/sound3d_jni.cpp. */
+/** Bound by port/android/sound3d/sound3d_jni.cpp. */
 private object Sound3dNative {
     init {
         NativeLibrary.load()

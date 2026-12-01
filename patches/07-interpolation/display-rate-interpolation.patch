@@ -118,7 +118,7 @@ index 25fb0f0..308c5be 100644
      return;
  }
  
-+// Port: display-rate drawing (port/interpolation/interpolation.cpp). The logic steps every GetFrameDurationMs as in
++// Port: display-rate drawing (port/features/interpolation/interpolation.cpp). The logic steps every GetFrameDurationMs as in
 +// RunGameFrame_4DA850, but a frame is drawn on every call (every display refresh), with sprites and the camera drawn
 +// partway between their last two steps when interpolation is on, at the latest step otherwise.
 +static bool RunInterpolatedFrame()

@@ -11,7 +11,7 @@ internal object Lighting {
     fun setDayNightCycle(on: Boolean) = LightingNative.setDayNightCycle(on)
 }
 
-/** Bound by port/lighting/lighting_jni.cpp. */
+/** Bound by port/android/lighting/lighting_jni.cpp. */
 private object LightingNative {
     init {
         NativeLibrary.load()

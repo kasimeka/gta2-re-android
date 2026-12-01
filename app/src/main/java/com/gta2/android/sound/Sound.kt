@@ -7,7 +7,7 @@ internal object Sound {
     fun setMasterVolume(volume: Int) = SoundNative.setMasterVolume(volume)
 }
 
-/** Bound by port/sound/sound_jni.cpp. */
+/** Bound by port/android/sound/sound_jni.cpp. */
 private object SoundNative {
     init {
         NativeLibrary.load()

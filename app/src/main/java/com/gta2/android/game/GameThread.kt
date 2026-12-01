@@ -4,7 +4,7 @@ import android.os.Looper
 import java.util.concurrent.atomic.AtomicInteger
 
 /**
- * The game's own thread (port/game/game_thread.cpp): the engine, its GL context and every call into the game run there.
+ * The game's own thread (port/android/game/game_thread.cpp): the engine, its GL context and every call into the game run there.
  * The UI thread hands it calls with [post]; it runs them between refreshes, in order.
  */
 internal object GameThread {

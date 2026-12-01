@@ -1,6 +1,6 @@
 package com.gta2.android.birdseyecamera
 
-/** How high the camera follows while driving; [id] is what port/birdseyecamera reads. */
+/** How high the camera follows while driving; [id] is what port/features/birdseyecamera reads. */
 enum class CameraHeight(val id: Int) {
     /** The original: the camera rises with driving speed. */
     RISING(0),

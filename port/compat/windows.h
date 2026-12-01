@@ -547,7 +547,7 @@ typedef struct _devicemodeA
 #define MAX_COMPUTERNAME_LENGTH 15
 
 /* Functions the game calls. Implemented (or deliberately stubbed) in
- * port/platform/win32_shim.cpp. */
+ * port/common/win32_shim.cpp. */
 DWORD timeGetTime(void);
 void Sleep(DWORD ms);
 DWORD GetTickCount(void);

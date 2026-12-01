@@ -2,7 +2,7 @@ package com.gta2.android.controls
 
 import com.gta2.android.common.NativeLibrary
 
-/** Key and stick input; bound by port/controls/controls_jni.cpp, which also reports control-mode changes. */
+/** Key and stick input; bound by port/android/controls/controls_jni.cpp, which also reports control-mode changes. */
 @Suppress("TooManyFunctions") // one function per native entry point
 internal object ControlsNative {
     init {

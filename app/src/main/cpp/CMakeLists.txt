@@ -22,9 +22,11 @@ set(PORT_DEFINES "")
 set(PORT_INCLUDES "")
 set(PORT_LINK_OPTIONS "")
 file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/*/sources.cmake")
-# The Android host comes last: its slices read the feature switches the portable ones set.
+file(GLOB FEATURE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/features/*/sources.cmake")
+# The non-vanilla features (port/features) after the vanilla game's slices; the Android host last, since its slices
+# read the feature switches the others set.
 list(REMOVE_ITEM SLICE_SOURCE_LISTS "${GTA2_PORT}/android/sources.cmake")
-foreach(slice_list ${SLICE_SOURCE_LISTS} "${GTA2_PORT}/android/sources.cmake")
+foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} "${GTA2_PORT}/android/sources.cmake")
     include("${slice_list}")
 endforeach()
 
@@ -66,7 +68,8 @@ target_include_directories(gta2_game_headers SYSTEM INTERFACE
     "${GTA2_CORE}"
     "${GTA2_ALIASES}"
 )
-target_include_directories(gta2_game_headers INTERFACE "${GTA2_PORT}")
+# Features are included by their slice name ("atlas/atlas.h") like every other slice, patches too.
+target_include_directories(gta2_game_headers INTERFACE "${GTA2_PORT}" "${GTA2_PORT}/features")
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
     -fdeclspec # and __declspec attributes

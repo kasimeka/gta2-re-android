@@ -9,7 +9,7 @@ enum class ControlScheme(val id: Int) {
     }
 }
 
-/** Matches ControlMode in port/controls/controls_jni.cpp. */
+/** Matches ControlMode in port/android/controls/controls_jni.cpp. */
 enum class ControlMode(val id: Int) {
     MENU(0),
     ON_FOOT(1),
