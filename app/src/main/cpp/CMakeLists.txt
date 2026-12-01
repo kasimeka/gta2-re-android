@@ -96,11 +96,15 @@ function(gta2_configure_unshield)
     configure_file("${UNSHIELD_DIR}/lib/unshield_config.h.in" "${UNSHIELD_CONFIG_DIR}/lib/unshield_config.h")
 endfunction()
 gta2_configure_unshield()
-file(GLOB UNSHIELD_SOURCES
-    "${UNSHIELD_DIR}/lib/*.c"
+add_library(unshield STATIC
+    "${UNSHIELD_DIR}/lib/directory.c"
+    "${UNSHIELD_DIR}/lib/file.c"
+    "${UNSHIELD_DIR}/lib/file_group.c"
+    "${UNSHIELD_DIR}/lib/helper.c"
+    "${UNSHIELD_DIR}/lib/libunshield.c"
+    "${UNSHIELD_DIR}/lib/log.c"
     "${UNSHIELD_DIR}/lib/md5/md5c.c"
 )
-add_library(unshield STATIC ${UNSHIELD_SOURCES})
 target_include_directories(unshield PUBLIC
     "${UNSHIELD_CONFIG_DIR}"
     "${UNSHIELD_DIR}"
