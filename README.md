@@ -15,6 +15,18 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 9. `patches/09-performance/`: Faster versions of a few upstream hot spots, with the same results.
 10. `patches/10-sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
 
+## Layout
+
+The port's own code is in `port/`:
+
+- `compat/`: the Windows, DirectX and MSVC headers the game's sources compile against.
+- `common/`: shared plumbing (logging, asserts, the Win32 shim, ring buffers).
+- `game/`, `rendering/`, `sound/`, `controls/`, `hud/`, `settings/`, `movies/`, `gamedataimport/`: what the original game needs to run, with no Android code.
+- `gl/`: the OpenGL ES renderer.
+- `features/`: what the port adds to the original game, such as dynamic lighting, the dual-screen layout and the texture atlas.
+- `android/`: everything Android: the window, the frame pacing, audio output, and the calls to and from the app, one folder per feature.
+- `third_party/`: Swappy and unshield, kept only as far as the app uses them.
+
 ## Optional features
 
 Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
