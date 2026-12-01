@@ -28,6 +28,7 @@ data class GameSettings(
     val widescreen: Boolean = true,
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val cameraHeight: CameraHeight = CameraHeight.RISING,
+    val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
@@ -67,6 +68,7 @@ data class GameSettings(
             portrait = portrait.normalised(),
             landscape = landscape.normalised(),
             masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
+            spawnDistance = spawnDistance.coerceIn(SettingLimits.SPAWN_DISTANCE),
             portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
             timeOfDay =
                 when (timeOfDay) {
@@ -84,6 +86,7 @@ data class GameSettings(
 /** The range each numeric setting may take. */
 internal object SettingLimits {
     val ZOOM = 100..300
+    val SPAWN_DISTANCE = 100..200
     val HUD_SCALE = 50..300
     val VIEWPORT_HUD_SCALE = 50..150
     val TOUCH_OPACITY = 0..100

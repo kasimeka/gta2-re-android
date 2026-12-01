@@ -9,7 +9,7 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 3. `patches/03-android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
 4. `patches/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
 5. `patches/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
-6. `patches/06-spawn-distance/`: Cars and pedestrians spawn and despawn well off screen.
+6. `patches/06-spawn-distance/`: A setting for how far off screen cars and pedestrians spawn and despawn (the original distance by default).
 7. `patches/07-interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
 8. `patches/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
 9. `patches/09-performance/`: Faster versions of a few upstream hot spots, with the same results.
@@ -17,10 +17,10 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 
 ## Optional features
 
-Dynamic lighting, dual-screen, the wider spawn distance, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
+Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.wideSpawn=false -Pgta2.birdsEyeCamera=false -Pgta2.sound3d=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.sound3d=false
 ```
 
 A feature that's compiled out also disappears from the settings screen.

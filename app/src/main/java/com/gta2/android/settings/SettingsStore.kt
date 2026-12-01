@@ -137,6 +137,7 @@ object SettingsStore {
             boolCodec("modern8WayWalk", { it.modern8WayWalk }, { s, v -> s.copy(modern8WayWalk = v) }),
             boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.copy(portraitDualScreen = v) }),
             intCodec("masterVolume", { it.masterVolume }, { s, v -> s.copy(masterVolume = v) }),
+            intCodec("spawnDistance", { it.spawnDistance }, { s, v -> s.copy(spawnDistance = v) }),
             intCodec(
                 "portraitViewportHudScale",
                 { it.portraitViewportHudScale },

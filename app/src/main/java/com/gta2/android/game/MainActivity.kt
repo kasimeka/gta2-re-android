@@ -45,6 +45,7 @@ import com.gta2.android.settings.SettingsDialog
 import com.gta2.android.settings.SettingsStore
 import com.gta2.android.sound.Sound
 import com.gta2.android.sound3d.Sound3d
+import com.gta2.android.spawndistance.SpawnDistance
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -346,6 +347,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyNative(config: NativeConfig) {
         Interpolation.setEnabled(config.interpolation)
         BirdsEyeCamera.setCameraHeight(config.cameraHeight)
+        SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)
         Sound.setMasterVolume(config.masterVolume)

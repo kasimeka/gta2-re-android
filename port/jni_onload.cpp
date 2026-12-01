@@ -14,6 +14,7 @@
 #include "settings/settings.h"
 #include "sound/sound.h"
 #include "sound3d/sound3d.h"
+#include "spawndistance/spawn_distance.h"
 #include <algorithm>
 #include <array>
 #include <jni.h>
@@ -32,6 +33,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
         PortGame::RegisterNatives,
         PortRendering::RegisterNatives,
         PortBirdsEyeCamera::RegisterNatives,
+        PortSpawnDistance::RegisterNatives,
         PortInterp::RegisterNatives,
         PortHud::RegisterNatives,
         PortDualScreen::RegisterNatives,

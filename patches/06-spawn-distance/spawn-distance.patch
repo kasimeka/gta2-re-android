@@ -1,15 +1,25 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 0584536..df18c42 100644
+index 82b00cf..efb1f71 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -380,6 +380,11 @@ void Camera::UpdateBoundaries_435B90()
+@@ -2,6 +2,9 @@
+ #include "Camera.hpp"
+ #include "hud/hud.h"
+ #include "rendering/rendering.h"
++#if GTA2_SPAWN_DISTANCE
++#include "spawndistance/spawn_distance.h"
++#endif
+ #include "Car.hpp"
+ #include "CarPhysics.hpp"
+ #include "Function.hpp"
+@@ -382,6 +385,11 @@ void Camera::UpdateBoundaries_435B90()
      field_60_screen_scale.y = Fix16(640) * effectiveZoom;
  
      Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
-+#if GTA2_WIDE_SPAWN
-+    // The view bounds also decide where cars and peds spawn and despawn (Car.cpp, Char_Pool.cpp, Game.cpp), just
-+    // past their edges; grown by sqrt(2), twice the area, that happens well off screen.
-+    v *= Fix16(1.41f);
++#if GTA2_SPAWN_DISTANCE
++    // The view bounds also decide where cars and peds spawn and despawn (Car.cpp, Char_Pool.cpp, Game.cpp): just
++    // past their edges, so growing them moves that further off screen.
++    v *= Fix16(PortSpawnDistance::Selected().Value());
 +#endif
  
      const Fix16 half_width = v * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);

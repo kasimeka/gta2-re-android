@@ -26,14 +26,6 @@ foreach(slice_list ${SLICE_SOURCE_LISTS})
     include("${slice_list}")
 endforeach()
 
-# Patch-only feature (06-spawn-distance): no port sources, just the switch its #if reads.
-option(GTA2_ENABLE_WIDE_SPAWN "Cars and peds spawn and despawn well off screen" ON)
-if(GTA2_ENABLE_WIDE_SPAWN)
-    list(APPEND PORT_DEFINES -DGTA2_WIDE_SPAWN=1)
-else()
-    list(APPEND PORT_DEFINES -DGTA2_WIDE_SPAWN=0)
-endif()
-
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
 
 # Code generation shared by every target. Optimisation only in release builds; frame pointers always, so simpleperf

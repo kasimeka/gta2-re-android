@@ -27,6 +27,7 @@ internal class ViewConfig(val refWidth: Int, val zoom: Float, val hudScale: Floa
 internal data class NativeConfig(
     val interpolation: Boolean,
     val cameraHeight: CameraHeight,
+    val spawnDistance: Float,
     val dualScreen: Boolean,
     val viewportHudScale: Float,
     val masterVolume: Int,
@@ -55,6 +56,7 @@ internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features:
     NativeConfig(
         interpolation = settings.interpolation && budget.interpolation,
         cameraHeight = settings.cameraHeight,
+        spawnDistance = settings.spawnDistance / PERCENT,
         dualScreen = dualScreen(settings, features),
         viewportHudScale = settings.portraitViewportHudScale / PERCENT,
         masterVolume = settings.masterVolume,

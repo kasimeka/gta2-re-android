@@ -10,7 +10,7 @@ fun feature(name: String, default: Boolean = true) =
 
 val fancyLighting = feature("fancyLighting")
 val dualScreen = feature("dualScreen")
-val wideSpawn = feature("wideSpawn")
+val spawnDistance = feature("spawnDistance")
 val birdsEyeCamera = feature("birdsEyeCamera")
 val sound3d = feature("sound3d")
 val textureAtlas = feature("textureAtlas")
@@ -80,6 +80,7 @@ android {
         buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
         buildConfigField("boolean", "DUAL_SCREEN", dualScreen.toString())
         buildConfigField("boolean", "BIRDS_EYE_CAMERA", birdsEyeCamera.toString())
+        buildConfigField("boolean", "SPAWN_DISTANCE", spawnDistance.toString())
         buildConfigField("boolean", "SOUND_3D", sound3d.toString())
 
         externalNativeBuild {
@@ -91,7 +92,7 @@ android {
                         "-DGTA2_DEAD_CODE_MAP=${onOff(deadCodeMap)}",
                         "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
                         "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
-                        "-DGTA2_ENABLE_WIDE_SPAWN=${onOff(wideSpawn)}",
+                        "-DGTA2_ENABLE_SPAWN_DISTANCE=${onOff(spawnDistance)}",
                         "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
                         "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}",
                         "-DGTA2_ENABLE_TEXTURE_ATLAS=${onOff(textureAtlas)}",
@@ -110,6 +111,7 @@ android {
                 "lighting" to fancyLighting,
                 "dualscreen" to dualScreen,
                 "birdseyecamera" to birdsEyeCamera,
+                "spawndistance" to spawnDistance,
                 "sound3d" to sound3d,
             )
             .forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }

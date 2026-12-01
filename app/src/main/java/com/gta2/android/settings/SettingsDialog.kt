@@ -1,22 +1,28 @@
 package com.gta2.android.settings
 
+import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
 import android.util.TypedValue
+import android.view.Gravity
+import android.view.MotionEvent
 import android.view.View
 import android.widget.Button
 import android.widget.LinearLayout
 import android.widget.RadioButton
 import android.widget.RadioGroup
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
+import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
+import com.google.android.material.button.MaterialButton
+import com.google.android.material.slider.LabelFormatter
+import com.google.android.material.slider.Slider as MaterialSlider
 import com.gta2.android.R
 import com.gta2.android.birdseyecamera.CameraHeight
 import com.gta2.android.common.Feature
@@ -209,34 +215,70 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     }
 
     /** [slider]'s title with its current value, its description, then the slider itself. */
+    // The Material 3 slider with − and + icon buttons at its ends, which step one unit per tap and keep stepping while
+    // held: a drag lands on an exact value only by luck.
     private fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit) {
         fun labelText(value: Int) = context.getString(R.string.slider_value, slider.title, value, slider.unit)
         val label = titleView(labelText(initial)).apply { setPadding(0, pad / 2, 0, 0) }
         val bar =
-            SeekBar(context).apply {
-                min = slider.range.first
-                max = slider.range.last
-                progress = initial
-                setOnSeekBarChangeListener(
-                    object : SeekBar.OnSeekBarChangeListener {
-                        override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
-                            label.text = labelText(p)
-                            onChange(p)
-                        }
-
-                        override fun onStartTrackingTouch(sb: SeekBar?) {
-                            // Only the value matters, not when dragging starts.
-                        }
-
-                        override fun onStopTrackingTouch(sb: SeekBar?) {
-                            // Every value was already taken in onProgressChanged.
-                        }
-                    }
-                )
+            MaterialSlider(context).apply {
+                valueFrom = slider.range.first.toFloat()
+                valueTo = slider.range.last.toFloat()
+                stepSize = 1f
+                value = initial.toFloat()
+                labelBehavior = LabelFormatter.LABEL_GONE
+                addOnChangeListener { _, value, _ ->
+                    label.text = labelText(value.toInt())
+                    onChange(value.toInt())
+                }
+            }
+        val row =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                addView(stepButton(bar, -1f, R.drawable.ic_remove, R.string.slider_decrease, slider.title))
+                addView(bar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+                addView(stepButton(bar, 1f, R.drawable.ic_add, R.string.slider_increase, slider.title))
             }
         parent.addView(label)
         parent.addView(summaryView(slider.summary))
-        parent.addView(bar)
+        parent.addView(row)
+    }
+
+    // The touch listener only ends a hold's repeating; taps and accessibility actions go through the click listener.
+    @SuppressLint("ClickableViewAccessibility")
+    private fun stepButton(
+        bar: MaterialSlider,
+        step: Float,
+        @DrawableRes icon: Int,
+        @StringRes description: Int,
+        title: String,
+    ): MaterialButton {
+        fun stepOnce() {
+            bar.value = (bar.value + step).coerceIn(bar.valueFrom, bar.valueTo)
+        }
+        return MaterialButton(context, null, com.google.android.material.R.attr.materialIconButtonStyle).apply {
+            setIconResource(icon)
+            contentDescription = context.getString(description, title)
+            val repeat =
+                object : Runnable {
+                    override fun run() {
+                        stepOnce()
+                        postDelayed(this, STEP_REPEAT_MS)
+                    }
+                }
+            setOnClickListener { stepOnce() }
+            setOnLongClickListener {
+                post(repeat)
+                true
+            }
+            setOnTouchListener { view, event ->
+                if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                    view.removeCallbacks(repeat)
+                }
+                false
+            }
+        }
     }
 
     /** Portrait and Landscape sub-tabs under [parent]; returns their bodies, already placed. */
@@ -275,16 +317,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         ) {
             draft = draft.copy(widescreen = it)
         }
-        if (Feature.BIRDS_EYE_CAMERA in Feature.BUILT) {
-            addSwitch(
-                tab,
-                "Bird's-eye camera",
-                "Stay zoomed out instead of zooming in and out with driving speed",
-                draft.cameraHeight == CameraHeight.BIRDS_EYE,
-            ) {
-                draft = draft.copy(cameraHeight = CameraHeight.of(birdsEye = it))
-            }
-        }
+        addCameraRows(tab)
         addSwitch(
             tab,
             "Frame interpolation",
@@ -304,6 +337,33 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             }
         }
         addLightAndView(tab)
+    }
+
+    private fun addCameraRows(tab: LinearLayout) {
+        if (Feature.BIRDS_EYE_CAMERA in Feature.BUILT) {
+            addSwitch(
+                tab,
+                "Bird's-eye camera",
+                "Stay zoomed out instead of zooming in and out with driving speed",
+                draft.cameraHeight == CameraHeight.BIRDS_EYE,
+            ) {
+                draft = draft.copy(cameraHeight = CameraHeight.of(birdsEye = it))
+            }
+        }
+        if (Feature.SPAWN_DISTANCE in Feature.BUILT) {
+            addSlider(
+                tab,
+                Slider(
+                    "Spawn distance",
+                    "How far off screen cars and people appear and disappear; 100% is the original",
+                    "%",
+                    SettingLimits.SPAWN_DISTANCE,
+                ),
+                draft.spawnDistance,
+            ) {
+                draft = draft.copy(spawnDistance = it)
+            }
+        }
     }
 
     private fun addLightAndView(tab: LinearLayout) {
@@ -505,3 +565,5 @@ private const val UNSELECTED_TAB_ALPHA = 0.45f
 private const val SUMMARY_SP = 12f
 private const val SUMMARY_ALPHA = 0.7f
 private const val CHOICE_SUMMARY_SIZE = 0.85f
+// While − or + is held, the slider steps this often.
+private const val STEP_REPEAT_MS = 100L
