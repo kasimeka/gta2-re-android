@@ -86,7 +86,7 @@ data class GameSettings(
 /** The range each numeric setting may take. */
 internal object SettingLimits {
     val ZOOM = 100..300
-    val SPAWN_DISTANCE = 100..200
+    val SPAWN_DISTANCE = 50..200
     val HUD_SCALE = 50..300
     val VIEWPORT_HUD_SCALE = 50..150
     val TOUCH_OPACITY = 0..100

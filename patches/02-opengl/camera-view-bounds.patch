@@ -1,17 +1,29 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 030e964..82b00cf 100644
+index 030e964..dbdc385 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -135,6 +135,8 @@ bool Camera::IsSpriteInView_435630(Sprite* pSprite, s32 wide_view)
+@@ -127,14 +127,18 @@ bool Camera::IsSpriteInView_435630(Sprite* pSprite, s32 wide_view)
+ {
+     Fix16 half_width;
+     half_width = field_98_cur_pos.field_8_z - pSprite->field_1C_zpos + kFpEight_676840;
+-    half_width = half_width / (field_98_cur_pos.field_C_zoom * kTwo_676820);
++    // Port: with the player's camera zoom (UpdateBoundaries_435B90), so peds see the player only from inside the frame.
++    half_width = half_width / (field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple()) * kTwo_676820);
+ 
+     if (wide_view == 1)
+     {
+         half_width = (half_width * kFpPoint8_676684);
      }
  
-     Fix16 half_height = (half_width * kFpThreeQuarters_6766F4);
+-    Fix16 half_height = (half_width * kFpThreeQuarters_6766F4);
++    // Port: the rows actually on screen, as UpdateBoundaries_435B90 (the original assumes a 4:3 frame).
++    Fix16 half_height = (half_width * Fix16(PortView::Rows() / 640.0f));
 +    // Port: a frame wider than 640 shows more to the sides at the classic scale (UpdateBoundaries_435B90).
 +    half_width = half_width * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
  
      Fix16_Rect rect;
      rect.SetHiLowZ_41E370(pSprite->field_1C_zpos, pSprite->field_1C_zpos);
-@@ -374,12 +376,15 @@ MATCH_FUNC(0x435B90)
+@@ -374,12 +378,15 @@ MATCH_FUNC(0x435B90)
  void Camera::UpdateBoundaries_435B90()
  {
      const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple());
@@ -29,7 +41,7 @@ index 030e964..82b00cf 100644
      if (field_78_view_bounds.field_0_left < kZero_676818)
      {
          field_78_view_bounds.field_0_left = Fix16(0);
-@@ -389,7 +394,7 @@ void Camera::UpdateBoundaries_435B90()
+@@ -389,7 +396,7 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_0_left = kMaxMapCoord_67668C;
      }
  
@@ -38,7 +50,7 @@ index 030e964..82b00cf 100644
      if (field_78_view_bounds.field_4_right < kZero_676818)
      {
          field_78_view_bounds.field_4_right = Fix16(0);
-@@ -399,7 +404,8 @@ void Camera::UpdateBoundaries_435B90()
+@@ -399,7 +406,8 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
      }
  

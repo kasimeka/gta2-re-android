@@ -365,7 +365,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 tab,
                 Slider(
                     "Spawn distance",
-                    "How far off screen cars and people appear and disappear; 100% is the original",
+                    "Where cars and people appear and disappear: 100% is just off screen, as in the original; below that, on screen",
                     "%",
                     SettingLimits.SPAWN_DISTANCE,
                 ),
