@@ -1,9 +1,5 @@
-buildscript {
-    configurations.classpath {
-        resolutionStrategy.activateDependencyLocking()
-    }
-}
-
+// Loads the Android plugin at the root as well, so the check's dependency-analysis plugin (scripts/) can see it; its
+// version is in settings.gradle.kts.
 plugins {
-    alias(libs.plugins.android.application) apply false
+    id("com.android.application") apply false
 }

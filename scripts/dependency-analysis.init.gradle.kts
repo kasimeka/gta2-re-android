@@ -4,10 +4,6 @@ beforeProject {
     if (this == rootProject) {
         buildscript.repositories.gradlePluginPortal()
         buildscript.dependencies.add("classpath", "com.autonomousapps:dependency-analysis-gradle-plugin:3.21.0")
-        // The build script locks its plugin classpath after this runs; the check's plugin is not in that lock.
-        buildscript.configurations.getByName("classpath").withDependencies {
-            buildscript.configurations.getByName("classpath").resolutionStrategy.deactivateDependencyLocking()
-        }
     }
 }
 

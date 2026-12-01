@@ -25,7 +25,14 @@ val abis = listOf("arm64-v8a")
 
 // detekt (the dev shell's, configured by detekt.yml) over every Kotlin source, feature stubs and build scripts
 // included; any finding fails `check` and `lintRelease`.
-val detektSources = listOf("app/src", "app/build.gradle.kts", "build.gradle.kts", "settings.gradle.kts", "gradle")
+val detektSources =
+    listOf(
+        "app/src",
+        "app/build.gradle.kts",
+        "build.gradle.kts",
+        "settings.gradle.kts",
+        "scripts/dependency-analysis.init.gradle.kts",
+    )
 val detekt =
     tasks.register<Exec>("detekt") {
         group = "verification"
@@ -198,21 +205,21 @@ android {
     }
 }
 
-dependencyLocking {
-    lockAllConfigurations()
-}
-
+// Every artifact Gradle fetches is pinned by its checksum in gradle/verification-metadata.xml, so a changed version
+// (transitive ones too) fails the build until it is refreshed:
+//   gradle --write-verification-metadata sha256 assembleRelease assembleDebug lintRelease
+//   gradle --write-verification-metadata sha256 --init-script scripts/dependency-analysis.init.gradle.kts buildHealth
 dependencies {
-    implementation(libs.androidx.core)
+    implementation("androidx.core:core:1.19.1")
     constraints {
         // Material and appcompat ask for core-ktx 1.2.0, whose extensions now live in core: compile against the
         // empty 1.19.1 that the app ships, not old copies of them.
-        implementation(libs.androidx.core.ktx)
+        implementation("androidx.core:core-ktx:1.19.1")
     }
-    implementation(libs.androidx.appcompat)
-    implementation(libs.material)
-    implementation(libs.xz)
+    implementation("androidx.appcompat:appcompat:1.8.0")
+    implementation("com.google.android.material:material:1.14.0")
+    implementation("org.tukaani:xz:1.12")
     // Installs src/main/baseline-prof.txt at first launch, so the app's Kotlin runs compiled from the start.
-    runtimeOnly(libs.androidx.profileinstaller)
-    debugRuntimeOnly(libs.leakcanary)
+    runtimeOnly("androidx.profileinstaller:profileinstaller:1.4.1")
+    debugRuntimeOnly("com.squareup.leakcanary:leakcanary-android:2.14")
 }

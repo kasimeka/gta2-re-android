@@ -118,15 +118,18 @@ cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --erro
   port build/src/Source
 
 step "Unused dependencies (dependency-analysis)"
-gradle --init-script gradle/dependency-analysis.init.gradle.kts buildHealth \
+gradle --init-script scripts/dependency-analysis.init.gradle.kts buildHealth \
   || {
     cat build/reports/dependency-analysis/build-health-report.txt
     exit 1
   }
 
-# Only what ships: the app's runtime classpath and Swappy, which is linked into the native library.
+# Only what ships: the app's release runtime classpath, as resolved now, in the lockfile format osv-scanner reads.
 step "Advisories and licences of shipped dependencies (osv-scanner)"
-grep -E '=(.*,)?(releaseRuntimeClasspath|swappy)(,|$)' app/gradle.lockfile >"${work}/gradle.lockfile"
+gradle -q :app:dependencies --configuration releaseRuntimeClasspath \
+  | sed -nE 's/.*--- ([^: ]+:[^: ]+):([^ ]+)( -> ([^ ]+))?.*/\1:\2 \4/p' \
+  | awk '{ split($1, c, ":"); v = ($2 != "") ? $2 : c[3]; print c[1] ":" c[2] ":" v "=releaseRuntimeClasspath" }' \
+  | sort -u >"${work}/gradle.lockfile"
 cat >"${work}/osv-scanner.toml" <<'EOF'
 # deps.dev has no licence for this release; Material Components is Apache-2.0.
 [[PackageOverrides]]
