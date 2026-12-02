@@ -51,26 +51,11 @@ class TouchControlsOverlay(
     // How far the compact strip moved to centre on its dual-screen panel.
     private var stripShift = 0f
 
-    private sealed interface StickTouch {
-        data object Idle : StickTouch
+    private val pointers = TouchPointers()
 
-        /** One per pointer id, made up front: a touch must not allocate. */
-        class Held(val pointer: Int) : StickTouch
-    }
-
-    private val heldBy = Array(MAX_POINTERS) { StickTouch.Held(it) }
-    private var stick: StickTouch = StickTouch.Idle
-
-    // Where the stick's pointer last was; read only while it is held.
-    private var stickAt = Point(0f, 0f)
     private var knob = Point(0f, 0f)
     private var drive = StickDrive.RELEASED
     private val trackRect = RectF()
-
-    private var held = HeldButtons.NONE
-
-    // The button each pointer id holds down, indexed by pointer id.
-    private val buttonPointers = arrayOfNulls<ButtonId>(MAX_POINTERS)
 
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val strokePaint =
@@ -145,7 +130,7 @@ class TouchControlsOverlay(
             }
             ModeChange.REAIM_STICK -> {
                 pad = next
-                if (stick is StickTouch.Held) aimStick()
+                if (pointers.hasStick) aimStick()
             }
         }
         redrawAll()
@@ -196,7 +181,7 @@ class TouchControlsOverlay(
         stripShift = 0f
         val s = next.stick
         trackRect.set(s.track.x - s.halfW, s.track.y - s.halfH, s.track.x + s.halfW, s.track.y + s.halfH)
-        if (stick is StickTouch.Idle) knob = s.centre
+        if (!pointers.hasStick) knob = s.centre
         textPaint.textSize = next.unit * LABEL_UNITS
         panelsStale = true
     }
@@ -400,7 +385,7 @@ class TouchControlsOverlay(
     private fun pressedMask(): Int {
         var mask = 0
         for (i in publishedButtons.indices) {
-            if (publishedButtons[i] in held) mask = mask or (1 shl i)
+            if (publishedButtons[i] in pointers.held) mask = mask or (1 shl i)
         }
         return mask
     }
@@ -628,26 +613,23 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_MOVE -> onMove(event)
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_POINTER_UP -> onUp(pid)
-            MotionEvent.ACTION_CANCEL -> {
-                onUp(pid)
-                releaseAll()
-            }
+            MotionEvent.ACTION_CANCEL -> releaseAll()
         }
         return true
     }
 
-    // A button under the pointer takes it; otherwise the stick does, inside its zone while it is free. True when the
-    // settings button was tapped: a click.
+    // A button under the pointer takes it; otherwise the stick does, inside its zone. True when the settings button
+    // was tapped: a click.
     private fun onDown(layout: ControlsLayout, at: Point, pid: Int): Boolean {
+        if (pointers.isTracked(pid)) onUp(pid)
         val id = buttonAt(shown(), layout, stripShift, at.x, at.y)
         if (id != null) {
             when (val pressed = id.action) {
                 ButtonAction.OpenSettings -> return true
                 is ButtonAction.Key -> holdButton(id, pressed.key, pid)
             }
-        } else if (stick is StickTouch.Idle && stickKind() != StickKind.NONE && layout.stickZone.contains(at.x, at.y)) {
-            stick = heldBy[pid]
-            stickAt = at
+        } else if (stickKind() != StickKind.NONE && layout.stickZone.contains(at.x, at.y)) {
+            pointers.pressStick(pid, at)
             aimStick()
             syncKnob()
         }
@@ -655,35 +637,41 @@ class TouchControlsOverlay(
     }
 
     private fun onMove(event: MotionEvent) {
-        val s = stick as? StickTouch.Held ?: return
-        if (stickKind() == StickKind.NONE) return
-        val pIdx = event.findPointerIndex(s.pointer)
-        if (pIdx >= 0) {
-            stickAt = Point(event.getX(pIdx), event.getY(pIdx))
+        if (!pointers.hasStick || stickKind() == StickKind.NONE) return
+        var activeMoved = false
+        for (i in 0 until event.pointerCount) {
+            val pid = event.getPointerId(i)
+            if (pid in 0 until MAX_POINTERS && pointers.moveStick(pid, Point(event.getX(i), event.getY(i)))) {
+                activeMoved = true
+            }
+        }
+        if (activeMoved) {
             aimStick()
             syncKnob() // only the knob moved: the overlay itself is not redrawn
         }
     }
 
     private fun onUp(pid: Int) {
-        val s = stick
-        if (s is StickTouch.Held && s.pointer == pid) {
-            releaseStick()
+        when (pointers.releaseStickPointer(pid)) {
+            StickRelease.NONE -> Unit
+            StickRelease.HANDED_OFF -> {
+                aimStick()
+                syncKnob()
+            }
+            StickRelease.RELEASED -> releaseStick()
         }
-        val id = buttonPointers[pid]
-        if (id != null) {
-            buttonPointers[pid] = null
-            held -= id
-            ControlsNative.keyUp(keyOf(id))
+        val released = pointers.releaseButton(pid)
+        if (released != null) {
+            ControlsNative.keyUp(keyOf(released))
             syncPressed()
         }
     }
 
     private fun holdButton(id: ButtonId, key: GameKey, pid: Int) {
-        held += id
-        buttonPointers[pid] = id
-        ControlsNative.keyDown(key)
-        syncPressed()
+        if (pointers.pressButton(pid, id)) {
+            ControlsNative.keyDown(key)
+            syncPressed()
+        }
     }
 
     private fun keyOf(id: ButtonId): GameKey =
@@ -692,12 +680,13 @@ class TouchControlsOverlay(
             ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
         }
 
-    /** The stick's pointer is at [stickAt]: move the knob and send what changed. */
+    /** Moves the knob to the active stick pointer and sends what changed. */
     private fun aimStick() {
         val stickGeometry = layout?.stick ?: return
         val kind = stickKind()
-        knob = stickKnob(kind, stickGeometry, stickAt)
-        val next = stickDrive(kind, stickGeometry, stickAt)
+        val at = pointers.stickAt()
+        knob = stickKnob(kind, stickGeometry, at)
+        val next = stickDrive(kind, stickGeometry, at)
         ControlsNative.changeDirection(drive.direction, next.direction)
         when (next.analog) {
             Analog.KNOB -> {
@@ -714,7 +703,7 @@ class TouchControlsOverlay(
     }
 
     private fun releaseStick() {
-        stick = StickTouch.Idle
+        pointers.clearStick()
         layout?.let { knob = it.stick.centre }
         ControlsNative.changeDirection(drive.direction, Direction.NONE)
         drive = StickDrive.RELEASED
@@ -724,12 +713,11 @@ class TouchControlsOverlay(
 
     fun releaseAll() {
         releaseStick()
-        for (pid in buttonPointers.indices) {
-            val id = buttonPointers[pid] ?: continue
-            buttonPointers[pid] = null
-            ControlsNative.keyUp(keyOf(id))
+        val released = pointers.clearButtons()
+        for (i in ButtonId.entries.indices) {
+            val id = ButtonId.entries[i]
+            if (id in released) ControlsNative.keyUp(keyOf(id))
         }
-        held = HeldButtons.NONE
         syncPressed()
     }
 }
@@ -767,9 +755,6 @@ internal fun muted(r: Int, g: Int, b: Int): Int {
 }
 
 private val NO_BUTTONS = emptyArray<ButtonId>()
-
-// MotionEvent pointer ids run 0..31 (frameworks/native's MAX_POINTER_ID).
-private const val MAX_POINTERS = 32
 
 // How far a button's outline reaches past its box (bevel strokes are 3 px wide, centred on the edge).
 private const val BUTTON_OUTLINE_PX = 2f
