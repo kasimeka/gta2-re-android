@@ -118,7 +118,9 @@ void main() {
                 float side = abs(d.x * dwbc.x - d.y * cdx.w);
                 float hw = dwbc.y + fwd * 0.45;
                 if (side > hw) continue;
-                k = (1.0 - smooth01(fwd / max(r, 1e-4))) * (1.0 - smooth01(side / hw));
+                // Ease in from the beam's origin so wide beams (muzzle flashes) don't leave a sharp cutoff behind them.
+                float backFade = smooth01(fwd / max(dwbc.y * 2.0, 1e-4));
+                k = backFade * (1.0 - smooth01(fwd / max(r, 1e-4))) * (1.0 - smooth01(side / hw));
             }
             float ceilFade = 1.0 - smooth01((vWorld.z - dwbc.w) / 0.4);
             lightSum += cdx.rgb * (k * ceilFade * uLightScale);
