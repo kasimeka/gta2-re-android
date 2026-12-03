@@ -124,7 +124,8 @@ class Layered
     // The next lid down, its patch already shaded for its height.
     constexpr Layered Under(const Patch& p) const
     {
-        const float cover = static_cast<float>(p.covered) / static_cast<float>(kPatchPixels);
+        const float cover =
+            std::min(1.0F, kCoverWeight * static_cast<float>(p.covered) / static_cast<float>(kPatchPixels));
         Layered next = *this;
         for (size_t i = 0; i < mRgb.size(); ++i)
         {
@@ -151,6 +152,8 @@ class Layered
     }
 
   private:
+    // Thin things (wires, railings) read a little heavier than the share of pixels they cover.
+    static constexpr float kCoverWeight = 1.5F;
     // Less than one step of a colour channel.
     static constexpr float kCovered = 1.0F / 256.0F;
     std::array<float, 3> mRgb{};
@@ -231,7 +234,7 @@ static_assert(Oriented(kNumbered, 2U << kLidTurnShift)[0].colour == Rgba{15});
 
 constexpr Rgba kGrey{0xFF808080U};
 constexpr Patch kWire{.colour = Rgba{0xFF000000U}, .covered = kPatchPixels / 16};
-static_assert(Layered{}.Under(kWire).Over(kGrey) == Rgba{0xFF787878U}, "a thin wire only darkens the road a little");
+static_assert(Layered{}.Under(kWire).Over(kGrey) == Rgba{0xFF747474U}, "a thin wire only darkens the road a little");
 static_assert(Layered{}.Under({.colour = kGrey, .covered = kPatchPixels}).Covered());
 static_assert(Layered{}.Under({.colour = kGrey, .covered = kPatchPixels}).Over(Rgba{0xFF000000U}) == kGrey);
 static_assert(!Layered{}.Under(kWire).Covered());
