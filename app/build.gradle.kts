@@ -12,6 +12,7 @@ val fancyLighting = feature("fancyLighting")
 val dualScreen = feature("dualScreen")
 val spawnDistance = feature("spawnDistance")
 val birdsEyeCamera = feature("birdsEyeCamera")
+val churchArrow = feature("churchArrow")
 val sound3d = feature("sound3d")
 val textureAtlas = feature("textureAtlas")
 // Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
@@ -87,6 +88,7 @@ android {
         buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
         buildConfigField("boolean", "DUAL_SCREEN", dualScreen.toString())
         buildConfigField("boolean", "BIRDS_EYE_CAMERA", birdsEyeCamera.toString())
+        buildConfigField("boolean", "CHURCH_ARROW", churchArrow.toString())
         buildConfigField("boolean", "SPAWN_DISTANCE", spawnDistance.toString())
         buildConfigField("boolean", "SOUND_3D", sound3d.toString())
 
@@ -101,6 +103,7 @@ android {
                         "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
                         "-DGTA2_ENABLE_SPAWN_DISTANCE=${onOff(spawnDistance)}",
                         "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
+                        "-DGTA2_ENABLE_CHURCH_ARROW=${onOff(churchArrow)}",
                         "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}",
                         "-DGTA2_ENABLE_TEXTURE_ATLAS=${onOff(textureAtlas)}",
                     )
@@ -118,6 +121,7 @@ android {
                 "lighting" to fancyLighting,
                 "dualscreen" to dualScreen,
                 "birdseyecamera" to birdsEyeCamera,
+                "churcharrow" to churchArrow,
                 "spawndistance" to spawnDistance,
                 "sound3d" to sound3d,
             )

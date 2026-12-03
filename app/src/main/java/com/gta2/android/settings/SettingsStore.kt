@@ -2,6 +2,7 @@ package com.gta2.android.settings
 
 import android.content.Context
 import com.gta2.android.birdseyecamera.CameraHeight
+import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Orientation
 import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlScheme
@@ -131,6 +132,11 @@ object SettingsStore {
                 "birdsEyeCamera",
                 { it.cameraHeight == CameraHeight.BIRDS_EYE },
                 { s, v -> s.copy(cameraHeight = CameraHeight.of(birdsEye = v)) },
+            ),
+            boolCodec(
+                "churchArrow",
+                { it.churchArrow == ChurchArrowMode.SHOWN },
+                { s, v -> s.copy(churchArrow = ChurchArrowMode.of(shown = v)) },
             ),
             boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
             boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),

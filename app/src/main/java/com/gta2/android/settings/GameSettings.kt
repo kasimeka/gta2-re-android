@@ -1,6 +1,7 @@
 package com.gta2.android.settings
 
 import com.gta2.android.birdseyecamera.CameraHeight
+import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
@@ -28,6 +29,7 @@ data class GameSettings(
     val widescreen: Boolean = true,
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val cameraHeight: CameraHeight = CameraHeight.RISING,
+    val churchArrow: ChurchArrowMode = ChurchArrowMode.HIDDEN,
     val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,

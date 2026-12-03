@@ -8,6 +8,7 @@ internal enum class Feature {
     FANCY_LIGHTING,
     DUAL_SCREEN,
     BIRDS_EYE_CAMERA,
+    CHURCH_ARROW,
     SPAWN_DISTANCE,
     SOUND_3D;
 
@@ -19,6 +20,7 @@ internal enum class Feature {
                     FANCY_LIGHTING -> BuildConfig.FANCY_LIGHTING
                     DUAL_SCREEN -> BuildConfig.DUAL_SCREEN
                     BIRDS_EYE_CAMERA -> BuildConfig.BIRDS_EYE_CAMERA
+                    CHURCH_ARROW -> BuildConfig.CHURCH_ARROW
                     SPAWN_DISTANCE -> BuildConfig.SPAWN_DISTANCE
                     SOUND_3D -> BuildConfig.SOUND_3D
                 }

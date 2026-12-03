@@ -38,6 +38,7 @@
     <string name="tab_display">Display</string>
     <string name="tab_controls">Controls</string>
     <string name="tab_game">Game</string>
+    <string name="tab_mods">Mods</string>
     <string name="tab_portrait">Portrait</string>
     <string name="tab_landscape">Landscape</string>
     <string name="slider_value">%1$s: %2$d%3$s</string>

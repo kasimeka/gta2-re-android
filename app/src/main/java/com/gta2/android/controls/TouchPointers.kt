@@ -76,9 +76,7 @@ internal class TouchPointers {
         buttonByPointer[pid] = null
         val remaining = holdersByButton[id.ordinal] and (1 shl pid).inv()
         holdersByButton[id.ordinal] = remaining
-        if (remaining != 0) return null
-        held -= id
-        return id
+        return id.takeIf { remaining == 0 }?.also { held -= it }
     }
 
     /** Adds [pid] as the active stick pointer at [at]. */

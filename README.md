@@ -14,6 +14,7 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 8. `patches/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
 9. `patches/09-performance/`: Faster versions of a few upstream hot spots, with the same results.
 10. `patches/10-sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
+11. `patches/11-church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
 
 ## Layout
 
@@ -29,13 +30,13 @@ The port's own code is in `port/`:
 
 ## Optional features
 
-Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option and 3D sound are compiled in by default and can be compiled out:
+Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option, the church arrow option and 3D sound are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.sound3d=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.sound3d=false
 ```
 
-A feature that's compiled out also disappears from the settings screen.
+A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, the church arrow, the bird's-eye camera and the spawn distance) are on their own Mods tab.
 
 ## Requirements
 

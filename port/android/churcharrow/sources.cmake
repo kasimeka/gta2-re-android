@@ -1,0 +1,5 @@
+if(GTA2_ENABLE_CHURCH_ARROW)
+    list(APPEND PORT_SOURCES android/churcharrow/church_arrow_jni.cpp)
+else()
+    list(APPEND PORT_SOURCES android/churcharrow/church_arrow_jni_off.cpp)
+endif()

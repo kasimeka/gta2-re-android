@@ -46,3 +46,6 @@
 # 10-sound: the sound bank is not overwritten while the mixer reads it; the radio music is found in the game folder
 10-sound/sound-bank-reload.patch
 10-sound/music-lookup.patch
+
+# 11-church-arrow: an option for an extra arrow pointing at the district's church
+11-church-arrow/church-arrow.patch

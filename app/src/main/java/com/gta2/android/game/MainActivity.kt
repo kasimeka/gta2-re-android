@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import com.gta2.android.birdseyecamera.BirdsEyeCamera
+import com.gta2.android.churcharrow.ChurchArrow
 import com.gta2.android.common.Feature
 import com.gta2.android.common.SurfaceSize
 import com.gta2.android.common.mediaFolderOf
@@ -347,6 +348,7 @@ class MainActivity : AppCompatActivity() {
     private fun applyNative(config: NativeConfig) {
         Interpolation.setEnabled(config.interpolation)
         BirdsEyeCamera.setCameraHeight(config.cameraHeight)
+        ChurchArrow.setChurchArrow(config.churchArrow)
         SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)

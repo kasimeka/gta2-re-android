@@ -16,6 +16,10 @@ namespace PortBirdsEyeCamera
 // Binds nothing when the slice is compiled out, as do the other optional features' registrars.
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortBirdsEyeCamera
+namespace PortChurchArrow
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortChurchArrow
 namespace PortSpawnDistance
 {
 bool RegisterNatives(JNIEnv* env);

@@ -24,6 +24,7 @@ import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.gta2.android.R
 import com.gta2.android.birdseyecamera.CameraHeight
+import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
@@ -34,7 +35,12 @@ object SettingsDialog {
         DISPLAY(R.string.tab_display),
         CONTROLS(R.string.tab_controls),
         GAME(R.string.tab_game),
+        MODS(R.string.tab_mods),
     }
+
+    // What the port adds to the original game, each switchable; the Mods tab shows the ones this build has.
+    private val MOD_FEATURES =
+        setOf(Feature.FANCY_LIGHTING, Feature.BIRDS_EYE_CAMERA, Feature.SPAWN_DISTANCE, Feature.CHURCH_ARROW)
 
     /** What the dialog's buttons do: Apply hands over the edited copy. */
     class Actions(
@@ -49,10 +55,12 @@ object SettingsDialog {
      */
     fun show(context: Context, settings: GameSettings, initialTab: Tab, actions: Actions) {
         val form = SettingsForm(context, settings)
-        val tabs = form.addTabBar(form.root, Tab.entries, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
+        val shown = Tab.entries.filter { it != Tab.MODS || MOD_FEATURES.any(Feature.BUILT::contains) }
+        val tabs = form.addTabBar(form.root, shown, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
         form.fillDisplay(tabs.getValue(Tab.DISPLAY))
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
+        tabs[Tab.MODS]?.let(form::fillMods)
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -327,7 +335,6 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         ) {
             draft = draft.copy(widescreen = it)
         }
-        addCameraRows(tab)
         addSwitch(
             tab,
             "Frame interpolation",
@@ -336,6 +343,10 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         ) {
             draft = draft.copy(interpolation = it)
         }
+        addLightAndView(tab)
+    }
+
+    fun fillMods(tab: LinearLayout) {
         if (Feature.FANCY_LIGHTING in Feature.BUILT) {
             addSwitch(
                 tab,
@@ -346,7 +357,17 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 draft = draft.copy(fancyLighting = it)
             }
         }
-        addLightAndView(tab)
+        if (Feature.CHURCH_ARROW in Feature.BUILT) {
+            addSwitch(
+                tab,
+                "Church arrow",
+                "An extra arrow pointing at the district's church, where you save the game",
+                draft.churchArrow == ChurchArrowMode.SHOWN,
+            ) {
+                draft = draft.copy(churchArrow = ChurchArrowMode.of(shown = it))
+            }
+        }
+        addCameraRows(tab)
     }
 
     private fun addCameraRows(tab: LinearLayout) {
