@@ -8,6 +8,8 @@
 #include <optional>
 #include <span>
 
+#include "radar/colour.h"
+
 class Map_0x370;
 class gtx_0x106C;
 
@@ -18,21 +20,12 @@ inline constexpr int32_t kMapBlocks = 256;
 inline constexpr int32_t kSide = kMapBlocks * kTexelsPerBlock;
 inline constexpr size_t kBytes = static_cast<size_t>(kSide) * kSide * 4;
 
-// A tile is 64x64 palette indices, in a style page whose rows are kPageStride apart; colour 0 is transparent.
+// A tile is 64x64 palette indices, in a style page.
 inline constexpr int32_t kTileSide = 64;
-inline constexpr size_t kPageStride = 256;
-inline constexpr size_t kPaletteColours = 256;
 inline constexpr int32_t kPatchSide = kTileSide / kTexelsPerBlock;
 inline constexpr size_t kPatches = static_cast<size_t>(kTexelsPerBlock) * kTexelsPerBlock;
 // The pixels a tile spans in its page.
 inline constexpr size_t kTileSpan = ((kTileSide - 1) * kPageStride) + kTileSide;
-
-// R,G,B,A bytes, little-endian: a frame texel.
-struct Rgba
-{
-    uint32_t value;
-    constexpr bool operator==(const Rgba&) const = default;
-};
 
 // A patch of a tile: the average colour of its opaque pixels and how many of its kPatchPixels are opaque. A wire over
 // a road covers a few, so it tints what is under it rather than hiding it.
@@ -47,25 +40,7 @@ struct Patch
 // A tile as kTexelsPerBlock x kTexelsPerBlock patches, row by row.
 using Patches = std::array<Patch, kPatches>;
 
-// The style's 32-bit (A)RGB as an opaque texel.
-constexpr Rgba RgbaOf(uint32_t argb)
-{
-    constexpr uint32_t kByte = 0xFFU;
-    return {.value = ((argb >> 16U) & kByte) | (argb & (kByte << 8U)) | ((argb & kByte) << 16U) | (kByte << 24U)};
-}
-
-constexpr Rgba RgbaOf(const std::array<uint32_t, 3>& rgb)
-{
-    return {.value = rgb[0] | (rgb[1] << 8U) | (rgb[2] << 16U) | (0xFFU << 24U)};
-}
-
-constexpr uint32_t Channel(Rgba c, size_t i)
-{
-    return (c.value >> (8U * i)) & 0xFFU;
-}
-
-constexpr Patches PatchesOf(std::span<const uint8_t, kTileSpan> pixels,
-                            const std::array<uint32_t, kPaletteColours>& argb)
+constexpr Patches PatchesOf(std::span<const uint8_t, kTileSpan> pixels, const Palette& argb)
 {
     Patches out{};
     for (size_t patch = 0; patch < kPatches; ++patch)
@@ -208,9 +183,29 @@ constexpr Patch Shaded(Patch p, int32_t z)
 // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 namespace Checks
 {
-static_assert(RgbaOf(0x00102030U) == Rgba{0xFF302010U});
 static_assert(Shaded(Rgba{0xFF808080U}, kTopLevel) == Rgba{0xFF808080U} &&
               Shaded(Rgba{0xFF808080U}, 0) == Rgba{0xFF505050U});
+
+// A tile whose top-left patch is a quarter red (palette colour 1) and the rest transparent.
+constexpr size_t kHalfPatch = static_cast<size_t>(kPatchSide) / 2;
+constexpr std::array<uint8_t, kTileSpan> QuarterRedTile()
+{
+    std::array<uint8_t, kTileSpan> t{};
+    for (size_t row = 0; row != kHalfPatch; ++row)
+    {
+        std::fill_n(t.begin() + static_cast<std::ptrdiff_t>(row * kPageStride), static_cast<std::ptrdiff_t>(kHalfPatch),
+                    uint8_t{1});
+    }
+    return t;
+}
+constexpr std::array<uint8_t, kTileSpan> kQuarterRed = QuarterRedTile();
+constexpr Palette kRed = [] {
+    Palette p{};
+    p[1] = 0x00C00000U;
+    return p;
+}();
+static_assert(PatchesOf(kQuarterRed, kRed)[0] == Patch{.colour = Rgba{0xFF0000C0U}, .covered = kPatchPixels / 4});
+static_assert(PatchesOf(kQuarterRed, kRed)[1].covered == 0, "the patch beside it is transparent");
 
 constexpr Patches kNumbered = [] {
     Patches p{};

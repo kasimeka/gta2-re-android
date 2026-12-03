@@ -4,10 +4,13 @@
 #include "ScriptManager.hpp"
 #include "ScriptThread.hpp"
 
+#include <Fix16_Vec.hpp>
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <optional>
+#include <types.hpp>
 #include <utility>
 
 #include "common/gta2_assert.h"
@@ -29,7 +32,7 @@ struct Placed
     size_t index;
 };
 
-enum class Step
+enum class Step : uint8_t
 {
     Keep,
     Place,
@@ -47,7 +50,7 @@ constexpr auto Decide(ChurchArrowMode mode, const std::optional<Placed>& placed)
     }
     std::unreachable();
 }
-constexpr std::optional<Placed> kSomePlaced = Placed{nullptr, 0};
+constexpr std::optional<Placed> kSomePlaced = Placed{.arrows = nullptr, .index = 0};
 static_assert(Decide(ChurchArrowMode::Shown, std::nullopt) == Step::Place &&
               Decide(ChurchArrowMode::Hidden, kSomePlaced) == Step::Remove);
 static_assert(Decide(ChurchArrowMode::Shown, kSomePlaced) == Step::Keep &&
@@ -88,6 +91,7 @@ auto FindChurch() -> std::optional<Fix16_Vec>
     {
         return std::nullopt;
     }
+    // NOLINTNEXTLINE(cppcoreguidelines-pro-type-static-cast-downcast): the command type names its struct
     return static_cast<const SCR_DO_SAVE_GAME*>(command)->field_C_rect.field_0_pos;
 }
 
@@ -107,7 +111,7 @@ auto Place(Hud_Arrow_7C_Array& arrows) -> std::optional<Placed>
     arrow->SetArrowAim_476840(church->x, church->y, church->z);
     arrow->SetArrowColour_5D0510(kPlainArrow);
     arrow->field_18_targets.field_2C_arrow_sprt_idx = kArrowSprite;
-    return Placed{&arrows, static_cast<size_t>(arrow - first)};
+    return Placed{.arrows = &arrows, .index = static_cast<size_t>(arrow - first)};
 }
 
 // What SCRCMD_REMOVE_ARROW_508E80 does, and the slot freed as ReleaseAllArrows_5D10B0 frees it.
@@ -139,8 +143,10 @@ void PortChurchArrow::Update(Hud_Arrow_7C_Array& arrows)
         gPlaced = Place(arrows);
         return;
     case Step::Remove:
-        Remove(arrows, gPlaced->index);
-        gPlaced.reset();
+        if (const std::optional<Placed> placed = std::exchange(gPlaced, std::nullopt))
+        {
+            Remove(arrows, placed->index);
+        }
         return;
     }
 }

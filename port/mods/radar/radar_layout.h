@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdint>
+#include <optional>
 
 #include "hud/hud_layout.h"
 #include "rendering/frame.h"
@@ -92,6 +93,19 @@ constexpr HudPoint OnRadar(const Window& window, const Square& square, Blocks p,
     return {.x = axis(p.x, window.centre.x, square.topLeft.x), .y = axis(p.y, window.centre.y, square.topLeft.y)};
 }
 
+// Where a map point is drawn when the window shows it; none past the radar's edge.
+constexpr std::optional<HudPoint> WithinRadar(const Window& window, const Square& square, Blocks p)
+{
+    const auto inside = [&](float v, float centre) {
+        return v - centre <= window.halfSide && centre - v <= window.halfSide;
+    };
+    if (!inside(p.x, window.centre.x) || !inside(p.y, window.centre.y))
+    {
+        return std::nullopt;
+    }
+    return OnRadar(window, square, p, 0.0F);
+}
+
 // Two triangles covering a rect.
 using Quad = std::array<FrameVertex, 6>;
 
@@ -158,6 +172,8 @@ static_assert(OnRadar(kMiddle, kSquare, {.x = 500, .y = -500}, 4).x == 86 &&
                   OnRadar(kMiddle, kSquare, {.x = 500, .y = -500}, 4).y == 24,
               "past the edge sticks to it, inset");
 
+static_assert(WithinRadar(kMiddle, kSquare, {.x = 110, .y = 100})->x == 70);
+static_assert(!WithinRadar(kMiddle, kSquare, {.x = 121, .y = 100}), "past the edge it is not drawn");
 static_assert(MapQuad(kMiddle, kSquare, 0).at(0).u == 80.0F / 256.0F &&
               MapQuad(kMiddle, kSquare, 0).at(2).v == 120.0F / 256.0F);
 static_assert(BorderQuad(kSquare, 2, 0).at(0).x == 8 && BorderQuad(kSquare, 2, 0).at(2).y == 102);

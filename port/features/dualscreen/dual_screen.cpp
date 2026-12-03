@@ -190,7 +190,7 @@ auto ViewportHudPass(SurfaceSize surface, const GlRect& world, float refW, const
                      .offsetX = -scale,
                      .offsetY = 1.0F - (kClipSpan * yOff / viewH)},
             .anchors = {.bottomGapRef = yOff / scale,
-                        .rightGapRef = refW * ((1.0F / scale) - 1.0F) * 0.5F,
+                        .rightGapRef = (refW / scale - refW) / 2,
                         .topLift = (yOff - settings.topInsetPx / portraitScale) / scale}};
 }
 

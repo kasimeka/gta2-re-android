@@ -1,4 +1,6 @@
 #include "radar/map_picture.h"
+#include "radar/colour.h"
+#include "radar/style_reads.h"
 
 #include "block_face.hpp"
 #include "gtx_0x106C.hpp"
@@ -6,22 +8,23 @@
 
 #include <algorithm>
 #include <array>
+#include <bit>
 #include <bitset>
+#include <cstdint>
+#include <cstddef>
 #include <optional>
-#include <ranges>
 #include <span>
 
 #include "common/gta2_assert.h"
 
 namespace
 {
+static_assert(std::endian::native == std::endian::little, "texels are written as Rgba's bytes");
+using PortRadar::Rgba;
 using PortRadar::MapPicture::Patches;
-using PortRadar::MapPicture::Rgba;
 
 // A style's TILE chunk holds 62 pages of 16 tiles (TextureCache::CreateTileTextures's kStyleTiles).
 constexpr uint16_t kStyleTiles = 992;
-// The physical palettes keep each colour kPaletteStride 32-bit words after the previous one (gbh_RegisterPalette).
-constexpr size_t kPaletteStride = 64;
 // Where no block has a lid.
 constexpr Rgba kNothing{.value = 0xFF101010U};
 
@@ -36,16 +39,8 @@ auto TilePatches(const gtx_0x106C& style, uint16_t tile) -> const Patches&
         // gtx_0x106C indexes its tiles and palettes this way for every tile the map draws (TextureCache).
         const std::span<const uint8_t, PortRadar::MapPicture::kTileSpan> pixels(style.get_tile_4C2EB0(tile),
                                                                                 PortRadar::MapPicture::kTileSpan);
-        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the style keeps palettes as 32-bit colours
-        const auto* palette =
-            reinterpret_cast<const uint32_t*>(style.GetPalData_5AA6A0(style.get_phys_pal_5AA6F0(tile)));
-        std::array<uint32_t, PortRadar::MapPicture::kPaletteColours> argb{};
-        for (size_t i = 0; i < argb.size(); ++i)
-        {
-            // NOLINTNEXTLINE(cppcoreguidelines-pro-bounds-pointer-arithmetic): a palette column of 256 colours
-            argb[i] = palette[i * kPaletteStride];
-        }
-        gTilePatches[tile] = PortRadar::MapPicture::PatchesOf(pixels, argb);
+        gTilePatches[tile] =
+            PortRadar::MapPicture::PatchesOf(pixels, PortRadar::PaletteOf(style, style.get_phys_pal_5AA6F0(tile)));
         gTileDone.set(tile);
     }
     return gTilePatches[tile];
@@ -90,7 +85,8 @@ auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int
         }
         if (!walls)
         {
-            walls = WallColour(style, *block).transform([z](Rgba c) { return PortRadar::MapPicture::Shaded(c, z); });
+            walls =
+                WallColour(style, *block).transform([z](Rgba wall) { return PortRadar::MapPicture::Shaded(wall, z); });
         }
         const std::optional<uint16_t> tile = FaceTile(style, block->field_8_lid);
         if (!tile)
@@ -105,7 +101,7 @@ auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int
     }
     std::array<Rgba, PortRadar::MapPicture::kPatches> out{};
     const Rgba ground = walls.value_or(kNothing);
-    std::ranges::transform(seen, out.begin(), [ground](const Layered& l) { return l.Over(ground); });
+    std::ranges::transform(seen, out.begin(), [ground](const Layered& layers) { return layers.Over(ground); });
     return out;
 }
 } // namespace
@@ -123,12 +119,9 @@ void PortRadar::MapPicture::Build(const Map_0x370& map, const gtx_0x106C& style,
             {
                 const size_t texelX = (static_cast<size_t>(x) * kTexelsPerBlock) + (patch % kTexelsPerBlock);
                 const size_t texelY = (static_cast<size_t>(y) * kTexelsPerBlock) + (patch / kTexelsPerBlock);
-                const uint32_t v = column[patch].value;
-                const std::span<uint8_t, 4> texel = out.subspan(((texelY * kSide) + texelX) * 4).first<4>();
-                texel[0] = v & 0xFFU;
-                texel[1] = (v >> 8U) & 0xFFU;
-                texel[2] = (v >> 16U) & 0xFFU;
-                texel[3] = (v >> 24U) & 0xFFU;
+                // Rgba keeps R, G, B, A in byte order on this little-endian target, as the texture wants them.
+                std::ranges::copy(std::bit_cast<std::array<uint8_t, sizeof(Rgba)>>(column[patch]),
+                                  out.subspan(((texelY * kSide) + texelX) * sizeof(Rgba)).begin());
             }
         }
     }

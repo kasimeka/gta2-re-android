@@ -8,7 +8,10 @@ import com.gta2.android.common.NativeLibrary
 import kotlin.math.max
 import kotlin.math.min
 
-/** The dual-screen slice's facade: portrait panels under the world view, laid out here and drawn by port/features/dualscreen. */
+/**
+ * The dual-screen slice's facade: portrait panels under the world view, laid out here and drawn by
+ * port/features/dualscreen.
+ */
 internal object DualScreen {
     /** Called on the game's thread when the HUD's extent changed by a pixel or more. */
     @Volatile var hudContentListener: HudContentListener? = null
@@ -78,7 +81,8 @@ internal object DualScreen {
 }
 
 /**
- * Bound by port/android/dualscreen/dualscreen_jni.cpp; the setters run on the game's thread, which reads them while drawing.
+ * Bound by port/android/dualscreen/dualscreen_jni.cpp; the setters run on the game's thread, which reads them while
+ * drawing.
  */
 private object DualScreenNative {
     init {
