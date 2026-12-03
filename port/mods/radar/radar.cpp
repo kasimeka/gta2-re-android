@@ -44,6 +44,7 @@ constexpr int32_t kFlickeringColour = 5;
 constexpr uint8_t kFigureFlags = 14;
 
 RadarMode gMode = RadarMode::Hidden;
+PortRadar::RadarSize gSize = PortRadar::RadarSize::Usual();
 
 // Which level a map picture shows: its map and style files.
 struct LevelKey
@@ -102,11 +103,12 @@ auto SquareFor(const Camera& camera, float uiScale) -> Square
     {
         const HudPoint corner{.x = width + PortDualScreen::ViewportHudRightGap(),
                               .y = static_cast<float>(kRefRows) + PortDualScreen::ViewportHudBottomGap()};
-        return PortRadar::InCorner(corner, uiScale);
+        return PortRadar::InCorner(corner, uiScale, gSize.Value());
     }
 #endif
     return PortRadar::UnderWeapon(
-        {.width = width, .height = static_cast<float>(camera.field_6C_screen_px_height), .scale = uiScale});
+        {.width = width, .height = static_cast<float>(camera.field_6C_screen_px_height), .scale = uiScale},
+        gSize.Value());
 }
 
 void DrawFigureAt(s16 sprite, HudPoint at, Ang16 rotation, float scale, s32 paletteType)
@@ -142,6 +144,11 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
 void PortRadar::SetMode(RadarMode mode)
 {
     gMode = mode;
+}
+
+void PortRadar::SetSize(RadarSize size)
+{
+    gSize = size;
 }
 
 void PortRadar::Draw(const Hud_Arrow_7C_Array& arrows)

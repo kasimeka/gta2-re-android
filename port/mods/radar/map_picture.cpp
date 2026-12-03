@@ -51,22 +51,52 @@ auto TilePatches(const gtx_0x106C& style, uint16_t tile) -> const Patches&
     return gTilePatches[tile];
 }
 
-// A column's top from above: each patch from the highest lid showing something there.
+// The style's tile a face shows (its index, remapped as the map renderer does); none for a face without one.
+auto FaceTile(const gtx_0x106C& style, uint16_t face) -> std::optional<uint16_t>
+{
+    const auto index = static_cast<uint16_t>(face & block_face::tile_idx_mask);
+    const auto tile = static_cast<uint16_t>(style.GetTile_5AA870(index));
+    return (index != 0 && tile < kStyleTiles) ? std::optional(tile) : std::nullopt;
+}
+
+// A block without a lid seen from above: the average colour of its first wall with a tile.
+auto WallColour(const gtx_0x106C& style, const gmp_block_info& block) -> std::optional<Rgba>
+{
+    for (const uint16_t face : {block.field_0_left, block.field_2_right, block.field_4_top, block.field_6_bottom})
+    {
+        if (const std::optional<uint16_t> tile = FaceTile(style, face))
+        {
+            return PortRadar::MapPicture::Average(TilePatches(style, *tile));
+        }
+    }
+    return std::nullopt;
+}
+
+// A column's top from above: each patch from the highest lid showing something there; what no lid covers, the
+// colour of the highest walls (a building's edge or a bridge's side without a lid).
 auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int32_t y)
     -> std::array<Rgba, PortRadar::MapPicture::kPatches>
 {
     std::array<std::optional<Rgba>, PortRadar::MapPicture::kPatches> top{};
+    std::optional<Rgba> walls;
     for (int32_t z = PortRadar::MapPicture::kTopLevel;
          z >= 0 && std::ranges::any_of(top, [](const auto& p) { return !p; }); --z)
     {
         const gmp_block_info* block = map.GetBlock_4DFE10(x, y, z);
-        const uint16_t lid = (block != nullptr) ? block->field_8_lid : 0;
-        const auto tile = static_cast<uint16_t>(style.GetTile_5AA870(lid & block_face::tile_idx_mask));
-        if ((lid & block_face::tile_idx_mask) == 0 || tile >= kStyleTiles)
+        if (block == nullptr)
         {
             continue;
         }
-        const Patches seen = PortRadar::MapPicture::Oriented(TilePatches(style, tile), lid);
+        if (!walls)
+        {
+            walls = WallColour(style, *block).transform([z](Rgba c) { return PortRadar::MapPicture::Shaded(c, z); });
+        }
+        const std::optional<uint16_t> tile = FaceTile(style, block->field_8_lid);
+        if (!tile)
+        {
+            continue;
+        }
+        const Patches seen = PortRadar::MapPicture::Oriented(TilePatches(style, *tile), block->field_8_lid);
         for (size_t i = 0; i < top.size(); ++i)
         {
             if (!top[i] && seen[i])
@@ -76,7 +106,9 @@ auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int
         }
     }
     std::array<Rgba, PortRadar::MapPicture::kPatches> out{};
-    std::ranges::transform(top, out.begin(), [](const std::optional<Rgba>& p) { return p.value_or(kNothing); });
+    const Rgba uncovered = walls.value_or(kNothing);
+    std::ranges::transform(top, out.begin(),
+                           [uncovered](const std::optional<Rgba>& p) { return p.value_or(uncovered); });
     return out;
 }
 } // namespace

@@ -394,6 +394,13 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             ) {
                 draft = draft.copy(radar = RadarMode.of(shown = it))
             }
+            addSlider(
+                tab,
+                Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SettingLimits.RADAR_SIZE),
+                draft.radarSize,
+            ) {
+                draft = draft.copy(radarSize = it)
+            }
         }
         addCameraRows(tab)
     }

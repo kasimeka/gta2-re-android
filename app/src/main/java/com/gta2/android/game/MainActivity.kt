@@ -351,6 +351,7 @@ class MainActivity : AppCompatActivity() {
         BirdsEyeCamera.setCameraHeight(config.cameraHeight)
         ChurchArrow.setChurchArrow(config.churchArrow)
         Radar.setRadar(config.radar)
+        Radar.setSize(config.radarSize)
         SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)

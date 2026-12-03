@@ -150,6 +150,7 @@ object SettingsStore {
             boolCodec("portraitDualScreen", { it.portraitDualScreen }, { s, v -> s.copy(portraitDualScreen = v) }),
             intCodec("masterVolume", { it.masterVolume }, { s, v -> s.copy(masterVolume = v) }),
             intCodec("spawnDistance", { it.spawnDistance }, { s, v -> s.copy(spawnDistance = v) }),
+            intCodec("radarSize", { it.radarSize }, { s, v -> s.copy(radarSize = v) }),
             intCodec(
                 "portraitViewportHudScale",
                 { it.portraitViewportHudScale },

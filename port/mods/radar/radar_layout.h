@@ -33,24 +33,27 @@ struct Square
     float side;
 };
 
-// Its side and the gap it keeps to the screen's edges, in the HUD's 640x480 layout (times the UI scale).
+// Its usual side and the gap it keeps to the screen's edges, in the HUD's 640x480 layout (times the UI scale). The
+// world view over the dual-screen panels is the phone's width: the radar there is larger.
 inline constexpr float kSide = 80.0F;
+inline constexpr float kDualScreenSide = 1.75F * kSide;
 inline constexpr float kMargin = 8.0F;
 // Below the power-up row (its icons are centred on row 117, the armour count reaches about 145).
 inline constexpr float kTopUnderPowerups = 150.0F;
 
-// Single screen: top right, under the weapon and the power-ups, kept to the right edge as they are.
-constexpr Square UnderWeapon(const PortHud::Screen<float>& screen)
+// Single screen: top right, under the weapon and the power-ups. Its right edge is kept to the screen's as theirs is;
+// it grows to the left and down.
+constexpr Square UnderWeapon(const PortHud::Screen<float>& screen, float size)
 {
-    constexpr float kLeft = static_cast<float>(PortHud::kRefW) - kMargin - kSide;
-    return {.topLeft = {.x = PortHud::AnchorX(kLeft, screen), .y = PortHud::AnchorY(kTopUnderPowerups, screen)},
-            .side = kSide * screen.scale};
+    const float side = kSide * size * screen.scale;
+    const float right = PortHud::AnchorX(static_cast<float>(PortHud::kRefW) - kMargin, screen);
+    return {.topLeft = {.x = right - side, .y = PortHud::AnchorY(kTopUnderPowerups, screen)}, .side = side};
 }
 
 // Dual-screen: in the bottom-right corner of the world view, given in the same units.
-constexpr Square InCorner(HudPoint corner, float uiScale)
+constexpr Square InCorner(HudPoint corner, float uiScale, float size)
 {
-    const float side = kSide * uiScale;
+    const float side = kDualScreenSide * size * uiScale;
     const float margin = kMargin * uiScale;
     return {.topLeft = {.x = corner.x - margin - side, .y = corner.y - margin - side}, .side = side};
 }
@@ -133,9 +136,12 @@ constexpr Quad BorderQuad(const Square& square, float width, uint32_t rgba)
 namespace Checks
 {
 constexpr PortHud::Screen<float> kWide{.width = 2000.0F, .height = 900.0F, .scale = 2.0F};
-static_assert(UnderWeapon(kWide).topLeft.x == 2000.0F - (2.0F * (kMargin + kSide)), "kept to the right edge");
-static_assert(UnderWeapon(kWide).topLeft.y == 2.0F * kTopUnderPowerups && UnderWeapon(kWide).side == 2.0F * kSide);
-static_assert(InCorner({.x = 640, .y = 600}, 1.0F).topLeft.x == 640 - kMargin - kSide);
+static_assert(UnderWeapon(kWide, 1.0F).topLeft.x == 2000.0F - (2.0F * (kMargin + kSide)), "kept to the right edge");
+static_assert(UnderWeapon(kWide, 1.0F).topLeft.y == 2.0F * kTopUnderPowerups &&
+              UnderWeapon(kWide, 1.0F).side == 2.0F * kSide);
+static_assert(UnderWeapon(kWide, 2.0F).topLeft.x == 2000.0F - (2.0F * (kMargin + (2.0F * kSide))), "grows to the left");
+static_assert(InCorner({.x = 640, .y = 600}, 1.0F, 1.0F).topLeft.x == 640 - kMargin - kDualScreenSide);
+static_assert(InCorner({.x = 640, .y = 600}, 1.0F, 0.5F).side == kDualScreenSide / 2);
 
 constexpr Window kMiddle = WindowFor({.x = 100, .y = 100}, 8.0F);
 static_assert(kMiddle.halfSide == 20.0F && kMiddle.centre.x == 100, "a view 8 blocks either side shows 20");

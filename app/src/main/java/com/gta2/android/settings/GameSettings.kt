@@ -32,6 +32,7 @@ data class GameSettings(
     val cameraHeight: CameraHeight = CameraHeight.RISING,
     val churchArrow: ChurchArrowMode = ChurchArrowMode.HIDDEN,
     val radar: RadarMode = RadarMode.HIDDEN,
+    val radarSize: Int = 100,
     val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
@@ -73,6 +74,7 @@ data class GameSettings(
             landscape = landscape.normalised(),
             masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
             spawnDistance = spawnDistance.coerceIn(SettingLimits.SPAWN_DISTANCE),
+            radarSize = radarSize.coerceIn(SettingLimits.RADAR_SIZE),
             portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
             timeOfDay =
                 when (timeOfDay) {
@@ -91,6 +93,7 @@ data class GameSettings(
 internal object SettingLimits {
     val ZOOM = 100..300
     val SPAWN_DISTANCE = 50..200
+    val RADAR_SIZE = 50..200
     val HUD_SCALE = 50..300
     val VIEWPORT_HUD_SCALE = 50..150
     val TOUCH_OPACITY = 0..100

@@ -79,6 +79,28 @@ constexpr Patches PatchesOf(std::span<const uint8_t, kTileSpan> pixels,
     return out;
 }
 
+// A tile's colour over all its opaque patches; none for a tile that is all transparent.
+constexpr std::optional<Rgba> Average(const Patches& tile)
+{
+    std::array<uint32_t, 3> sum{};
+    uint32_t count = 0;
+    for (const std::optional<Rgba>& p : tile)
+    {
+        if (p)
+        {
+            sum[0] += p->value & 0xFFU;
+            sum[1] += (p->value >> 8U) & 0xFFU;
+            sum[2] += (p->value >> 16U) & 0xFFU;
+            ++count;
+        }
+    }
+    if (count == 0)
+    {
+        return std::nullopt;
+    }
+    return Rgba{.value = (sum[0] / count) | ((sum[1] / count) << 8U) | ((sum[2] / count) << 16U) | (0xFFU << 24U)};
+}
+
 // A lid's flip (mirrored left to right) and quarter turns clockwise, applied in that order (map_0x370's block_face).
 inline constexpr uint16_t kLidFlip = 0x2000;
 inline constexpr uint32_t kLidTurnShift = 14;
@@ -135,6 +157,9 @@ constexpr Patches kNumbered = [] {
     }
     return p;
 }();
+static_assert(!Average(Patches{}));
+static_assert(*Average(Patches{Rgba{0xFF000010U}, std::nullopt, Rgba{0xFF000030U}}) == Rgba{0xFF000020U},
+              "transparent patches count for nothing");
 static_assert(Oriented(kNumbered, 0) == kNumbered);
 static_assert(Oriented(kNumbered, kLidFlip)[0] == Rgba{3}, "mirrored: the top-left takes the top-right");
 static_assert(Oriented(kNumbered, 1U << kLidTurnShift)[0] == Rgba{12},
