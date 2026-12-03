@@ -38,10 +38,6 @@ object SettingsDialog {
         MODS(R.string.tab_mods),
     }
 
-    // What the port adds to the original game, each switchable; the Mods tab shows the ones this build has.
-    private val MOD_FEATURES =
-        setOf(Feature.FANCY_LIGHTING, Feature.BIRDS_EYE_CAMERA, Feature.SPAWN_DISTANCE, Feature.CHURCH_ARROW)
-
     /** What the dialog's buttons do: Apply hands over the edited copy. */
     class Actions(
         val onApply: (GameSettings) -> Unit,
@@ -55,12 +51,11 @@ object SettingsDialog {
      */
     fun show(context: Context, settings: GameSettings, initialTab: Tab, actions: Actions) {
         val form = SettingsForm(context, settings)
-        val shown = Tab.entries.filter { it != Tab.MODS || MOD_FEATURES.any(Feature.BUILT::contains) }
-        val tabs = form.addTabBar(form.root, shown, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
+        val tabs = form.addTabBar(form.root, Tab.entries, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
         form.fillDisplay(tabs.getValue(Tab.DISPLAY))
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
-        tabs[Tab.MODS]?.let(form::fillMods)
+        form.fillMods(tabs.getValue(Tab.MODS))
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -129,7 +124,20 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             }
         val pages = tabs.associateWith { tab ->
             TabPage(
-                Button(context).apply { setText(label(tab)) },
+                Button(context).apply {
+                    setText(label(tab))
+                    maxLines = 1
+                    setPadding(0, paddingTop, 0, paddingBottom)
+                    // Narrow screens fit four tabs by shrinking the label rather than wrapping it.
+                    val minPx =
+                        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, TAB_MIN_SP, resources.displayMetrics)
+                    setAutoSizeTextTypeUniformWithConfiguration(
+                        minPx.toInt(),
+                        textSize.toInt().coerceAtLeast(minPx.toInt()),
+                        1,
+                        TypedValue.COMPLEX_UNIT_PX,
+                    )
+                },
                 LinearLayout(context).apply { orientation = LinearLayout.VERTICAL },
             )
         }
@@ -343,7 +351,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         ) {
             draft = draft.copy(interpolation = it)
         }
-        addLightAndView(tab)
+        addView(tab)
     }
 
     fun fillMods(tab: LinearLayout) {
@@ -357,6 +365,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 draft = draft.copy(fancyLighting = it)
             }
         }
+        val timeChoices =
+            listOfNotNull(
+                Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf {
+                    Feature.FANCY_LIGHTING in Feature.BUILT
+                },
+                Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
+                Triple(TimeOfDay.NOON, "Always noon", "Full daylight"),
+            )
+        addChoice(tab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
         if (Feature.CHURCH_ARROW in Feature.BUILT) {
             addSwitch(
                 tab,
@@ -397,16 +414,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
     }
 
-    private fun addLightAndView(tab: LinearLayout) {
-        val timeChoices =
-            listOfNotNull(
-                Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf {
-                    Feature.FANCY_LIGHTING in Feature.BUILT
-                },
-                Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
-                Triple(TimeOfDay.NOON, "Always noon", "Full daylight"),
-            )
-        addChoice(tab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
+    private fun addView(tab: LinearLayout) {
         addSlider(
             tab,
             Slider("Gamma", "Brightness of the mid-tones; 10 is the original", "", SettingLimits.GAMMA),
@@ -593,6 +601,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
 
 private const val PAD_DP = 16
 private const val UNSELECTED_TAB_ALPHA = 0.45f
+private const val TAB_MIN_SP = 9f
 private const val SUMMARY_SP = 12f
 private const val SUMMARY_ALPHA = 0.7f
 private const val CHOICE_SUMMARY_SIZE = 0.85f

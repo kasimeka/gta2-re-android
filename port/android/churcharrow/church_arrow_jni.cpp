@@ -10,27 +10,27 @@
 
 #include "common/gta2_assert.h"
 
-using PortChurchArrow::ChurchArrow;
+using PortChurchArrow::ChurchArrowMode;
 
 namespace
 {
-constexpr auto ModeOf(jint modeId) -> std::optional<ChurchArrow>
+constexpr auto ModeOf(jint modeId) -> std::optional<ChurchArrowMode>
 {
     switch (modeId)
     {
-    case static_cast<jint>(ChurchArrow::Hidden):
-        return ChurchArrow::Hidden;
-    case static_cast<jint>(ChurchArrow::Shown):
-        return ChurchArrow::Shown;
+    case static_cast<jint>(ChurchArrowMode::Hidden):
+        return ChurchArrowMode::Hidden;
+    case static_cast<jint>(ChurchArrowMode::Shown):
+        return ChurchArrowMode::Shown;
     default:
         return std::nullopt;
     }
 }
-static_assert(ModeOf(1) == ChurchArrow::Shown && !ModeOf(2));
+static_assert(ModeOf(1) == ChurchArrowMode::Shown && !ModeOf(2));
 
 void SetChurchArrow(JNIEnv* /*unused*/, jobject /*unused*/, jint modeId)
 {
-    const std::optional<ChurchArrow> mode = ModeOf(modeId);
+    const std::optional<ChurchArrowMode> mode = ModeOf(modeId);
     GTA2_ASSERT(mode.has_value(), "unknown church arrow id %d", modeId);
     PortChurchArrow::SetMode(*mode);
 }

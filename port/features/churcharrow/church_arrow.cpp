@@ -8,10 +8,11 @@
 #include <cstddef>
 #include <iterator>
 #include <optional>
+#include <utility>
 
 #include "common/gta2_assert.h"
 
-using PortChurchArrow::ChurchArrow;
+using PortChurchArrow::ChurchArrowMode;
 
 namespace
 {
@@ -21,27 +22,6 @@ constexpr s16 kArrowSprite = 7;
 // Hud_Arrow::Reset_4CA610's colour: the arrow alone, with no letter drawn over it.
 constexpr s32 kPlainArrow = 4;
 
-enum class Step
-{
-    Keep,
-    Place,
-    Remove,
-};
-
-constexpr auto Decide(ChurchArrow mode, bool placed) -> Step
-{
-    switch (mode)
-    {
-    case ChurchArrow::Hidden:
-        return placed ? Step::Remove : Step::Keep;
-    case ChurchArrow::Shown:
-        return placed ? Step::Keep : Step::Place;
-    }
-    __builtin_unreachable();
-}
-static_assert(Decide(ChurchArrow::Shown, false) == Step::Place && Decide(ChurchArrow::Hidden, true) == Step::Remove);
-static_assert(Decide(ChurchArrow::Shown, true) == Step::Keep && Decide(ChurchArrow::Hidden, false) == Step::Keep);
-
 // The arrow this slice placed: which HUD's arrows (a level's HUD may be another object) and which of them.
 struct Placed
 {
@@ -49,17 +29,42 @@ struct Placed
     size_t index;
 };
 
-ChurchArrow gMode = ChurchArrow::Hidden;
+enum class Step
+{
+    Keep,
+    Place,
+    Remove,
+};
+
+constexpr auto Decide(ChurchArrowMode mode, const std::optional<Placed>& placed) -> Step
+{
+    switch (mode)
+    {
+    case ChurchArrowMode::Hidden:
+        return placed ? Step::Remove : Step::Keep;
+    case ChurchArrowMode::Shown:
+        return placed ? Step::Keep : Step::Place;
+    }
+    std::unreachable();
+}
+constexpr std::optional<Placed> kSomePlaced = Placed{nullptr, 0};
+static_assert(Decide(ChurchArrowMode::Shown, std::nullopt) == Step::Place &&
+              Decide(ChurchArrowMode::Hidden, kSomePlaced) == Step::Remove);
+static_assert(Decide(ChurchArrowMode::Shown, kSomePlaced) == Step::Keep &&
+              Decide(ChurchArrowMode::Hidden, std::nullopt) == Step::Keep);
+
+ChurchArrowMode gMode = ChurchArrowMode::Hidden;
 std::optional<Placed> gPlaced;
 
-auto ArrowAt(Hud_Arrow_7C_Array& arrows, size_t index) -> Hud_Arrow&
+template <typename Arrows>
+auto ArrowAt(Arrows& arrows, size_t index) -> auto&
 {
     GTA2_ASSERT(index < std::size(arrows.field_0_array), "church arrow index %zu out of range", index);
     return arrows.field_0_array[index];
 }
 
 // Still ours: the game releases every arrow when a level ends, and the slot may then be handed to a script.
-auto Intact(Hud_Arrow_7C_Array& arrows, const Placed& placed) -> bool
+auto Intact(const Hud_Arrow_7C_Array& arrows, const Placed& placed) -> bool
 {
     if (placed.arrows != &arrows)
     {
@@ -115,7 +120,7 @@ void Remove(Hud_Arrow_7C_Array& arrows, size_t index)
 }
 } // namespace
 
-void PortChurchArrow::SetMode(ChurchArrow mode)
+void PortChurchArrow::SetMode(ChurchArrowMode mode)
 {
     gMode = mode;
 }
@@ -126,7 +131,7 @@ void PortChurchArrow::Update(Hud_Arrow_7C_Array& arrows)
     {
         gPlaced.reset();
     }
-    switch (Decide(gMode, gPlaced.has_value()))
+    switch (Decide(gMode, gPlaced))
     {
     case Step::Keep:
         return;

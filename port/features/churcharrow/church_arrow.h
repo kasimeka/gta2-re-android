@@ -8,15 +8,15 @@ class Hud_Arrow_7C_Array;
 
 namespace PortChurchArrow
 {
-// Kotlin's ChurchArrow sends these ids.
-enum class ChurchArrow : int32_t
+// Kotlin's ChurchArrowMode sends these ids.
+enum class ChurchArrowMode : int32_t
 {
     Hidden = 0, // the original HUD
     Shown = 1,
 };
 
 // The selected mode (Kotlin sets it through port/android/churcharrow, on the game's thread).
-void SetMode(ChurchArrow mode);
+void SetMode(ChurchArrowMode mode);
 
 // Once per game step, from Hud_Arrow_7C_Array::UpdateArrows_5D0FD0: places or removes the arrow so it matches the
 // mode, and places it again after the game releases the HUD's arrows (a new level).

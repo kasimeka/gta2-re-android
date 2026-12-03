@@ -36,7 +36,7 @@ Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera
 gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.sound3d=false
 ```
 
-A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, the church arrow, the bird's-eye camera and the spawn distance) are on their own Mods tab.
+A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the bird's-eye camera and the spawn distance) are on their own Mods tab.
 
 ## Requirements
 
