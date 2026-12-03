@@ -1,4 +1,4 @@
-// The camera height Kotlin selects, read by the 08-birds-eye-camera patch.
+// The camera height Kotlin selects, read by the birds-eye-camera patch.
 #include "birdseyecamera/birds_eye_camera.h"
 
 namespace

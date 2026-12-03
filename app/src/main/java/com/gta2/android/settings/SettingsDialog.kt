@@ -28,6 +28,7 @@ import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 
 object SettingsDialog {
@@ -382,6 +383,16 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 draft.churchArrow == ChurchArrowMode.SHOWN,
             ) {
                 draft = draft.copy(churchArrow = ChurchArrowMode.of(shown = it))
+            }
+        }
+        if (Feature.RADAR in Feature.BUILT) {
+            addSwitch(
+                tab,
+                "Radar",
+                "A map of the area around you, with the arrows' targets on it",
+                draft.radar == RadarMode.SHOWN,
+            ) {
+                draft = draft.copy(radar = RadarMode.of(shown = it))
             }
         }
         addCameraRows(tab)

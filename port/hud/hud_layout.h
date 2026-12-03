@@ -1,4 +1,4 @@
-// HUD layout maths for the patches that move the game's HUD (02-opengl, 05-dual-screen): pure functions of the
+// HUD layout maths for the patches that move the game's HUD (opengl, dual-screen): pure functions of the
 // values the patch reads at its edge. Included by upstream sources (gnu++17): keep it C++17.
 #pragma once
 #include <stddef.h>

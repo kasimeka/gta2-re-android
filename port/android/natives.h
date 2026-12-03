@@ -20,6 +20,10 @@ namespace PortChurchArrow
 {
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortChurchArrow
+namespace PortRadar
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortRadar
 namespace PortSpawnDistance
 {
 bool RegisterNatives(JNIEnv* env);

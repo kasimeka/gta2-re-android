@@ -1,4 +1,4 @@
-// The spawn distance Kotlin selects, read by the 06-spawn-distance patch.
+// The spawn distance Kotlin selects, read by the spawn-distance patch.
 #include "spawndistance/spawn_distance.h"
 
 namespace

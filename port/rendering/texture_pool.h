@@ -30,8 +30,9 @@ enum class TextureClass : uint8_t
     Medium,
     Large,
     Image,
+    Map,
 };
-inline constexpr size_t kTextureClassCount = 4;
+inline constexpr size_t kTextureClassCount = 5;
 
 enum class Eviction : uint8_t
 {

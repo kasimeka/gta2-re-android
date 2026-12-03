@@ -1,0 +1,24 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 75d77ba..6b0b6e4 100644
+--- a/Source/Hud.cpp
++++ b/Source/Hud.cpp
+@@ -7,6 +7,9 @@
+ #if GTA2_CHURCH_ARROW
+ #include "churcharrow/church_arrow.h"
+ #endif
++#if GTA2_RADAR
++#include "radar/radar.h"
++#endif
+ #include "hud_message_priority.hpp"
+ #include "hud_brief_priority.hpp"
+ #include "voice_line.hpp"
+@@ -3487,6 +3490,9 @@ void Hud::DrawGui_5D6860()
+         field_1028_wanted_level.DrawWantedLevel_5D0110();
+         field_107C_gang_respect_bars.DrawGangRespectBars_5CFA70();
+         field_1108_health.DrawHealth_5D0260();
++#endif
++#if GTA2_RADAR
++        PortRadar::Draw(field_1F18_arrows);
+ #endif
+         field_4C_zone_name.DrawZoneName_5D5900();
+         field_0_car_name.DrawCarName_5D4A10();

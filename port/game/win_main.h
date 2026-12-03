@@ -1,5 +1,5 @@
 #pragma once
-// The game slice's side of the patched game loop (winmain.cpp, 03-android and 07-interpolation patches). The game's
+// The game slice's side of the patched game loop (winmain.cpp, android and interpolation patches). The game's
 // sources are gnu++17.
 #include <stdint.h>
 
@@ -15,7 +15,7 @@ enum class Gta2PortLoopStatus : int
     Ended,
 };
 
-// One pass of the game's loop (03-android patch): a frontend or game frame, after any stage setup it is due.
+// One pass of the game's loop (android patch): a frontend or game frame, after any stage setup it is due.
 extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice();
 // The time the frame being drawn will be shown, in timeGetTime's milliseconds (both CLOCK_MONOTONIC): Swappy's
 // presentation time, else now (game_thread.cpp). The interpolated loop steps the logic up to then and draws there, so

@@ -114,8 +114,14 @@ void UploadNow(ContextTextures& textures, uint32_t slot)
     glBindTexture(GL_TEXTURE_2D, *name);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA8, size.w, size.h, 0, GL_RGBA, GL_UNSIGNED_BYTE, Kept(slot, size).data());
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    // The map is drawn smaller than it is and scrolls: mipmaps keep it from shimmering.
+    const bool smooth = Pool::ClassOf(slot) == TextureClass::Map;
+    if (smooth)
+    {
+        glGenerateMipmap(GL_TEXTURE_2D);
+    }
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, smooth ? GL_LINEAR_MIPMAP_LINEAR : GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, smooth ? GL_LINEAR : GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 }
@@ -139,6 +145,7 @@ constexpr TextureClassSpecs kTiny{{
     {.maxBytes = 16, .slots = 2, .eviction = Eviction::WhenUnused},
     {.maxBytes = 64, .slots = 1, .eviction = Eviction::WhenUnused},
     {.maxBytes = 64, .slots = 1, .eviction = Eviction::WhenUnused},
+    {.maxBytes = 256, .slots = 1, .eviction = Eviction::Never},
     {.maxBytes = 256, .slots = 1, .eviction = Eviction::Never},
 }};
 using TinyPool = TexturePool<kTiny>;

@@ -8,7 +8,7 @@ if [[ -z "${GTA2_CHECK_IN_DEV_SHELL:-}" ]]; then
   GTA2_CHECK_IN_DEV_SHELL=1 exec nix develop --command "${BASH_SOURCE[0]}" "$@"
 fi
 
-readonly features=(fancyLighting dualScreen spawnDistance birdsEyeCamera churchArrow sound3d)
+readonly features=(fancyLighting dualScreen spawnDistance birdsEyeCamera churchArrow radar sound3d)
 readonly allowed_licences=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,0BSD,ISC
 
 work=$(mktemp -d)
@@ -113,7 +113,7 @@ mkdir -p build/cppcheck
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
   '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' --include=port/compat/port_prefix.h \
-  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_SPAWN_DISTANCE=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_CHURCH_ARROW=1 -DGTA2_SOUND_3D=1 \
+  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_SPAWN_DISTANCE=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_CHURCH_ARROW=1 -DGTA2_RADAR=1 -DGTA2_SOUND_3D=1 \
   -DGTA2_ALLOC_CHECK=0 -Iport -Iport/features -Iport/mods -Iport/compat -Iport/mods/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 

@@ -26,13 +26,15 @@ struct TextureSize
 namespace GameTextures
 {
 // Paletted textures are at most a style page (256x256); front-end images at most the 640x480 screen, one slot per
-// entry of the game's image table.
+// entry of the game's image table; the radar's picture of the level's map (4 texels per block) one slot.
 inline constexpr uint32_t kMaxImages = 25;
+inline constexpr uint16_t kMapSide = 1024;
 inline constexpr TextureClassSpecs kClasses{{
     {64 * 64 * 4, 2048, Eviction::WhenUnused},
     {128 * 128 * 4, 512, Eviction::WhenUnused},
     {256 * 256 * 4, 64, Eviction::WhenUnused},
     {640 * 480 * 4, kMaxImages, Eviction::Never},
+    {static_cast<uint32_t>(kMapSide) * kMapSide * 4, 1, Eviction::Never},
 }};
 using Pool = TexturePool<kClasses>;
 inline constexpr uint32_t kMaxContentTextures = Pool::FirstSlot(TextureClass::Image);

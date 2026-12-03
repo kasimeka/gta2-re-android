@@ -4,17 +4,18 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 
 ## Patchsets
 
-1. `patches/port/01-x64/`: 64-bit, ARM64, and Clang portability fixes.
-2. `patches/port/02-opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, camera smoothing, and view bounds and map drawing that cover a tall portrait viewport.
-3. `patches/port/03-android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
-4. `patches/mods/04-lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
-5. `patches/port/05-dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
-6. `patches/mods/06-spawn-distance/`: A setting for where cars and pedestrians spawn and despawn, from on screen to twice the original distance off screen (the original by default).
-7. `patches/port/07-interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
-8. `patches/mods/08-birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
-9. `patches/fixes/09-performance/`: Faster versions of a few upstream hot spots, with the same results.
-10. `patches/fixes/10-sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
-11. `patches/mods/11-church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
+1. `patches/port/x64/`: 64-bit, ARM64, and Clang portability fixes.
+2. `patches/port/opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, camera smoothing, and view bounds and map drawing that cover a tall portrait viewport.
+3. `patches/port/android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
+4. `patches/mods/lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
+5. `patches/port/dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
+6. `patches/mods/spawn-distance/`: A setting for where cars and pedestrians spawn and despawn, from on screen to twice the original distance off screen (the original by default).
+7. `patches/port/interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
+8. `patches/mods/birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
+9. `patches/fixes/performance/`: Faster versions of a few upstream hot spots, with the same results.
+10. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
+11. `patches/mods/church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
+12. `patches/mods/radar/`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom right of the game view in dual-screen and under the weapon otherwise.
 
 ## Layout
 
@@ -25,7 +26,7 @@ The port's own code is in `port/`:
 - `game/`, `rendering/`, `sound/`, `controls/`, `hud/`, `settings/`, `movies/`, `gamedataimport/`: what the original game needs to run, with no Android code.
 - `gl/`: the OpenGL ES renderer.
 - `features/`: what the port adds around the original game, such as the dual-screen layout, 3D sound and the texture atlas.
-- `mods/`: what changes the game itself, each on the Mods tab: dynamic lighting, spawn distance, the bird's-eye camera and the church arrow.
+- `mods/`: what changes the game itself, each on the Mods tab: dynamic lighting, spawn distance, the bird's-eye camera, the church arrow and the radar.
 - `android/`: everything Android: the window, the frame pacing, audio output, and the calls to and from the app, one folder per feature, with the mods' under `android/mods/`.
 
 The patches are grouped the same way: `patches/port/` makes the game run on Android, `patches/fixes/` fixes or speeds up upstream code without changing what it does, and `patches/mods/` hooks the mods in. `patches/series` gives the order they apply in. The app's Kotlin mirrors this, with the mods in `com.gta2.android.mods`.
@@ -36,10 +37,10 @@ The patches are grouped the same way: `patches/port/` makes the game run on Andr
 Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option, the church arrow option and 3D sound are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.sound3d=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.radar=false -Pgta2.sound3d=false
 ```
 
-A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the bird's-eye camera and the spawn distance) are on their own Mods tab.
+A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the radar, the bird's-eye camera and the spawn distance) are on their own Mods tab.
 
 ## Requirements
 

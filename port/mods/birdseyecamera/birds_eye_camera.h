@@ -1,5 +1,5 @@
 // The bird's-eye camera slice's facade: an option to keep the camera zoomed out instead of rising with driving speed
-// (08-birds-eye-camera patch). Compiled out with GTA2_ENABLE_BIRDS_EYE_CAMERA=OFF (GTA2_BIRDS_EYE_CAMERA=0): the patch
+// (birds-eye-camera patch). Compiled out with GTA2_ENABLE_BIRDS_EYE_CAMERA=OFF (GTA2_BIRDS_EYE_CAMERA=0): the patch
 // then leaves its hooks out and port/android/mods/birdseyecamera binds nothing.
 #pragma once
 #include <stdint.h>

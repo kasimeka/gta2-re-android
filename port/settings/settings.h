@@ -4,7 +4,7 @@
 
 namespace PortSettings
 {
-// The player picked the settings entry in the frontend (03-android patch, Start_GTA2Manager_5E4DE0): the game pauses
+// The player picked the settings entry in the frontend (android patch, Start_GTA2Manager_5E4DE0): the game pauses
 // and Kotlin opens the settings screen.
 void OpenGameSettings();
 // Writes the port's defaults where the game reads them; before the game starts, on the game's thread.

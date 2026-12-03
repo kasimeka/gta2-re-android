@@ -5,7 +5,7 @@
 
 namespace PortRendering
 {
-// The game's HUD calls this once its lower part is drawn (05-dual-screen patch): what follows is the viewport HUD.
+// The game's HUD calls this once its lower part is drawn (dual-screen patch): what follows is the viewport HUD.
 void MarkHudEnd();
 } // namespace PortRendering
 
@@ -13,13 +13,26 @@ void MarkHudEnd();
 #include <stdint.h>
 #include <windows.h>
 
+#include <optional>
+#include <span>
+
+#include "rendering/frame.h"
 #include "rendering/frame_plan.h"
 #include "rendering/scene_lights.h"
+#include "rendering/texture_pool.h"
 
 namespace PortRendering
 {
 // The port's function for a name the game looks up in d3ddll.dll or dmavideo.dll; nullptr if there is none.
 FARPROC FindExport(const char* name);
+
+// A square picture of the level's map, kMapSide texels a side, drawn smoothly (the radar's). There is one: release
+// it before making the next. Game thread.
+inline constexpr uint16_t kMapSide = 1024;
+TextureId CreateMapTexture(std::span<const uint8_t> rgba);
+void ReleaseTexture(TextureId texture);
+// Triangles in the frame being recorded, after what the game drew so far (vertices in reference space). Game thread.
+void DrawTriangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts);
 
 // Drawn over every finished frame in the renderer's GL context: the touch controls, defined by the controls slice.
 namespace Overlay

@@ -6,6 +6,7 @@ import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 import java.io.File
 import java.io.FileInputStream
@@ -137,6 +138,11 @@ object SettingsStore {
                 "churchArrow",
                 { it.churchArrow == ChurchArrowMode.SHOWN },
                 { s, v -> s.copy(churchArrow = ChurchArrowMode.of(shown = v)) },
+            ),
+            boolCodec(
+                "radar",
+                { it.radar == RadarMode.SHOWN },
+                { s, v -> s.copy(radar = RadarMode.of(shown = v)) },
             ),
             boolCodec("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
             boolCodec("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),

@@ -36,6 +36,7 @@ import com.gta2.android.interpolation.Interpolation
 import com.gta2.android.mods.birdseyecamera.BirdsEyeCamera
 import com.gta2.android.mods.churcharrow.ChurchArrow
 import com.gta2.android.mods.lighting.Lighting
+import com.gta2.android.mods.radar.Radar
 import com.gta2.android.mods.spawndistance.SpawnDistance
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
@@ -349,6 +350,7 @@ class MainActivity : AppCompatActivity() {
         Interpolation.setEnabled(config.interpolation)
         BirdsEyeCamera.setCameraHeight(config.cameraHeight)
         ChurchArrow.setChurchArrow(config.churchArrow)
+        Radar.setRadar(config.radar)
         SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)

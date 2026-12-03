@@ -1,4 +1,4 @@
-// The lighting slice's facade: the game's map renderer and lights call it (04-lighting patch) to light each frame. The
+// The lighting slice's facade: the game's map renderer and lights call it (lighting patch) to light each frame. The
 // game's sources are gnu++17 and see only the first part.
 #pragma once
 

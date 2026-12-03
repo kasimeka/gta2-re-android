@@ -117,7 +117,7 @@ index e5863d2..5f0d1ce 100644
  
 +    // Port: half the view bounds' width and height around the camera, before the map clamps them.
 +    void ViewHalfExtents_Port(Fix16& half_width, Fix16& half_height) const;
-+    // Port (06-spawn-distance): where cars and peds spawn and despawn: the view bounds scaled around the camera by the
++    // Port (spawn-distance): where cars and peds spawn and despawn: the view bounds scaled around the camera by the
 +    // spawn-distance setting, so they sit past the frame's edges or inside them; the view bounds themselves when that
 +    // slice is compiled out. The checks below are IsPointInViewBounds_40CF60, IsSpriteInBounds_45AEA0 and
 +    // IsRectInBounds_45AF40 over them.
@@ -183,7 +183,7 @@ index 2c8aea6..fd6eacd 100644
  bool Car::IsVisibleToAnyPlayer_43B750() const
  {
 -    return gGame_0x40_67E008->IsSpriteInBoundsOrFollowedByAnyPlayer_4B9830(field_50_car_sprite, kFpFive_6778D0);
-+    // Port: decides despawning (IsCarInConditionsToDespawn_442170), so over the spawn bounds (06-spawn-distance).
++    // Port: decides despawning (IsCarInConditionsToDespawn_442170), so over the spawn bounds (spawn-distance).
 +    return gGame_0x40_67E008->IsSpriteInSpawnBoundsOrFollowedByAnyPlayer_Port(field_50_car_sprite, kFpFive_6778D0);
  }
  
@@ -192,7 +192,7 @@ index 2c8aea6..fd6eacd 100644
          return;
      }
  
-+    // Port: the last-seen timer despawns the car, so it runs outside the spawn bounds (06-spawn-distance).
++    // Port: the last-seen timer despawns the car, so it runs outside the spawn bounds (spawn-distance).
      if (IsTrainModel_403BA0())
      {
 -        if (IsOnScreenForAnyPlayer_43B730())
@@ -213,7 +213,7 @@ index 2c8aea6..fd6eacd 100644
  MATCH_FUNC(0x582360)
  bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
  {
-+    // Port: the spawn bounds' edges (06-spawn-distance).
++    // Port: the spawn bounds' edges (spawn-distance).
 +    const WorldRect spawn_bounds = field_0_cam->SpawnBounds_Port();
      switch (direction)
      {
@@ -255,7 +255,7 @@ index 2c8aea6..fd6eacd 100644
  
      Fix16 xpos;
      Fix16 ypos;
-+    // Port: just past the spawn bounds' edges (06-spawn-distance).
++    // Port: just past the spawn bounds' edges (spawn-distance).
 +    const WorldRect spawn_bounds = field_0_cam->SpawnBounds_Port();
      // Case order 1, 2, 4, 3 follows the 10.5 block layout (case 4 jumps into case 3's tail). The empty
      // default is needed: without it case 1's x_step = -1 block merges into case 2's instead of the reverse.
@@ -346,7 +346,7 @@ index cf3c054..e7fa9e9 100644
 -    s16 tileRight = (pCam->field_78_view_bounds.field_4_right + kFpHalf_67853C).ToInt();
 -    s16 tileTop = (pCam->field_78_view_bounds.field_8_top - kFpHalf_67853C).ToInt();
 -    s16 tileBottom = (pCam->field_78_view_bounds.field_C_bottom + kFpHalf_67853C).ToInt();
-+    // Port: past the spawn bounds' edges (06-spawn-distance).
++    // Port: past the spawn bounds' edges (spawn-distance).
 +    const WorldRect spawn_bounds = pCam->SpawnBounds_Port();
 +    s16 tileLeft = (spawn_bounds.field_0_left - kFpHalf_67853C).ToInt();
 +    s16 tileRight = (spawn_bounds.field_4_right + kFpHalf_67853C).ToInt();
@@ -440,7 +440,7 @@ index eacc1a7..3b21961 100644
      EXPORT bool IsSpriteCameraSubjectForPlayer_4B9A10(Sprite* pSprite, u8 player_idx) const;
      EXPORT bool IsPointOnScreen_4B9A80(Fix16 x, Fix16 y);
      EXPORT bool IsRectVisibleToAnyPlayer_4B9B10(Fix16_Rect* pBounds);
-+    // Port (06-spawn-distance): IsPointOnScreen_4B9A80, IsSpriteInAnyPlayerBounds_4B97E0, IsSpriteInPlayerBounds_4B9950,
++    // Port (spawn-distance): IsPointOnScreen_4B9A80, IsSpriteInAnyPlayerBounds_4B97E0, IsSpriteInPlayerBounds_4B9950,
 +    // IsSpriteInBoundsOrFollowedByAnyPlayer_4B9830 and IsRectVisibleToAnyPlayer_4B9B10 over the cameras' spawn bounds
 +    // (Camera::SpawnBounds_Port): for spawning and despawning cars and peds.
 +    bool IsPointInSpawnBounds_Port(Fix16 x, Fix16 y) const;
@@ -461,7 +461,7 @@ index aae604e..076e5f9 100644
  {
 -    return gGame_0x40_67E008->IsSpriteInAnyPlayerBounds_4B97E0(this->field_80_sprite_ptr, kFP16Zero_6FD9E4) == 1;
 +    // Port: keeps the ped alive and counts it towards the area's ped density, so over the spawn bounds
-+    // (06-spawn-distance).
++    // (spawn-distance).
 +    return gGame_0x40_67E008->IsSpriteInAnySpawnBounds_Port(this->field_80_sprite_ptr, kFP16Zero_6FD9E4);
  }
  

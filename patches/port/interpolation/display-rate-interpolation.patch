@@ -17,7 +17,7 @@ index 23e359c..94e4580 100644
 -    pCamera->ProjectWorldToScreen_4B90E0(field_28_x, field_2C_y, field_30_z, &screen_x, &screen_y);
 -    if (screen_x < kFp160_702C6C)
 +    // Port: the pull towards the screen's centre advances only on a draw with a logic step since the last one
-+    // (07-interpolation), however often the score is drawn.
++    // (interpolation), however often the score is drawn.
 +    if (gta2_interp_steps_before_draw() != 0)
      {
 -        screen_x = kFp160_702C6C - screen_x;
@@ -85,7 +85,7 @@ index dc0536b..ad8466c 100644
      {
          PortLighting::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 -        if (gLighting_626A09)
-+        // Port: the fade advances once per logic step however often the frame is drawn (07-interpolation).
++        // Port: the fade advances once per logic step however often the frame is drawn (interpolation).
 +        for (u32 steps = gLighting_626A09 ? gta2_interp_steps_before_draw() : 0; steps; steps--)
          {
              MapRenderer::ambient_light_tick_4E9EA0();

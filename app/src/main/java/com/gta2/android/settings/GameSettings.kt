@@ -5,6 +5,7 @@ import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 
 /** The settings kept for each orientation; percentages. */
@@ -30,6 +31,7 @@ data class GameSettings(
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val cameraHeight: CameraHeight = CameraHeight.RISING,
     val churchArrow: ChurchArrowMode = ChurchArrowMode.HIDDEN,
+    val radar: RadarMode = RadarMode.HIDDEN,
     val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,

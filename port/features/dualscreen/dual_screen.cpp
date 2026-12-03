@@ -51,8 +51,9 @@ struct DualSettings
 // Where the game's HUD anchors itself in portrait dual-screen, from the viewport-HUD pass.
 struct HudAnchors
 {
-    // Space below the centred viewport HUD, in reference units.
+    // Space below and right of the centred viewport HUD (its kRefH rows and the frame's width), in reference units.
     float bottomGapRef;
+    float rightGapRef;
     // How far to raise top-anchored viewport HUD so it sits just under the top inset instead of where the
     // centred pass puts it, in HUD draw units.
     float topLift;
@@ -188,7 +189,9 @@ auto ViewportHudPass(SurfaceSize surface, const GlRect& world, float refW, const
                      .scaleY = (-kClipSpan / viewH) * scale,
                      .offsetX = -scale,
                      .offsetY = 1.0F - (kClipSpan * yOff / viewH)},
-            .anchors = {.bottomGapRef = yOff / scale, .topLift = (yOff - settings.topInsetPx / portraitScale) / scale}};
+            .anchors = {.bottomGapRef = yOff / scale,
+                        .rightGapRef = refW * ((1.0F / scale) - 1.0F) * 0.5F,
+                        .topLift = (yOff - settings.topInsetPx / portraitScale) / scale}};
 }
 
 // The world at the top, the HUD panels and the lower HUD under it, the viewport HUD over the world again.
@@ -306,7 +309,7 @@ DualSettings gSettings{.panels = std::nullopt, .viewportHudScale = 1.0F, .topIns
 // Lowest reference row the right HUD panel must hold even when nothing is drawn there yet (the weapon slot);
 // set by the game's HUD each frame.
 std::optional<float> gReservedRightRef;
-HudAnchors gAnchors{.bottomGapRef = 0.0F, .topLift = 0.0F};
+HudAnchors gAnchors{.bottomGapRef = 0.0F, .rightGapRef = 0.0F, .topLift = 0.0F};
 
 // The HUD extents and the surface they were measured on; empty after a reset.
 struct Measured
@@ -342,6 +345,11 @@ auto ViewportHudTopLift() -> float
 auto ViewportHudBottomGap() -> float
 {
     return Active() ? gAnchors.bottomGapRef : 0.0F;
+}
+
+auto ViewportHudRightGap() -> float
+{
+    return Active() ? gAnchors.rightGapRef : 0.0F;
 }
 
 void SetEnabled(bool enabled)

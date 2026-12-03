@@ -34,12 +34,12 @@ unsigned gta2_interp_total_steps();
 namespace PortInterp
 {
 // Display-rate interpolation on (the default) or off (Kotlin's setting, Interpolation.setEnabled): the game's
-// loop (07-interpolation patch) then draws once per logic step, as the original.
+// loop (interpolation patch) then draws once per logic step, as the original.
 bool Enabled();
 void SetEnabled(bool enabled);
 
 // The most logic steps one refresh runs to catch up; further behind than that, stepping restarts from now (a load,
-// the app paused). The frontend's own catch-up (03-android frontend-frame-catch-up) uses the same bound.
+// the app paused). The frontend's own catch-up (android frontend-frame-catch-up) uses the same bound.
 inline constexpr uint32_t kMaxCatchUpSteps = 4;
 
 // The length of one logic step in milliseconds, never zero.

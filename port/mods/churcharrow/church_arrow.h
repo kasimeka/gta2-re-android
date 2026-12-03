@@ -1,5 +1,5 @@
 // The church arrow slice's facade: an option for an extra HUD arrow pointing at the district's church, where the game
-// saves (11-church-arrow patch). Compiled out with GTA2_ENABLE_CHURCH_ARROW=OFF (GTA2_CHURCH_ARROW=0): the patch then
+// saves (church-arrow patch). Compiled out with GTA2_ENABLE_CHURCH_ARROW=OFF (GTA2_CHURCH_ARROW=0): the patch then
 // leaves its hook out and port/android/mods/churcharrow binds nothing.
 #pragma once
 #include <stdint.h>
