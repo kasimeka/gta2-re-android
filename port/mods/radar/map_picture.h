@@ -1,6 +1,7 @@
 // The radar's picture of a level's map: each column's top seen from above, kTexelsPerBlock texels a side per block,
 // coloured from the lid tiles. The core turns a tile into patch colours; Build (map_picture.cpp) walks the level.
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -33,9 +34,18 @@ struct Rgba
     constexpr bool operator==(const Rgba&) const = default;
 };
 
-// A tile's colour as kTexelsPerBlock x kTexelsPerBlock patches, row by row; none for a patch that is all transparent,
-// so whatever is under it shows.
-using Patches = std::array<std::optional<Rgba>, kPatches>;
+// A patch of a tile: the average colour of its opaque pixels and how many of its kPatchPixels are opaque. A wire over
+// a road covers a few, so it tints what is under it rather than hiding it.
+inline constexpr uint32_t kPatchPixels = static_cast<uint32_t>(kPatchSide) * kPatchSide;
+struct Patch
+{
+    Rgba colour;
+    uint32_t covered;
+    constexpr bool operator==(const Patch&) const = default;
+};
+
+// A tile as kTexelsPerBlock x kTexelsPerBlock patches, row by row.
+using Patches = std::array<Patch, kPatches>;
 
 // The style's 32-bit (A)RGB as an opaque texel.
 constexpr Rgba RgbaOf(uint32_t argb)
@@ -44,7 +54,16 @@ constexpr Rgba RgbaOf(uint32_t argb)
     return {.value = ((argb >> 16U) & kByte) | (argb & (kByte << 8U)) | ((argb & kByte) << 16U) | (kByte << 24U)};
 }
 
-// Each patch's average colour over its opaque pixels.
+constexpr Rgba RgbaOf(const std::array<uint32_t, 3>& rgb)
+{
+    return {.value = rgb[0] | (rgb[1] << 8U) | (rgb[2] << 16U) | (0xFFU << 24U)};
+}
+
+constexpr uint32_t Channel(Rgba c, size_t i)
+{
+    return (c.value >> (8U * i)) & 0xFFU;
+}
+
 constexpr Patches PatchesOf(std::span<const uint8_t, kTileSpan> pixels,
                             const std::array<uint32_t, kPaletteColours>& argb)
 {
@@ -63,43 +82,80 @@ constexpr Patches PatchesOf(std::span<const uint8_t, kTileSpan> pixels,
                 if (index != 0)
                 {
                     const Rgba c = RgbaOf(argb[index]);
-                    sum[0] += c.value & 0xFFU;
-                    sum[1] += (c.value >> 8U) & 0xFFU;
-                    sum[2] += (c.value >> 16U) & 0xFFU;
+                    for (size_t i = 0; i < sum.size(); ++i)
+                    {
+                        sum[i] += Channel(c, i);
+                    }
                     ++opaque;
                 }
             }
         }
-        if (opaque > 0)
-        {
-            out[patch] = Rgba{.value = (sum[0] / opaque) | ((sum[1] / opaque) << 8U) | ((sum[2] / opaque) << 16U) |
-                                       (0xFFU << 24U)};
-        }
+        const uint32_t n = opaque > 0 ? opaque : 1;
+        out[patch] = {.colour = RgbaOf({sum[0] / n, sum[1] / n, sum[2] / n}), .covered = opaque};
     }
     return out;
 }
 
-// A tile's colour over all its opaque patches; none for a tile that is all transparent.
+// A tile's colour over all its opaque pixels; none for a tile that is all transparent.
 constexpr std::optional<Rgba> Average(const Patches& tile)
 {
     std::array<uint32_t, 3> sum{};
-    uint32_t count = 0;
-    for (const std::optional<Rgba>& p : tile)
+    uint32_t covered = 0;
+    for (const Patch& p : tile)
     {
-        if (p)
+        for (size_t i = 0; i < sum.size(); ++i)
         {
-            sum[0] += p->value & 0xFFU;
-            sum[1] += (p->value >> 8U) & 0xFFU;
-            sum[2] += (p->value >> 16U) & 0xFFU;
-            ++count;
+            sum[i] += Channel(p.colour, i) * p.covered;
         }
+        covered += p.covered;
     }
-    if (count == 0)
+    if (covered == 0)
     {
         return std::nullopt;
     }
-    return Rgba{.value = (sum[0] / count) | ((sum[1] / count) << 8U) | ((sum[2] / count) << 16U) | (0xFFU << 24U)};
+    return RgbaOf({sum[0] / covered, sum[1] / covered, sum[2] / covered});
 }
+
+// What a texel shows through a column's lids, layered from the top: the colour gathered so far and how much of what
+// is under them still shows.
+class Layered
+{
+  public:
+    // The next lid down, its patch already shaded for its height.
+    constexpr Layered Under(const Patch& p) const
+    {
+        const float cover = static_cast<float>(p.covered) / static_cast<float>(kPatchPixels);
+        Layered next = *this;
+        for (size_t i = 0; i < mRgb.size(); ++i)
+        {
+            next.mRgb[i] += mThrough * cover * static_cast<float>(Channel(p.colour, i));
+        }
+        next.mThrough = mThrough * (1.0F - cover);
+        return next;
+    }
+    // Nothing further down shows: the lids above cover it.
+    constexpr bool Covered() const
+    {
+        return mThrough < kCovered;
+    }
+    // The texel, with ground showing wherever the lids leave room.
+    constexpr Rgba Over(Rgba ground) const
+    {
+        std::array<uint32_t, 3> rgb{};
+        for (size_t i = 0; i < rgb.size(); ++i)
+        {
+            const float v = mRgb[i] + (mThrough * static_cast<float>(Channel(ground, i)));
+            rgb[i] = static_cast<uint32_t>(std::clamp(v + 0.5F, 0.0F, 255.0F));
+        }
+        return RgbaOf(rgb);
+    }
+
+  private:
+    // Less than one step of a colour channel.
+    static constexpr float kCovered = 1.0F / 256.0F;
+    std::array<float, 3> mRgb{};
+    float mThrough = 1.0F;
+};
 
 // A lid's flip (mirrored left to right) and quarter turns clockwise, applied in that order (map_0x370's block_face).
 inline constexpr uint16_t kLidFlip = 0x2000;
@@ -138,8 +194,12 @@ constexpr Rgba Shaded(Rgba c, int32_t z)
     constexpr uint32_t kLowest = 160;
     constexpr uint32_t kFull = 256;
     const uint32_t f = kLowest + ((kFull - kLowest) * static_cast<uint32_t>(z) / kTopLevel);
-    const auto ch = [&](uint32_t shift) { return ((((c.value >> shift) & 0xFFU) * f) >> 8U) << shift; };
-    return {.value = ch(0) | ch(8) | ch(16) | (c.value & 0xFF000000U)};
+    return RgbaOf({(Channel(c, 0) * f) >> 8U, (Channel(c, 1) * f) >> 8U, (Channel(c, 2) * f) >> 8U});
+}
+
+constexpr Patch Shaded(Patch p, int32_t z)
+{
+    return {.colour = Shaded(p.colour, z), .covered = p.covered};
 }
 
 // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
@@ -153,19 +213,28 @@ constexpr Patches kNumbered = [] {
     Patches p{};
     for (size_t i = 0; i < kPatches; ++i)
     {
-        p[i] = Rgba{static_cast<uint32_t>(i)};
+        p[i] = {.colour = Rgba{static_cast<uint32_t>(i)}, .covered = kPatchPixels};
     }
     return p;
 }();
 static_assert(!Average(Patches{}));
-static_assert(*Average(Patches{Rgba{0xFF000010U}, std::nullopt, Rgba{0xFF000030U}}) == Rgba{0xFF000020U},
-              "transparent patches count for nothing");
+static_assert(*Average(Patches{Patch{.colour = Rgba{0xFF000010U}, .covered = 1},
+                               Patch{.colour = Rgba{0xFF0000F0U}, .covered = 0},
+                               Patch{.colour = Rgba{0xFF000040U}, .covered = 2}}) == Rgba{0xFF000030U},
+              "weighted by the pixels each covers");
 static_assert(Oriented(kNumbered, 0) == kNumbered);
-static_assert(Oriented(kNumbered, kLidFlip)[0] == Rgba{3}, "mirrored: the top-left takes the top-right");
-static_assert(Oriented(kNumbered, 1U << kLidTurnShift)[0] == Rgba{12},
+static_assert(Oriented(kNumbered, kLidFlip)[0].colour == Rgba{3}, "mirrored: the top-left takes the top-right");
+static_assert(Oriented(kNumbered, 1U << kLidTurnShift)[0].colour == Rgba{12},
               "turned clockwise: the top-left takes the bottom-left");
-static_assert(Oriented(kNumbered, 1U << kLidTurnShift)[3] == Rgba{0}, "and the top-right the top-left");
-static_assert(Oriented(kNumbered, 2U << kLidTurnShift)[0] == Rgba{15});
+static_assert(Oriented(kNumbered, 1U << kLidTurnShift)[3].colour == Rgba{0}, "and the top-right the top-left");
+static_assert(Oriented(kNumbered, 2U << kLidTurnShift)[0].colour == Rgba{15});
+
+constexpr Rgba kGrey{0xFF808080U};
+constexpr Patch kWire{.colour = Rgba{0xFF000000U}, .covered = kPatchPixels / 16};
+static_assert(Layered{}.Under(kWire).Over(kGrey) == Rgba{0xFF787878U}, "a thin wire only darkens the road a little");
+static_assert(Layered{}.Under({.colour = kGrey, .covered = kPatchPixels}).Covered());
+static_assert(Layered{}.Under({.colour = kGrey, .covered = kPatchPixels}).Over(Rgba{0xFF000000U}) == kGrey);
+static_assert(!Layered{}.Under(kWire).Covered());
 } // namespace Checks
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 

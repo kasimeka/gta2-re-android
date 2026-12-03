@@ -72,15 +72,16 @@ auto WallColour(const gtx_0x106C& style, const gmp_block_info& block) -> std::op
     return std::nullopt;
 }
 
-// A column's top from above: each patch from the highest lid showing something there; what no lid covers, the
-// colour of the highest walls (a building's edge or a bridge's side without a lid).
+// A column's top from above: its lids layered from the highest, each showing as much as it covers (a wire over a road
+// only darkens it a little); where they leave room, the colour of the highest walls (a building's edge or a bridge's
+// side without a lid).
 auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int32_t y)
     -> std::array<Rgba, PortRadar::MapPicture::kPatches>
 {
-    std::array<std::optional<Rgba>, PortRadar::MapPicture::kPatches> top{};
+    using PortRadar::MapPicture::Layered;
+    std::array<Layered, PortRadar::MapPicture::kPatches> seen{};
     std::optional<Rgba> walls;
-    for (int32_t z = PortRadar::MapPicture::kTopLevel;
-         z >= 0 && std::ranges::any_of(top, [](const auto& p) { return !p; }); --z)
+    for (int32_t z = PortRadar::MapPicture::kTopLevel; z >= 0 && !std::ranges::all_of(seen, &Layered::Covered); --z)
     {
         const gmp_block_info* block = map.GetBlock_4DFE10(x, y, z);
         if (block == nullptr)
@@ -96,19 +97,15 @@ auto ColumnPatches(const Map_0x370& map, const gtx_0x106C& style, int32_t x, int
         {
             continue;
         }
-        const Patches seen = PortRadar::MapPicture::Oriented(TilePatches(style, *tile), block->field_8_lid);
-        for (size_t i = 0; i < top.size(); ++i)
+        const Patches lid = PortRadar::MapPicture::Oriented(TilePatches(style, *tile), block->field_8_lid);
+        for (size_t i = 0; i < seen.size(); ++i)
         {
-            if (!top[i] && seen[i])
-            {
-                top[i] = PortRadar::MapPicture::Shaded(*seen[i], z);
-            }
+            seen[i] = seen[i].Under(PortRadar::MapPicture::Shaded(lid[i], z));
         }
     }
     std::array<Rgba, PortRadar::MapPicture::kPatches> out{};
-    const Rgba uncovered = walls.value_or(kNothing);
-    std::ranges::transform(top, out.begin(),
-                           [uncovered](const std::optional<Rgba>& p) { return p.value_or(uncovered); });
+    const Rgba ground = walls.value_or(kNothing);
+    std::ranges::transform(seen, out.begin(), [ground](const Layered& l) { return l.Over(ground); });
     return out;
 }
 } // namespace
