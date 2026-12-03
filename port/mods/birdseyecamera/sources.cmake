@@ -1,0 +1,7 @@
+option(GTA2_ENABLE_BIRDS_EYE_CAMERA "Option to keep the camera zoomed out while driving" ON)
+if(GTA2_ENABLE_BIRDS_EYE_CAMERA)
+    list(APPEND PORT_SOURCES mods/birdseyecamera/birds_eye_camera.cpp)
+    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=1)
+else()
+    list(APPEND PORT_DEFINES -DGTA2_BIRDS_EYE_CAMERA=0)
+endif()

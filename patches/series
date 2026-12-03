@@ -1,51 +1,51 @@
-# 01-x64: 64-bit / ARM64 portability
-01-x64/abi-and-sizeof-asserts.patch
-01-x64/fixed-point-math.patch
-01-x64/file-io-and-assets.patch
-01-x64/script-engine-64bit.patch
-01-x64/physics-and-entities-64bit.patch
+# port/01-x64: 64-bit / ARM64 portability
+port/01-x64/abi-and-sizeof-asserts.patch
+port/01-x64/fixed-point-math.patch
+port/01-x64/file-io-and-assets.patch
+port/01-x64/script-engine-64bit.patch
+port/01-x64/physics-and-entities-64bit.patch
 
-# 02-opengl: OpenGL renderer, widescreen, HUD anchoring, frame interpolation
-02-opengl/gbh-graphics-and-textures.patch
-02-opengl/widescreen-and-hud-anchoring.patch
-02-opengl/frame-interpolation-and-camera.patch
-02-opengl/camera-view-bounds.patch
-02-opengl/hud-centred-text-fits.patch
+# port/02-opengl: OpenGL renderer, widescreen, HUD anchoring, frame interpolation
+port/02-opengl/gbh-graphics-and-textures.patch
+port/02-opengl/widescreen-and-hud-anchoring.patch
+port/02-opengl/frame-interpolation-and-camera.patch
+port/02-opengl/camera-view-bounds.patch
+port/02-opengl/hud-centred-text-fits.patch
 
-# 03-android: Android runloop, frontend, input shim
-03-android/android-runloop-and-manager.patch
-03-android/frontend-plydat-and-menu.patch
-03-android/android-input-shim.patch
-03-android/frontend-frame-catch-up.patch
+# port/03-android: Android runloop, frontend, input shim
+port/03-android/android-runloop-and-manager.patch
+port/03-android/frontend-plydat-and-menu.patch
+port/03-android/android-input-shim.patch
+port/03-android/frontend-frame-catch-up.patch
 
-# 04-lighting: Fancy dynamic lighting and day/night cycle
-04-lighting/fancy-lighting-hooks.patch
+# mods/04-lighting: Fancy dynamic lighting and day/night cycle
+mods/04-lighting/fancy-lighting-hooks.patch
 
-# 05-dual-screen: portrait dual-screen HUD split and HUD reflow
-05-dual-screen/dual-screen-hud-split.patch
-05-dual-screen/hud-brief-subtitle-reflow.patch
-05-dual-screen/hud-quit-message-reflow.patch
-05-dual-screen/hud-wanted-level-position.patch
-05-dual-screen/hud-powerups-beside-weapon.patch
-05-dual-screen/hud-zone-name-under-status-bar.patch
-05-dual-screen/hud-weapon-slot-reserved.patch
+# port/05-dual-screen: portrait dual-screen HUD split and HUD reflow
+port/05-dual-screen/dual-screen-hud-split.patch
+port/05-dual-screen/hud-brief-subtitle-reflow.patch
+port/05-dual-screen/hud-quit-message-reflow.patch
+port/05-dual-screen/hud-wanted-level-position.patch
+port/05-dual-screen/hud-powerups-beside-weapon.patch
+port/05-dual-screen/hud-zone-name-under-status-bar.patch
+port/05-dual-screen/hud-weapon-slot-reserved.patch
 
-# 06-spawn-distance: a setting for how far off screen cars and peds spawn and despawn
-06-spawn-distance/spawn-distance.patch
+# mods/06-spawn-distance: a setting for how far off screen cars and peds spawn and despawn
+mods/06-spawn-distance/spawn-distance.patch
 
-# 07-interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
-07-interpolation/display-rate-interpolation.patch
+# port/07-interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
+port/07-interpolation/display-rate-interpolation.patch
 
-# 08-birds-eye-camera: an option to keep the camera zoomed out instead of rising with driving speed
-08-birds-eye-camera/birds-eye-camera.patch
+# mods/08-birds-eye-camera: an option to keep the camera zoomed out instead of rising with driving speed
+mods/08-birds-eye-camera/birds-eye-camera.patch
 
-# 09-performance: upstream hot spots made cheaper and allocation-free, same results
-09-performance/map-draw-list-linear.patch
-09-performance/sound-pos-entries-static.patch
+# fixes/09-performance: upstream hot spots made cheaper and allocation-free, same results
+fixes/09-performance/map-draw-list-linear.patch
+fixes/09-performance/sound-pos-entries-static.patch
 
-# 10-sound: the sound bank is not overwritten while the mixer reads it; the radio music is found in the game folder
-10-sound/sound-bank-reload.patch
-10-sound/music-lookup.patch
+# fixes/10-sound: the sound bank is not overwritten while the mixer reads it; the radio music is found in the game folder
+fixes/10-sound/sound-bank-reload.patch
+fixes/10-sound/music-lookup.patch
 
-# 11-church-arrow: an option for an extra arrow pointing at the district's church
-11-church-arrow/church-arrow.patch
+# mods/11-church-arrow: an option for an extra arrow pointing at the district's church
+mods/11-church-arrow/church-arrow.patch

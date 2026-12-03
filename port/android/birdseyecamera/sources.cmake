@@ -1,5 +1,0 @@
-if(GTA2_ENABLE_BIRDS_EYE_CAMERA)
-    list(APPEND PORT_SOURCES android/birdseyecamera/birds_eye_camera_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES android/birdseyecamera/birds_eye_camera_jni_off.cpp)
-endif()

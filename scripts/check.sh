@@ -114,7 +114,7 @@ cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --erro
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
   '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' --include=port/compat/port_prefix.h \
   -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_SPAWN_DISTANCE=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_CHURCH_ARROW=1 -DGTA2_SOUND_3D=1 \
-  -DGTA2_ALLOC_CHECK=0 -Iport -Iport/features -Iport/compat -Iport/features/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
+  -DGTA2_ALLOC_CHECK=0 -Iport -Iport/features -Iport/mods -Iport/compat -Iport/mods/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   port build/src/Source
 
 step "Unused dependencies (dependency-analysis)"

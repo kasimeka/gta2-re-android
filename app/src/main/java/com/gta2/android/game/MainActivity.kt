@@ -16,8 +16,6 @@ import androidx.core.graphics.drawable.toDrawable
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
-import com.gta2.android.birdseyecamera.BirdsEyeCamera
-import com.gta2.android.churcharrow.ChurchArrow
 import com.gta2.android.common.Feature
 import com.gta2.android.common.SurfaceSize
 import com.gta2.android.common.mediaFolderOf
@@ -35,7 +33,10 @@ import com.gta2.android.gamedataimport.findGameDataDir
 import com.gta2.android.gamedataimport.showFirstRunImport
 import com.gta2.android.hud.Hud
 import com.gta2.android.interpolation.Interpolation
-import com.gta2.android.lighting.Lighting
+import com.gta2.android.mods.birdseyecamera.BirdsEyeCamera
+import com.gta2.android.mods.churcharrow.ChurchArrow
+import com.gta2.android.mods.lighting.Lighting
+import com.gta2.android.mods.spawndistance.SpawnDistance
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
 import com.gta2.android.rendering.FrameCap
@@ -46,7 +47,6 @@ import com.gta2.android.settings.SettingsDialog
 import com.gta2.android.settings.SettingsStore
 import com.gta2.android.sound.Sound
 import com.gta2.android.sound3d.Sound3d
-import com.gta2.android.spawndistance.SpawnDistance
 import java.io.File
 import kotlin.system.exitProcess
 

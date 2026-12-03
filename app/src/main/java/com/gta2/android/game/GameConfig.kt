@@ -1,7 +1,5 @@
 package com.gta2.android.game
 
-import com.gta2.android.birdseyecamera.CameraHeight
-import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.common.SurfaceSize
@@ -9,6 +7,8 @@ import com.gta2.android.controls.OrientedControls
 import com.gta2.android.controls.OverlayConfig
 import com.gta2.android.controls.PortraitPanels
 import com.gta2.android.controls.WalkStick
+import com.gta2.android.mods.birdseyecamera.CameraHeight
+import com.gta2.android.mods.churcharrow.ChurchArrowMode
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.settings.GameOptions
 import com.gta2.android.settings.GameSettings

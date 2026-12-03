@@ -1,11 +1,11 @@
 package com.gta2.android.settings
 
 import android.content.Context
-import com.gta2.android.birdseyecamera.CameraHeight
-import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Orientation
 import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlScheme
+import com.gta2.android.mods.birdseyecamera.CameraHeight
+import com.gta2.android.mods.churcharrow.ChurchArrowMode
 import com.gta2.android.power.PowerSavingMode
 import java.io.File
 import java.io.FileInputStream

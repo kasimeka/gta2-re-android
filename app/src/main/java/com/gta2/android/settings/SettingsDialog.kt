@@ -23,11 +23,11 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 import com.google.android.material.button.MaterialButton
 import com.gta2.android.R
-import com.gta2.android.birdseyecamera.CameraHeight
-import com.gta2.android.churcharrow.ChurchArrowMode
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
+import com.gta2.android.mods.birdseyecamera.CameraHeight
+import com.gta2.android.mods.churcharrow.ChurchArrowMode
 import com.gta2.android.power.PowerSavingMode
 
 object SettingsDialog {

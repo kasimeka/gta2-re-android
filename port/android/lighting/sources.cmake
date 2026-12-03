@@ -1,5 +1,0 @@
-if(GTA2_ENABLE_FANCY_LIGHTING)
-    list(APPEND PORT_SOURCES android/lighting/lighting_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES android/lighting/lighting_jni_off.cpp)
-endif()
