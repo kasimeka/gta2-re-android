@@ -1,6 +1,7 @@
 // The level's fixed places the radar marks: the church, the garages and each gang's home, read once from the
 // district's script (places.cpp), and how they are grouped.
 #pragma once
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -39,14 +40,23 @@ inline constexpr size_t kMaxCarShops = 64;
 class Places
 {
   public:
-    void Add(const Place& place)
+    constexpr void Add(const Place& place)
     {
         GTA2_ASSERT(mCount < kMaxPlaces, "more than %zu places on the radar", kMaxPlaces);
         mPlaces[mCount++] = place;
     }
-    std::span<const Place> All() const
+    constexpr std::span<const Place> All() const
     {
         return std::span(mPlaces).first(mCount);
+    }
+    // Whether the church is at exactly at, as an arrow aimed at it from the same script command is (the church
+    // arrow's).
+    constexpr bool HasChurchAt(Blocks at) const
+    {
+        return std::ranges::any_of(All(), [at](const Place& place) {
+            const Church* church = std::get_if<Church>(&place);
+            return church != nullptr && church->at.x == at.x && church->at.y == at.y;
+        });
     }
 
   private:
@@ -106,6 +116,15 @@ constexpr bool GroupsRowsOfShops()
     return n == 2 && out[0].at.x == 202.5F && out[0].at.y == 221.5F && out[1].at.x == 219.5F && out[1].at.y == 32.5F;
 }
 static_assert(GroupsRowsOfShops());
+
+constexpr bool FindsTheChurch()
+{
+    Places places;
+    places.Add(Garage{.at = {.x = 10.5F, .y = 20.5F}});
+    places.Add(Church{.at = {.x = 30.5F, .y = 40.5F}});
+    return places.HasChurchAt({.x = 30.5F, .y = 40.5F}) && !places.HasChurchAt({.x = 10.5F, .y = 20.5F});
+}
+static_assert(FindsTheChurch());
 } // namespace Checks
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 

@@ -15,8 +15,9 @@ void DrawPlaces(const Places& places, const Window& window, const Box& box, floa
 // Each arrow the HUD shows, at its target. A gang's (its phones) is its logo, where the view covers it, and on its edge
 // for only the gang's nearest past it. The rest (missions) are a purple shape showing whether the target is above,
 // below or level with the player, kept on the edge when past it, and drawn over everything else.
-void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Ped& player, const Window& window, const Box& box,
-                    float unit);
+// An arrow aimed at the church (the church arrow's) is left to the church's own blip.
+void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& places, const Ped& player, const Window& window,
+                    const Box& box, float unit);
 
 // The player, kept wholly inside the view.
 void DrawPlayer(const Ped& player, const Window& window, const Box& box, float unit);

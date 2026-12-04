@@ -128,8 +128,8 @@ void PortRadar::DrawPlaces(const Places& places, const Window& window, const Box
     }
 }
 
-void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Ped& player, const Window& window,
-                               const Box& box, float unit)
+void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& places, const Ped& player,
+                               const Window& window, const Box& box, float unit)
 {
     const Blocks here{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
     const float playerZ = player.get_cam_z().ToFloat();
@@ -177,6 +177,10 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Ped& play
             {
                 best = Nearest{.at = aim, .distance2 = distance2};
             }
+            continue;
+        }
+        if (places.HasChurchAt(aim))
+        {
             continue;
         }
         missions[missionCount++] =

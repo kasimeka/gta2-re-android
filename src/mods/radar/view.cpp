@@ -95,6 +95,6 @@ void PortRadar::DrawView(const Hud_Arrow_7C_Array& arrows, const Ped& player, co
     PortRendering::DrawTriangles(std::nullopt, Blend::Alpha, BorderQuad(box, kBorderWidth * uiScale, kBorderColour));
     PortRendering::DrawTriangles(picture.texture, Blend::Alpha, MapQuad(window, box, kMapTint));
     DrawPlaces(picture.places, window, box, uiScale);
-    DrawArrowBlips(arrows, player, window, box, uiScale);
+    DrawArrowBlips(arrows, picture.places, player, window, box, uiScale);
     DrawPlayer(player, window, box, uiScale);
 }
