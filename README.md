@@ -91,12 +91,19 @@ report_html.py -i play.data -o play.html
 For memory, record a heap profile with Perfetto's heapprofd and open it in [ui.perfetto.dev](https://ui.perfetto.dev).
 
 To find where gameplay and audio allocate memory, build with `-Pgta2.allocCheck=true`. That build stops the game
-if the audio callback allocates. During play it logs each place that allocates once, with a backtrace; turn the log
-into readable stacks with:
+if the audio callback allocates, or if a frame in play does once the first 240 are over. Each place that allocates is
+logged once, with a backtrace, as it does; turn the log into readable stacks with:
 
 ```bash
 adb logcat -d -s GTA2_ALLOC > alloc.log
 python3 scripts/alloc_sites.py app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a/libgta2native.so alloc.log
+```
+
+`-Pgta2.debugChecks=true` turns on upstream's own `assert()`s (release builds compile them out, as `NDEBUG` does in the
+port's files) and libc++'s debug hardening. Builds for testing on a phone use both:
+
+```bash
+gradle assembleRelease -Pgta2.allocCheck=true -Pgta2.debugChecks=true
 ```
 
 The code under `src/third_party` is kept only as far as the app uses it. After changing what the app calls, cut what

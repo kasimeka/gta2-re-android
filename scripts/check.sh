@@ -31,14 +31,18 @@ step() {
 }
 
 # The compile_commands.json directory of the newest native build with every optional slice and the mods ON, or every
-# one OFF: picked by the switches CMake was configured with, since a build that needs no reconfigure keeps its old one.
+# one OFF, and no developer variant: picked by the switches CMake was configured with, since a build that needs no
+# reconfigure keeps its old one.
 db_with() {
   python3 -c '
 import pathlib, re, sys
-def switches(cache):
-    return re.findall(r"^GTA2_ENABLE_\w+:\w+=(\w+)$", cache.read_text(), re.M)
+def plain(cache):
+    text = cache.read_text()
+    slices = re.findall(r"^GTA2_ENABLE_\w+:\w+=(\w+)$", text, re.M)
+    variant = re.search(r"^GTA2_(ALLOC_CHECK|DEBUG_CHECKS|DEAD_CODE_MAP):\w+=ON$", text, re.M)
+    return slices and all(v == sys.argv[1] for v in slices) and not variant
 dirs = [p.parent for p in pathlib.Path("app/.cxx/RelWithDebInfo").glob("*/arm64-v8a/CMakeCache.txt")
-        if (s := switches(p)) and all(v == sys.argv[1] for v in s) and (p.parent / "compile_commands.json").exists()]
+        if plain(p) and (p.parent / "compile_commands.json").exists()]
 print(max(dirs, key=lambda d: (d / "compile_commands.json").stat().st_mtime))' "$1"
 }
 
@@ -201,6 +205,7 @@ build "all features off" "${all_off[@]/%/=false}" -Pgta2.mods=false
 step "C++ lint of the compiled-out stubs (clang-tidy)"
 tidy_build OFF
 
+build "the phone's (every check on)" -Pgta2.allocCheck=true -Pgta2.debugChecks=true
 # Last, so app/build holds the default (profiled) build.
 build "default"
 step "C++ lint of src/ (clang-tidy)"

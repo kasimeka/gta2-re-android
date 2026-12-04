@@ -79,6 +79,10 @@ androidComponents {
 
 // Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
 val allocCheck = feature("allocCheck", default = false)
+// Developer variant, off by default: `-Pgta2.debugChecks=true` turns upstream's asserts and libc++'s debug hardening
+// on;
+// with allocCheck, what goes on the phone while testing (README, "Profiling").
+val debugChecks = feature("debugChecks", default = false)
 // Developer variant, off by default: `-Pgta2.deadCodeMap=true` builds for scripts/strip_dead_code.py.
 val deadCodeMap = feature("deadCodeMap", default = false)
 
@@ -164,6 +168,7 @@ android {
                         "-DANDROID_STL=c++_static",
                         "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
                         "-DGTA2_DEAD_CODE_MAP=${onOff(deadCodeMap)}",
+                        "-DGTA2_DEBUG_CHECKS=${onOff(debugChecks)}",
                         "-DGTA2_ENABLE_MODS=${onOff(mods)}",
                         "-DGTA2_OPTIONAL_SLICES=${optionalSlices.joinToString(";") { it.switch }}",
                     ) + optionalSlices.map { "-DGTA2_ENABLE_${it.switch}=${onOff(it.on)}" }

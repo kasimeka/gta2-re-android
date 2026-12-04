@@ -116,6 +116,12 @@ target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}" "${GTA2_SRC
 if(GTA2_ENABLE_MODS)
     target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}/mods")
 endif()
+# Developer variant, the phone's builds: every check on. Upstream's assert()s (NDEBUG undone, in the port's files too)
+# and libc++'s debug hardening (bounds-checked containers, optional, span and iterators).
+option(GTA2_DEBUG_CHECKS "Upstream's asserts and libc++'s debug hardening on" OFF)
+if(GTA2_DEBUG_CHECKS)
+    target_compile_options(gta2_game_headers INTERFACE -UNDEBUG -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
+endif()
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
     -fdeclspec # and __declspec attributes
