@@ -40,26 +40,25 @@ struct Box
 inline constexpr float kSide = 80.0F;
 inline constexpr float kDualScreenSide = 1.75F * kSide;
 inline constexpr float kMargin = 8.0F;
-// Below the power-up row (its icons are centred on row 117, the armour count reaches about 145).
-inline constexpr float kTopUnderPowerups = 150.0F;
+// Below the first pager, where a kill frenzy's timer shows (Hud_Pager_C_Array::DrawPagers_5D3040 centres it on row
+// 104; its sprites stand at most 48 tall).
+inline constexpr float kTopUnderPager = 134.0F;
 
-// Single screen: top right, under the weapon and the power-ups. Its right edge is kept to the screen's as theirs is;
-// it grows to the left and down.
-constexpr Box UnderWeapon(const PortHud::Screen<float>& screen, float size)
+// Single screen: on the left edge, under the kill frenzy timer; it grows to the right and down.
+constexpr Box UnderPager(const PortHud::Screen<float>& screen, float size)
 {
     const float side = kSide * size * screen.scale;
-    const float right = PortHud::AnchorX(static_cast<float>(PortHud::kRefW) - kMargin, screen);
-    return {.topLeft = {.x = right - side, .y = PortHud::AnchorY(kTopUnderPowerups, screen)},
+    return {.topLeft = {.x = PortHud::AnchorX(kMargin, screen), .y = PortHud::AnchorY(kTopUnderPager, screen)},
             .width = side,
             .height = side};
 }
 
-// Dual-screen: in the bottom-right corner of the world view, given in the same units.
-constexpr Box InCorner(HudPoint corner, float uiScale, float size)
+// Dual-screen: in the bottom-left corner of the world view, given in the same units.
+constexpr Box InCorner(HudPoint bottomLeft, float uiScale, float size)
 {
     const float side = kDualScreenSide * size * uiScale;
     const float margin = kMargin * uiScale;
-    return {.topLeft = {.x = corner.x - margin - side, .y = corner.y - margin - side}, .width = side, .height = side};
+    return {.topLeft = {.x = bottomLeft.x + margin, .y = bottomLeft.y - margin - side}, .width = side, .height = side};
 }
 
 // The part of the map a view shows: half as many blocks across and down as it spans, around centre.
@@ -163,11 +162,12 @@ constexpr Quad BorderQuad(const Box& box, float width, uint32_t rgba)
 namespace Checks
 {
 constexpr PortHud::Screen<float> kWide{.width = 2000.0F, .height = 900.0F, .scale = 2.0F};
-static_assert(UnderWeapon(kWide, 1.0F).topLeft.x == 2000.0F - (2.0F * (kMargin + kSide)), "kept to the right edge");
-static_assert(UnderWeapon(kWide, 1.0F).topLeft.y == 2.0F * kTopUnderPowerups &&
-              UnderWeapon(kWide, 1.0F).width == 2.0F * kSide);
-static_assert(UnderWeapon(kWide, 2.0F).topLeft.x == 2000.0F - (2.0F * (kMargin + (2.0F * kSide))), "grows to the left");
-static_assert(InCorner({.x = 640, .y = 600}, 1.0F, 1.0F).topLeft.x == 640 - kMargin - kDualScreenSide);
+static_assert(UnderPager(kWide, 1.0F).topLeft.x == 2.0F * kMargin, "kept to the left edge");
+static_assert(UnderPager(kWide, 1.0F).topLeft.y == 2.0F * kTopUnderPager &&
+              UnderPager(kWide, 1.0F).width == 2.0F * kSide);
+static_assert(UnderPager(kWide, 2.0F).topLeft.x == 2.0F * kMargin, "grows to the right");
+static_assert(InCorner({.x = -20, .y = 600}, 1.0F, 1.0F).topLeft.x == -20 + kMargin &&
+              InCorner({.x = -20, .y = 600}, 1.0F, 1.0F).topLeft.y == 600 - kMargin - kDualScreenSide);
 static_assert(InCorner({.x = 640, .y = 600}, 1.0F, 0.5F).height == kDualScreenSide / 2);
 
 constexpr Window kMiddle = WindowFor({.x = 100, .y = 100}, 8.0F);

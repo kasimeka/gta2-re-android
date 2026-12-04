@@ -38,12 +38,12 @@ auto SquareFor(const Camera& camera, float uiScale) -> Box
 #if GTA2_DUAL_SCREEN
     if (PortDualScreen::Active())
     {
-        const HudPoint corner{.x = width + PortDualScreen::ViewportHudRightGap(),
+        const HudPoint corner{.x = -PortDualScreen::ViewportHudRightGap(),
                               .y = static_cast<float>(kRefRows) + PortDualScreen::ViewportHudBottomGap()};
         return PortRadar::InCorner(corner, uiScale, gSize.Value());
     }
 #endif
-    return PortRadar::UnderWeapon(
+    return PortRadar::UnderPager(
         {.width = width, .height = static_cast<float>(camera.field_6C_screen_px_height), .scale = uiScale},
         gSize.Value());
 }

@@ -4,7 +4,6 @@
 #include "radar/map_picture.h"
 #include "radar/places.h"
 #include "radar/radar_layout.h"
-#include "radar/sprite_colour.h"
 #include "radar/style_reads.h"
 
 #include "Draw.hpp"
@@ -51,7 +50,9 @@ constexpr float kPlayerScale = 0.6F;
 // Half the player marker at kPlayerScale: it stays wholly inside the radar.
 constexpr float kPlayerInset = 6.0F;
 // Mission targets, the church and the garages: shapes this far either side of their place, outlined.
-constexpr float kBlipHalfSide = 2.5F;
+// Mission targets: one purple, whatever the arrow's colour, larger than the places.
+constexpr float kMissionHalfSide = 4.0F;
+constexpr PortRadar::Rgba kMissionColour{0xFFFF40B0U};
 constexpr float kPlaceHalfSide = 3.0F;
 // Garages are a G in the mission titles' font, whose letters come outlined; this tall either side of its middle.
 constexpr float kGarageLetterHalf = 10.0F;
@@ -61,7 +62,8 @@ constexpr PortRadar::Rgba kOutlineColour{0xFF000000U};
 constexpr PortRadar::Rgba kChurchColour{0xFFFFFFFFU};
 // Hud_GangRespectBars::DrawGangRespectBars_5CFA70: a gang's logo is the HUD sprite after its arrow colour's.
 constexpr s16 kLogoSprites = 63;
-using PortRadar::kArrowColours;
+// A gang's arrow sprite is its colour, 1 to 7 (Gang::field_138_arrow_colour); its logo is the HUD sprite after it.
+constexpr size_t kGangColours = 8;
 constexpr float kBorderWidth = 2.0F;
 constexpr uint32_t kMapTint = 0xD8FFFFFFU;
 constexpr uint32_t kBorderColour = 0xC0000000U;
@@ -103,17 +105,6 @@ std::optional<Painted> gPicture;
 constexpr size_t kPixelsAlign = 16;
 alignas(kPixelsAlign) std::array<uint8_t, PortRadar::MapPicture::kBytes> gPixels{};
 
-auto ArrowColours(const gtx_0x106C& style) -> std::array<std::optional<PortRadar::Rgba>, kArrowColours>
-{
-    std::array<std::optional<PortRadar::Rgba>, kArrowColours> colours{};
-    for (size_t i = 1; i < colours.size(); ++i)
-    {
-        const PortRadar::UserSprite arrow = PortRadar::UserSpriteOf(style, static_cast<int16_t>(i));
-        colours[i] = PortRadar::MainColour(arrow.pixels, arrow.width, arrow.height, arrow.palette);
-    }
-    return colours;
-}
-
 // The current level's picture, painted the first time the radar shows in it.
 auto PictureOfLevel() -> const Picture&
 {
@@ -125,7 +116,6 @@ auto PictureOfLevel() -> const Picture&
         gPicture =
             Painted{.level = level,
                     .picture = {.texture = PortRendering::CreateMapTexture(gPixels),
-                                .arrowColours = ArrowColours(*gGtx_0x106C_703DD4),
                                 .places = gScriptManager_6F8060 != nullptr ? PortRadar::PlacesOf(*gScriptManager_6F8060)
                                                                            : PortRadar::Places{}}};
     }
@@ -196,11 +186,11 @@ void DrawPlaces(const PortRadar::Places& places, const PortRadar::Window& window
 }
 
 // Each arrow the HUD shows, at its target. A gang's (its phones) is its logo, where the radar covers it, and on the
-// radar's edge for only the gang's nearest past it. The rest (missions) are a shape in the arrow's colour showing
-// whether the target is above, below or level with the player, centred on the radar's edge when past it.
+// radar's edge for only the gang's nearest past it. The rest (missions) are a purple shape showing whether the target
+// is above, below or level with the player, kept on the radar's edge when past it.
 // unit: the UI scale.
-void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Picture& picture, const PortRadar::Window& window,
-                    const Box& box, float unit, PortRadar::Blocks player, float playerZ)
+void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& window, const Box& box, float unit,
+                    PortRadar::Blocks player, float playerZ)
 {
     // Each gang's nearest phone past the radar's edge, kept on the edge as the HUD keeps one arrow per gang.
     struct Nearest
@@ -208,7 +198,7 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Picture& picture, co
         PortRadar::Blocks at;
         float distance2;
     };
-    std::array<std::optional<Nearest>, kArrowColours> nearest{};
+    std::array<std::optional<Nearest>, kGangColours> nearest{};
     for (const Hud_Arrow& arrow : arrows.field_0_array)
     {
         const Hud_ArrowTargets& targets = arrow.field_18_targets;
@@ -219,12 +209,7 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Picture& picture, co
         // Hud_Arrow_7C_Array::FindVisibleGangArrow_5D0EF0); the radar shows every phone the game has placed.
         const bool gang = targets.field_10_gang_info.field_30_gang != nullptr;
         const bool shown = gang ? targets.field_10_gang_info.field_6_in_use != 0 : arrow.IsVisible_4C7050();
-        if (arrow.IsType0_4C6F80() || !shown || target->HasNoTarget_4C6F20() || sprite >= picture.arrowColours.size())
-        {
-            continue;
-        }
-        const std::optional<PortRadar::Rgba>& colour = picture.arrowColours[sprite];
-        if (!colour)
+        if (arrow.IsType0_4C6F80() || !shown || target->HasNoTarget_4C6F20() || (gang && sprite >= kGangColours))
         {
             continue;
         }
@@ -248,9 +233,9 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Picture& picture, co
         }
         const HudPoint spot = PortRadar::InView(window, box, aim, 0.0F);
         const PortRadar::Level level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ);
-        const float half = kBlipHalfSide * unit;
+        const float half = kMissionHalfSide * unit;
         DrawOutlined(PortRadar::ShapeOf(level, spot, half + (kOutline * unit), kOutlineColour),
-                     PortRadar::ShapeOf(level, spot, half, *colour));
+                     PortRadar::ShapeOf(level, spot, half, kMissionColour));
     }
     for (size_t gangColour = 0; gangColour < nearest.size(); ++gangColour)
     {
@@ -279,7 +264,7 @@ void PortRadar::DrawView(const Hud_Arrow_7C_Array& arrows, const Ped& player, co
     PortRendering::DrawTriangles(std::nullopt, Blend::Alpha, BorderQuad(box, kBorderWidth * uiScale, kBorderColour));
     PortRendering::DrawTriangles(picture.texture, Blend::Alpha, MapQuad(window, box, kMapTint));
     DrawPlaces(picture.places, window, box, uiScale);
-    DrawArrowBlips(arrows, picture, window, box, uiScale, at, player.get_cam_z().ToFloat());
+    DrawArrowBlips(arrows, window, box, uiScale, at, player.get_cam_z().ToFloat());
     // The under-roof marker points the opposite way to the player (Hud_UnderRoofArrowMarker::Update_5CF730).
     DrawFigureAt(0, InView(window, box, at, kPlayerInset * uiScale), player.GetRotation() + kAng180_669156,
                  kPlayerScale * uiScale, palette_types_enum::sprites_2, Look::SeeThrough);
