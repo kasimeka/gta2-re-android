@@ -1,53 +1,13 @@
-// The lighting slice's facade: the game's map renderer and lights call it (lighting patch) to light each frame. The
-// game's sources are gnu++17 and see only the first part.
+// The lighting slice's facade: the game's lights call it (lighting patch) to add the port's dynamic lights, and the map
+// draw asks whether they are on (time-of-day patch). The game's sources are gnu++17.
 #pragma once
 
 namespace PortLighting
 {
 void SetFancyLightingEnabled(bool enabled);
+// Always false when the slice is compiled out (lighting_off.cpp).
 bool IsFancyLightingEnabled();
 
-void SetDayNightCycleEnabled(bool enabled);
-
-// How the map draw lights this frame. Worked out every frame, so any switch takes effect at once.
-enum class FrameLighting
-{
-    FullBright,       // everything draws at full brightness
-    AmbientOnly,      // the ambient applies, no lights are gathered
-    AmbientAndLights, // the ambient applies, and the game's and the port's lights
-};
-// duskLighting, here and below: the game's dusk (its LIGHTING option); without it and without the cycle, it is full
-// daylight.
-FrameLighting LightingForFrame(bool duskLighting);
-
-constexpr bool AppliesAmbient(FrameLighting lighting)
-{
-    switch (lighting)
-    {
-    case FrameLighting::FullBright:
-        return false;
-    case FrameLighting::AmbientOnly:
-    case FrameLighting::AmbientAndLights:
-        return true;
-    }
-    __builtin_unreachable();
-}
-
-constexpr bool CollectsLights(FrameLighting lighting)
-{
-    switch (lighting)
-    {
-    case FrameLighting::FullBright:
-    case FrameLighting::AmbientOnly:
-        return false;
-    case FrameLighting::AmbientAndLights:
-        return true;
-    }
-    __builtin_unreachable();
-}
-
-// ambient: the level's own ambient light (MapRenderer's).
-void SetAmbient(float ambient, bool duskLighting);
-// The port's lights in the tile area [min, max].
+// The port's lights in the tile area [min, max]. duskLighting: the game's dusk (its LIGHTING option).
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting);
 } // namespace PortLighting

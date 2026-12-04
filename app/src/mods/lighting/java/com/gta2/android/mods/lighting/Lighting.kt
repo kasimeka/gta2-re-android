@@ -2,13 +2,9 @@ package com.gta2.android.mods.lighting
 
 import com.gta2.android.common.NativeLibrary
 
-/**
- * The lighting slice's facade: dynamic lighting and the day/night cycle. Game thread, which reads them while drawing.
- */
+/** The lighting slice's facade: whether the dynamic lights are on. Game thread, which reads it while drawing. */
 internal object Lighting {
     fun setFancyLighting(on: Boolean) = LightingNative.setFancyLighting(on)
-
-    fun setDayNightCycle(on: Boolean) = LightingNative.setDayNightCycle(on)
 }
 
 /** Bound by src/android/mods/lighting/lighting_jni.cpp. */
@@ -18,6 +14,4 @@ private object LightingNative {
     }
 
     external fun setFancyLighting(on: Boolean)
-
-    external fun setDayNightCycle(on: Boolean)
 }

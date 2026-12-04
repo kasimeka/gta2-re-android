@@ -45,18 +45,28 @@ set(PORT_INCLUDES "")
 set(PORT_LINK_OPTIONS "")
 file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/port/*/sources.cmake" "${GTA2_SRC}/common/sources.cmake")
 file(GLOB FEATURE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/features/*/sources.cmake")
-file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/mods/*/sources.cmake")
+# GTA2_ENABLE_MODS=OFF (app/build.gradle.kts) builds the vanilla game: no mod's sources at all, not even a stub.
+set(MOD_SOURCE_LISTS "")
+if(GTA2_ENABLE_MODS)
+    file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/mods/*/sources.cmake")
+    list(APPEND PORT_DEFINES -DGTA2_MODS=1)
+else()
+    list(APPEND PORT_DEFINES -DGTA2_MODS=0)
+endif()
 # The optional features (src/features) and the mods (src/mods) after the vanilla game's slices; the Android host last,
 # since its slices read the feature switches the others set.
 foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} ${MOD_SOURCE_LISTS} "${GTA2_SRC}/android/sources.cmake")
     include("${slice_list}")
 endforeach()
 
-# Every slice Gradle lists has sources here.
+# Every slice Gradle lists has sources here; without mods, theirs are left out and their switches are off.
 get_property(GTA2_USED_SLICES GLOBAL PROPERTY GTA2_USED_SLICES)
 foreach(switch ${GTA2_OPTIONAL_SLICES})
-    if(NOT switch IN_LIST GTA2_USED_SLICES)
+    if(switch IN_LIST GTA2_USED_SLICES)
+    elseif(GTA2_ENABLE_MODS)
         message(FATAL_ERROR "No sources.cmake calls gta2_optional_slice(${switch}), which app/build.gradle.kts lists")
+    else()
+        list(APPEND PORT_DEFINES -DGTA2_${switch}=0)
     endif()
 endforeach()
 
@@ -101,8 +111,10 @@ target_include_directories(gta2_game_headers SYSTEM INTERFACE
     "${GTA2_ALIASES}"
 )
 # Slices are included by their name ("rendering/rendering.h", "atlas/atlas.h", "radar/radar.h"), patches too.
-target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}" "${GTA2_SRC}/port" "${GTA2_SRC}/features"
-                                                       "${GTA2_SRC}/mods")
+target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}" "${GTA2_SRC}/port" "${GTA2_SRC}/features")
+if(GTA2_ENABLE_MODS)
+    target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}/mods")
+endif()
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
     -fdeclspec # and __declspec attributes

@@ -1,5 +1,6 @@
 package com.gta2.android.mods.radar
 
+import com.gta2.android.mods.radar.map.PauseMap
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
 import com.gta2.android.port.settings.GameSettings
@@ -60,6 +61,8 @@ internal object RadarMod : ModSlice<RadarSettings> {
     }
 
     override fun hidesHudArrows(settings: RadarSettings) = settings.arrows == HudArrows.HIDDEN
+
+    override fun spareTouches(tapSlopPx: Float) = PauseMap.touches(tapSlopPx)
 
     override fun apply(settings: RadarSettings, game: GameSettings, budget: PowerBudget) {
         Radar.setRadar(settings.mode)

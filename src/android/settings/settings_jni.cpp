@@ -21,13 +21,12 @@ constexpr const char* kClass = "com/gta2/android/port/settings/SettingsNative";
 jclass gSettingsClass = nullptr;
 jmethodID gOnOpenGameSettings = nullptr;
 
-void ApplyGameOptionsNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean duskLighting, jboolean explodingScores,
-                            jboolean maxFrameRate, jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume,
-                            jint musicVolume, jboolean sound3d)
+void ApplyGameOptionsNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean explodingScores, jboolean maxFrameRate,
+                            jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
+                            jboolean sound3d)
 {
     const std::optional<PortSettings::GameOptions> options =
-        PortSettings::GameOptions::Of({.duskLighting = duskLighting != JNI_FALSE,
-                                       .explodingScores = explodingScores != JNI_FALSE,
+        PortSettings::GameOptions::Of({.explodingScores = explodingScores != JNI_FALSE,
                                        .maxFrameRate = maxFrameRate != JNI_FALSE,
                                        .showPlayerNames = showPlayerNames != JNI_FALSE,
                                        .textSpeed = textSpeed,
@@ -56,7 +55,7 @@ void PortSettings::OpenGameSettings()
 auto PortSettings::RegisterNatives(JNIEnv* env) -> bool
 {
     static const auto kMethods = std::to_array({
-        Jni::Native("applyGameOptions", "(ZZZZIIIIZ)V", ApplyGameOptionsNative),
+        Jni::Native("applyGameOptions", "(ZZZIIIIZ)V", ApplyGameOptionsNative),
     });
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {

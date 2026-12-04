@@ -159,7 +159,7 @@ done
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
   '--suppress=*:build/src/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
-  "${defines[@]}" \
+  -DGTA2_MODS=1 "${defines[@]}" \
   -DGTA2_ALLOC_CHECK=0 -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
   -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   src build/src/Source
@@ -191,8 +191,9 @@ osv-scanner scan source --config "${work}/osv-scanner.toml" --licenses="${allowe
 for off in "${features[@]}"; do
   build "${off} off" "-Pgta2.${off}=false"
 done
+build "mods off (the vanilla game, without even the mods' stubs)" -Pgta2.mods=false
 all_off=("${features[@]/#/-Pgta2.}")
-build "all features off" "${all_off[@]/%/=false}"
+build "all features off" "${all_off[@]/%/=false}" -Pgta2.mods=false
 step "C++ lint of the compiled-out stubs (clang-tidy)"
 tidy_last_build
 

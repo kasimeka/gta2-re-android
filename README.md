@@ -7,15 +7,16 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 1. `patches/port/x64/`: 64-bit, ARM64, and Clang portability fixes.
 2. `patches/port/opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, camera smoothing, and view bounds and map drawing that cover a tall portrait viewport.
 3. `patches/port/android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
-4. `patches/mods/lighting/`: Dynamic lighting (headlights, brake lights, fires, explosions) and a day/night cycle. Lighting options apply in game.
-5. `patches/port/dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
-6. `patches/mods/spawn-distance/`: A setting for where cars and pedestrians spawn and despawn, from on screen to twice the original distance off screen (the original by default).
-7. `patches/port/interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
-8. `patches/mods/birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
-9. `patches/fixes/performance/`: Faster versions of a few upstream hot spots, with the same results.
-10. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
-11. `patches/mods/church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
-12. `patches/mods/radar/`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
+4. `patches/mods/lighting/`: Dynamic lighting (headlights, brake lights, gunfire, fires, explosions). It applies in game.
+5. `patches/mods/time-of-day/`: Always dusk, always noon, or a day/night cycle, with or without dynamic lighting; how the map is lit each frame.
+6. `patches/port/dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
+7. `patches/mods/spawn-distance/`: A setting for where cars and pedestrians spawn and despawn, from on screen to twice the original distance off screen (the original by default).
+8. `patches/port/interpolation/`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.
+9. `patches/mods/birds-eye-camera/`: A setting (off by default) that keeps the camera zoomed out instead of rising with driving speed.
+10. `patches/fixes/performance/`: Faster versions of a few upstream hot spots, with the same results.
+11. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
+12. `patches/mods/church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
+13. `patches/mods/radar/`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
 
 ## Layout
 
@@ -32,15 +33,17 @@ The patches are grouped the same way: `patches/port/` makes the game run on Andr
 
 ## Optional features
 
-Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option, the church arrow option, the radar, 3D sound and the texture atlas are compiled in by default and can be compiled out:
+Dynamic lighting, the time of day, the radar, the church arrow option, the bird's-eye camera option, the spawn distance setting, dual-screen, 3D sound and the texture atlas are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.radar=false -Pgta2.sound3d=false -Pgta2.textureAtlas=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.timeOfDay=false -Pgta2.radar=false -Pgta2.churchArrow=false -Pgta2.birdsEyeCamera=false -Pgta2.spawnDistance=false -Pgta2.dualScreen=false -Pgta2.sound3d=false -Pgta2.textureAtlas=false
 ```
+
+`-Pgta2.mods=false` leaves out every mod at once: the game builds as the original, with none of the mods' code, not even a stub, and no Mods tab.
 
 `gradle -q optionalSlices` lists them. That list in `app/build.gradle.kts` is the only place a new one is added: it sets the build flags, CMake's `GTA2_ENABLE_*` switches (each slice's `sources.cmake` calls `gta2_optional_slice`) and the Kotlin source sets, and `scripts/check.sh` builds with each one off.
 
-A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the radar, the bird's-eye camera and the spawn distance) are on their own Mods tab. Each mod adds its own rows there and keeps its own keys in the settings file (its `ModSlice`); `com.gta2.android.mods.Mods` lists them.
+A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the radar, the church arrow, the bird's-eye camera and the spawn distance) are on their own Mods tab. Each mod adds its own rows there and keeps its own keys in the settings file (its `ModSlice`); the build generates `com.gta2.android.mods.Mods`, the list of those it has, from the list in `app/build.gradle.kts`.
 
 ## Requirements
 

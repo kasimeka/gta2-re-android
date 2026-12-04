@@ -28,7 +28,7 @@ import com.gta2.android.common.Orientation
 import com.gta2.android.port.controls.ControlScheme
 import com.gta2.android.port.power.PowerSavingMode
 
-object SettingsDialog {
+internal object SettingsDialog {
     enum class Tab(@field:StringRes val label: Int) {
         DISPLAY(R.string.tab_display),
         CONTROLS(R.string.tab_controls),
@@ -49,11 +49,14 @@ object SettingsDialog {
      */
     fun show(context: Context, settings: GameSettings, mods: List<ModSlice<*>>, initialTab: Tab, actions: Actions) {
         val form = SettingsForm(context, settings)
-        val tabs = form.addTabBar(form.root, Tab.entries, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
+        // A build without mods has no Mods tab.
+        val shown = Tab.entries.filter { it != Tab.MODS || mods.isNotEmpty() }
+        val first = initialTab.takeIf { it in shown } ?: Tab.DISPLAY
+        val tabs = form.addTabBar(form.root, shown, Tab::label, first, TabBarPads(0, form.pad / 2))
         form.fillDisplay(tabs.getValue(Tab.DISPLAY))
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
-        form.fillMods(tabs.getValue(Tab.MODS), mods)
+        tabs[Tab.MODS]?.let { form.fillMods(it, mods) }
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -209,7 +212,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     }
 
     /** A title, then one radio button per choice, each with its own description under its label. */
-    private fun <T> addChoice(
+    fun <T> addChoice(
         parent: LinearLayout,
         title: String,
         choices: List<Triple<T, String, String>>,
@@ -364,15 +367,6 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     }
 
     fun fillMods(tab: LinearLayout, mods: List<ModSlice<*>>) {
-        val timeChoices =
-            listOfNotNull(
-                Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf {
-                    Feature.FANCY_LIGHTING in Feature.BUILT
-                },
-                Triple(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
-                Triple(TimeOfDay.NOON, "Always noon", "Full daylight"),
-            )
-        addChoice(tab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
         // The rows of mods that need the game's arrows, greyed out while another mod hides them.
         val arrowRows = mutableListOf<View>()
         fun refreshArrowRows() {
@@ -399,6 +393,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
 
                 override fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit) =
                     this@SettingsForm.addSlider(parent, slider, initial, onChange)
+
+                override fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit) =
+                    this@SettingsForm.addChoice(
+                        parent,
+                        title,
+                        choices.map { Triple(it.value, it.label, it.summary) },
+                        initial,
+                        onChange,
+                    )
             }
         mod.addRows(rows, draft.mods[mod]) { change ->
             draft = draft.copy(mods = draft.mods.with(mod, change(draft.mods[mod])))

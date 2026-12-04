@@ -42,15 +42,14 @@ struct RegistryWrite
     const char* name{};
     RegistryChange change;
 };
-constexpr std::size_t kGameOptionWrites = 9;
+constexpr std::size_t kGameOptionWrites = 8;
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
-// later reads (3D sound, volumes) take them from there.
+// later reads (3D sound, volumes) take them from there. Its dusk switch is the time of day slice's.
 constexpr auto RegistryWrites(const GameOptions& checked) -> std::array<RegistryWrite, kGameOptionWrites>
 {
     const PortSettings::GameOptionValues& options = checked.Values();
     return {{
-        {.key = RegistryKey::Screen, .name = "lighting", .change = DWORD{options.duskLighting}},
         {.key = RegistryKey::Screen, .name = "exploding_on", .change = DWORD{options.explodingScores}},
         {.key = RegistryKey::Screen, .name = "max_frame_rate", .change = DWORD{options.maxFrameRate}},
         {.key = RegistryKey::Network, .name = "show_player_names", .change = DWORD{options.showPlayerNames}},
@@ -65,8 +64,7 @@ constexpr auto RegistryWrites(const GameOptions& checked) -> std::array<Registry
     }};
 }
 // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
-constexpr PortSettings::GameOptionValues kTestValues{.duskLighting = false,
-                                                     .explodingScores = false,
+constexpr PortSettings::GameOptionValues kTestValues{.explodingScores = false,
                                                      .maxFrameRate = false,
                                                      .showPlayerNames = false,
                                                      .textSpeed = 3,
@@ -76,8 +74,7 @@ constexpr PortSettings::GameOptionValues kTestValues{.duskLighting = false,
                                                      .sound3d = false};
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 static_assert(std::holds_alternative<Remove>(RegistryWrites(*GameOptions::Of(kTestValues)).back().change));
-static_assert(!GameOptions::Of({.duskLighting = false,
-                                .explodingScores = false,
+static_assert(!GameOptions::Of({.explodingScores = false,
                                 .maxFrameRate = false,
                                 .showPlayerNames = false,
                                 .textSpeed = 0,
@@ -100,7 +97,7 @@ void Write(const RegistryWrite& w)
 void ApplyToRunningGame(const GameOptions& checked)
 {
     const PortSettings::GameOptionValues& options = checked.Values();
-    Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, dusk lighting, exploding scores
+    Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, exploding scores (and the dusk switch)
     SetGamma_5D9910(options.gamma);
     gRoot_sound_66B038.SetSfxVol_40F0B0(static_cast<u8>(options.sfxVolume));
     gRoot_sound_66B038.SetCDVol_40F0F0(static_cast<u8>(options.musicVolume));

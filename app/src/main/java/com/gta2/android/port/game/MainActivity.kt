@@ -23,7 +23,6 @@ import com.gta2.android.features.dualscreen.DualScreen
 import com.gta2.android.features.interpolation.Interpolation
 import com.gta2.android.features.sound3d.Sound3d
 import com.gta2.android.mods.Mods
-import com.gta2.android.mods.radar.map.PauseMap
 import com.gta2.android.port.controls.ControlMode
 import com.gta2.android.port.controls.Controls
 import com.gta2.android.port.controls.GameStyle
@@ -92,7 +91,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        SettingsStore.load(settingsFile, Mods.ALL).onSuccess { settings = it.settings.normalised(Feature.BUILT) }
+        SettingsStore.load(settingsFile, Mods.ALL).onSuccess { settings = it.settings.normalised() }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
         refreshPowerBudget()
@@ -289,7 +288,7 @@ class MainActivity : AppCompatActivity() {
             initialTab = tab,
             SettingsDialog.Actions(
                 onApply = { updated ->
-                    settings = updated.normalised(Feature.BUILT)
+                    settings = updated.normalised()
                     applySettings()
                 },
                 onChangeGameData = { GameDataSwapDialog.show(this, folderPicker, ::restartWithNewGameData) },
@@ -374,7 +373,10 @@ class MainActivity : AppCompatActivity() {
 
     private fun newOverlay(): TouchControlsOverlay =
         TouchControlsOverlay(context = this, onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) })
-            .apply { spareTouches = PauseMap.touches(tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density) }
+            .apply {
+                val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density
+                spareTouches = Mods.ALL.firstNotNullOfOrNull { it.spareTouches(tapSlopPx) }
+            }
 
     override fun onPause() {
         super.onPause()

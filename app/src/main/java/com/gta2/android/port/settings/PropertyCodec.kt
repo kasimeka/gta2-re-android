@@ -3,7 +3,7 @@ package com.gta2.android.port.settings
 import java.util.Properties
 
 /** One setting of an [R] (the game's settings or a mod's), kept in the settings file under [key]. */
-class PropertyCodec<R, T>(
+internal class PropertyCodec<R, T>(
     val key: String,
     val get: (R) -> T,
     val set: (R, T) -> R,
@@ -30,7 +30,7 @@ internal fun <R> readAll(codecs: List<PropertyCodec<R, *>>, props: Properties, i
     }
 
 /** The codecs for an [R]'s booleans, numbers and enums. */
-class CodecsFor<R> {
+internal class CodecsFor<R> {
     fun bool(key: String, get: (R) -> Boolean, set: (R, Boolean) -> R) =
         PropertyCodec(
             key = key,

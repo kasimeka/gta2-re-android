@@ -11,9 +11,9 @@ import java.io.FileOutputStream
 import java.util.Properties
 
 /** Settings read from a file, and what in it could not be read (those keep their defaults). */
-data class LoadedSettings(val settings: GameSettings, val errors: List<String>)
+internal data class LoadedSettings(val settings: GameSettings, val errors: List<String>)
 
-object SettingsStore {
+internal object SettingsStore {
     private const val FILE_NAME = "gta2_settings.properties"
 
     private fun keyPrefix(orientation: Orientation): String =
@@ -60,7 +60,6 @@ object SettingsStore {
                     { it.portraitViewportHudScale },
                     { s, v -> s.copy(portraitViewportHudScale = v) },
                 ),
-                id("timeOfDay", { it.timeOfDay }, { s, v -> s.copy(timeOfDay = v) }, { it.id }, TimeOfDay::fromId),
                 id(
                     "powerSaving",
                     { it.powerSaving },

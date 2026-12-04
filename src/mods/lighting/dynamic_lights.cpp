@@ -8,7 +8,7 @@
 #include "explosion_type.hpp"
 #include "rendering/scene_lights.h"
 #include "sprite.hpp"
-#include "lighting/day_night.h"
+#include "time-of-day/time_of_day.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -28,6 +28,8 @@ namespace PortLighting
 {
 namespace
 {
+bool sFancyLighting = true;
+
 using SceneLights::Light;
 using SceneLights::WorldRect;
 
@@ -295,6 +297,16 @@ void AddLights(std::span<const std::optional<Light>> lights)
 }
 } // namespace
 
+void SetFancyLightingEnabled(bool enabled)
+{
+    sFancyLighting = enabled;
+}
+
+auto IsFancyLightingEnabled() -> bool
+{
+    return sFancyLighting;
+}
+
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one short guarded pass per game pool
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting)
 {
@@ -303,8 +315,8 @@ void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLi
         return;
     }
 
-    const Clock clock = ReadClock(duskLighting);
-    const f32 night = NightAmount(clock);
+    const PortTimeOfDay::Clock clock = PortTimeOfDay::ReadClock(duskLighting);
+    const f32 night = PortTimeOfDay::NightAmount(clock);
     const WorldRect area{.minX = static_cast<f32>(min_x) - kCullMargin,
                          .minY = static_cast<f32>(min_y) - kCullMargin,
                          .maxX = static_cast<f32>(max_x) + kCullMargin,

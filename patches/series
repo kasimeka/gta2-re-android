@@ -18,8 +18,11 @@ port/android/frontend-plydat-and-menu.patch
 port/android/android-input-shim.patch
 port/android/frontend-frame-catch-up.patch
 
-# mods/lighting: Fancy dynamic lighting and day/night cycle
+# mods/lighting: dynamic lights from cars, gunfire, fires and explosions
 mods/lighting/fancy-lighting-hooks.patch
+
+# mods/time-of-day: always dusk, always noon or a day/night cycle; how the map draw lights each frame
+mods/time-of-day/time-of-day.patch
 
 # port/dual-screen: portrait dual-screen HUD split and HUD reflow
 port/dual-screen/dual-screen-hud-split.patch

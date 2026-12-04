@@ -1,0 +1,68 @@
+diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
+index ea8711c..e2c7231 100644
+--- a/Source/MapRenderer.cpp
++++ b/Source/MapRenderer.cpp
+@@ -12,6 +12,10 @@
+ #include "TextureCache.hpp"
+ #include "winmain.hpp"
+ #include "block_face.hpp"
++#if GTA2_TIME_OF_DAY || GTA2_FANCY_LIGHTING
++#include "lighting.hpp"
++#include "time-of-day/time_of_day.h"
++#endif
+ 
+ DEFINE_GLOBAL(MapRenderer*, gpMapRenderer_6F66E4, 0x6F66E4);
+ DEFINE_GLOBAL_INIT(Fix16_Point, kZeroOnePoint_6F6484, Fix16_Point(Fix16(0), Fix16(1)), 0x6F6484);
+@@ -3518,11 +3522,26 @@ MATCH_FUNC(0x4f6a20)
+ void MapRenderer::Draw_4F6A20()
+ {
+     // set ambient level
++#if GTA2_TIME_OF_DAY || GTA2_FANCY_LIGHTING
++    // Decided every frame, so switching any lighting option off in game goes back to full brightness at once.
++    const PortTimeOfDay::FrameLighting frameLighting =
++        PortTimeOfDay::LightingForFrame(gLighting_626A09 != 0, PortLighting::IsFancyLightingEnabled());
++    gLightingDrawFlag_7068F4 = PortTimeOfDay::AppliesAmbient(frameLighting) ? 0x8000 : 0;
++    if (PortTimeOfDay::AppliesAmbient(frameLighting))
++    {
++        PortTimeOfDay::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
++        if (gLighting_626A09)
++        {
++            MapRenderer::ambient_light_tick_4E9EA0();
++        }
++    }
++#else
+     if (gLighting_626A09)
+     {
+         pgbh_SetAmbient(field_0_ambient.ToFloat());
+         MapRenderer::ambient_light_tick_4E9EA0();
+     }
++#endif
+ 
+     // render all things
+     for (s32 zLayer = 0; zLayer < 7; zLayer++)
+@@ -3608,12 +3627,25 @@ void MapRenderer::Draw_4F6A20()
+             gScreenScaleTop_6F628C = inv_depth_top * gViewCamera_676978->field_60_screen_scale.x;
+ 
+             // if zLayer = 0, reset lights
++#if GTA2_TIME_OF_DAY || GTA2_FANCY_LIGHTING
++            // Lights from the last lit frame must not linger once lighting is switched off.
++            if (zLayer == 0)
++            {
++                pgbh_ResetLights();
++            }
++            if (zLayer == 0 && PortTimeOfDay::CollectsLights(frameLighting))
++            {
++                pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
++                LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);
++            }
++#else
+             if (zLayer == 0 && gLighting_626A09)
+             {
+                 pgbh_ResetLights();
+                 pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
+                 LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);
+             }
++#endif
+ 
+             // Reset the size of draw layer size
+             ResetCount_45B040();

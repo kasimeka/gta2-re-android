@@ -14,7 +14,6 @@ inline constexpr int32_t kMaxVolume = 127;
 // The options as the app sends them, unchecked.
 struct GameOptionValues
 {
-    bool duskLighting;
     bool explodingScores;
     bool maxFrameRate;
     bool showPlayerNames;

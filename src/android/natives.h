@@ -56,6 +56,10 @@ namespace PortLighting
 {
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortLighting
+namespace PortTimeOfDay
+{
+bool RegisterNatives(JNIEnv* env);
+} // namespace PortTimeOfDay
 namespace PortSound
 {
 bool RegisterNatives(JNIEnv* env);

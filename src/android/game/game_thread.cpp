@@ -198,7 +198,9 @@ class AppHooks final : public PortGame::PlatformHooks
     {
         PortControls::AfterFrame(env_);
         PortDualScreen::AfterFrame(env_);
+#if GTA2_MODS
         PortRadarMap::AfterFrame(env_);
+#endif
     }
     void ControlModeStale() override
     {
@@ -446,7 +448,9 @@ void Run()
                                shown.reset();
                                PortControls::ResendControlMode();
                                PortDualScreen::ResendHudContent();
+#if GTA2_MODS
                                PortRadarMap::ResendShown();
+#endif
                            },
                        },
                        inbox.events[i]);

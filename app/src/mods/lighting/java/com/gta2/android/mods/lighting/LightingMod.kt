@@ -6,12 +6,8 @@ import com.gta2.android.port.settings.GameSettings
 import com.gta2.android.port.settings.ModRows
 import com.gta2.android.port.settings.ModSlice
 import com.gta2.android.port.settings.PropertyCodec
-import com.gta2.android.port.settings.TimeOfDay
 
-/**
- * Dynamic lighting's setting, its row on the Mods tab, and its use: lit only while the power budget allows, with the
- * day/night cycle when the time of day is the cycle (the Mods tab offers it only in builds with this slice).
- */
+/** Dynamic lighting's setting, its row on the Mods tab, and its use: lit only while the power budget allows. */
 internal object LightingMod : ModSlice<Boolean> {
     override val default = false
     override val codecs: List<PropertyCodec<Boolean, *>> =
@@ -27,8 +23,6 @@ internal object LightingMod : ModSlice<Boolean> {
         }
     }
 
-    override fun apply(settings: Boolean, game: GameSettings, budget: PowerBudget) {
+    override fun apply(settings: Boolean, game: GameSettings, budget: PowerBudget) =
         Lighting.setFancyLighting(settings && budget.dynamicLighting)
-        Lighting.setDayNightCycle(game.timeOfDay == TimeOfDay.CYCLE)
-    }
 }

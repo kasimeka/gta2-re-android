@@ -21,21 +21,30 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
     constexpr auto kSlices = std::to_array<Registrar>({
         PortGame::RegisterNatives,
         PortRendering::RegisterNatives,
-        PortBirdsEyeCamera::RegisterNatives,
-        PortChurchArrow::RegisterNatives,
-        PortRadar::RegisterNatives,
-        PortRadarMap::RegisterNatives,
-        PortSpawnDistance::RegisterNatives,
         PortInterp::RegisterNatives,
         PortHud::RegisterNatives,
         PortDualScreen::RegisterNatives,
-        PortLighting::RegisterNatives,
         PortSound::RegisterNatives,
         PortSound3d::RegisterNatives,
         PortControls::RegisterNatives,
         PortGameDataImport::RegisterNatives,
         PortSettings::RegisterNatives,
     });
-    const bool registered = std::ranges::all_of(kSlices, [env](Registrar registerSlice) { return registerSlice(env); });
+#if GTA2_MODS
+    constexpr auto kMods = std::to_array<Registrar>({
+        PortLighting::RegisterNatives,
+        PortTimeOfDay::RegisterNatives,
+        PortRadar::RegisterNatives,
+        PortRadarMap::RegisterNatives,
+        PortChurchArrow::RegisterNatives,
+        PortBirdsEyeCamera::RegisterNatives,
+        PortSpawnDistance::RegisterNatives,
+    });
+#else
+    // The vanilla game (GTA2_ENABLE_MODS=OFF) has none of the mods' code.
+    constexpr std::array<Registrar, 0> kMods{};
+#endif
+    const auto registers = [env](Registrar registerSlice) { return registerSlice(env); };
+    const bool registered = std::ranges::all_of(kSlices, registers) && std::ranges::all_of(kMods, registers);
     return registered ? JNI_VERSION_1_6 : JNI_ERR;
 }

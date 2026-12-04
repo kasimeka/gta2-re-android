@@ -1,12 +1,11 @@
 package com.gta2.android.port.settings
 
-import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.port.controls.ControlScheme
 import com.gta2.android.port.power.PowerSavingMode
 
 /** The settings kept for each orientation; percentages. */
-data class OrientedSettings(
+internal data class OrientedSettings(
     val scheme: ControlScheme,
     val touchOpacity: Int,
     val touchScale: Int,
@@ -23,7 +22,7 @@ data class OrientedSettings(
 }
 
 /** Every user setting; immutable, so the dialog edits a copy and Apply hands back the new value. */
-data class GameSettings(
+internal data class GameSettings(
     val widescreen: Boolean = true,
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
     val interpolation: Boolean = true,
@@ -36,7 +35,6 @@ data class GameSettings(
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 60,
     val portraitViewportHudScale: Int = 90,
-    val timeOfDay: TimeOfDay = TimeOfDay.CYCLE,
     val explodingScores: Boolean = true,
     val maxFrameRate: Boolean = true,
     val showPlayerNames: Boolean = true,
@@ -60,19 +58,13 @@ data class GameSettings(
             Orientation.LANDSCAPE -> copy(landscape = change(landscape))
         }
 
-    /** Every value within its limits, and a time of day this build ([features]) can show. */
-    internal fun normalised(features: Set<Feature>): GameSettings =
+    /** Every value within its limits. */
+    internal fun normalised(): GameSettings =
         copy(
             portrait = portrait.normalised(),
             landscape = landscape.normalised(),
             masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
             portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
-            timeOfDay =
-                when (timeOfDay) {
-                    TimeOfDay.CYCLE -> if (Feature.FANCY_LIGHTING in features) TimeOfDay.CYCLE else TimeOfDay.DUSK
-                    TimeOfDay.DUSK,
-                    TimeOfDay.NOON -> timeOfDay
-                },
             textSpeed = textSpeed.coerceIn(SettingLimits.TEXT_SPEED),
             gamma = gamma.coerceIn(SettingLimits.GAMMA),
             sfxVolume = sfxVolume.coerceIn(SettingLimits.VOLUME),

@@ -1,13 +1,14 @@
 package com.gta2.android.port.settings
 
+import com.gta2.android.port.controls.SpareTouches
 import com.gta2.android.port.power.PowerBudget
 
 /**
- * A mod's side of the settings (each mod in com.gta2.android.mods has one): its own value [S], kept in the settings
- * file under its [codecs]' keys, edited by its rows on the Mods tab and handed to the game by [apply]. A mod compiled
- * out is [Absent].
+ * A mod (each in com.gta2.android.mods has one): its own value [S], kept in the settings file under its [codecs]' keys,
+ * edited by its rows on the Mods tab and handed to the game by [apply]. The build lists the mods it has in
+ * com.gta2.android.mods.Mods (app/build.gradle.kts generates it); one compiled out is not built at all.
  */
-interface ModSlice<S : Any> {
+internal interface ModSlice<S : Any> {
     val default: S
     val codecs: List<PropertyCodec<S, *>>
 
@@ -28,29 +29,30 @@ interface ModSlice<S : Any> {
      */
     fun apply(settings: S, game: GameSettings, budget: PowerBudget)
 
-    /** A mod compiled out: no settings, rows or effect. */
-    object Absent : ModSlice<Unit> {
-        override val default = Unit
-        override val codecs: List<PropertyCodec<Unit, *>> = emptyList()
-
-        override fun addRows(rows: ModRows, settings: Unit, edit: ((Unit) -> Unit) -> Unit) = Unit
-
-        override fun apply(settings: Unit, game: GameSettings, budget: PowerBudget) = Unit
-    }
+    /**
+     * The touches the mod takes that the touch controls leave (the radar's pause map), or none; [tapSlopPx] is how far
+     * a tap may wander, in view pixels.
+     */
+    fun spareTouches(tapSlopPx: Float): SpareTouches? = null
 }
 
 /** The Mods tab, as a mod adds its rows to it. */
-interface ModRows {
+internal interface ModRows {
     fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit)
 
     fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit)
+
+    fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
 }
 
+/** One of a choice row's options: its value, its label and the description under it. */
+internal class Choice<T>(val value: T, val label: String, val summary: String)
+
 /** A slider's title, its description, the unit shown after its value, and its range. */
-class Slider(val title: String, val summary: String, val unit: String, val range: IntRange)
+internal class Slider(val title: String, val summary: String, val unit: String, val range: IntRange)
 
 /** Each mod's settings, as its own value; a mod without one here has its [ModSlice.default]. */
-class ModSettings private constructor(private val values: Map<ModSlice<*>, Any>) {
+internal class ModSettings private constructor(private val values: Map<ModSlice<*>, Any>) {
     @Suppress("UNCHECKED_CAST") // with() stores only a ModSlice<S>'s S under it
     operator fun <S : Any> get(mod: ModSlice<S>): S = values[mod] as S? ?: mod.default
 

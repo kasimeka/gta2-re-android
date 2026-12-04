@@ -72,7 +72,6 @@ internal fun nativeConfig(
         masterVolume = settings.masterVolume,
         options =
             GameOptions(
-                duskLighting = settings.timeOfDay.dusk,
                 explodingScores = settings.explodingScores,
                 maxFrameRate = settings.maxFrameRate,
                 showPlayerNames = settings.showPlayerNames,
