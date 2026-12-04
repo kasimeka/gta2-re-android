@@ -53,7 +53,7 @@ internal object RadarMod : ModSlice<RadarSettings> {
         }
         rows.addSwitch(
             "Disable arrows",
-            "Hide the game's arrows pointing at targets; the radar still shows them",
+            "Hide the game's arrows to targets off screen; the radar still shows them. Arrows over a target on screen stay",
             settings.arrows == HudArrows.HIDDEN,
         ) { disabled ->
             edit { it.copy(arrows = HudArrows.of(shown = !disabled)) }

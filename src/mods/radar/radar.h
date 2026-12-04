@@ -65,8 +65,14 @@ void SetHudArrows(HudArrows arrows);
 // From Hud::DrawGui, after the HUD's lower part: draws the radar, or while the game is paused the pause map, with the
 // arrows the HUD shows.
 void Draw(const Hud_Arrow_7C_Array& arrows);
-// Whether the game's own arrows draw: not when switched off, nor under the pause map.
-bool DrawsHudArrows();
+// Where one of the game's arrows points: at its target on screen (it moves in over it), or towards one off screen.
+enum class ArrowTarget : uint8_t
+{
+    OnScreen,
+    OffScreen,
+};
+// Whether one of the game's own arrows draws: never under the pause map; switched off, only over a target on screen.
+bool DrawsHudArrow(ArrowTarget target);
 // The pause screen: whether its "PAUSED" pill shows, and how many rows down its stats line goes.
 bool ShowsPausePill();
 int32_t PauseStatsDrop();

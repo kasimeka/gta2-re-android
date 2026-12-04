@@ -14,6 +14,7 @@
 
 #include <Fix16.hpp>
 #include <cstdint>
+#include <utility>
 #include <optional>
 
 #include "hud/hud_layout.h"
@@ -80,9 +81,20 @@ auto PortRadar::PauseMapShown() -> bool
     return gMode == RadarMode::Shown && PortRadarMap::Wanted() && Followed() != nullptr;
 }
 
-auto PortRadar::DrawsHudArrows() -> bool
+auto PortRadar::DrawsHudArrow(ArrowTarget target) -> bool
 {
-    return gHudArrows == HudArrows::Shown && !PauseMapShown();
+    if (PauseMapShown())
+    {
+        return false;
+    }
+    switch (gHudArrows)
+    {
+    case HudArrows::Shown:
+        return true;
+    case HudArrows::Hidden:
+        return target == ArrowTarget::OnScreen;
+    }
+    std::unreachable();
 }
 
 auto PortRadar::ShowsPausePill() -> bool
