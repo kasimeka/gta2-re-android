@@ -25,6 +25,7 @@
 #include <optional>
 #include <span>
 #include <string_view>
+#include <type_traits>
 #include <types.hpp>
 #include <variant>
 
@@ -187,7 +188,7 @@ void DrawPlaces(const PortRadar::Places& places, const PortRadar::Window& window
 
 // Each arrow the HUD shows, at its target. A gang's (its phones) is its logo, where the radar covers it, and on the
 // radar's edge for only the gang's nearest past it. The rest (missions) are a purple shape showing whether the target
-// is above, below or level with the player, kept on the radar's edge when past it.
+// is above, below or level with the player, kept on the radar's edge when past it, and drawn over everything else.
 // unit: the UI scale.
 void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& window, const Box& box, float unit,
                     PortRadar::Blocks player, float playerZ)
@@ -199,6 +200,13 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
         float distance2;
     };
     std::array<std::optional<Nearest>, kGangColours> nearest{};
+    struct Mission
+    {
+        PortRadar::Blocks at;
+        PortRadar::Level level;
+    };
+    std::array<Mission, std::extent_v<decltype(arrows.field_0_array)>> missions{};
+    size_t missionCount = 0;
     for (const Hud_Arrow& arrow : arrows.field_0_array)
     {
         const Hud_ArrowTargets& targets = arrow.field_18_targets;
@@ -231,11 +239,8 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
             }
             continue;
         }
-        const HudPoint spot = PortRadar::InView(window, box, aim, 0.0F);
-        const PortRadar::Level level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ);
-        const float half = kMissionHalfSide * unit;
-        DrawOutlined(PortRadar::ShapeOf(level, spot, half + (kOutline * unit), kOutlineColour),
-                     PortRadar::ShapeOf(level, spot, half, kMissionColour));
+        missions[missionCount++] =
+            Mission{.at = aim, .level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ)};
     }
     for (size_t gangColour = 0; gangColour < nearest.size(); ++gangColour)
     {
@@ -243,6 +248,13 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
         {
             DrawLogo(static_cast<uint8_t>(gangColour), PortRadar::InView(window, box, best->at, 0.0F), unit);
         }
+    }
+    const float half = kMissionHalfSide * unit;
+    for (const Mission& mission : std::span(missions).first(missionCount))
+    {
+        const HudPoint spot = PortRadar::InView(window, box, mission.at, 0.0F);
+        DrawOutlined(PortRadar::ShapeOf(mission.level, spot, half + (kOutline * unit), kOutlineColour),
+                     PortRadar::ShapeOf(mission.level, spot, half, kMissionColour));
     }
 }
 } // namespace
