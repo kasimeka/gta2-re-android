@@ -39,8 +39,8 @@ using PortRadar::Box;
 using PortRadar::HudPoint;
 using PortRadar::Picture;
 
-// The zone names' font (Hud.cpp): white letters with a dark outline drawn into them.
-EXTERN_GLOBAL(u16, gZoneNameFont_706618);
+// The mission titles' font (Hud.cpp): big letters with their outline drawn into them.
+EXTERN_GLOBAL(u16, gMessageFont_7062F0);
 
 namespace
 {
@@ -53,15 +53,12 @@ constexpr float kPlayerInset = 6.0F;
 // Mission targets, the church and the garages: shapes this far either side of their place, outlined.
 constexpr float kBlipHalfSide = 2.5F;
 constexpr float kPlaceHalfSide = 3.0F;
-// Garages are a plate with a G over it in the zone names' font, whose letters come outlined; the letter is taller than
-// the plate.
-constexpr float kGarageHalfSide = 5.0F;
+// Garages are a G in the mission titles' font, whose letters come outlined; this tall either side of its middle.
 constexpr float kGarageLetterHalf = 10.0F;
 constexpr wchar_t kGarageLetter = L'G';
 constexpr float kOutline = 1.0F;
 constexpr PortRadar::Rgba kOutlineColour{0xFF000000U};
 constexpr PortRadar::Rgba kChurchColour{0xFFFFFFFFU};
-constexpr PortRadar::Rgba kGarageColour{0xFFB469FFU};
 // Hud_GangRespectBars::DrawGangRespectBars_5CFA70: a gang's logo is the HUD sprite after its arrow colour's.
 constexpr s16 kLogoSprites = 63;
 using PortRadar::kArrowColours;
@@ -156,18 +153,15 @@ void DrawLogo(uint8_t arrowColour, HudPoint spot, float unit)
                  palette_types_enum::sprites_2, Look::Solid);
 }
 
-// A garage: a plate with the letter G over it, the font drawing its own outline.
+// A garage: the letter G, the font drawing its own outline.
 void DrawGarage(HudPoint spot, float unit)
 {
-    const float half = kGarageHalfSide * unit;
-    PortRendering::DrawTriangles(std::nullopt, Blend::Alpha,
-                                 PortRadar::ShapeOf(PortRadar::Level::Same, spot, half, kGarageColour).Verts());
     std::array<wchar_t, 2> letter{kGarageLetter, L'\0'};
-    const auto width = static_cast<float>(Frontend::GetMaxTextWidth_5D8990(letter.data(), gZoneNameFont_706618));
-    const auto height = static_cast<float>(GetLineSpacingFromFontType_5D7700(gZoneNameFont_706618));
+    const auto width = static_cast<float>(Frontend::GetMaxTextWidth_5D8990(letter.data(), gMessageFont_7062F0));
+    const auto height = static_cast<float>(GetLineSpacingFromFontType_5D7700(gMessageFont_7062F0));
     const float scale = height > 0 ? 2 * kGarageLetterHalf * unit / height : unit;
     DrawText_5D8A10(letter.data(), Fix16(spot.x - (width * scale / 2)), Fix16(spot.y - (height * scale / 2)),
-                    gZoneNameFont_706618, Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
+                    gMessageFont_7062F0, Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
 }
 
 // The church (on the radar's edge when past it), and the garages and the gangs' homes the radar covers.
