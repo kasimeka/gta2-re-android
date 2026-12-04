@@ -1,5 +1,1 @@
-if(GTA2_ENABLE_DUAL_SCREEN)
-    list(APPEND PORT_SOURCES android/dualscreen/dualscreen_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES android/dualscreen/dualscreen_jni_off.cpp)
-endif()
+gta2_optional_slice(DUAL_SCREEN ON android/dualscreen/dualscreen_jni.cpp OFF android/dualscreen/dualscreen_jni_off.cpp)

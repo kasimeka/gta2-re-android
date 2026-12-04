@@ -32,13 +32,15 @@ The patches are grouped the same way: `patches/port/` makes the game run on Andr
 
 ## Optional features
 
-Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option, the church arrow option and 3D sound are compiled in by default and can be compiled out:
+Dynamic lighting, dual-screen, the spawn distance setting, the bird's-eye camera option, the church arrow option, the radar, 3D sound and the texture atlas are compiled in by default and can be compiled out:
 
 ```bash
-gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.radar=false -Pgta2.sound3d=false
+gradle assembleRelease -Pgta2.fancyLighting=false -Pgta2.dualScreen=false -Pgta2.spawnDistance=false -Pgta2.birdsEyeCamera=false -Pgta2.churchArrow=false -Pgta2.radar=false -Pgta2.sound3d=false -Pgta2.textureAtlas=false
 ```
 
-A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the radar, the bird's-eye camera and the spawn distance) are on their own Mods tab.
+`gradle -q optionalSlices` lists them. That list in `app/build.gradle.kts` is the only place a new one is added: it sets the build flags, CMake's `GTA2_ENABLE_*` switches (each slice's `sources.cmake` calls `gta2_optional_slice`) and the Kotlin source sets, and `scripts/check.sh` builds with each one off.
+
+A feature that's compiled out also disappears from the settings screen. The settings for what the port adds to the original game (dynamic lighting, time of day, the church arrow, the radar, the bird's-eye camera and the spawn distance) are on their own Mods tab. Each mod adds its own rows there and keeps its own keys in the settings file (its `ModSlice`); `com.gta2.android.mods.Mods` lists them.
 
 ## Requirements
 

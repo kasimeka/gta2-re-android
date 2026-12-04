@@ -1,6 +1,2 @@
-option(GTA2_ENABLE_SOUND_3D "3D sound: the game's 3D mode, spatialized for headphones when the system can" ON)
-if(GTA2_ENABLE_SOUND_3D)
-    list(APPEND PORT_SOURCES features/sound3d/sound3d.cpp)
-else()
-    list(APPEND PORT_SOURCES features/sound3d/sound3d_off.cpp)
-endif()
+# 3D sound: the game's 3D mode, spatialized for headphones when the system can.
+gta2_optional_slice(SOUND_3D ON features/sound3d/sound3d.cpp OFF features/sound3d/sound3d_off.cpp)

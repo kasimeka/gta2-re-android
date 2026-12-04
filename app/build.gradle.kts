@@ -8,20 +8,41 @@ plugins {
 fun feature(name: String, default: Boolean = true) =
     (findProperty("gta2.$name") as String?)?.toBooleanStrict() ?: default
 
-val fancyLighting = feature("fancyLighting")
-val dualScreen = feature("dualScreen")
-val spawnDistance = feature("spawnDistance")
-val birdsEyeCamera = feature("birdsEyeCamera")
-val churchArrow = feature("churchArrow")
-val radar = feature("radar")
-val sound3d = feature("sound3d")
-val textureAtlas = feature("textureAtlas")
+/**
+ * An optional slice: `-Pgta2.<property>=false` compiles it out. Its [switch] names its BuildConfig flag and CMake's
+ * GTA2_ENABLE_<switch> (gta2_optional_slice in its sources.cmake); [kotlin] is its Kotlin source set under src/, built
+ * instead of the stub beside it (<kotlin>_off), when it has one.
+ */
+class OptionalSlice(val property: String, val switch: String, val kotlin: String? = null) {
+    val on = feature(property)
+}
+
+// The one list of optional slices; scripts/check.sh reads it through the optionalSlices task.
+val optionalSlices =
+    listOf(
+        OptionalSlice("fancyLighting", "FANCY_LIGHTING", "mods/lighting"),
+        OptionalSlice("dualScreen", "DUAL_SCREEN", "dualscreen"),
+        OptionalSlice("spawnDistance", "SPAWN_DISTANCE", "mods/spawndistance"),
+        OptionalSlice("birdsEyeCamera", "BIRDS_EYE_CAMERA", "mods/birdseyecamera"),
+        OptionalSlice("churchArrow", "CHURCH_ARROW", "mods/churcharrow"),
+        OptionalSlice("radar", "RADAR", "mods/radar"),
+        OptionalSlice("sound3d", "SOUND_3D", "sound3d"),
+        OptionalSlice("textureAtlas", "TEXTURE_ATLAS"),
+    )
 // Developer variant, off by default: `-Pgta2.allocCheck=true` counts heap allocations (README, "Profiling").
 val allocCheck = feature("allocCheck", default = false)
 // Developer variant, off by default: `-Pgta2.deadCodeMap=true` builds for scripts/strip_dead_code.py.
 val deadCodeMap = feature("deadCodeMap", default = false)
 
 fun onOff(on: Boolean) = if (on) "ON" else "OFF"
+
+// Each optional slice's property and switch, one per line, for scripts/check.sh.
+tasks.register("optionalSlices") {
+    group = "help"
+    description = "Lists the optional slices: each one's Gradle property and C++ switch"
+    val lines = optionalSlices.map { "${it.property} ${it.switch}" }
+    doLast { lines.forEach(::println) }
+}
 
 val abis = listOf("arm64-v8a")
 
@@ -86,13 +107,7 @@ android {
             abiFilters += abis
         }
 
-        buildConfigField("boolean", "FANCY_LIGHTING", fancyLighting.toString())
-        buildConfigField("boolean", "DUAL_SCREEN", dualScreen.toString())
-        buildConfigField("boolean", "BIRDS_EYE_CAMERA", birdsEyeCamera.toString())
-        buildConfigField("boolean", "CHURCH_ARROW", churchArrow.toString())
-        buildConfigField("boolean", "RADAR", radar.toString())
-        buildConfigField("boolean", "SPAWN_DISTANCE", spawnDistance.toString())
-        buildConfigField("boolean", "SOUND_3D", sound3d.toString())
+        optionalSlices.forEach { buildConfigField("boolean", it.switch, it.on.toString()) }
 
         externalNativeBuild {
             cmake {
@@ -101,15 +116,8 @@ android {
                         "-DANDROID_STL=c++_static",
                         "-DGTA2_ALLOC_CHECK=${onOff(allocCheck)}",
                         "-DGTA2_DEAD_CODE_MAP=${onOff(deadCodeMap)}",
-                        "-DGTA2_ENABLE_FANCY_LIGHTING=${onOff(fancyLighting)}",
-                        "-DGTA2_ENABLE_DUAL_SCREEN=${onOff(dualScreen)}",
-                        "-DGTA2_ENABLE_SPAWN_DISTANCE=${onOff(spawnDistance)}",
-                        "-DGTA2_ENABLE_BIRDS_EYE_CAMERA=${onOff(birdsEyeCamera)}",
-                        "-DGTA2_ENABLE_CHURCH_ARROW=${onOff(churchArrow)}",
-                        "-DGTA2_ENABLE_RADAR=${onOff(radar)}",
-                        "-DGTA2_ENABLE_SOUND_3D=${onOff(sound3d)}",
-                        "-DGTA2_ENABLE_TEXTURE_ATLAS=${onOff(textureAtlas)}",
-                    )
+                        "-DGTA2_OPTIONAL_SLICES=${optionalSlices.joinToString(";") { it.switch }}",
+                    ) + optionalSlices.map { "-DGTA2_ENABLE_${it.switch}=${onOff(it.on)}" }
             }
         }
     }
@@ -118,18 +126,11 @@ android {
         buildConfig = true
     }
 
-    // Each optional feature's Kotlin slice, or its stub (src/<slice>_off) when the feature is compiled out.
+    // Each optional slice's Kotlin, or its stub (src/<slice>_off) when the slice is compiled out.
     sourceSets.getByName("main") {
-        mapOf(
-                "mods/lighting" to fancyLighting,
-                "dualscreen" to dualScreen,
-                "mods/birdseyecamera" to birdsEyeCamera,
-                "mods/churcharrow" to churchArrow,
-                "mods/radar" to radar,
-                "mods/spawndistance" to spawnDistance,
-                "sound3d" to sound3d,
-            )
-            .forEach { (slice, on) -> kotlin.directories.add(if (on) "src/$slice/java" else "src/${slice}_off/java") }
+        optionalSlices.forEach { slice ->
+            slice.kotlin?.let { kotlin.directories.add(if (slice.on) "src/$it/java" else "src/${it}_off/java") }
+        }
     }
 
     signingConfigs {

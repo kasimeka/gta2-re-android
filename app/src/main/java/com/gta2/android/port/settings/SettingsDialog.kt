@@ -25,10 +25,6 @@ import com.google.android.material.button.MaterialButton
 import com.gta2.android.R
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
-import com.gta2.android.mods.birdseyecamera.CameraHeight
-import com.gta2.android.mods.churcharrow.ChurchArrowMode
-import com.gta2.android.mods.radar.HudArrows
-import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.port.controls.ControlScheme
 import com.gta2.android.port.power.PowerSavingMode
 
@@ -48,16 +44,16 @@ object SettingsDialog {
     )
 
     /**
-     * Shows [settings] (already normalised) for editing, on [initialTab]. The Game tab's "Change game data" runs with
-     * this dialog still open.
+     * Shows [settings] (already normalised) for editing, on [initialTab], with [mods]' rows on the Mods tab. The Game
+     * tab's "Change game data" runs with this dialog still open.
      */
-    fun show(context: Context, settings: GameSettings, initialTab: Tab, actions: Actions) {
+    fun show(context: Context, settings: GameSettings, mods: List<ModSlice<*>>, initialTab: Tab, actions: Actions) {
         val form = SettingsForm(context, settings)
         val tabs = form.addTabBar(form.root, Tab.entries, Tab::label, initialTab, TabBarPads(0, form.pad / 2))
         form.fillDisplay(tabs.getValue(Tab.DISPLAY))
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
-        form.fillMods(tabs.getValue(Tab.MODS))
+        form.fillMods(tabs.getValue(Tab.MODS), mods)
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -86,9 +82,6 @@ private class TabPage(val button: Button, val body: LinearLayout)
 
 /** The padding above and below a tab bar, in pixels. */
 private class TabBarPads(val top: Int, val bottom: Int)
-
-/** A slider's title, its description, the unit shown after its value, and its range. */
-private class Slider(val title: String, val summary: String, val unit: String, val range: IntRange)
 
 /** The dialog's rows, and the settings as edited so far. */
 private class SettingsForm(private val context: Context, settings: GameSettings) {
@@ -171,7 +164,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
 
     /** A title over a description, with the switch beside them; tapping anywhere on the row toggles it. */
-    private fun addSwitch(
+    fun addSwitch(
         parent: LinearLayout,
         title: String,
         summary: String,
@@ -248,7 +241,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     /** [slider]'s title with its current value, its description, then the slider itself. */
     // − and + icon buttons at the slider's ends (Material 3 slider guidelines) step one unit per tap and keep stepping
     // while held: a drag lands on an exact value only by luck.
-    private fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit) {
+    fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit) {
         fun labelText(value: Int) = context.getString(R.string.slider_value, slider.title, value, slider.unit)
         val label = titleView(labelText(initial)).apply { setPadding(0, pad / 2, 0, 0) }
         val bar =
@@ -370,17 +363,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         addView(tab)
     }
 
-    fun fillMods(tab: LinearLayout) {
-        if (Feature.FANCY_LIGHTING in Feature.BUILT) {
-            addSwitch(
-                tab,
-                "Dynamic lighting",
-                "Headlights, brake lights, gunfire, fires and explosions light up their surroundings",
-                draft.fancyLighting,
-            ) {
-                draft = draft.copy(fancyLighting = it)
-            }
-        }
+    fun fillMods(tab: LinearLayout, mods: List<ModSlice<*>>) {
         val timeChoices =
             listOfNotNull(
                 Triple(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day").takeIf {
@@ -390,79 +373,36 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 Triple(TimeOfDay.NOON, "Always noon", "Full daylight"),
             )
         addChoice(tab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
-        if (Feature.RADAR in Feature.BUILT) addRadarRows(tab)
-        if (Feature.CHURCH_ARROW in Feature.BUILT) addChurchArrowRow(tab)
-        addCameraRows(tab)
+        // The rows of mods that need the game's arrows, greyed out while another mod hides them.
+        val arrowRows = mutableListOf<View>()
+        fun refreshArrowRows() {
+            val hidden = mods.any { hidesHudArrows(it, draft.mods) }
+            arrowRows.forEach { setUsable(it, !hidden) }
+        }
+        mods.forEach { mod ->
+            val rows = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+            tab.addView(rows)
+            addModRows(mod, rows, ::refreshArrowRows)
+            if (mod.needsHudArrows) arrowRows += rows
+        }
+        refreshArrowRows()
     }
 
-    // The church arrow's row, greyed out while the game's arrows are disabled.
-    private var churchArrowRow: View? = null
+    private fun <S : Any> hidesHudArrows(mod: ModSlice<S>, all: ModSettings) = mod.hidesHudArrows(all[mod])
 
-    private fun addRadarRows(tab: LinearLayout) {
-        addSwitch(
-            tab,
-            "Radar",
-            "A map of the area around you, with the arrows' targets on it",
-            draft.radar == RadarMode.SHOWN,
-        ) {
-            draft = draft.copy(radar = RadarMode.of(shown = it))
-        }
-        addSlider(
-            tab,
-            Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SettingLimits.RADAR_SIZE),
-            draft.radarSize,
-        ) {
-            draft = draft.copy(radarSize = it)
-        }
-        addSwitch(
-            tab,
-            "Disable arrows",
-            "Hide the game's arrows pointing at targets; the radar still shows them",
-            draft.hudArrows == HudArrows.HIDDEN,
-        ) {
-            draft = draft.copy(hudArrows = HudArrows.of(shown = !it))
-            churchArrowRow?.let { row -> setUsable(row, !it) }
-        }
-    }
+    private fun <S : Any> addModRows(mod: ModSlice<S>, parent: LinearLayout, changed: () -> Unit) {
+        val rows =
+            object : ModRows {
+                override fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit) {
+                    this@SettingsForm.addSwitch(parent, title, summary, initial, onChange)
+                }
 
-    private fun addChurchArrowRow(tab: LinearLayout) {
-        val row =
-            addSwitch(
-                tab,
-                "Church arrow",
-                "An extra arrow pointing at the district's church, where you save the game",
-                draft.churchArrow == ChurchArrowMode.SHOWN,
-            ) {
-                draft = draft.copy(churchArrow = ChurchArrowMode.of(shown = it))
+                override fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit) =
+                    this@SettingsForm.addSlider(parent, slider, initial, onChange)
             }
-        setUsable(row, draft.hudArrows == HudArrows.SHOWN)
-        churchArrowRow = row
-    }
-
-    private fun addCameraRows(tab: LinearLayout) {
-        if (Feature.BIRDS_EYE_CAMERA in Feature.BUILT) {
-            addSwitch(
-                tab,
-                "Bird's-eye camera",
-                "Stay zoomed out instead of zooming in and out with driving speed",
-                draft.cameraHeight == CameraHeight.BIRDS_EYE,
-            ) {
-                draft = draft.copy(cameraHeight = CameraHeight.of(birdsEye = it))
-            }
-        }
-        if (Feature.SPAWN_DISTANCE in Feature.BUILT) {
-            addSlider(
-                tab,
-                Slider(
-                    "Spawn distance",
-                    "Where cars and people appear and disappear: 100% is just off screen, as in the original; below that, on screen",
-                    "%",
-                    SettingLimits.SPAWN_DISTANCE,
-                ),
-                draft.spawnDistance,
-            ) {
-                draft = draft.copy(spawnDistance = it)
-            }
+        mod.addRows(rows, draft.mods[mod]) { change ->
+            draft = draft.copy(mods = draft.mods.with(mod, change(draft.mods[mod])))
+            changed()
         }
     }
 

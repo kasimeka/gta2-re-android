@@ -1,8 +1,2 @@
-option(GTA2_ENABLE_TEXTURE_ATLAS "Small game textures share atlas pages, so frames draw with far fewer calls" ON)
-if(GTA2_ENABLE_TEXTURE_ATLAS)
-    list(APPEND PORT_SOURCES features/atlas/atlas.cpp)
-    list(APPEND PORT_DEFINES -DGTA2_TEXTURE_ATLAS=1)
-else()
-    list(APPEND PORT_SOURCES features/atlas/atlas_off.cpp)
-    list(APPEND PORT_DEFINES -DGTA2_TEXTURE_ATLAS=0)
-endif()
+# Small game textures share atlas pages, so frames draw with far fewer calls.
+gta2_optional_slice(TEXTURE_ATLAS ON features/atlas/atlas.cpp OFF features/atlas/atlas_off.cpp)

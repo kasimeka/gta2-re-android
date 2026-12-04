@@ -22,12 +22,8 @@ import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.features.dualscreen.DualScreen
 import com.gta2.android.features.interpolation.Interpolation
 import com.gta2.android.features.sound3d.Sound3d
-import com.gta2.android.mods.birdseyecamera.BirdsEyeCamera
-import com.gta2.android.mods.churcharrow.ChurchArrow
-import com.gta2.android.mods.lighting.Lighting
-import com.gta2.android.mods.radar.Radar
+import com.gta2.android.mods.Mods
 import com.gta2.android.mods.radar.map.PauseMap
-import com.gta2.android.mods.spawndistance.SpawnDistance
 import com.gta2.android.port.controls.ControlMode
 import com.gta2.android.port.controls.Controls
 import com.gta2.android.port.controls.GameStyle
@@ -96,7 +92,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        SettingsStore.load(settingsFile).onSuccess { settings = it.settings.normalised(Feature.BUILT) }
+        SettingsStore.load(settingsFile, Mods.ALL).onSuccess { settings = it.settings.normalised(Feature.BUILT) }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         enableImmersiveFullscreen()
         refreshPowerBudget()
@@ -289,6 +285,7 @@ class MainActivity : AppCompatActivity() {
         SettingsDialog.show(
             this,
             settings,
+            Mods.ALL,
             initialTab = tab,
             SettingsDialog.Actions(
                 onApply = { updated ->
@@ -328,8 +325,8 @@ class MainActivity : AppCompatActivity() {
 
     internal fun applySettings() {
         val s = settings
-        SettingsStore.save(settingsFile, s)
-        val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, runningSurfaceSize())
+        SettingsStore.save(settingsFile, s, Mods.ALL)
+        val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, Mods.ALL, runningSurfaceSize())
         GameThread.post { applyNative(config) }
         applySpatialization()
         when (val game = session) {
@@ -345,18 +342,11 @@ class MainActivity : AppCompatActivity() {
     /** On the game's thread. */
     private fun applyNative(config: NativeConfig) {
         Interpolation.setEnabled(config.interpolation)
-        BirdsEyeCamera.setCameraHeight(config.cameraHeight)
-        ChurchArrow.setChurchArrow(config.churchArrow)
-        Radar.setRadar(config.radar)
-        Radar.setSize(config.radarSize)
-        Radar.setHudArrows(config.hudArrows)
-        SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)
         Sound.setMasterVolume(config.masterVolume)
-        Lighting.setFancyLighting(config.fancyLighting)
-        Lighting.setDayNightCycle(config.dayNightCycle)
         Settings.applyGameOptions(config.options)
+        config.mods.forEach { it() }
         config.view?.let(::applyView)
     }
 

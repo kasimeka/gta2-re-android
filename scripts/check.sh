@@ -8,7 +8,6 @@ if [[ -z "${GTA2_CHECK_IN_DEV_SHELL:-}" ]]; then
   GTA2_CHECK_IN_DEV_SHELL=1 exec nix develop --command "${BASH_SOURCE[0]}" "$@"
 fi
 
-readonly features=(fancyLighting dualScreen spawnDistance birdsEyeCamera churchArrow radar sound3d textureAtlas)
 readonly allowed_licences=Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,0BSD,ISC
 
 work=$(mktemp -d)
@@ -57,6 +56,26 @@ build() {
   step "Release build and lint (${label})"
   gradle assembleRelease lintRelease "$@"
 }
+
+# The optional slices, from their one list (app/build.gradle.kts): each one's Gradle property, built off below, and its
+# C++ switch, on for cppcheck.
+step "Optional slices (app/build.gradle.kts)"
+slices=$(gradle -q optionalSlices)
+features=()
+defines=()
+while read -r property switch; do
+  if [[ ! ${property} =~ ^[a-z][A-Za-z0-9]*$ || ! ${switch} =~ ^[A-Z][A-Z0-9_]*$ ]]; then
+    printf 'Not an optional slice: %s %s\n' "${property}" "${switch}"
+    exit 1
+  fi
+  features+=("${property}")
+  defines+=("-DGTA2_${switch}=1")
+done <<<"${slices}"
+if ((${#features[@]} == 0)); then
+  printf 'gradle optionalSlices listed none\n'
+  exit 1
+fi
+readonly features defines
 
 step "Patch series applies to build/src"
 python3 scripts/patches.py check build/src patches
@@ -140,7 +159,7 @@ done
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
   '--suppress=*:build/src/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
-  -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_SPAWN_DISTANCE=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_CHURCH_ARROW=1 -DGTA2_RADAR=1 -DGTA2_SOUND_3D=1 -DGTA2_TEXTURE_ATLAS=1 \
+  "${defines[@]}" \
   -DGTA2_ALLOC_CHECK=0 -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
   -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   src build/src/Source

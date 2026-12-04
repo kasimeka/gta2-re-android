@@ -1,5 +1,4 @@
-if(GTA2_ENABLE_SPAWN_DISTANCE)
-    list(APPEND PORT_SOURCES android/mods/spawndistance/spawn_distance_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES android/mods/spawndistance/spawn_distance_jni_off.cpp)
-endif()
+gta2_optional_slice(SPAWN_DISTANCE
+    ON android/mods/spawndistance/spawn_distance_jni.cpp
+    OFF android/mods/spawndistance/spawn_distance_jni_off.cpp
+)

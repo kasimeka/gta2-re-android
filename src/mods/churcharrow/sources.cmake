@@ -1,7 +1,2 @@
-option(GTA2_ENABLE_CHURCH_ARROW "Option for an arrow pointing at the district's church" ON)
-if(GTA2_ENABLE_CHURCH_ARROW)
-    list(APPEND PORT_SOURCES mods/churcharrow/church_arrow.cpp)
-    list(APPEND PORT_DEFINES -DGTA2_CHURCH_ARROW=1)
-else()
-    list(APPEND PORT_DEFINES -DGTA2_CHURCH_ARROW=0)
-endif()
+# Option for an arrow pointing at the district's church.
+gta2_optional_slice(CHURCH_ARROW ON mods/churcharrow/church_arrow.cpp)

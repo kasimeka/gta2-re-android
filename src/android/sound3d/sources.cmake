@@ -1,5 +1,1 @@
-if(GTA2_ENABLE_SOUND_3D)
-    list(APPEND PORT_SOURCES android/sound3d/sound3d_jni.cpp)
-else()
-    list(APPEND PORT_SOURCES android/sound3d/sound3d_jni_off.cpp)
-endif()
+gta2_optional_slice(SOUND_3D ON android/sound3d/sound3d_jni.cpp OFF android/sound3d/sound3d_jni_off.cpp)

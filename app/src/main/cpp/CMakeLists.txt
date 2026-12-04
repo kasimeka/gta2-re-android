@@ -18,6 +18,27 @@ endforeach()
 # src/mods/<slice>; the host's registration list is src/android), which appends its sources (relative to src/), any
 # feature defines, include paths and link options, so adding a slice touches only its own folder and the registration
 # list.
+# An optional slice (app/build.gradle.kts lists them, in GTA2_OPTIONAL_SLICES, and sets each GTA2_ENABLE_<switch>):
+# its ON sources when on, its OFF stubs when off, and GTA2_<switch> defined to 1 or 0. A slice and its Android half
+# each call it for their own sources.
+function(gta2_optional_slice switch)
+    cmake_parse_arguments(PARSE_ARGV 1 slice "" "" "ON;OFF")
+    if(NOT switch IN_LIST GTA2_OPTIONAL_SLICES)
+        message(FATAL_ERROR "${switch} is not an optional slice in app/build.gradle.kts")
+    endif()
+    if(GTA2_ENABLE_${switch})
+        list(APPEND PORT_SOURCES ${slice_ON})
+        list(APPEND PORT_DEFINES -DGTA2_${switch}=1)
+    else()
+        list(APPEND PORT_SOURCES ${slice_OFF})
+        list(APPEND PORT_DEFINES -DGTA2_${switch}=0)
+    endif()
+    list(REMOVE_DUPLICATES PORT_DEFINES)
+    set(PORT_SOURCES "${PORT_SOURCES}" PARENT_SCOPE)
+    set(PORT_DEFINES "${PORT_DEFINES}" PARENT_SCOPE)
+    set_property(GLOBAL APPEND PROPERTY GTA2_USED_SLICES "${switch}")
+endfunction()
+
 set(PORT_SOURCES "")
 set(PORT_DEFINES "")
 set(PORT_INCLUDES "")
@@ -29,6 +50,14 @@ file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/mods/*/sources.cmake")
 # since its slices read the feature switches the others set.
 foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} ${MOD_SOURCE_LISTS} "${GTA2_SRC}/android/sources.cmake")
     include("${slice_list}")
+endforeach()
+
+# Every slice Gradle lists has sources here.
+get_property(GTA2_USED_SLICES GLOBAL PROPERTY GTA2_USED_SLICES)
+foreach(switch ${GTA2_OPTIONAL_SLICES})
+    if(NOT switch IN_LIST GTA2_USED_SLICES)
+        message(FATAL_ERROR "No sources.cmake calls gta2_optional_slice(${switch}), which app/build.gradle.kts lists")
+    endif()
 endforeach()
 
 list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_SRC}/")

@@ -1,7 +1,2 @@
-option(GTA2_ENABLE_SPAWN_DISTANCE "Setting for how far off screen cars and peds spawn and despawn" ON)
-if(GTA2_ENABLE_SPAWN_DISTANCE)
-    list(APPEND PORT_SOURCES mods/spawndistance/spawn_distance.cpp)
-    list(APPEND PORT_DEFINES -DGTA2_SPAWN_DISTANCE=1)
-else()
-    list(APPEND PORT_DEFINES -DGTA2_SPAWN_DISTANCE=0)
-endif()
+# Setting for how far off screen cars and peds spawn and despawn.
+gta2_optional_slice(SPAWN_DISTANCE ON mods/spawndistance/spawn_distance.cpp)

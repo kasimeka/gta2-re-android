@@ -2,10 +2,6 @@ package com.gta2.android.port.settings
 
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
-import com.gta2.android.mods.birdseyecamera.CameraHeight
-import com.gta2.android.mods.churcharrow.ChurchArrowMode
-import com.gta2.android.mods.radar.HudArrows
-import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.port.controls.ControlScheme
 import com.gta2.android.port.power.PowerSavingMode
 
@@ -30,12 +26,6 @@ data class OrientedSettings(
 data class GameSettings(
     val widescreen: Boolean = true,
     val powerSaving: PowerSavingMode = PowerSavingMode.WITH_BATTERY_SAVER,
-    val cameraHeight: CameraHeight = CameraHeight.RISING,
-    val churchArrow: ChurchArrowMode = ChurchArrowMode.HIDDEN,
-    val radar: RadarMode = RadarMode.HIDDEN,
-    val radarSize: Int = 100,
-    val hudArrows: HudArrows = HudArrows.SHOWN,
-    val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
     val modern8WayWalk: Boolean = true,
@@ -46,7 +36,6 @@ data class GameSettings(
     val portraitDualScreen: Boolean = true,
     val masterVolume: Int = 60,
     val portraitViewportHudScale: Int = 90,
-    val fancyLighting: Boolean = false,
     val timeOfDay: TimeOfDay = TimeOfDay.CYCLE,
     val explodingScores: Boolean = true,
     val maxFrameRate: Boolean = true,
@@ -56,6 +45,8 @@ data class GameSettings(
     val gamma: Int = 10,
     val sfxVolume: Int = 127,
     val musicVolume: Int = 100,
+    /** The mods' own settings (ModSlice). */
+    val mods: ModSettings = ModSettings.DEFAULTS,
 ) {
     internal fun of(orientation: Orientation): OrientedSettings =
         when (orientation) {
@@ -75,8 +66,6 @@ data class GameSettings(
             portrait = portrait.normalised(),
             landscape = landscape.normalised(),
             masterVolume = masterVolume.coerceIn(SettingLimits.VOLUME),
-            spawnDistance = spawnDistance.coerceIn(SettingLimits.SPAWN_DISTANCE),
-            radarSize = radarSize.coerceIn(SettingLimits.RADAR_SIZE),
             portraitViewportHudScale = portraitViewportHudScale.coerceIn(SettingLimits.VIEWPORT_HUD_SCALE),
             timeOfDay =
                 when (timeOfDay) {
@@ -88,14 +77,13 @@ data class GameSettings(
             gamma = gamma.coerceIn(SettingLimits.GAMMA),
             sfxVolume = sfxVolume.coerceIn(SettingLimits.VOLUME),
             musicVolume = musicVolume.coerceIn(SettingLimits.VOLUME),
+            mods = mods.normalised(),
         )
 }
 
 /** The range each numeric setting may take. */
 internal object SettingLimits {
     val ZOOM = 100..300
-    val SPAWN_DISTANCE = 50..200
-    val RADAR_SIZE = 50..200
     val HUD_SCALE = 50..300
     val VIEWPORT_HUD_SCALE = 50..150
     val TOUCH_OPACITY = 0..100
