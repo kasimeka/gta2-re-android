@@ -2,6 +2,7 @@
 #include "android/common/jni_registry.h"
 #include "android/natives.h"
 #include "radar/map/pause_map.h"
+#include "radar/map/pause_map_layout.h"
 #include "radar/radar.h"
 
 #include <jni.h>
@@ -25,6 +26,7 @@ void PanPauseMap(JNIEnv* /*unused*/, jobject /*unused*/, jfloat dxPixels, jfloat
     PortRadarMap::Pan(dxPixels, dyPixels);
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): PauseMapNative.zoomPauseMap's order, its focus as x then y
 void ZoomPauseMap(JNIEnv* /*unused*/, jobject /*unused*/, jfloat factor, jfloat focusX, jfloat focusY)
 {
     // Kotlin's ratio of two finger spans; a span of nothing gives no zoom.

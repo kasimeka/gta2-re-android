@@ -14,9 +14,9 @@ using PortTimeOfDay::Setting;
 
 namespace
 {
-constexpr auto SettingOf(jint id) -> std::optional<Setting>
+constexpr auto SettingOf(jint settingId) -> std::optional<Setting>
 {
-    switch (id)
+    switch (settingId)
     {
     case static_cast<jint>(Setting::Cycle):
         return Setting::Cycle;
@@ -30,10 +30,10 @@ constexpr auto SettingOf(jint id) -> std::optional<Setting>
 }
 static_assert(SettingOf(2) == Setting::Noon && !SettingOf(3));
 
-void SetTimeOfDay(JNIEnv* /*unused*/, jobject /*unused*/, jint id)
+void SetTimeOfDay(JNIEnv* /*unused*/, jobject /*unused*/, jint settingId)
 {
-    const std::optional<Setting> setting = SettingOf(id);
-    GTA2_ASSERT(setting.has_value(), "unknown time of day id %d", id);
+    const std::optional<Setting> setting = SettingOf(settingId);
+    GTA2_ASSERT(setting.has_value(), "unknown time of day id %d", settingId);
     PortTimeOfDay::Set(*setting);
 }
 } // namespace

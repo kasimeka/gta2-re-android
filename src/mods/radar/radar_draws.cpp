@@ -4,7 +4,6 @@
 #include "radar/map_picture.h"
 #include "radar/places.h"
 #include "radar/radar_layout.h"
-#include "radar/style_reads.h"
 
 #include "Draw.hpp"
 #include "Frontend.hpp"
@@ -18,6 +17,7 @@
 #include <algorithm>
 #include <ang16.hpp>
 #include <Fix16.hpp>
+#include <Function.hpp>
 #include <array>
 #include <cstdint>
 #include <cstring>
@@ -272,12 +272,12 @@ void PortRadar::DrawView(const Hud_Arrow_7C_Array& arrows, const Ped& player, co
                          float uiScale)
 {
     const Picture& picture = PictureOfLevel();
-    const Blocks at{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
+    const Blocks here{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
     PortRendering::DrawTriangles(std::nullopt, Blend::Alpha, BorderQuad(box, kBorderWidth * uiScale, kBorderColour));
     PortRendering::DrawTriangles(picture.texture, Blend::Alpha, MapQuad(window, box, kMapTint));
     DrawPlaces(picture.places, window, box, uiScale);
-    DrawArrowBlips(arrows, window, box, uiScale, at, player.get_cam_z().ToFloat());
+    DrawArrowBlips(arrows, window, box, uiScale, here, player.get_cam_z().ToFloat());
     // The under-roof marker points the opposite way to the player (Hud_UnderRoofArrowMarker::Update_5CF730).
-    DrawFigureAt(0, InView(window, box, at, kPlayerInset * uiScale), player.GetRotation() + kAng180_669156,
+    DrawFigureAt(0, InView(window, box, here, kPlayerInset * uiScale), player.GetRotation() + kAng180_669156,
                  kPlayerScale * uiScale, palette_types_enum::sprites_2, Look::SeeThrough);
 }

@@ -30,18 +30,22 @@ step() {
   printf '\n==> %s\n' "${current}"
 }
 
-# The compile_commands.json directory of the newest native build.
-last_db() {
+# The compile_commands.json directory of the newest native build with every optional slice and the mods ON, or every
+# one OFF: picked by the switches CMake was configured with, since a build that needs no reconfigure keeps its old one.
+db_with() {
   python3 -c '
-import pathlib
-dbs = pathlib.Path("app/.cxx/RelWithDebInfo").glob("*/arm64-v8a/compile_commands.json")
-print(max(dbs, key=lambda p: p.stat().st_mtime).parent)'
+import pathlib, re, sys
+def switches(cache):
+    return re.findall(r"^GTA2_ENABLE_\w+:\w+=(\w+)$", cache.read_text(), re.M)
+dirs = [p.parent for p in pathlib.Path("app/.cxx/RelWithDebInfo").glob("*/arm64-v8a/CMakeCache.txt")
+        if (s := switches(p)) and all(v == sys.argv[1] for v in s) and (p.parent / "compile_commands.json").exists()]
+print(max(dirs, key=lambda d: (d / "compile_commands.json").stat().st_mtime))' "$1"
 }
 
-# clang-tidy over the port sources the newest build compiled.
-tidy_last_build() {
+# clang-tidy over the port sources that build (db_with ON or OFF) compiled.
+tidy_build() {
   local db
-  db=$(last_db)
+  db=$(db_with "$1")
   python3 -c '
 import json, sys
 for entry in json.load(open(sys.argv[1] + "/compile_commands.json")):
@@ -195,12 +199,12 @@ build "mods off (the vanilla game, without even the mods' stubs)" -Pgta2.mods=fa
 all_off=("${features[@]/#/-Pgta2.}")
 build "all features off" "${all_off[@]/%/=false}" -Pgta2.mods=false
 step "C++ lint of the compiled-out stubs (clang-tidy)"
-tidy_last_build
+tidy_build OFF
 
 # Last, so app/build holds the default (profiled) build.
 build "default"
 step "C++ lint of src/ (clang-tidy)"
-tidy_last_build
+tidy_build ON
 # Built only in the allocation-check variant.
-db=$(last_db)
+db=$(db_with ON)
 clang-tidy -p "${db}" --quiet --extra-arg=-UGTA2_ALLOC_CHECK --extra-arg=-DGTA2_ALLOC_CHECK=1 src/common/alloc_check.cpp

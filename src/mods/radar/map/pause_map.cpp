@@ -1,6 +1,7 @@
 #include "radar/map/pause_map.h"
 #include "radar/map/pause_map_layout.h"
 #include "radar/radar_draws.h"
+#include "radar/radar_layout.h"
 
 #include "Camera.hpp"
 #include "Game.hpp"
@@ -96,7 +97,7 @@ auto Moved(const Window& window, const Box& box, PortRadarMap::Blocks player) ->
 auto PortRadarMap::Wanted() -> bool
 {
     const Game* game = gGame_0x40_67E008;
-    return game != nullptr && game->IsPaused_416BC0() && game->field_38_local_player->field_78A_show_quit_message == 0;
+    return game != nullptr && game->IsPaused_416BC0() && !game->field_38_local_player->field_78A_show_quit_message;
 }
 
 void PortRadarMap::Draw(const Hud_Arrow_7C_Array& arrows, const Camera& camera, const Ped& player)
@@ -108,9 +109,9 @@ void PortRadarMap::Draw(const Hud_Arrow_7C_Array& arrows, const Camera& camera, 
     {
         return;
     }
-    const Blocks at{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
-    const Window opened = gOpen ? WindowFor(gOpen->centre, gOpen->half.y, *box) : WindowFor(at, kOpenHalf, *box);
-    gOpen = Moved(opened, *box, at);
+    const Blocks here{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
+    const Window opened = gOpen ? WindowFor(gOpen->centre, gOpen->half.y, *box) : WindowFor(here, kOpenHalf, *box);
+    gOpen = Moved(opened, *box, here);
     PortRadar::DrawView(arrows, player, *gOpen, *box, uiScale);
 }
 
