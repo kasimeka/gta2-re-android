@@ -2,3 +2,5 @@
 cfdf6cdff64c12c5e551fcf672626c163364930c
 # Restructure: port/ moved to src/, compat/ split, Kotlin packages mirrored.
 46dd4abdf7d35c00267128363cb2c9e972a6a3bd
+# Restructure: src/android, Kotlin source sets and patches split into port, features and mods; hyphenated slice names.
+583347296b3c7cd71a28dac7fb3339db25e38a5c
