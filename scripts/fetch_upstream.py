@@ -18,7 +18,7 @@ if TYPE_CHECKING:
     from collections.abc import Sequence
 
 ROOT = Path(__file__).resolve().parent.parent
-UPSTREAM_JSON = ROOT / "upstream.json"
+UPSTREAM_JSON = ROOT / "upstream" / "pin.json"
 BUILD_SRC = ROOT / "build" / "src"
 CASE_ALIASES = ROOT / "build" / "case-aliases"
 PORT_SLICES = ROOT / "src" / "port"
@@ -149,7 +149,7 @@ class Args(argparse.Namespace):
 def main() -> None:
     parser = argparse.ArgumentParser(description="Fetch upstream gta2_re source")
     _ = parser.add_argument(
-        "--upgrade", action="store_true", help="Fetch latest upstream master and update upstream.json"
+        "--upgrade", action="store_true", help="Fetch latest upstream master and update upstream/pin.json"
     )
     _ = parser.add_argument("--local-mirror", type=str, default=None, help="Optional local git repo for fast cloning")
     args = parser.parse_args(namespace=Args())
@@ -180,7 +180,7 @@ def main() -> None:
             new_sha = CommitSha(rev_parse.strip())
             upstream = dataclasses.replace(upstream, commit=new_sha)
             _ = UPSTREAM_JSON.write_text(upstream.to_json())
-            print(f"Upgraded upstream.json to {new_sha}")
+            print(f"Upgraded upstream/pin.json to {new_sha}")
         case _:
             assert_never(mode)
 

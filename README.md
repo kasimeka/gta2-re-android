@@ -1,6 +1,6 @@
 # GTA2 RE Android
 
-A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re), following Chromium fork conventions: upstream `gta2_re` is not vendored here. A script fetches it into `build/src` at a pinned commit, and the patches in `patches/series` are applied on top.
+A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/CriminalRETeam/gta2_re), following Chromium fork conventions: upstream `gta2_re` is not vendored here. A script fetches it into `build/src` at the commit pinned in `upstream/pin.json`, and the patches in `patches/series` are applied on top. `upstream/sources.txt` lists the upstream files the game is built from.
 
 ## Patchsets
 

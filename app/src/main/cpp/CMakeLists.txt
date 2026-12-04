@@ -6,7 +6,8 @@ set(GTA2_CORE "${GTA2_ROOT}/build/src")
 set(GTA2_SRC "${GTA2_ROOT}/src")
 set(GTA2_ALIASES "${GTA2_ROOT}/build/case-aliases")
 
-file(STRINGS "${GTA2_SRC}/sources.txt" CORE_REL_SOURCES)
+# The upstream sources the game is built from (upstream/: these and the commit they are pinned to).
+file(STRINGS "${GTA2_ROOT}/upstream/sources.txt" CORE_REL_SOURCES)
 set(CORE_SOURCES "")
 foreach(rel ${CORE_REL_SOURCES})
     if(NOT "${rel}" STREQUAL "")
