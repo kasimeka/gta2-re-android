@@ -1,8 +1,9 @@
-// How the HUD places text the game laid out for its 640x480 frame. Included by upstream's Hud.hpp (gnu++17).
+// How the HUD places text the game laid out for its 640x480 frame. Included by upstream's Hud.hpp.
 #pragma once
 #include <stdint.h>
 
 #include <optional>
+#include <utility>
 
 namespace PortHud
 {
@@ -34,6 +35,6 @@ constexpr std::optional<TextPlacement> CentredPlacement(TextAlign align)
     case TextAlign::CentredTitle:
         return TextPlacement::UnderZoneName;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 } // namespace PortHud

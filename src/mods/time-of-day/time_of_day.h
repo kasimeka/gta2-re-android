@@ -1,9 +1,10 @@
 // The time of day slice (com.gta2.android.mods.timeofday): always dusk, always noon, or a day and night that follow
 // the game's tick. The game's map draw asks it how to light each frame (time-of-day patch) and the lighting slice how
 // dark it is. Compiled out with GTA2_ENABLE_TIME_OF_DAY=OFF: there is no cycle, and dusk is the game's own switch.
-// The game's sources are gnu++17 and see the first part.
+// The game's patched sources include it.
 #pragma once
 #include <stdint.h>
+#include <utility>
 
 namespace PortTimeOfDay
 {
@@ -28,7 +29,7 @@ constexpr bool AppliesAmbient(FrameLighting lighting)
     case FrameLighting::AmbientAndLights:
         return true;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 
 constexpr bool CollectsLights(FrameLighting lighting)
@@ -41,7 +42,7 @@ constexpr bool CollectsLights(FrameLighting lighting)
     case FrameLighting::AmbientAndLights:
         return true;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 
 // ambient: the level's own ambient light (MapRenderer's).

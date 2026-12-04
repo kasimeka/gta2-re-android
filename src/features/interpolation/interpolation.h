@@ -30,7 +30,7 @@ unsigned gta2_interp_total_steps();
 #include <algorithm>
 #include <optional>
 
-// Also included by upstream sources (gnu++17): keep this C++17.
+// Also included by upstream sources.
 namespace PortInterp
 {
 // Display-rate interpolation on (the default) or off (Kotlin's setting, Interpolation.setEnabled): the game's

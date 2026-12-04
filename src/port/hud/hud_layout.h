@@ -1,5 +1,5 @@
 // HUD layout maths for the patches that move the game's HUD (opengl, dual-screen): pure functions of the
-// values the patch reads at its edge. Included by upstream sources (gnu++17): keep it C++17.
+// values the patch reads at its edge. Included by upstream sources too.
 #pragma once
 #include <stddef.h>
 #include <stdint.h>
@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 #include "rendering/rendering.h"
 
@@ -190,7 +191,7 @@ constexpr N AnchorX(N x, const Screen<N>& screen)
     case BandX::Left:
         return x * screen.scale;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 
 template <typename N>
@@ -203,7 +204,7 @@ constexpr N AnchorY(N y, const Screen<N>& screen)
     case BandY::Top:
         return y * screen.scale;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 
 static_assert(AnchorX(600.0f, Screen<float>{2000.0f, 900.0f, 2.0f}) == 1920.0f);

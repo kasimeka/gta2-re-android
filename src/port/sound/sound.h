@@ -1,5 +1,5 @@
 // The sound slice's facade: the platform audio output's lifecycle and settings, and the 3D placement the sound3d slice
-// provides for the game's 3D sounds. The game's sources are gnu++17 and see only the first part.
+// provides for the game's 3D sounds. The game's patched sources include it too.
 #pragma once
 
 namespace PortSound
@@ -8,8 +8,6 @@ namespace PortSound
 // stops every sample voice, since voices play their PCM in place there, and returns once the mixer no longer reads it.
 void BeforeBankReload();
 } // namespace PortSound
-
-#if __cplusplus > 201703L
 
 #include <algorithm>
 #include <array>
@@ -137,4 +135,3 @@ bool Available();
 SpeakerGains Place(const Source3d& source, Volume volume, OutputLayout layout);
 } // namespace Placement3d
 } // namespace PortAudio
-#endif

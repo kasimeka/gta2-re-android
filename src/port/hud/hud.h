@@ -1,5 +1,5 @@
 // The HUD slice's facade: the HUD scale Kotlin sets and the layout maths the game's HUD patches call. The game's
-// sources are gnu++17 and see only the first part.
+// patched sources include it too.
 #pragma once
 #include "hud/hud_layout.h"
 #include "hud/hud_text.h"

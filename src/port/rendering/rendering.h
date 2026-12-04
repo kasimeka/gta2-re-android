@@ -1,5 +1,5 @@
-// The rendering slice's facade: everything other slices, the host and the patched game call. The game's sources are
-// gnu++17 and see only the first part.
+// The rendering slice's facade: everything other slices, the host and the patched game call. The game's patched sources
+// include it too.
 #pragma once
 #include "rendering/view.h"
 
@@ -9,7 +9,6 @@ namespace PortRendering
 void MarkHudEnd();
 } // namespace PortRendering
 
-#if __cplusplus > 201703L
 #include <stdint.h>
 #include <windows.h>
 
@@ -66,4 +65,3 @@ void RePresent();
 // Frames presented so far (the main loop yields after each one).
 uint32_t PresentCount();
 } // namespace PortRendering
-#endif

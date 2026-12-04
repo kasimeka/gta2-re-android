@@ -1,5 +1,5 @@
 // The game's reference space: frames are laid out kRefRows high and a RefWidth across, then scaled to the surface.
-// Also included by upstream sources (gnu++17): keep it C++17.
+// Also included by upstream sources.
 #pragma once
 #include <stdint.h>
 

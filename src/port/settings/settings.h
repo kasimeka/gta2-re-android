@@ -1,6 +1,6 @@
 #pragma once
 // The settings slice's facade: the game's registry settings for the slices that start the game, and the frontend's
-// way into the settings screen. The game's sources are gnu++17 and see only the first part.
+// way into the settings screen. The game's patched sources include it too.
 
 namespace PortSettings
 {

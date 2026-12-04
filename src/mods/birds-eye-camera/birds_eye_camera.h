@@ -3,6 +3,7 @@
 // then leaves its hooks out and src/android/mods/birds-eye-camera binds nothing.
 #pragma once
 #include <stdint.h>
+#include <utility>
 
 namespace PortBirdsEyeCamera
 {
@@ -28,7 +29,7 @@ constexpr int32_t LiftBlocks(CameraHeight height)
     case CameraHeight::BirdsEye:
         return 4;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 static_assert(LiftBlocks(CameraHeight::Rising) == 0);
 } // namespace PortBirdsEyeCamera

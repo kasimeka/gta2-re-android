@@ -162,17 +162,17 @@ target_compile_options(unshield PRIVATE
 )
 target_link_libraries(unshield PRIVATE gta2_codegen z)
 
-# Upstream: MSVC-era C++17 with its legacy flags, warnings off and NDEBUG (its asserts stay off: untested against what
+# Upstream: MSVC-era code built as gnu++23 like the port (it compiles unchanged), with its legacy flags, warnings off and NDEBUG (its asserts stay off: untested against what
 # the original game relies on). An object library, not an archive, so its bitcode joins the port's in one ThinLTO link.
 add_library(gta2_core OBJECT ${CORE_SOURCES})
-set_target_properties(gta2_core PROPERTIES CXX_STANDARD 17 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
+set_target_properties(gta2_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 target_link_libraries(gta2_core PRIVATE gta2_codegen gta2_abi gta2_game_headers)
 target_compile_options(gta2_core PRIVATE
     -w
     -fno-strict-return # upstream non-void functions fall off their end; strict return would make that unreachable
     -Wno-c++11-narrowing # MSVC accepted narrowing brace initialisers; clang makes them errors, which -w leaves on
     -Wno-address-of-temporary # likewise for upstream taking the address of a temporary
-    -Wno-dynamic-exception-spec # likewise for upstream throw() specifications, ill-formed in C++17
+    -Wno-dynamic-exception-spec # likewise for upstream throw() specifications, ill-formed since C++17
     -U_FORTIFY_SOURCE
     -D_FORTIFY_SOURCE=0 # upstream's MSVC-era string and memory calls were never run under fortify checks
     -DNDEBUG

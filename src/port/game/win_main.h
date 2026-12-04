@@ -1,6 +1,5 @@
 #pragma once
-// The game slice's side of the patched game loop (winmain.cpp, android and interpolation patches). The game's
-// sources are gnu++17.
+// The game slice's side of the patched game loop (winmain.cpp, android and interpolation patches).
 #include <stdint.h>
 
 // What the patched WinMain_5E53F0 returns once the game is set up and its loop is left to Gta2Port_RunLoopSlice.

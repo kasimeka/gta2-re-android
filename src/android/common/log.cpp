@@ -6,6 +6,7 @@
 #include <array>
 #include <cstdarg>
 #include <cstdio>
+#include <utility>
 
 namespace
 {
@@ -22,7 +23,7 @@ constexpr auto PriorityOf(PortLog::Level level) -> int
     case PortLog::Level::Error:
         return ANDROID_LOG_ERROR;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 
 // The Android log's own limit for one line.

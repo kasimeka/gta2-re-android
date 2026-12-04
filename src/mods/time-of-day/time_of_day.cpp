@@ -3,6 +3,7 @@
 
 #include <Function.hpp>
 #include <windows.h>
+#include <utility>
 
 #include "common/port_api.h"
 #include "game/game.h"
@@ -27,7 +28,7 @@ constexpr auto DuskOf(Setting setting) -> DWORD
     case Setting::Noon:
         return 0;
     }
-    __builtin_unreachable();
+    std::unreachable();
 }
 static_assert(DuskOf(Setting::Cycle) == 1 && DuskOf(Setting::Noon) == 0);
 } // namespace

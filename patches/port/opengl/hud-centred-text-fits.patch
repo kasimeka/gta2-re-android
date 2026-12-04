@@ -43,7 +43,7 @@ index 6049e6a..ee5e10b 100644
 +            return kTitleTop * ui_scale;
 +#endif
 +    }
-+    __builtin_unreachable();
++    std::unreachable();
 +}
 +
 +static void DrawCentredText(const wchar_t* pStr, u16 font, s32 y, PortHud::TextPlacement placement, s32 palette_type, s16 palette, s32 alpha, s32 alpha_flag)

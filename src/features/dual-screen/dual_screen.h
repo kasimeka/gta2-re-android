@@ -2,7 +2,7 @@
 // HUD in solid panels between it and the touch controls; the slice also owns the viewport-HUD pass (subtitles etc.)
 // and lays out every frame (FrameLayout::Plan). Compiled out with GTA2_ENABLE_DUAL_SCREEN=OFF (GTA2_DUAL_SCREEN=0):
 // the game's hooks are then left out of the dual-screen patches and dual_screen_off.cpp keeps the rest. The game's
-// sources are gnu++17 and see only the first part.
+// patched sources include it too.
 #pragma once
 
 namespace PortDualScreen
