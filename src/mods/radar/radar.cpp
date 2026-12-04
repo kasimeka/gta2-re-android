@@ -1,7 +1,7 @@
 #include "radar/radar.h"
 #include "radar/map/pause_map.h"
 #include "radar/map/pause_map_layout.h"
-#include "radar/radar_draws.h"
+#include "radar/view.h"
 #include "radar/radar_layout.h"
 
 #include "Camera.hpp"

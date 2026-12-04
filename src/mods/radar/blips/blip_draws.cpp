@@ -1,30 +1,23 @@
-#include "radar/radar_draws.h"
-#include "radar/blips.h"
+#include "radar/blips/blip_draws.h"
+#include "radar/blips/blips.h"
+#include "radar/blips/places.h"
 #include "radar/colour.h"
-#include "radar/map_picture.h"
-#include "radar/places.h"
 #include "radar/radar_layout.h"
 
 #include "Draw.hpp"
 #include "Frontend.hpp"
-#include "GameSession.hpp"
 #include "Hud.hpp"
 #include "Ped.hpp"
-#include "ScriptManager.hpp"
-#include "gtx_0x106C.hpp"
-#include "map_0x370.hpp"
 
-#include <algorithm>
 #include <ang16.hpp>
 #include <Fix16.hpp>
 #include <Function.hpp>
 #include <array>
+#include <cstddef>
 #include <cstdint>
-#include <cstring>
 #include <enums.hpp>
 #include <optional>
 #include <span>
-#include <string_view>
 #include <type_traits>
 #include <types.hpp>
 #include <variant>
@@ -33,11 +26,9 @@
 
 #include "rendering/frame.h"
 #include "rendering/rendering.h"
-#include "rendering/texture_pool.h"
 
 using PortRadar::Box;
 using PortRadar::HudPoint;
-using PortRadar::Picture;
 
 // The mission titles' font (Hud.cpp): big letters with their outline drawn into them.
 EXTERN_GLOBAL(u16, gMessageFont_7062F0);
@@ -65,9 +56,6 @@ constexpr PortRadar::Rgba kChurchColour{0xFFFFFFFFU};
 constexpr s16 kLogoSprites = 63;
 // A gang's arrow sprite is its colour, 1 to 7 (Gang::field_138_arrow_colour); its logo is the HUD sprite after it.
 constexpr size_t kGangColours = 8;
-constexpr float kBorderWidth = 2.0F;
-constexpr uint32_t kMapTint = 0xD8FFFFFFU;
-constexpr uint32_t kBorderColour = 0xC0000000U;
 // How a sprite blip is drawn: see-through as the HUD's arrows (Hud_Arrow::DrawArrow_5D0C90), or solid as the respect
 // bars' gang logos (Hud_GangRespectBars::DrawGangRespectBars_5CFA70).
 enum class Look : uint8_t
@@ -75,53 +63,6 @@ enum class Look : uint8_t
     SeeThrough,
     Solid,
 };
-
-// Which level a map picture shows: its map and style files.
-// GameSession keeps file names in fields this long.
-constexpr size_t kNameChars = 32;
-struct LevelKey
-{
-    std::array<char, kNameChars> map{};
-    std::array<char, kNameChars> style{};
-    auto operator==(const LevelKey&) const -> bool = default;
-};
-
-auto KeyOf(GameSession& session) -> LevelKey
-{
-    LevelKey key{};
-    const std::string_view map(session.GetMapName_4C5940());
-    const std::string_view style(session.GetStyleName_4C5950());
-    std::memcpy(key.map.data(), map.data(), std::min(map.size(), key.map.size() - 1));
-    std::memcpy(key.style.data(), style.data(), std::min(style.size(), key.style.size() - 1));
-    return key;
-}
-
-struct Painted
-{
-    LevelKey level;
-    Picture picture;
-};
-std::optional<Painted> gPicture;
-// Painted here, then copied into the renderer. All zero until used, so it stays in .bss.
-constexpr size_t kPixelsAlign = 16;
-alignas(kPixelsAlign) std::array<uint8_t, PortRadar::MapPicture::kBytes> gPixels{};
-
-// The current level's picture, painted the first time the radar shows in it.
-auto PictureOfLevel() -> const Picture&
-{
-    const LevelKey level = KeyOf(gGameSession_67E8E0);
-    if (!gPicture || gPicture->level != level)
-    {
-        PortRadar::ForgetPicture();
-        PortRadar::MapPicture::Build(*gMap_0x370_6F6268, *gGtx_0x106C_703DD4, gPixels);
-        gPicture =
-            Painted{.level = level,
-                    .picture = {.texture = PortRendering::CreateMapTexture(gPixels),
-                                .places = gScriptManager_6F8060 != nullptr ? PortRadar::PlacesOf(*gScriptManager_6F8060)
-                                                                           : PortRadar::Places{}}};
-    }
-    return gPicture->picture;
-}
 
 void DrawFigureAt(s16 sprite, HudPoint spot, Ang16 rotation, float scale, s32 paletteType, Look look)
 {
@@ -155,8 +96,9 @@ void DrawGarage(HudPoint spot, float unit)
                     gMessageFont_7062F0, Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
 }
 
-// The church (on the radar's edge when past it), and the garages and the gangs' homes the radar covers.
-void DrawPlaces(const PortRadar::Places& places, const PortRadar::Window& window, const Box& box, float unit)
+} // namespace
+
+void PortRadar::DrawPlaces(const Places& places, const Window& window, const Box& box, float unit)
 {
     const float half = kPlaceHalfSide * unit;
     const float edge = half + (kOutline * unit);
@@ -186,13 +128,11 @@ void DrawPlaces(const PortRadar::Places& places, const PortRadar::Window& window
     }
 }
 
-// Each arrow the HUD shows, at its target. A gang's (its phones) is its logo, where the radar covers it, and on the
-// radar's edge for only the gang's nearest past it. The rest (missions) are a purple shape showing whether the target
-// is above, below or level with the player, kept on the radar's edge when past it, and drawn over everything else.
-// unit: the UI scale.
-void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& window, const Box& box, float unit,
-                    PortRadar::Blocks player, float playerZ)
+void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Ped& player, const Window& window,
+                               const Box& box, float unit)
 {
+    const Blocks here{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
+    const float playerZ = player.get_cam_z().ToFloat();
     // Each gang's nearest phone past the radar's edge, kept on the edge as the HUD keeps one arrow per gang.
     struct Nearest
     {
@@ -229,8 +169,8 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
                 DrawLogo(static_cast<uint8_t>(sprite), *spot, unit);
                 continue;
             }
-            const float dx = aim.x - player.x;
-            const float dy = aim.y - player.y;
+            const float dx = aim.x - here.x;
+            const float dy = aim.y - here.y;
             const float distance2 = (dx * dx) + (dy * dy);
             std::optional<Nearest>& best = nearest[sprite];
             if (!best || distance2 < best->distance2)
@@ -257,27 +197,11 @@ void DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const PortRadar::Window& w
                      PortRadar::ShapeOf(mission.level, spot, half, kMissionColour));
     }
 }
-} // namespace
 
-void PortRadar::ForgetPicture()
+void PortRadar::DrawPlayer(const Ped& player, const Window& window, const Box& box, float unit)
 {
-    if (gPicture)
-    {
-        PortRendering::ReleaseTexture(gPicture->picture.texture);
-        gPicture.reset();
-    }
-}
-
-void PortRadar::DrawView(const Hud_Arrow_7C_Array& arrows, const Ped& player, const Window& window, const Box& box,
-                         float uiScale)
-{
-    const Picture& picture = PictureOfLevel();
     const Blocks here{.x = player.get_cam_x().ToFloat(), .y = player.get_cam_y().ToFloat()};
-    PortRendering::DrawTriangles(std::nullopt, Blend::Alpha, BorderQuad(box, kBorderWidth * uiScale, kBorderColour));
-    PortRendering::DrawTriangles(picture.texture, Blend::Alpha, MapQuad(window, box, kMapTint));
-    DrawPlaces(picture.places, window, box, uiScale);
-    DrawArrowBlips(arrows, window, box, uiScale, here, player.get_cam_z().ToFloat());
     // The under-roof marker points the opposite way to the player (Hud_UnderRoofArrowMarker::Update_5CF730).
-    DrawFigureAt(0, InView(window, box, here, kPlayerInset * uiScale), player.GetRotation() + kAng180_669156,
-                 kPlayerScale * uiScale, palette_types_enum::sprites_2, Look::SeeThrough);
+    DrawFigureAt(0, InView(window, box, here, kPlayerInset * unit), player.GetRotation() + kAng180_669156,
+                 kPlayerScale * unit, palette_types_enum::sprites_2, Look::SeeThrough);
 }

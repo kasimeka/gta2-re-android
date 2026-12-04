@@ -1,12 +1,7 @@
-// Inside the radar slice: what the radar and the pause map (radar/map) both draw, a view of the level's map with the
-// HUD's blips on it. Game thread.
+// Inside the radar slice: what the radar and the pause map (radar/map) both draw, a view of the level's map
+// (radar/picture) with the HUD's blips (radar/blips) on it. Game thread.
 #pragma once
-#include <array>
-#include <cstddef>
-#include <optional>
-
-#include "radar/colour.h"
-#include "radar/places.h"
+#include "radar/blips/places.h"
 #include "radar/radar_layout.h"
 #include "rendering/texture_pool.h"
 

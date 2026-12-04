@@ -1,6 +1,6 @@
-#include "radar/map_picture.h"
+#include "radar/picture/map_picture.h"
 #include "radar/colour.h"
-#include "radar/style_reads.h"
+#include "radar/picture/style_reads.h"
 
 #include "block_face.hpp"
 #include "gtx_0x106C.hpp"
