@@ -55,8 +55,8 @@ constexpr float kBlipHalfSide = 2.5F;
 constexpr float kPlaceHalfSide = 3.0F;
 // Garages are a plate with a G over it in the zone names' font, whose letters come outlined; the letter is taller than
 // the plate.
-constexpr float kGarageHalfSide = 3.5F;
-constexpr float kGarageLetterHalf = 6.0F;
+constexpr float kGarageHalfSide = 5.0F;
+constexpr float kGarageLetterHalf = 10.0F;
 constexpr wchar_t kGarageLetter = L'G';
 constexpr float kOutline = 1.0F;
 constexpr PortRadar::Rgba kOutlineColour{0xFF000000U};
