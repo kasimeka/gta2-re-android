@@ -24,6 +24,14 @@ namespace PortRadar
 {
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortRadar
+namespace PortRadarMap
+{
+bool RegisterNatives(JNIEnv* env);
+// Tells Kotlin when the pause map appears or goes. Game thread, after each frame.
+void AfterFrame(JNIEnv* env);
+// Forces the next AfterFrame to report it, e.g. to a new activity.
+void ResendShown();
+} // namespace PortRadarMap
 namespace PortSpawnDistance
 {
 bool RegisterNatives(JNIEnv* env);

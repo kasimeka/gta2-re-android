@@ -9,6 +9,7 @@ import com.gta2.android.controls.PortraitPanels
 import com.gta2.android.controls.WalkStick
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.HudArrows
 import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.settings.GameOptions
@@ -32,6 +33,7 @@ internal data class NativeConfig(
     val churchArrow: ChurchArrowMode,
     val radar: RadarMode,
     val radarSize: Float,
+    val hudArrows: HudArrows,
     val spawnDistance: Float,
     val dualScreen: Boolean,
     val viewportHudScale: Float,
@@ -64,6 +66,7 @@ internal fun nativeConfig(settings: GameSettings, budget: PowerBudget, features:
         churchArrow = settings.churchArrow,
         radar = settings.radar,
         radarSize = settings.radarSize / PERCENT,
+        hudArrows = settings.hudArrows,
         spawnDistance = settings.spawnDistance / PERCENT,
         dualScreen = dualScreen(settings, features),
         viewportHudScale = settings.portraitViewportHudScale / PERCENT,

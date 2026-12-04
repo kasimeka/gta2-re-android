@@ -31,6 +31,16 @@ FARPROC FindExport(const char* name);
 inline constexpr uint16_t kMapSide = 1024;
 TextureId CreateMapTexture(std::span<const uint8_t> rgba);
 void ReleaseTexture(TextureId texture);
+// Where the HUD drawn over the world view lands on the surface, as the last frame laid it out: a HUD point (x, y) is
+// surface pixel (originX + x * perUnitX, originY + y * perUnitY), top-left origin. Game thread.
+struct HudOnSurface
+{
+    float originX;
+    float originY;
+    float perUnitX;
+    float perUnitY;
+};
+HudOnSurface HudPlacement();
 // Triangles in the frame being recorded, after what the game drew so far (vertices in reference space). Game thread.
 void DrawTriangles(std::optional<TextureId> texture, Blend blend, std::span<const FrameVertex> verts);
 

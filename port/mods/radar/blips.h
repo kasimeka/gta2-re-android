@@ -86,28 +86,6 @@ constexpr BlipShape CrossOf(HudPoint at, float half, Rgba colour)
     return shape;
 }
 
-// A garage: a square turned on its corner.
-constexpr BlipShape DiamondOf(HudPoint at, float half, Rgba colour)
-{
-    const auto vertex = [&](float x, float y) {
-        return FrameVertex{.x = x,
-                           .y = y,
-                           .w = 1.0F,
-                           .u = 0,
-                           .v = 0,
-                           .rgba = colour.value,
-                           .wx = 0,
-                           .wy = 0,
-                           .wz = 0,
-                           .lit = LitKind::Unlit};
-    };
-    const FrameVertex top = vertex(at.x, at.y - half);
-    const FrameVertex right = vertex(at.x + half, at.y);
-    const FrameVertex bottom = vertex(at.x, at.y + half);
-    const FrameVertex left = vertex(at.x - half, at.y);
-    return {.verts = {top, right, bottom, top, bottom, left}, .count = 6};
-}
-
 // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
 static_assert(LevelOf(5.0F, 2.0F) == Level::Above && LevelOf(2.0F, 5.0F) == Level::Below &&
               LevelOf(2.5F, 2.0F) == Level::Same);
@@ -116,6 +94,5 @@ static_assert(ShapeOf(Level::Above, {.x = 10, .y = 10}, 2, Rgba{1}).verts[0].y =
 static_assert(ShapeOf(Level::Below, {.x = 10, .y = 10}, 2, Rgba{1}).verts[2].y == 12, "points down");
 static_assert(CrossOf({.x = 10, .y = 10}, 3, Rgba{1}).verts[6].x == 7 &&
               CrossOf({.x = 10, .y = 10}, 3, Rgba{1}).verts[0].x == 9);
-static_assert(DiamondOf({.x = 10, .y = 10}, 2, Rgba{1}).verts[1].x == 12);
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 } // namespace PortRadar

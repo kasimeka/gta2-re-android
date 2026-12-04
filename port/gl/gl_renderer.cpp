@@ -172,6 +172,8 @@ SurfaceSize gSurface = SurfaceSize::Of(kStartWidth, kStartHeight);
 unsigned gPresentsSincePerfLog = 0; // < kPerfLogEvery
 // Reference rows on screen: kRefH for a 4:3 frame, more in a tall portrait viewport.
 float gViewRows = kRefH;
+// Where the frame's last pass (the HUD over the world view) lands on the surface; read next frame.
+PortRendering::HudOnSurface gHudPlacement{.originX = 0.0F, .originY = 0.0F, .perUnitX = 1.0F, .perUnitY = 1.0F};
 
 auto NowMs() -> double
 {
@@ -411,6 +413,11 @@ auto PortView::Rows() -> float
     return gViewRows;
 }
 
+auto PortRendering::HudPlacement() -> HudOnSurface
+{
+    return gHudPlacement;
+}
+
 void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* verts, int vertCount, RefWidth refWidth,
                      std::optional<HudRange> hud)
 {
@@ -438,6 +445,19 @@ void gta2_gl_present(const FrameCommand* cmds, int cmdCount, const FrameVertex* 
                                               .verts = std::span(verts, static_cast<size_t>(vertCount))});
     // The camera sizes its view bounds from this (opengl camera-view-bounds patch); read next frame.
     gViewRows = plan.ViewRows();
+    if (!plan.Passes().empty())
+    {
+        const FramePass hudPass = plan.Passes().back();
+        const auto w = static_cast<float>(hudPass.viewport.w);
+        const auto h = static_cast<float>(hudPass.viewport.h);
+        // Clip space runs -1 to 1 across the viewport; GL's y runs up from the bottom, the surface's down from the top.
+        gHudPlacement = {.originX =
+                             static_cast<float>(hudPass.viewport.x) + ((hudPass.view.offsetX + 1.0F) * w / kClipSpan),
+                         .originY = static_cast<float>(gSurface.H() - hudPass.viewport.y) -
+                                    ((hudPass.view.offsetY + 1.0F) * h / kClipSpan),
+                         .perUnitX = hudPass.view.scaleX * w / kClipSpan,
+                         .perUnitY = -hudPass.view.scaleY * h / kClipSpan};
+    }
 
     glUseProgram(scene.program);
     glUniform1f(scene.locGamma, gGamma);

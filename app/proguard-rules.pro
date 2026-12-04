@@ -21,6 +21,9 @@
 -keepclassmembers class com.gta2.android.dualscreen.DualScreenNative {
     static void onHudContentChanged(float, float);
 }
+-keepclassmembers class com.gta2.android.mods.radar.map.PauseMapNative {
+    static void onPauseMapShown(boolean);
+}
 # Swappy (port/third_party/swappy) builds it and calls these by name and signature.
 -keep class com.gta2.android.framepacing.SwappyDisplayManager {
     <init>(long, android.app.Activity);

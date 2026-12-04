@@ -24,6 +24,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
         PortBirdsEyeCamera::RegisterNatives,
         PortChurchArrow::RegisterNatives,
         PortRadar::RegisterNatives,
+        PortRadarMap::RegisterNatives,
         PortSpawnDistance::RegisterNatives,
         PortInterp::RegisterNatives,
         PortHud::RegisterNatives,

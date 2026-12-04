@@ -8,4 +8,6 @@ internal object Radar {
     fun setRadar(mode: RadarMode) = Unit
 
     fun setSize(multiple: Float) = Unit
+
+    fun setHudArrows(arrows: HudArrows) = Unit
 }

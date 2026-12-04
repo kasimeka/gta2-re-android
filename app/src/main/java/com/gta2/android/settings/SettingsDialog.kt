@@ -28,6 +28,7 @@ import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.HudArrows
 import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 
@@ -176,7 +177,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         summary: String,
         initial: Boolean,
         onChange: (Boolean) -> Unit,
-    ) {
+    ): View {
         val sw =
             SwitchCompat(context).apply {
                 isChecked = initial
@@ -198,6 +199,20 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 setOnClickListener { sw.toggle() }
             }
         parent.addView(row)
+        return row
+    }
+
+    // A row that does nothing while another setting overrides it: greyed out and taking no taps.
+    private fun setUsable(row: View, usable: Boolean) {
+        row.alpha = if (usable) 1f else UNUSABLE_ALPHA
+        setEnabledWithin(row, usable)
+    }
+
+    private fun setEnabledWithin(view: View, enabled: Boolean) {
+        view.isEnabled = enabled
+        if (view is LinearLayout) {
+            for (i in 0 until view.childCount) setEnabledWithin(view.getChildAt(i), enabled)
+        }
     }
 
     /** A title, then one radio button per choice, each with its own description under its label. */
@@ -375,7 +390,43 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 Triple(TimeOfDay.NOON, "Always noon", "Full daylight"),
             )
         addChoice(tab, "Time of day", timeChoices, draft.timeOfDay) { draft = draft.copy(timeOfDay = it) }
-        if (Feature.CHURCH_ARROW in Feature.BUILT) {
+        if (Feature.RADAR in Feature.BUILT) addRadarRows(tab)
+        if (Feature.CHURCH_ARROW in Feature.BUILT) addChurchArrowRow(tab)
+        addCameraRows(tab)
+    }
+
+    // The church arrow's row, greyed out while the game's arrows are disabled.
+    private var churchArrowRow: View? = null
+
+    private fun addRadarRows(tab: LinearLayout) {
+        addSwitch(
+            tab,
+            "Radar",
+            "A map of the area around you, with the arrows' targets on it",
+            draft.radar == RadarMode.SHOWN,
+        ) {
+            draft = draft.copy(radar = RadarMode.of(shown = it))
+        }
+        addSlider(
+            tab,
+            Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SettingLimits.RADAR_SIZE),
+            draft.radarSize,
+        ) {
+            draft = draft.copy(radarSize = it)
+        }
+        addSwitch(
+            tab,
+            "Disable arrows",
+            "Hide the game's arrows pointing at targets; the radar still shows them",
+            draft.hudArrows == HudArrows.HIDDEN,
+        ) {
+            draft = draft.copy(hudArrows = HudArrows.of(shown = !it))
+            churchArrowRow?.let { row -> setUsable(row, !it) }
+        }
+    }
+
+    private fun addChurchArrowRow(tab: LinearLayout) {
+        val row =
             addSwitch(
                 tab,
                 "Church arrow",
@@ -384,25 +435,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             ) {
                 draft = draft.copy(churchArrow = ChurchArrowMode.of(shown = it))
             }
-        }
-        if (Feature.RADAR in Feature.BUILT) {
-            addSwitch(
-                tab,
-                "Radar",
-                "A map of the area around you, with the arrows' targets on it",
-                draft.radar == RadarMode.SHOWN,
-            ) {
-                draft = draft.copy(radar = RadarMode.of(shown = it))
-            }
-            addSlider(
-                tab,
-                Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SettingLimits.RADAR_SIZE),
-                draft.radarSize,
-            ) {
-                draft = draft.copy(radarSize = it)
-            }
-        }
-        addCameraRows(tab)
+        setUsable(row, draft.hudArrows == HudArrows.SHOWN)
+        churchArrowRow = row
     }
 
     private fun addCameraRows(tab: LinearLayout) {
@@ -619,6 +653,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
 
 private const val PAD_DP = 16
 private const val UNSELECTED_TAB_ALPHA = 0.45f
+private const val UNUSABLE_ALPHA = 0.4f
 private const val TAB_MIN_SP = 9f
 private const val SUMMARY_SP = 12f
 private const val SUMMARY_ALPHA = 0.7f

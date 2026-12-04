@@ -15,6 +15,9 @@ complexity:
     # Private helpers name the steps of one class's job; what a class offers others is what is counted.
     ignorePrivate: true
     ignoreOverridden: true
+  # A line count is no measure of a function: a form or a table laid out one item per line is long and plain.
+  LongMethod:
+    active: false
 
 comments:
   # They force KDoc on public declarations: comment slop that restates the names.

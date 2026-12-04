@@ -97,6 +97,21 @@ if [[ -n ${stray} ]]; then
   exit 1
 fi
 
+# The natives look Kotlin methods up by name; R8 drops any it sees nothing call, and JNI_OnLoad then fails on the
+# phone. Each one needs a keep rule.
+step "Kotlin methods the natives call are kept"
+unkept=$(
+  git grep --untracked -hoE 'GetStaticMethodID\([^,]+, "[A-Za-z_]+"' -- 'port/android/*' \
+    | sed -E 's/.*"([A-Za-z_]+)"$/\1/' | sort -u \
+    | while read -r method; do
+      grep -qE "static [a-z]+ ${method}\(" app/proguard-rules.pro || printf '%s\n' "${method}"
+    done
+)
+if [[ -n ${unkept} ]]; then
+  printf 'No keep rule in app/proguard-rules.pro for: %s\n' "${unkept}"
+  exit 1
+fi
+
 step "Python and shell (ruff, basedpyright, shellcheck)"
 ruff check
 basedpyright

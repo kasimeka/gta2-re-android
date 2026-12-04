@@ -1,4 +1,5 @@
-// The radar slice's facade: an option for a minimap of the level, with the HUD's arrows on it (mods/radar patch).
+// The radar slice's facade: an option for a minimap of the level, with the HUD's arrows on it, and a tall map of it on
+// the pause screen (radar/map) (mods/radar patch).
 // Compiled out with GTA2_ENABLE_RADAR=OFF (GTA2_RADAR=0): the patch then leaves its hook out and
 // port/android/mods/radar binds nothing. Included by upstream's Hud.cpp (gnu++17).
 #pragma once
@@ -15,6 +16,13 @@ enum class RadarMode : int32_t
 {
     Hidden = 0, // the original HUD
     Shown = 1,
+};
+
+// Kotlin's HudArrows sends these ids: whether the game's own arrows draw while the radar shows their targets.
+enum class HudArrows : int32_t
+{
+    Shown = 0, // the original HUD
+    Hidden = 1,
 };
 
 // The radar's size as a multiple of its usual one.
@@ -49,10 +57,19 @@ class RadarSize
 static_assert(RadarSize::Nearest(5.0f).Value() == RadarSize::kMax);
 static_assert(RadarSize::Nearest(__builtin_nanf("")).Value() == 1.0f);
 
-// The selected mode and size (Kotlin sets them through port/android/mods/radar, on the game's thread).
+// The selected settings (Kotlin sets them through port/android/mods/radar, on the game's thread).
 void SetMode(RadarMode mode);
 void SetSize(RadarSize size);
+void SetHudArrows(HudArrows arrows);
 
-// From Hud::DrawGui, after the HUD's lower part: draws the radar with the arrows the HUD shows.
+// From Hud::DrawGui, after the HUD's lower part: draws the radar, or while the game is paused the pause map, with the
+// arrows the HUD shows.
 void Draw(const Hud_Arrow_7C_Array& arrows);
+// Whether the game's own arrows draw: not when switched off, nor under the pause map.
+bool DrawsHudArrows();
+// The pause screen: whether its "PAUSED" pill shows, and how many rows down its stats line goes.
+bool ShowsPausePill();
+int32_t PauseStatsDrop();
+// The pause map is up (port/android/mods/radar/map tells Kotlin, which then hands it the fingers). Game thread.
+bool PauseMapShown();
 } // namespace PortRadar

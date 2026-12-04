@@ -35,6 +35,21 @@ void SetRadar(JNIEnv* /*unused*/, jobject /*unused*/, jint modeId)
     PortRadar::SetMode(*mode);
 }
 
+void SetHudArrowsNative(JNIEnv* /*unused*/, jobject /*unused*/, jint arrowsId)
+{
+    switch (arrowsId)
+    {
+    case static_cast<jint>(PortRadar::HudArrows::Shown):
+        PortRadar::SetHudArrows(PortRadar::HudArrows::Shown);
+        return;
+    case static_cast<jint>(PortRadar::HudArrows::Hidden):
+        PortRadar::SetHudArrows(PortRadar::HudArrows::Hidden);
+        return;
+    default:
+        GTA2_ASSERT(false, "unknown HUD arrows id %d", arrowsId);
+    }
+}
+
 void SetRadarSize(JNIEnv* /*unused*/, jobject /*unused*/, jfloat size)
 {
     PortRadar::SetSize(PortRadar::RadarSize::Nearest(size));
@@ -46,6 +61,7 @@ auto PortRadar::RegisterNatives(JNIEnv* env) -> bool
     static const auto kMethods = std::to_array({
         Jni::Native("setRadar", "(I)V", SetRadar),
         Jni::Native("setRadarSize", "(F)V", SetRadarSize),
+        Jni::Native("setHudArrows", "(I)V", SetHudArrowsNative),
     });
     return Jni::RegisterNatives(env, "com/gta2/android/mods/radar/RadarNative", kMethods);
 }

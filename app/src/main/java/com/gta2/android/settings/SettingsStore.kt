@@ -6,6 +6,7 @@ import com.gta2.android.common.mediaFolderOf
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.HudArrows
 import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 import java.io.File
@@ -151,6 +152,11 @@ object SettingsStore {
             intCodec("masterVolume", { it.masterVolume }, { s, v -> s.copy(masterVolume = v) }),
             intCodec("spawnDistance", { it.spawnDistance }, { s, v -> s.copy(spawnDistance = v) }),
             intCodec("radarSize", { it.radarSize }, { s, v -> s.copy(radarSize = v) }),
+            boolCodec(
+                "hudArrows",
+                { it.hudArrows == HudArrows.SHOWN },
+                { s, v -> s.copy(hudArrows = HudArrows.of(shown = v)) },
+            ),
             intCodec(
                 "portraitViewportHudScale",
                 { it.portraitViewportHudScale },

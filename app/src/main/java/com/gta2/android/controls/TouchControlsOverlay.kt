@@ -53,6 +53,9 @@ class TouchControlsOverlay(
 
     private val pointers = TouchPointers()
 
+    /** Takes the touches the pause screen's buttons do not, while it wants them; set once by the activity. */
+    internal var spareTouches: SpareTouches? = null
+
     private var knob = Point(0f, 0f)
     private var drive = StickDrive.RELEASED
     private val trackRect = RectF()
@@ -610,10 +613,16 @@ class TouchControlsOverlay(
             MotionEvent.ACTION_DOWN,
             MotionEvent.ACTION_POINTER_DOWN ->
                 if (onDown(layout, Point(event.getX(idx), event.getY(idx)), pid)) performClick()
-            MotionEvent.ACTION_MOVE -> onMove(event)
+            MotionEvent.ACTION_MOVE -> {
+                moveSpare(event)
+                onMove(event)
+            }
             MotionEvent.ACTION_UP,
             MotionEvent.ACTION_POINTER_UP -> onUp(pid)
-            MotionEvent.ACTION_CANCEL -> releaseAll()
+            MotionEvent.ACTION_CANCEL -> {
+                spareTouches?.cancel()
+                releaseAll()
+            }
         }
         return true
     }
@@ -622,12 +631,16 @@ class TouchControlsOverlay(
     // was tapped: a click.
     private fun onDown(layout: ControlsLayout, at: Point, pid: Int): Boolean {
         if (pointers.isTracked(pid)) onUp(pid)
-        val id = buttonAt(shown(), layout, stripShift, at.x, at.y)
+        val spare = spareTouches?.takeIf { it.wanted }
+        val id =
+            buttonAt(shown(), layout, stripShift, at.x, at.y)?.takeIf { spare == null || it in PAUSE_SCREEN_BUTTONS }
         if (id != null) {
             when (val pressed = id.action) {
                 ButtonAction.OpenSettings -> return true
                 is ButtonAction.Key -> holdButton(id, pressed.key, pid)
             }
+        } else if (spare != null) {
+            spare.down(pid, at)
         } else if (stickKind() != StickKind.NONE && layout.stickZone.contains(at.x, at.y)) {
             pointers.pressStick(pid, at)
             aimStick()
@@ -651,7 +664,14 @@ class TouchControlsOverlay(
         }
     }
 
+    // The taker ignores pointers it was never handed.
+    private fun moveSpare(event: MotionEvent) {
+        val spare = spareTouches ?: return
+        for (i in 0 until event.pointerCount) spare.move(event.getPointerId(i), Point(event.getX(i), event.getY(i)))
+    }
+
     private fun onUp(pid: Int) {
+        spareTouches?.up(pid)
         when (pointers.releaseStickPointer(pid)) {
             StickRelease.NONE -> Unit
             StickRelease.HANDED_OFF -> {
@@ -797,3 +817,6 @@ private const val FACE_ARROW_HEIGHT = 0.9f
 private const val RECT_CORNER = 0.35f
 // Labels stay more opaque than their buttons, readable at low opacity settings.
 private const val LABEL_ALPHA_BOOST = 1.4f
+
+// While the pause map takes the fingers, the only buttons that still work: the pause screen's.
+private val PAUSE_SCREEN_BUTTONS = setOf(ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS)

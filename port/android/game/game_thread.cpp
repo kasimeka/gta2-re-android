@@ -198,6 +198,7 @@ class AppHooks final : public PortGame::PlatformHooks
     {
         PortControls::AfterFrame(env_);
         PortDualScreen::AfterFrame(env_);
+        PortRadarMap::AfterFrame(env_);
     }
     void ControlModeStale() override
     {
@@ -445,6 +446,7 @@ void Run()
                                shown.reset();
                                PortControls::ResendControlMode();
                                PortDualScreen::ResendHudContent();
+                               PortRadarMap::ResendShown();
                            },
                        },
                        inbox.events[i]);

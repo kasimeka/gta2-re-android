@@ -37,6 +37,7 @@ import com.gta2.android.mods.birdseyecamera.BirdsEyeCamera
 import com.gta2.android.mods.churcharrow.ChurchArrow
 import com.gta2.android.mods.lighting.Lighting
 import com.gta2.android.mods.radar.Radar
+import com.gta2.android.mods.radar.map.PauseMap
 import com.gta2.android.mods.spawndistance.SpawnDistance
 import com.gta2.android.power.PowerBudget
 import com.gta2.android.power.PowerSaving
@@ -235,11 +236,7 @@ class MainActivity : AppCompatActivity() {
             applyFrameCap()
         }
 
-        val overlay =
-            TouchControlsOverlay(
-                context = this,
-                onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
-            )
+        val overlay = newOverlay()
 
         session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED)
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { overlay.gameStyle = style } }
@@ -352,6 +349,7 @@ class MainActivity : AppCompatActivity() {
         ChurchArrow.setChurchArrow(config.churchArrow)
         Radar.setRadar(config.radar)
         Radar.setSize(config.radarSize)
+        Radar.setHudArrows(config.hudArrows)
         SpawnDistance.setMultiple(config.spawnDistance)
         DualScreen.setEnabled(config.dualScreen)
         DualScreen.setViewportHudScale(config.viewportHudScale)
@@ -384,6 +382,10 @@ class MainActivity : AppCompatActivity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean =
         gamepad.onMotion(event) || super.onGenericMotionEvent(event)
 
+    private fun newOverlay(): TouchControlsOverlay =
+        TouchControlsOverlay(context = this, onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) })
+            .apply { spareTouches = PauseMap.touches(tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density) }
+
     override fun onPause() {
         super.onPause()
         GameThread.post {
@@ -414,3 +416,6 @@ class MainActivity : AppCompatActivity() {
 
 // The game's saves folder (its player\), under the media folder.
 private const val SAVES_DIR_NAME = "player"
+
+// How far a finger may wander and still tap the pause map (density-independent pixels).
+private const val TAP_SLOP_DP = 12f

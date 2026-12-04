@@ -1,5 +1,5 @@
 if(GTA2_ENABLE_RADAR)
-    list(APPEND PORT_SOURCES android/mods/radar/radar_jni.cpp)
+    list(APPEND PORT_SOURCES android/mods/radar/radar_jni.cpp android/mods/radar/map/pause_map_jni.cpp)
 else()
-    list(APPEND PORT_SOURCES android/mods/radar/radar_jni_off.cpp)
+    list(APPEND PORT_SOURCES android/mods/radar/radar_jni_off.cpp android/mods/radar/map/pause_map_jni_off.cpp)
 endif()

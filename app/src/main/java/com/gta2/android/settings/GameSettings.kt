@@ -5,6 +5,7 @@ import com.gta2.android.common.Orientation
 import com.gta2.android.controls.ControlScheme
 import com.gta2.android.mods.birdseyecamera.CameraHeight
 import com.gta2.android.mods.churcharrow.ChurchArrowMode
+import com.gta2.android.mods.radar.HudArrows
 import com.gta2.android.mods.radar.RadarMode
 import com.gta2.android.power.PowerSavingMode
 
@@ -33,6 +34,7 @@ data class GameSettings(
     val churchArrow: ChurchArrowMode = ChurchArrowMode.HIDDEN,
     val radar: RadarMode = RadarMode.HIDDEN,
     val radarSize: Int = 100,
+    val hudArrows: HudArrows = HudArrows.SHOWN,
     val spawnDistance: Int = 100,
     val interpolation: Boolean = true,
     val showTouchControls: Boolean = true,
