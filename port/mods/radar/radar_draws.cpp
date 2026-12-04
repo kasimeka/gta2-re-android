@@ -39,8 +39,8 @@ using PortRadar::Box;
 using PortRadar::HudPoint;
 using PortRadar::Picture;
 
-// The brief subtitle's font (Hud.cpp): plain white letters with the sprite palette.
-EXTERN_GLOBAL(u16, gBriefFont_7065C4);
+// The pause screen's "PAUSED" lettering (Hud.cpp), white with the sprite palette.
+EXTERN_GLOBAL(u16, gPauseFont_7063F8);
 
 namespace
 {
@@ -53,7 +53,7 @@ constexpr float kPlayerInset = 6.0F;
 // Mission targets, the church and the garages: shapes this far either side of their place, outlined.
 constexpr float kBlipHalfSide = 2.5F;
 constexpr float kPlaceHalfSide = 3.0F;
-// Garages are a plate with a white G on it, in the brief subtitle's font, its height this share of the plate's.
+// Garages are a plate with a white G on it, in the pause screen's font, its height this share of the plate's.
 constexpr float kGarageHalfSide = 5.0F;
 constexpr float kGarageLetterShare = 0.8F;
 constexpr float kOutline = 1.0F;
@@ -161,11 +161,11 @@ void DrawGarage(HudPoint spot, float unit)
     DrawOutlined(PortRadar::ShapeOf(PortRadar::Level::Same, spot, half + (kOutline * unit), kOutlineColour),
                  PortRadar::ShapeOf(PortRadar::Level::Same, spot, half, kGarageColour));
     std::array<wchar_t, 2> letter{L'G', L'\0'};
-    const auto width = static_cast<float>(Frontend::GetMaxTextWidth_5D8990(letter.data(), gBriefFont_7065C4));
-    const auto height = static_cast<float>(GetLineSpacingFromFontType_5D7700(gBriefFont_7065C4));
+    const auto width = static_cast<float>(Frontend::GetMaxTextWidth_5D8990(letter.data(), gPauseFont_7063F8));
+    const auto height = static_cast<float>(GetLineSpacingFromFontType_5D7700(gPauseFont_7063F8));
     const float scale = (height > 0 ? 2 * half * kGarageLetterShare / height : unit);
     DrawText_5D8A10(letter.data(), Fix16(spot.x - (width * scale / 2)), Fix16(spot.y - (height * scale / 2)),
-                    gBriefFont_7065C4, Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
+                    gPauseFont_7063F8, Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
 }
 
 // The church (on the radar's edge when past it), and the garages and the gangs' homes the radar covers.
