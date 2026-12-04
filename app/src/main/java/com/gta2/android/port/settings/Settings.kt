@@ -33,7 +33,7 @@ internal object Settings {
     @Volatile var openGameSettingsListener: (() -> Unit)? = null
 }
 
-/** Bound by src/android/settings/settings_jni.cpp. */
+/** Bound by src/android/port/settings/settings_jni.cpp. */
 private object SettingsNative {
     init {
         NativeLibrary.load()

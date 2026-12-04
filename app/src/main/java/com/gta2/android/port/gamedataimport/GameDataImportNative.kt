@@ -14,7 +14,7 @@ enum class InstallShieldError {
     NOTHING_EXTRACTED,
 }
 
-/** InstallShield installer unpacking; bound by src/android/gamedataimport/gamedataimport_jni.cpp. */
+/** InstallShield installer unpacking; bound by src/android/port/gamedataimport/gamedataimport_jni.cpp. */
 internal object GameDataImportNative {
     init {
         NativeLibrary.load()

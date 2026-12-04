@@ -6,7 +6,7 @@ index 6049e6a..ee5e10b 100644
  #define FIX16_POINT_ZERO kFpZero_7064C0
  #include "Hud.hpp"
 +#if GTA2_DUAL_SCREEN
-+#include "dualscreen/dual_screen.h"
++#include "dual-screen/dual_screen.h"
 +#endif
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"

@@ -7,7 +7,7 @@ internal object Hud {
     fun setHudScale(scale: Float) = HudNative.setHudScale(scale)
 }
 
-/** Bound by src/android/hud/hud_jni.cpp. */
+/** Bound by src/android/port/hud/hud_jni.cpp. */
 private object HudNative {
     init {
         NativeLibrary.load()

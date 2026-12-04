@@ -4,7 +4,7 @@ import com.gta2.android.port.rendering.FrameCap
 
 /**
  * What a frame showed, and how often such frames have something new; matches GameScreen in
- * src/android/game/game_jni.cpp.
+ * src/android/port/game/game_jni.cpp.
  */
 enum class GameScreen(val id: Int, val cap: FrameCap) {
     /** Play draws on every refresh (interpolated between logic steps). */

@@ -1,0 +1,24 @@
+diff --git a/Source/Hud.cpp b/Source/Hud.cpp
+index 8db1f55..75d77ba 100644
+--- a/Source/Hud.cpp
++++ b/Source/Hud.cpp
+@@ -4,6 +4,9 @@
+ #include "rendering/rendering.h"
+ #include "dual-screen/dual_screen.h"
+ #endif
++#if GTA2_CHURCH_ARROW
++#include "church-arrow/church_arrow.h"
++#endif
+ #include "hud_message_priority.hpp"
+ #include "hud_brief_priority.hpp"
+ #include "voice_line.hpp"
+@@ -1149,6 +1152,9 @@ void Hud_Arrow_7C_Array::ClearOrphanInfoPhoneArrows_5D0F80()
+ MATCH_FUNC(0x5d0fd0)
+ void Hud_Arrow_7C_Array::UpdateArrows_5D0FD0()
+ {
++#if GTA2_CHURCH_ARROW
++    PortChurchArrow::Update(*this);
++#endif
+     FindVisibleGangArrow_5D0EF0();
+ 
+     for (s32 i = 0; i < GTA2_COUNTOF(field_0_array); i++)

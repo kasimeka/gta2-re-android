@@ -19,28 +19,28 @@ port/android/android-input-shim.patch
 port/android/frontend-frame-catch-up.patch
 
 # mods/lighting: dynamic lights from cars, gunfire, fires and explosions
-mods/lighting/fancy-lighting-hooks.patch
+mods/lighting.patch
 
 # mods/time-of-day: always dusk, always noon or a day/night cycle; how the map draw lights each frame
-mods/time-of-day/time-of-day.patch
+mods/time-of-day.patch
 
-# port/dual-screen: portrait dual-screen HUD split and HUD reflow
-port/dual-screen/dual-screen-hud-split.patch
-port/dual-screen/hud-brief-subtitle-reflow.patch
-port/dual-screen/hud-quit-message-reflow.patch
-port/dual-screen/hud-wanted-level-position.patch
-port/dual-screen/hud-powerups-beside-weapon.patch
-port/dual-screen/hud-zone-name-under-status-bar.patch
-port/dual-screen/hud-weapon-slot-reserved.patch
+# features/dual-screen: portrait dual-screen HUD split and HUD reflow
+features/dual-screen/dual-screen-hud-split.patch
+features/dual-screen/hud-brief-subtitle-reflow.patch
+features/dual-screen/hud-quit-message-reflow.patch
+features/dual-screen/hud-wanted-level-position.patch
+features/dual-screen/hud-powerups-beside-weapon.patch
+features/dual-screen/hud-zone-name-under-status-bar.patch
+features/dual-screen/hud-weapon-slot-reserved.patch
 
 # mods/spawn-distance: a setting for how far off screen cars and peds spawn and despawn
-mods/spawn-distance/spawn-distance.patch
+mods/spawn-distance.patch
 
-# port/interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
-port/interpolation/display-rate-interpolation.patch
+# features/interpolation: a frame on every display refresh, sprites and the camera drawn between logic steps
+features/interpolation.patch
 
 # mods/birds-eye-camera: an option to keep the camera zoomed out instead of rising with driving speed
-mods/birds-eye-camera/birds-eye-camera.patch
+mods/birds-eye-camera.patch
 
 # fixes/performance: upstream hot spots made cheaper and allocation-free, same results
 fixes/performance/map-draw-list-linear.patch
@@ -51,7 +51,7 @@ fixes/sound/sound-bank-reload.patch
 fixes/sound/music-lookup.patch
 
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
-mods/church-arrow/church-arrow.patch
+mods/church-arrow.patch
 
 # mods/radar: an option for a minimap of the level with the HUD's arrows on it
-mods/radar/radar.patch
+mods/radar.patch

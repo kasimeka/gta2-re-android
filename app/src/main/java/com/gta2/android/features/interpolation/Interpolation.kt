@@ -7,7 +7,7 @@ internal object Interpolation {
     fun setEnabled(on: Boolean) = InterpolationNative.setInterpolation(on)
 }
 
-/** Bound by src/android/interpolation/interpolation_jni.cpp. */
+/** Bound by src/android/features/interpolation/interpolation_jni.cpp. */
 private object InterpolationNative {
     init {
         NativeLibrary.load()

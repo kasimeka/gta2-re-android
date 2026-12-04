@@ -10,7 +10,7 @@ internal object Rendering {
     fun setCameraZoom(zoom: Float) = RenderingNative.setCameraZoom(zoom)
 }
 
-/** Bound by src/android/rendering/rendering_jni.cpp. */
+/** Bound by src/android/port/rendering/rendering_jni.cpp. */
 private object RenderingNative {
     init {
         NativeLibrary.load()

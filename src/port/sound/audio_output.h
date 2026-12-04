@@ -1,5 +1,5 @@
 #pragma once
-// The platform's audio output (on Android, AAudio in src/android/sound): a stream of the layout's channels at the
+// The platform's audio output (on Android, AAudio in src/android/port/sound): a stream of the layout's channels at the
 // device's own rate, whose thread pulls mixed frames from PortAudio::MixOutput. Game thread, except MixOutput.
 #include <cstdint>
 #include <optional>

@@ -53,7 +53,7 @@ constexpr EngineStartId StartId(const std::expected<void, StartError>& started)
     return EngineStartId::GameExitedEarly;
 }
 
-// The platform's side of the engine (on Android, what src/android/game reports to the app). Game thread.
+// The platform's side of the engine (on Android, what src/android/port/game reports to the app). Game thread.
 class PlatformHooks
 {
   public:

@@ -27,11 +27,16 @@ val optionalSlices =
         OptionalSlice("fancyLighting", "FANCY_LIGHTING", "mods/lighting", "lighting.LightingMod"),
         OptionalSlice("timeOfDay", "TIME_OF_DAY", "mods/time-of-day", "timeofday.TimeOfDayMod"),
         OptionalSlice("radar", "RADAR", "mods/radar", "radar.RadarMod"),
-        OptionalSlice("churchArrow", "CHURCH_ARROW", "mods/churcharrow", "churcharrow.ChurchArrowMod"),
-        OptionalSlice("birdsEyeCamera", "BIRDS_EYE_CAMERA", "mods/birdseyecamera", "birdseyecamera.BirdsEyeCameraMod"),
-        OptionalSlice("spawnDistance", "SPAWN_DISTANCE", "mods/spawndistance", "spawndistance.SpawnDistanceMod"),
-        OptionalSlice("dualScreen", "DUAL_SCREEN", "dualscreen"),
-        OptionalSlice("sound3d", "SOUND_3D", "sound3d"),
+        OptionalSlice("churchArrow", "CHURCH_ARROW", "mods/church-arrow", "churcharrow.ChurchArrowMod"),
+        OptionalSlice(
+            "birdsEyeCamera",
+            "BIRDS_EYE_CAMERA",
+            "mods/birds-eye-camera",
+            "birdseyecamera.BirdsEyeCameraMod",
+        ),
+        OptionalSlice("spawnDistance", "SPAWN_DISTANCE", "mods/spawn-distance", "spawndistance.SpawnDistanceMod"),
+        OptionalSlice("dualScreen", "DUAL_SCREEN", "features/dual-screen"),
+        OptionalSlice("sound3d", "SOUND_3D", "features/sound3d"),
         OptionalSlice("textureAtlas", "TEXTURE_ATLAS"),
     )
 

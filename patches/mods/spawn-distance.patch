@@ -1,0 +1,468 @@
+diff --git a/Source/Camera.cpp b/Source/Camera.cpp
+index dbdc385..7d178c0 100644
+--- a/Source/Camera.cpp
++++ b/Source/Camera.cpp
+@@ -2,6 +2,9 @@
+ #include "Camera.hpp"
+ #include "hud/hud.h"
+ #include "rendering/rendering.h"
++#if GTA2_SPAWN_DISTANCE
++#include "spawn-distance/spawn_distance.h"
++#endif
+ #include "Car.hpp"
+ #include "CarPhysics.hpp"
+ #include "Function.hpp"
+@@ -383,9 +386,11 @@ void Camera::UpdateBoundaries_435B90()
+     field_60_screen_scale.x = Fix16(640) * effectiveZoom;
+     field_60_screen_scale.y = Fix16(640) * effectiveZoom;
+ 
+-    Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
++    // Port: the extents are shared with the spawn bounds (SpawnBounds_Port).
++    Fix16 half_width;
++    Fix16 v;
++    ViewHalfExtents_Port(half_width, v);
+ 
+-    const Fix16 half_width = v * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
+     field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - half_width;
+     if (field_78_view_bounds.field_0_left < kZero_676818)
+     {
+@@ -406,9 +411,6 @@ void Camera::UpdateBoundaries_435B90()
+         field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
+     }
+ 
+-    // The original assumes a 4:3 frame (3/4 of the width); use the rows actually on screen.
+-    v *= Fix16(PortView::Rows() / 640.0f);
+-
+     field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
+     if (field_78_view_bounds.field_8_top < kZero_676818)
+     {
+@@ -435,6 +437,70 @@ void Camera::UpdateBoundaries_435B90()
+     field_20_padded_view_bounds.field_C_bottom = field_78_view_bounds.field_C_bottom + kFpThreeQuarters_67691C;
+ }
+ 
++void Camera::ViewHalfExtents_Port(Fix16& half_width, Fix16& half_height) const
++{
++    const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple());
++    const Fix16 v = (kFpSeven_676838 + field_98_cur_pos.field_8_z) * (kOne_67681C / effectiveZoom) * kFpHalf_67671C;
++    // A frame wider than 640 shows more to the sides at the classic scale.
++    half_width = v * Fix16(static_cast<f32>(field_68_screen_px_width) / 640.0f);
++    // The original assumes a 4:3 frame (3/4 of the width); use the rows actually on screen.
++    half_height = v * Fix16(PortView::Rows() / 640.0f);
++}
++
++#if GTA2_SPAWN_DISTANCE
++static Fix16 ClampToMap_Port(Fix16 coord)
++{
++    if (coord < kZero_676818)
++    {
++        return Fix16(0);
++    }
++    return coord > kMaxMapCoord_67668C ? kMaxMapCoord_67668C : coord;
++}
++#endif
++
++WorldRect Camera::SpawnBounds_Port() const
++{
++#if GTA2_SPAWN_DISTANCE
++    Fix16 half_width;
++    Fix16 half_height;
++    ViewHalfExtents_Port(half_width, half_height);
++    const Fix16 multiple(PortSpawnDistance::Selected().Value());
++    half_width = half_width * multiple;
++    half_height = half_height * multiple;
++    WorldRect bounds;
++    bounds.field_0_left = ClampToMap_Port(field_98_cur_pos.field_0_x - half_width);
++    bounds.field_4_right = ClampToMap_Port(field_98_cur_pos.field_0_x + half_width);
++    bounds.field_8_top = ClampToMap_Port(field_98_cur_pos.field_4_y - half_height);
++    bounds.field_C_bottom = ClampToMap_Port(field_98_cur_pos.field_4_y + half_height);
++    return bounds;
++#else
++    return field_78_view_bounds;
++#endif
++}
++
++bool Camera::IsPointInSpawnBounds_Port(Fix16 x, Fix16 y) const
++{
++    const WorldRect bounds = SpawnBounds_Port();
++    return x >= bounds.field_0_left && x <= bounds.field_4_right && y >= bounds.field_8_top && y <= bounds.field_C_bottom;
++}
++
++bool Camera::IsSpriteInSpawnBounds_Port(Sprite* pSprite, Fix16 margin) const
++{
++    const WorldRect bounds = SpawnBounds_Port();
++    const Fix16 pad = kFpThreeQuarters_67691C + margin;
++    return pSprite->field_14_xy.x >= bounds.field_0_left - pad && pSprite->field_14_xy.x <= bounds.field_4_right + pad &&
++        pSprite->field_14_xy.y >= bounds.field_8_top - pad && pSprite->field_14_xy.y <= bounds.field_C_bottom + pad;
++}
++
++bool Camera::IsRectInSpawnBounds_Port(Fix16_Rect* pRect) const
++{
++    const WorldRect bounds = SpawnBounds_Port();
++    return pRect->get_top_45ADD0() <= bounds.field_C_bottom + kFpThreeQuarters_67691C &&
++        pRect->get_bottom_45ADC0() >= bounds.field_8_top - kFpThreeQuarters_67691C &&
++        pRect->get_left_45ADB0() <= bounds.field_4_right + kFpThreeQuarters_67691C &&
++        pRect->get_right_45ADA0() >= bounds.field_0_left - kFpThreeQuarters_67691C;
++}
++
+ MATCH_FUNC(0x435D20)
+ void Camera::MoveTarget_435D20(bool move_north, bool move_south, bool move_west, bool move_east, bool zoom_in, bool zoom_out)
+ {
+diff --git a/Source/Camera.hpp b/Source/Camera.hpp
+index e5863d2..5f0d1ce 100644
+--- a/Source/Camera.hpp
++++ b/Source/Camera.hpp
+@@ -132,6 +132,17 @@ class Camera
+             pRect->get_right_45ADA0() >= field_20_padded_view_bounds.field_0_left;
+     }
+ 
++    // Port: half the view bounds' width and height around the camera, before the map clamps them.
++    void ViewHalfExtents_Port(Fix16& half_width, Fix16& half_height) const;
++    // Port (spawn-distance): where cars and peds spawn and despawn: the view bounds scaled around the camera by the
++    // spawn-distance setting, so they sit past the frame's edges or inside them; the view bounds themselves when that
++    // slice is compiled out. The checks below are IsPointInViewBounds_40CF60, IsSpriteInBounds_45AEA0 and
++    // IsRectInBounds_45AF40 over them.
++    WorldRect SpawnBounds_Port() const;
++    bool IsPointInSpawnBounds_Port(Fix16 x, Fix16 y) const;
++    bool IsSpriteInSpawnBounds_Port(Sprite* pSprite, Fix16 margin) const;
++    bool IsRectInSpawnBounds_Port(Fix16_Rect* pRect) const;
++
+     // 9.6f 0x40CF60
+     inline bool IsPointInViewBounds_40CF60(Fix16 x, Fix16 y) const
+     {
+diff --git a/Source/Car.cpp b/Source/Car.cpp
+index 2c8aea6..fd6eacd 100644
+--- a/Source/Car.cpp
++++ b/Source/Car.cpp
+@@ -832,7 +832,7 @@ bool Car::TrySnapCarToNearestDrivableRoadAndDriveForward_445EC0(Fix16 xpos, Fix1
+                     }
+                 }
+ 
+-                if (!gGame_0x40_67E008->IsPointOnScreen_4B9A80(xpos, ypos))
++                if (!gGame_0x40_67E008->IsPointInSpawnBounds_Port(xpos, ypos))
+                 {
+                     Fix16 pos_z = gMap_0x370_6F6268->FindGroundZBelowCoord_4E4D40(xpos, ypos, search_z);
+                     car_info* pInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(field_84_car_info_idx);
+@@ -1111,7 +1111,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
+                     }
+                 }
+             }
+-            if (GET_BLOCK_TYPE(pBlock->field_B_slope_type) == 1 && !gGame_0x40_67E008->IsPointOnScreen_4B9A80(x, y))
++            if (GET_BLOCK_TYPE(pBlock->field_B_slope_type) == 1 && !gGame_0x40_67E008->IsPointInSpawnBounds_Port(x, y))
+             {
+                 Fix16 ground_z = gMap_0x370_6F6268->FindGroundZForCoord_4E5B60(x, y);
+                 car_info* pCarInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(car_model);
+@@ -1126,7 +1126,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
+                 rect.SetHiLowZ_41E370(ground_z - kFP16One_6777D0, ground_z + kFP16One_6777D0);
+ 
+                 if (!gSpriteGrid_1_679208->CheckRectForCollisions_477F60(&rect, false, sprite_types_enum::none_0, NULL) && !rect.IsRectBlockedByMap_59DE80() &&
+-                    !gGame_0x40_67E008->IsRectVisibleToAnyPlayer_4B9B10(&rect))
++                    !gGame_0x40_67E008->IsRectInAnySpawnBounds_Port(&rect))
+                 {
+                     return CarManager::SpawnCar_426E10_v2(x, y, ground_z, ReturnAngleFromRoadDirection_4F7940(road_direction), car_model);
+                 }
+@@ -1309,7 +1309,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
+                     }
+                 }
+             }
+-            if (GET_BLOCK_TYPE(pBlock->field_B_slope_type) == 1 && !gGame_0x40_67E008->IsPointOnScreen_4B9A80(x, y))
++            if (GET_BLOCK_TYPE(pBlock->field_B_slope_type) == 1 && !gGame_0x40_67E008->IsPointInSpawnBounds_Port(x, y))
+             {
+                 Fix16 ground_z = gMap_0x370_6F6268->FindGroundZForCoord_4E5B60(x, y);
+                 car_info* pCarInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(car_model_type);
+@@ -1324,7 +1324,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
+                 rect.SetHiLowZ_41E370(ground_z - kFP16One_6777D0, ground_z + kFP16One_6777D0);
+ 
+                 if (!gSpriteGrid_1_679208->CheckRectForCollisions_477F60(&rect, false, sprite_types_enum::none_0, NULL) && !rect.IsRectBlockedByMap_59DE80() &&
+-                    !gGame_0x40_67E008->IsRectVisibleToAnyPlayer_4B9B10(&rect))
++                    !gGame_0x40_67E008->IsRectInAnySpawnBounds_Port(&rect))
+                 {
+                     Car* pCar =
+                         SpawnCar_426E10_v2(x, y, ground_z, ReturnAngleFromRoadDirection_4F7940(road_direction), car_model_type);
+@@ -2812,7 +2812,8 @@ bool Car::IsOnScreenForAnyPlayer_43B730() const
+ MATCH_FUNC(0x43b750)
+ bool Car::IsVisibleToAnyPlayer_43B750() const
+ {
+-    return gGame_0x40_67E008->IsSpriteInBoundsOrFollowedByAnyPlayer_4B9830(field_50_car_sprite, kFpFive_6778D0);
++    // Port: decides despawning (IsCarInConditionsToDespawn_442170), so over the spawn bounds (spawn-distance).
++    return gGame_0x40_67E008->IsSpriteInSpawnBoundsOrFollowedByAnyPlayer_Port(field_50_car_sprite, kFpFive_6778D0);
+ }
+ 
+ MATCH_FUNC(0x43b770)
+@@ -5332,9 +5333,10 @@ void Car::ManageDespawning_442310()
+         return;
+     }
+ 
++    // Port: the last-seen timer despawns the car, so it runs outside the spawn bounds (spawn-distance).
+     if (IsTrainModel_403BA0())
+     {
+-        if (IsOnScreenForAnyPlayer_43B730())
++        if (gGame_0x40_67E008->IsSpriteInAnySpawnBounds_Port(field_50_car_sprite, kFpFive_6778D0))
+         {
+             field_76_last_seen_timer = 0;
+             bIsNotSeen = false;
+@@ -5346,7 +5348,7 @@ void Car::ManageDespawning_442310()
+         {
+             if (gGame_0x40_67E008->GetPlayer_4219E0(i))
+             {
+-                if (gGame_0x40_67E008->IsSpriteInPlayerBounds_4B9950(field_50_car_sprite, i, kFpFive_6778D0))
++                if (gGame_0x40_67E008->IsSpriteInPlayerSpawnBounds_Port(field_50_car_sprite, i, kFpFive_6778D0))
+                 {
+                     bOnScreenForAnyPlayer = true;
+                 }
+@@ -6870,20 +6872,22 @@ TrafficSpawner::~TrafficSpawner()
+ MATCH_FUNC(0x582360)
+ bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
+ {
++    // Port: the spawn bounds' edges (spawn-distance).
++    const WorldRect spawn_bounds = field_0_cam->SpawnBounds_Port();
+     switch (direction)
+     {
+         case 1:
+         case 2:
+             if (field_8_spawn_side == 0)
+             {
+-                if (x < (field_0_cam->field_78_view_bounds.field_4_right - kFpOne_6FF778))
++                if (x < (spawn_bounds.field_4_right - kFpOne_6FF778))
+                 {
+                     return true;
+                 }
+             }
+             else
+             {
+-                if (x > (field_0_cam->field_78_view_bounds.field_0_left + kFpOne_6FF778))
++                if (x > (spawn_bounds.field_0_left + kFpOne_6FF778))
+                 {
+                     return true;
+                 }
+@@ -6893,14 +6897,14 @@ bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
+         case 4:
+             if (field_8_spawn_side == 0)
+             {
+-                if (y < (field_0_cam->field_78_view_bounds.field_C_bottom - kFpOne_6FF778))
++                if (y < (spawn_bounds.field_C_bottom - kFpOne_6FF778))
+                 {
+                     return true;
+                 }
+             }
+             else
+             {
+-                if (y > (field_0_cam->field_78_view_bounds.field_8_top + kFpOne_6FF778))
++                if (y > (spawn_bounds.field_8_top + kFpOne_6FF778))
+                 {
+                     return true;
+                 }
+@@ -7160,59 +7164,61 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
+ 
+     Fix16 xpos;
+     Fix16 ypos;
++    // Port: just past the spawn bounds' edges (spawn-distance).
++    const WorldRect spawn_bounds = field_0_cam->SpawnBounds_Port();
+     // Case order 1, 2, 4, 3 follows the 10.5 block layout (case 4 jumps into case 3's tail). The empty
+     // default is needed: without it case 1's x_step = -1 block merges into case 2's instead of the reverse.
+     switch (spawn_type)
+     {
+         case 1:
+-            ypos = field_0_cam->field_78_view_bounds.field_8_top - kFpFive_6FF6D4;
++            ypos = spawn_bounds.field_8_top - kFpFive_6FF6D4;
+             if (!field_8_spawn_side)
+             {
+-                xpos = field_0_cam->field_78_view_bounds.field_0_left - kFpOne_6FF778;
++                xpos = spawn_bounds.field_0_left - kFpOne_6FF778;
+                 x_step = 1;
+             }
+             else
+             {
+-                xpos = field_0_cam->field_78_view_bounds.field_4_right + kFpOne_6FF778;
++                xpos = spawn_bounds.field_4_right + kFpOne_6FF778;
+                 x_step = -1;
+             }
+             break;
+         case 2:
+-            ypos = field_0_cam->field_78_view_bounds.field_C_bottom + kFpFive_6FF6D4;
++            ypos = spawn_bounds.field_C_bottom + kFpFive_6FF6D4;
+             if (!field_8_spawn_side)
+             {
+-                xpos = field_0_cam->field_78_view_bounds.field_0_left - kFpOne_6FF778;
++                xpos = spawn_bounds.field_0_left - kFpOne_6FF778;
+                 x_step = 1;
+             }
+             else
+             {
+-                xpos = field_0_cam->field_78_view_bounds.field_4_right + kFpOne_6FF778;
++                xpos = spawn_bounds.field_4_right + kFpOne_6FF778;
+                 x_step = -1;
+             }
+             break;
+         case 4:
+-            xpos = field_0_cam->field_78_view_bounds.field_0_left - kFpFive_6FF6D4;
++            xpos = spawn_bounds.field_0_left - kFpFive_6FF6D4;
+             if (!field_8_spawn_side)
+             {
+-                ypos = field_0_cam->field_78_view_bounds.field_8_top - kFpOne_6FF778;
++                ypos = spawn_bounds.field_8_top - kFpOne_6FF778;
+                 y_step = 1;
+             }
+             else
+             {
+-                ypos = field_0_cam->field_78_view_bounds.field_C_bottom + kFpOne_6FF778;
++                ypos = spawn_bounds.field_C_bottom + kFpOne_6FF778;
+                 y_step = -1;
+             }
+             break;
+         case 3:
+-            xpos = field_0_cam->field_78_view_bounds.field_4_right + kFpFive_6FF6D4;
++            xpos = spawn_bounds.field_4_right + kFpFive_6FF6D4;
+             if (!field_8_spawn_side)
+             {
+-                ypos = field_0_cam->field_78_view_bounds.field_8_top - kFpOne_6FF778;
++                ypos = spawn_bounds.field_8_top - kFpOne_6FF778;
+                 y_step = 1;
+             }
+             else
+             {
+-                ypos = field_0_cam->field_78_view_bounds.field_C_bottom + kFpOne_6FF778;
++                ypos = spawn_bounds.field_C_bottom + kFpOne_6FF778;
+                 y_step = -1;
+             }
+             break;
+@@ -7516,7 +7522,7 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
+                             Fix16 car_ypos = sy.GetFloorValue() + kFpHalf_6FF674;
+                             Fix16 car_x = sx.GetFloorValue() + kFpHalf_6FF674;
+                             Fix16 car_y = car_ypos;
+-                            if (!gGame_0x40_67E008->IsRectVisibleToAnyPlayer_4B9B10(field_4_rect))
++                            if (!gGame_0x40_67E008->IsRectInAnySpawnBounds_Port(field_4_rect))
+                             {
+                                 if (bRoadblock)
+                                 {
+diff --git a/Source/Char_Pool.cpp b/Source/Char_Pool.cpp
+index cf3c054..e7fa9e9 100644
+--- a/Source/Char_Pool.cpp
++++ b/Source/Char_Pool.cpp
+@@ -474,10 +474,12 @@ void PedManager::SpawnDummies_46EB60(Camera* pCam)
+ 
+     Sprite* pSprite = this->field_8_spawn_probe_sprite;
+ 
+-    s16 tileLeft = (pCam->field_78_view_bounds.field_0_left - kFpHalf_67853C).ToInt();
+-    s16 tileRight = (pCam->field_78_view_bounds.field_4_right + kFpHalf_67853C).ToInt();
+-    s16 tileTop = (pCam->field_78_view_bounds.field_8_top - kFpHalf_67853C).ToInt();
+-    s16 tileBottom = (pCam->field_78_view_bounds.field_C_bottom + kFpHalf_67853C).ToInt();
++    // Port: past the spawn bounds' edges (spawn-distance).
++    const WorldRect spawn_bounds = pCam->SpawnBounds_Port();
++    s16 tileLeft = (spawn_bounds.field_0_left - kFpHalf_67853C).ToInt();
++    s16 tileRight = (spawn_bounds.field_4_right + kFpHalf_67853C).ToInt();
++    s16 tileTop = (spawn_bounds.field_8_top - kFpHalf_67853C).ToInt();
++    s16 tileBottom = (spawn_bounds.field_C_bottom + kFpHalf_67853C).ToInt();
+ 
+     s16 bound_max = 0;
+ 
+@@ -569,7 +571,7 @@ void PedManager::SpawnDummies_46EB60(Camera* pCam)
+                     pSprite->set_xyz_lazy_451950(xpos, ypos, (zpos + 1));
+                     pSprite->set_ang_lazy_420690(gDummyPedAng_6787A8);
+                     pSprite->AllocCollisionShape_59F950(gDummyW_678530, gDummyH_678584, gDummyZ_67841C);
+-                    if (!gGame_0x40_67E008->IsPointOnScreen_4B9A80(pSprite->field_14_xy.x, pSprite->field_14_xy.y))
++                    if (!gGame_0x40_67E008->IsPointInSpawnBounds_Port(pSprite->field_14_xy.x, pSprite->field_14_xy.y))
+                     {
+                         if (!gMap_0x370_6F6268->IsSlopeB4ToD0At_433430(static_cast<u8>(xpos.ToInt()), static_cast<u8>(ypos.ToInt()), static_cast<u8>(zpos) + 1))
+                         {
+diff --git a/Source/Game.cpp b/Source/Game.cpp
+index e4478ce..7e70fc8 100644
+--- a/Source/Game.cpp
++++ b/Source/Game.cpp
+@@ -801,6 +801,63 @@ bool Game::IsPointOnScreen_4B9A80(Fix16 x, Fix16 y)
+     return false;
+ }
+ 
++// Whether check holds for a camera the player looks through: its game camera, or its aux camera while active.
++template <typename Check>
++static bool PlayerCameraPasses_Port(const Player* pPlayer, Check check)
++{
++    return pPlayer->field_8E_in_use &&
++        (check(pPlayer->field_90_game_camera) || (pPlayer->field_2D0_aux_cam_active && check(pPlayer->field_208_aux_game_camera)));
++}
++
++template <typename Check>
++static bool AnyPlayerCameraPasses_Port(Player* const* players, u8 num_players, Check check)
++{
++    for (u8 i = 0; i < num_players; i++)
++    {
++        if (PlayerCameraPasses_Port(players[i], check))
++        {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool Game::IsPointInSpawnBounds_Port(Fix16 x, Fix16 y) const
++{
++    return AnyPlayerCameraPasses_Port(field_4_players, field_23_num_players,
++                                      [&](const Camera& cam) { return cam.IsPointInSpawnBounds_Port(x, y); });
++}
++
++bool Game::IsSpriteInAnySpawnBounds_Port(Sprite* pSprite, Fix16 margin) const
++{
++    return AnyPlayerCameraPasses_Port(field_4_players, field_23_num_players,
++                                      [&](const Camera& cam) { return cam.IsSpriteInSpawnBounds_Port(pSprite, margin); });
++}
++
++bool Game::IsSpriteInPlayerSpawnBounds_Port(Sprite* pSprite, u8 player_idx, Fix16 margin) const
++{
++    return PlayerCameraPasses_Port(field_4_players[player_idx],
++                                   [&](const Camera& cam) { return cam.IsSpriteInSpawnBounds_Port(pSprite, margin); });
++}
++
++bool Game::IsSpriteInSpawnBoundsOrFollowedByAnyPlayer_Port(Sprite* pSprite, Fix16 margin) const
++{
++    for (u8 i = 0; i < field_23_num_players; i++)
++    {
++        if (IsSpriteInPlayerSpawnBounds_Port(pSprite, i, margin) || IsSpriteCameraSubjectForPlayer_4B9A10(pSprite, i))
++        {
++            return true;
++        }
++    }
++    return false;
++}
++
++bool Game::IsRectInAnySpawnBounds_Port(Fix16_Rect* pBounds) const
++{
++    return AnyPlayerCameraPasses_Port(field_4_players, field_23_num_players,
++                                      [&](const Camera& cam) { return cam.IsRectInSpawnBounds_Port(pBounds); });
++}
++
+ MATCH_FUNC(0x4B9B10)
+ bool Game::IsRectVisibleToAnyPlayer_4B9B10(Fix16_Rect* pBounds)
+ {
+diff --git a/Source/Game.hpp b/Source/Game.hpp
+index eacc1a7..3b21961 100644
+--- a/Source/Game.hpp
++++ b/Source/Game.hpp
+@@ -99,6 +99,14 @@ class Game
+     EXPORT bool IsSpriteCameraSubjectForPlayer_4B9A10(Sprite* pSprite, u8 player_idx) const;
+     EXPORT bool IsPointOnScreen_4B9A80(Fix16 x, Fix16 y);
+     EXPORT bool IsRectVisibleToAnyPlayer_4B9B10(Fix16_Rect* pBounds);
++    // Port (spawn-distance): IsPointOnScreen_4B9A80, IsSpriteInAnyPlayerBounds_4B97E0, IsSpriteInPlayerBounds_4B9950,
++    // IsSpriteInBoundsOrFollowedByAnyPlayer_4B9830 and IsRectVisibleToAnyPlayer_4B9B10 over the cameras' spawn bounds
++    // (Camera::SpawnBounds_Port): for spawning and despawning cars and peds.
++    bool IsPointInSpawnBounds_Port(Fix16 x, Fix16 y) const;
++    bool IsSpriteInAnySpawnBounds_Port(Sprite* pSprite, Fix16 margin) const;
++    bool IsSpriteInPlayerSpawnBounds_Port(Sprite* pSprite, u8 player_idx, Fix16 margin) const;
++    bool IsSpriteInSpawnBoundsOrFollowedByAnyPlayer_Port(Sprite* pSprite, Fix16 margin) const;
++    bool IsRectInAnySpawnBounds_Port(Fix16_Rect* pBounds) const;
+     EXPORT Camera* IteratePlayerCamera_4B9BC0();
+     EXPORT bool IsCarInAnyPlayerHistory_4B9C10(Car* pCar);
+     EXPORT Camera* IterateNextPlayerCamera_4B9C50();
+diff --git a/Source/char.cpp b/Source/char.cpp
+index aae604e..076e5f9 100644
+--- a/Source/char.cpp
++++ b/Source/char.cpp
+@@ -515,7 +515,9 @@ void Char::InitSprite_5456A0()
+ MATCH_FUNC(0x545700)
+ bool Char::IsOnScreen_545700() const
+ {
+-    return gGame_0x40_67E008->IsSpriteInAnyPlayerBounds_4B97E0(this->field_80_sprite_ptr, kFP16Zero_6FD9E4) == 1;
++    // Port: keeps the ped alive and counts it towards the area's ped density, so over the spawn bounds
++    // (spawn-distance).
++    return gGame_0x40_67E008->IsSpriteInAnySpawnBounds_Port(this->field_80_sprite_ptr, kFP16Zero_6FD9E4);
+ }
+ 
+ MATCH_FUNC(0x545720)

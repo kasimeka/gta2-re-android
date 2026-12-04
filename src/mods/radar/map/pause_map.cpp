@@ -15,7 +15,7 @@
 #include "rendering/rendering.h"
 #include "rendering/view.h"
 #if GTA2_DUAL_SCREEN
-#include "dualscreen/dual_screen.h"
+#include "dual-screen/dual_screen.h"
 #endif
 
 using PortRadarMap::Box;
