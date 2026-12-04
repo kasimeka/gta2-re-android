@@ -162,8 +162,10 @@ target_compile_options(unshield PRIVATE
 )
 target_link_libraries(unshield PRIVATE gta2_codegen z)
 
-# Upstream: MSVC-era code built as gnu++23 like the port (it compiles unchanged), with its legacy flags, warnings off and NDEBUG (its asserts stay off: untested against what
-# the original game relies on). An object library, not an archive, so its bitcode joins the port's in one ThinLTO link.
+# Upstream: MSVC-era code built as gnu++23 like the port (it compiles unchanged), with its legacy flags and warnings
+# off. Its assert()s are off in release builds (CMake's NDEBUG), in the port's files too, which share its inline
+# functions: the port's runtime checks are its own GTA2_ASSERTs. An object library, not an archive, so its bitcode joins
+# the port's in one ThinLTO link.
 add_library(gta2_core OBJECT ${CORE_SOURCES})
 set_target_properties(gta2_core PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS ON)
 target_link_libraries(gta2_core PRIVATE gta2_codegen gta2_abi gta2_game_headers)
@@ -175,12 +177,11 @@ target_compile_options(gta2_core PRIVATE
     -Wno-dynamic-exception-spec # likewise for upstream throw() specifications, ill-formed since C++17
     -U_FORTIFY_SOURCE
     -D_FORTIFY_SOURCE=0 # upstream's MSVC-era string and memory calls were never run under fortify checks
-    -DNDEBUG
     -D_CRT_SECURE_NO_WARNINGS
     -fno-builtin-wcslen # every wcslen must reach crt_compat's 2-byte version, never clang's builtin
 )
 
-# Port: strict C++23, warnings as errors, assert() on.
+# Port: strict C++23, warnings as errors; its runtime checks are GTA2_ASSERTs, on in every build.
 add_library(gta2native SHARED ${PORT_SOURCES} $<TARGET_OBJECTS:gta2_core>)
 set_target_properties(gta2native PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(gta2native PRIVATE gta2_codegen gta2_abi gta2_game_headers)
@@ -197,7 +198,6 @@ target_compile_options(gta2native PRIVATE
     -Wnull-dereference
     -Wimplicit-fallthrough
     -Wundef
-    -UNDEBUG
 )
 
 set(GTA2_EXPORTS "${CMAKE_CURRENT_LIST_DIR}/libgta2native.map")

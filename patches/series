@@ -50,6 +50,9 @@ fixes/performance/sound-pos-entries-static.patch
 fixes/sound/sound-bank-reload.patch
 fixes/sound/music-lookup.patch
 
+# fixes/target-on-screen: whether a point is on screen, without the original's fixed-point overflow near the camera's eye
+fixes/target-on-screen.patch
+
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
 mods/church-arrow.patch
 

@@ -1,0 +1,29 @@
+diff --git a/Source/Camera.cpp b/Source/Camera.cpp
+index 4b78672..7f91440 100644
+--- a/Source/Camera.cpp
++++ b/Source/Camera.cpp
+@@ -390,8 +390,22 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
+ MATCH_FUNC(0x435A70)
+ s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
+ {
+-    Fix16_Point_POD pos = WorldToScreen_40CFC0(x, y, z);
+-    if (pos.x >= kZero_676818 && pos.x < Fix16(640) && pos.y >= kZero_676818 && pos.y < Fix16(480))
++    // Port: WorldToScreen_40CFC0's sums in 64 bits. In Fix16 they overflow for a point level with the camera's eye,
++    // whose depth is nearly nothing, and wrap; a point at or above the eye projects mirrored. Both are off screen.
++    const __int64 depth = static_cast<__int64>(field_98_cur_pos.field_8_z.mValue) - z.mValue + kFpEight_676840.mValue;
++    if (depth <= 0)
++    {
++        return 0;
++    }
++    const __int64 t = (static_cast<__int64>(kOne_67681C.mValue) << 14) / depth;
++    const __int64 scale = field_60_screen_scale.y.mValue;
++    const auto project = [&](Fix16 world, Fix16 camera, s32 centre) {
++        const __int64 scaled = ((static_cast<__int64>(world.mValue) - camera.mValue) * scale) >> 14;
++        return ((scaled * t) >> 14) + (static_cast<__int64>(centre) << 14);
++    };
++    const __int64 screenX = project(x, field_98_cur_pos.field_0_x, 320);
++    const __int64 screenY = project(y, field_98_cur_pos.field_4_y, 240);
++    if (screenX >= 0 && screenX < (static_cast<__int64>(640) << 14) && screenY >= 0 && screenY < (static_cast<__int64>(480) << 14))
+     {
+         return 1;
+     }
