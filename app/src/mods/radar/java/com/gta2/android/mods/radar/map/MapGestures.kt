@@ -1,7 +1,7 @@
 package com.gta2.android.mods.radar.map
 
-import com.gta2.android.controls.Point
-import com.gta2.android.controls.SpareTouches
+import com.gta2.android.port.controls.Point
+import com.gta2.android.port.controls.SpareTouches
 import kotlin.math.hypot
 
 /** What the fingers do to the pause map: drags in view pixels, pinches about a point, a double tap's way back. */

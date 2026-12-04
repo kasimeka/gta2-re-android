@@ -10,7 +10,7 @@ indent_size = 4
 max_line_length = 120
 
 # Diffs and vendored code keep their bytes as they are.
-[{*.patch,port/third_party/**}]
+[{*.patch,src/third_party/**}]
 trim_trailing_whitespace = false
 insert_final_newline = unset
 indent_size = unset

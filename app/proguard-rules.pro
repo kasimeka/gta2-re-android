@@ -7,25 +7,25 @@
 }
 
 # Called only from native, looked up by name and signature.
--keepclassmembers class com.gta2.android.game.GameNative {
+-keepclassmembers class com.gta2.android.port.game.GameNative {
     static void runTasks();
     static void onEngineStarted(int);
     static void onScreenShown(int);
 }
--keepclassmembers class com.gta2.android.controls.ControlsNative {
+-keepclassmembers class com.gta2.android.port.controls.ControlsNative {
     static void onControlModeChanged(int);
 }
--keepclassmembers class com.gta2.android.settings.SettingsNative {
+-keepclassmembers class com.gta2.android.port.settings.SettingsNative {
     static void onOpenGameSettings();
 }
--keepclassmembers class com.gta2.android.dualscreen.DualScreenNative {
+-keepclassmembers class com.gta2.android.features.dualscreen.DualScreenNative {
     static void onHudContentChanged(float, float);
 }
 -keepclassmembers class com.gta2.android.mods.radar.map.PauseMapNative {
     static void onPauseMapShown(boolean);
 }
-# Swappy (port/third_party/swappy) builds it and calls these by name and signature.
--keep class com.gta2.android.framepacing.SwappyDisplayManager {
+# Swappy (src/third_party/swappy) builds it and calls these by name and signature.
+-keep class com.gta2.android.port.framepacing.SwappyDisplayManager {
     <init>(long, android.app.Activity);
     void setPreferredDisplayModeId(int);
     void terminate();

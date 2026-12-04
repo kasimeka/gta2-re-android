@@ -1,5 +1,5 @@
 ---
-# Port code only: build/src, upstream headers and port/third_party are excluded. Exceptions are NOLINT comments at
+# Port code only: build/src, upstream headers and src/third_party are excluded. Exceptions are NOLINT comments at
 # the line, block or file they hold for, each with its reason. Of the checks off here, two contradict the house style
 # and one misfires in every port translation unit.
 Checks: >
@@ -21,9 +21,9 @@ Checks: >
 #   duplicate-include: under -fms-extensions, which every port file is built with for the upstream headers,
 #     clang-tidy 21 flags includes that appear once; scripts/check.sh finds real duplicates by text instead
 CheckOptions:
-  # port_prefix.h is force-included into every translation unit and provides these; bits/ and asm-generic/ are
+  # port/win32/prefix.h is force-included into every translation unit and provides these; bits/ and asm-generic/ are
   # bionic internals that their public headers already cover.
-  misc-include-cleaner.IgnoreHeaders: 'stdarg\.h;stddef\.h;stdio\.h;stdlib\.h;string\.h;strings\.h;wchar\.h;sys/stat\.h;cstdio;cstdlib;cstring;cwchar;common/gta2_assert\.h;port_prefix\.h;bits/.*;asm-generic/.*;asm/.*;linux/.*'
+  misc-include-cleaner.IgnoreHeaders: 'stdarg\.h;stddef\.h;stdio\.h;stdlib\.h;string\.h;strings\.h;wchar\.h;sys/stat\.h;cstdio;cstdlib;cstring;cwchar;common/gta2_assert\.h;win32/prefix\.h;bits/.*;asm-generic/.*;asm/.*;linux/.*'
   # Maths names: coordinates, sizes, colour channels, time, indices and counts.
   readability-identifier-length.IgnoredVariableNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
   readability-identifier-length.IgnoredParameterNames: '^([xyzwhuvrgbatijkn]|d[xyz]|c[xy]|[xy][01])$'
@@ -35,6 +35,6 @@ CheckOptions:
   # state.
   misc-non-private-member-variables-in-classes.IgnoreClassesWithAllMemberVariablesBeingPublic: true
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*/port/.*'
-ExcludeHeaderFilterRegex: '.*/port/third_party/.*'
+HeaderFilterRegex: '.*/src/.*'
+ExcludeHeaderFilterRegex: '.*/(build/src|src/third_party|src/port/[a-z0-9]+/sdk)/.*'
 FormatStyle: file

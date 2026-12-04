@@ -3,7 +3,7 @@
 
 package com.gta2.android.mods.radar.map
 
-import com.gta2.android.controls.SpareTouches
+import com.gta2.android.port.controls.SpareTouches
 
 /** Built instead of the pause map when the radar is compiled out (`-Pgta2.radar=false`): no map, no touches taken. */
 internal object PauseMap {

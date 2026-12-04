@@ -3,10 +3,10 @@ project(gta2native LANGUAGES C CXX)
 
 set(GTA2_ROOT "${CMAKE_CURRENT_LIST_DIR}/../../../..")
 set(GTA2_CORE "${GTA2_ROOT}/build/src")
-set(GTA2_PORT "${GTA2_ROOT}/port")
+set(GTA2_SRC "${GTA2_ROOT}/src")
 set(GTA2_ALIASES "${GTA2_ROOT}/build/case-aliases")
 
-file(STRINGS "${GTA2_PORT}/sources.txt" CORE_REL_SOURCES)
+file(STRINGS "${GTA2_SRC}/sources.txt" CORE_REL_SOURCES)
 set(CORE_SOURCES "")
 foreach(rel ${CORE_REL_SOURCES})
     if(NOT "${rel}" STREQUAL "")
@@ -14,24 +14,24 @@ foreach(rel ${CORE_REL_SOURCES})
     endif()
 endforeach()
 
-# Port sources: every slice's port/<slice>/sources.cmake (the host's registration list is port/android), which
-# appends its sources (relative to port/), any feature defines, include paths and link options, so adding a slice
-# touches only its own folder and the registration list.
+# Port sources: every slice's sources.cmake (src/port/<slice> for the vanilla game's, src/common, src/features/<slice>,
+# src/mods/<slice>; the host's registration list is src/android), which appends its sources (relative to src/), any
+# feature defines, include paths and link options, so adding a slice touches only its own folder and the registration
+# list.
 set(PORT_SOURCES "")
 set(PORT_DEFINES "")
 set(PORT_INCLUDES "")
 set(PORT_LINK_OPTIONS "")
-file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/*/sources.cmake")
-file(GLOB FEATURE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/features/*/sources.cmake")
-file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_PORT}/mods/*/sources.cmake")
-# The optional features (port/features) and the mods (port/mods) after the vanilla game's slices; the Android host last, since its slices
-# read the feature switches the others set.
-list(REMOVE_ITEM SLICE_SOURCE_LISTS "${GTA2_PORT}/android/sources.cmake")
-foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} ${MOD_SOURCE_LISTS} "${GTA2_PORT}/android/sources.cmake")
+file(GLOB SLICE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/port/*/sources.cmake" "${GTA2_SRC}/common/sources.cmake")
+file(GLOB FEATURE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/features/*/sources.cmake")
+file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/mods/*/sources.cmake")
+# The optional features (src/features) and the mods (src/mods) after the vanilla game's slices; the Android host last,
+# since its slices read the feature switches the others set.
+foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} ${MOD_SOURCE_LISTS} "${GTA2_SRC}/android/sources.cmake")
     include("${slice_list}")
 endforeach()
 
-list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_PORT}/")
+list(TRANSFORM PORT_SOURCES PREPEND "${GTA2_SRC}/")
 
 # Code generation shared by every target. Optimisation only in release builds; frame pointers always, so simpleperf
 # and crash unwinding walk the stack through optimised code.
@@ -61,25 +61,28 @@ target_compile_options(gta2_abi INTERFACE
     -mms-bitfields # MSVC bit-field and struct layout, which upstream structs and save data assume
 )
 
-# Headers, feature switches and the forced prefix both halves compile against.
+# Headers, feature switches and the forced prefix both halves compile against. Each slice that stands in for a Windows,
+# DirectX or MSVC API keeps the headers the game includes for it in its sdk/ folder.
+file(GLOB GTA2_SDK_DIRS LIST_DIRECTORIES true CONFIGURE_DEPENDS "${GTA2_SRC}/port/*/sdk")
 add_library(gta2_game_headers INTERFACE)
 target_include_directories(gta2_game_headers SYSTEM INTERFACE
-    "${GTA2_PORT}/compat"
+    ${GTA2_SDK_DIRS}
     "${GTA2_CORE}/Source"
     "${GTA2_CORE}"
     "${GTA2_ALIASES}"
 )
-# Features and mods are included by their slice name ("atlas/atlas.h") like every other slice, patches too.
-target_include_directories(gta2_game_headers INTERFACE "${GTA2_PORT}" "${GTA2_PORT}/features" "${GTA2_PORT}/mods")
+# Slices are included by their name ("rendering/rendering.h", "atlas/atlas.h", "radar/radar.h"), patches too.
+target_include_directories(gta2_game_headers INTERFACE "${GTA2_SRC}" "${GTA2_SRC}/port" "${GTA2_SRC}/features"
+                                                       "${GTA2_SRC}/mods")
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
     -fdeclspec # and __declspec attributes
     ${PORT_DEFINES}
     ${PORT_INCLUDES}
-    -include "${GTA2_PORT}/compat/port_prefix.h"
+    -include "${GTA2_SRC}/port/win32/prefix.h"
 )
 
-set(UNSHIELD_DIR "${GTA2_PORT}/third_party/unshield")
+set(UNSHIELD_DIR "${GTA2_SRC}/third_party/unshield")
 set(UNSHIELD_CONFIG_DIR "${CMAKE_CURRENT_BINARY_DIR}/unshield")
 
 # unshield's own CMake generates this header; do the same for bionic, without iconv or dlfcn.
@@ -167,9 +170,9 @@ target_link_options(gta2native PRIVATE
 )
 set_target_properties(gta2native PROPERTIES LINK_DEPENDS "${GTA2_EXPORTS}")
 
-# Swappy, the OpenGL half only (port/third_party/README.md). Its Java class comes from the app's class loader
+# Swappy, the OpenGL half only (src/third_party/README.md). Its Java class comes from the app's class loader
 # (app/build.gradle.kts), not a dex linked into the library.
-set(SWAPPY_DIR "${GTA2_PORT}/third_party/swappy")
+set(SWAPPY_DIR "${GTA2_SRC}/third_party/swappy")
 add_library(swappy_static STATIC
     "${SWAPPY_DIR}/games-frame-pacing/common/ChoreographerFilter.cpp"
     "${SWAPPY_DIR}/games-frame-pacing/common/ChoreographerThread.cpp"

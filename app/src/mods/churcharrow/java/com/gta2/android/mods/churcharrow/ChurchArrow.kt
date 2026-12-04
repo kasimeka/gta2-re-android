@@ -7,7 +7,7 @@ internal object ChurchArrow {
     fun setChurchArrow(mode: ChurchArrowMode) = ChurchArrowNative.setChurchArrow(mode.id)
 }
 
-/** Bound by port/android/mods/churcharrow. */
+/** Bound by src/android/mods/churcharrow. */
 private object ChurchArrowNative {
     init {
         NativeLibrary.load()

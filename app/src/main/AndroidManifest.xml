@@ -20,7 +20,7 @@
         <profileable android:shell="true" tools:targetApi="29" />
 
         <activity
-            android:name=".game.MainActivity"
+            android:name=".port.game.MainActivity"
             android:exported="true"
             android:configChanges="orientation|screenSize|screenLayout|keyboard|keyboardHidden|navigation"
             android:windowSoftInputMode="adjustNothing">

@@ -30,6 +30,6 @@ IndentCaseLabels: false
 NamespaceIndentation: None
 PointerAlignment: Left
 BreakTemplateDeclarations: Yes
-# Order matters: the Windows compat headers must come before the headers that build on them.
+# Order matters: the Windows SDK stand-ins (src/port/*/sdk) must come before the headers that build on them.
 SortIncludes: Never
 IncludeBlocks: Preserve

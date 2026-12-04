@@ -12,7 +12,7 @@ internal object Radar {
     fun setHudArrows(arrows: HudArrows) = RadarNative.setHudArrows(arrows.id)
 }
 
-/** Bound by port/android/mods/radar. */
+/** Bound by src/android/mods/radar. */
 private object RadarNative {
     init {
         NativeLibrary.load()

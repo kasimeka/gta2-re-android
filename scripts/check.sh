@@ -46,7 +46,7 @@ tidy_last_build() {
   python3 -c '
 import json, sys
 for entry in json.load(open(sys.argv[1] + "/compile_commands.json")):
-    if "/port/" in entry["file"] and "/third_party/" not in entry["file"]:
+    if "/src/" in entry["file"] and "/build/src/" not in entry["file"] and "/third_party/" not in entry["file"]:
         print(entry["file"], end="\0")' "${db}" \
     | xargs -0 -P 8 -n 4 clang-tidy -p "${db}" --quiet
 }
@@ -62,7 +62,7 @@ step "Patch series applies to build/src"
 python3 scripts/patches.py check build/src patches
 
 step "Formatting (clang-format, ktfmt, ruff, shfmt, nixfmt)"
-git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' 'port/*.H' ':!port/third_party' \
+git ls-files -z 'src/*.cpp' 'src/*.h' 'src/*.hpp' 'src/*.H' ':!src/third_party' \
   | xargs -0 clang-format --dry-run --Werror
 git ls-files -z '*.kt' '*.kts' \
   | xargs -0 ktfmt --kotlinlang-style --enable-editorconfig --dry-run --set-exit-if-changed --quiet
@@ -72,10 +72,10 @@ nixfmt --check flake.nix
 
 # Stands in for clang-tidy's readability-duplicate-include, which .clang-tidy turns off; its NOLINT still exempts
 # a line.
-step "Duplicate includes in port/"
+step "Duplicate includes in src/"
 # shellcheck disable=SC2016 # the $ fields are awk's, not the shell's
 duplicates=$(
-  git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' 'port/*.H' ':!port/third_party' \
+  git ls-files -z 'src/*.cpp' 'src/*.h' 'src/*.hpp' 'src/*.H' ':!src/third_party' \
     | xargs -0 awk '
       match($0, /^[ \t]*#[ \t]*include[ \t]*[<"][^>"]+[>"]/) && !/NOLINT\(readability-duplicate-include\)/ {
         name = substr($0, RSTART, RLENGTH)
@@ -88,12 +88,20 @@ if [[ -n ${duplicates} ]]; then
   exit 1
 fi
 
-# Only port/android (and the vendored code) reaches Android: its headers, JNI, AAudio and Swappy.
-step "Android code only in port/android"
-stray=$(git grep --untracked -nE '^[ \t]*#[ \t]*include[ \t]*[<"](jni\.h|android/|aaudio/|swappy/)' -- 'port/*' \
-  ':!port/android' ':!port/third_party' || true)
+# Only src/android (and the vendored code) reaches Android: its headers, JNI, AAudio and Swappy.
+step "Android code only in src/android"
+stray=$(git grep --untracked -nE '^[ \t]*#[ \t]*include[ \t]*[<"](jni\.h|android/|aaudio/|swappy/)' -- 'src/*' \
+  ':!src/android' ':!src/third_party' || true)
 if [[ -n ${stray} ]]; then
   printf '%s\n' "${stray}"
+  exit 1
+fi
+
+# A slice's sdk/ folder holds only the Windows SDK headers the game includes; their code lives in the slice itself.
+step "Only headers in src/port/*/sdk"
+code=$(git ls-files --cached --others --exclude-standard 'src/port/*/sdk/*' | grep -viE '\.(h|hpp)$' || true)
+if [[ -n ${code} ]]; then
+  printf '%s\n' "${code}"
   exit 1
 fi
 
@@ -101,7 +109,7 @@ fi
 # phone. Each one needs a keep rule.
 step "Kotlin methods the natives call are kept"
 unkept=$(
-  git grep --untracked -hoE 'GetStaticMethodID\([^,]+, "[A-Za-z_]+"' -- 'port/android/*' \
+  git grep --untracked -hoE 'GetStaticMethodID\([^,]+, "[A-Za-z_]+"' -- 'src/android/*' \
     | sed -E 's/.*"([A-Za-z_]+)"$/\1/' | sort -u \
     | while read -r method; do
       grep -qE "static [a-z]+ ${method}\(" app/proguard-rules.pro || printf '%s\n' "${method}"
@@ -121,16 +129,21 @@ step "Kotlin (detekt, every rule)"
 gradle detekt
 
 # missingIncludeSystem and checkersReport are notes about cppcheck's own run, not findings. Upstream is analysed too,
-# so unusedFunction sees its calls into the port, but only port/ is reported. port_prefix.h is force-included as in the
+# so unusedFunction sees its calls into the port, but only src/ is reported. port/win32/prefix.h is force-included as in the
 # build: without it upstream headers such as mss.h stop the preprocessor and whole files go unanalysed.
-step "C++ static analysis of port/ (cppcheck)"
+step "C++ static analysis of src/ (cppcheck)"
 mkdir -p build/cppcheck
+sdk_includes=()
+for sdk in src/port/*/sdk; do
+  sdk_includes+=("-I${sdk}")
+done
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
-  '--suppress=*:build/src/*' '--suppress=*:port/third_party/*' --include=port/compat/port_prefix.h \
+  '--suppress=*:build/src/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
   -DGTA2_FANCY_LIGHTING=1 -DGTA2_DUAL_SCREEN=1 -DGTA2_SPAWN_DISTANCE=1 -DGTA2_BIRDS_EYE_CAMERA=1 -DGTA2_CHURCH_ARROW=1 -DGTA2_RADAR=1 -DGTA2_SOUND_3D=1 -DGTA2_TEXTURE_ATLAS=1 \
-  -DGTA2_ALLOC_CHECK=0 -Iport -Iport/features -Iport/mods -Iport/compat -Iport/mods/lighting -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
-  port build/src/Source
+  -DGTA2_ALLOC_CHECK=0 -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
+  -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
+  src build/src/Source
 
 step "Unused dependencies (dependency-analysis)"
 gradle --init-script scripts/dependency-analysis.init.gradle.kts buildHealth \
@@ -166,8 +179,8 @@ tidy_last_build
 
 # Last, so app/build holds the default (profiled) build.
 build "default"
-step "C++ lint of port/ (clang-tidy)"
+step "C++ lint of src/ (clang-tidy)"
 tidy_last_build
 # Built only in the allocation-check variant.
 db=$(last_db)
-clang-tidy -p "${db}" --quiet --extra-arg=-UGTA2_ALLOC_CHECK --extra-arg=-DGTA2_ALLOC_CHECK=1 port/common/alloc_check.cpp
+clang-tidy -p "${db}" --quiet --extra-arg=-UGTA2_ALLOC_CHECK --extra-arg=-DGTA2_ALLOC_CHECK=1 src/common/alloc_check.cpp

@@ -8,7 +8,7 @@ internal object SpawnDistance {
     fun setMultiple(multiple: Float) = SpawnDistanceNative.setSpawnDistance(multiple)
 }
 
-/** Bound by port/android/mods/spawndistance. */
+/** Bound by src/android/mods/spawndistance. */
 private object SpawnDistanceNative {
     init {
         NativeLibrary.load()

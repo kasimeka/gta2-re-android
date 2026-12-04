@@ -65,7 +65,7 @@ def symbolize(library: Path, offsets: list[int]) -> dict[int, str]:
     for offset, block in zip(offsets, blocks, strict=True):
         rows = block.splitlines()
         named[offset] = " <- ".join(
-            f"{function}  {location.split('/port/')[-1]}"
+            f"{function}  {location.split('/src/')[-1]}"
             for function, location in zip(rows[::2], rows[1::2], strict=True)
         )
     return named

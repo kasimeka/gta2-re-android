@@ -1,6 +1,6 @@
 package com.gta2.android.mods.churcharrow
 
-/** Whether an extra HUD arrow points at the district's church; [id] is what port/mods/churcharrow reads. */
+/** Whether an extra HUD arrow points at the district's church; [id] is what src/mods/churcharrow reads. */
 enum class ChurchArrowMode(val id: Int) {
     /** The original HUD. */
     HIDDEN(0),

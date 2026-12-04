@@ -26,7 +26,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
 ROOT = Path(__file__).resolve().parent.parent
-VENDORED = ROOT / "port" / "third_party"
+VENDORED = ROOT / "src" / "third_party"
 BUILD_DIRS = ROOT / "app" / ".cxx" / "RelWithDebInfo"
 MAP_NAME = "gta2native.map"
 # A kept input section in lld's map: `archive.a(member.o):(.text.name)` or `path/to/file.o:(.text.name)`.

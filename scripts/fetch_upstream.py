@@ -21,11 +21,11 @@ ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM_JSON = ROOT / "upstream.json"
 BUILD_SRC = ROOT / "build" / "src"
 CASE_ALIASES = ROOT / "build" / "case-aliases"
-COMPAT_DIR = ROOT / "port" / "compat"
+PORT_SLICES = ROOT / "src" / "port"
 DEFAULT_BRANCH = "master"
 
 SOURCE_ALIASES: tuple[tuple[str, str], ...] = (("Fix16.hpp", "fix16.hpp"), ("Ang16.hpp", "ang16.hpp"))
-COMPAT_ALIASES: tuple[tuple[str, str], ...] = (
+SDK_ALIASES: tuple[tuple[str, str], ...] = (
     ("Windows.h", "windows.h"),
     ("WINDOWS.H", "windows.h"),
     ("Dinput.h", "dinput.h"),
@@ -95,14 +95,14 @@ def fetch_ref(upstream: Upstream, mode: Mode) -> str:
             assert_never(mode)
 
 
-def alias_plan(headers: Sequence[Path], compat: Sequence[Path]) -> tuple[Alias, ...]:
+def alias_plan(headers: Sequence[Path], sdk: Sequence[Path]) -> tuple[Alias, ...]:
     """Lowercase header aliases for Linux/Android toolchains, then fixed aliases; the first alias of a name wins."""
     by_name = {h.name: h for h in headers}
-    compat_by_name = {c.name: c for c in compat}
+    sdk_by_name = {c.name: c for c in sdk}
     candidates = (
         *(Alias(h.name.lower(), h) for h in headers if h.name.lower() != h.name),
         *(Alias(name, by_name[target]) for name, target in SOURCE_ALIASES if target in by_name),
-        *(Alias(name, compat_by_name[target]) for name, target in COMPAT_ALIASES if target in compat_by_name),
+        *(Alias(name, sdk_by_name[target]) for name, target in SDK_ALIASES if target in sdk_by_name),
     )
     first: dict[str, Alias] = {}
     for a in candidates:
@@ -120,12 +120,13 @@ def generate_case_aliases() -> None:
     if not src_dir.is_dir():
         return
     headers = [*src_dir.glob("*.hpp"), *src_dir.glob("*.h")]
-    compat = [p for p in COMPAT_DIR.iterdir() if p.is_file()]
+    # The Windows SDK stand-ins: each slice's sdk/ folder (src/port/<slice>/sdk).
+    sdk = [p for d in sorted(PORT_SLICES.glob("*/sdk")) for p in d.iterdir() if p.is_file()]
     CASE_ALIASES.mkdir(parents=True, exist_ok=True)
     for p in CASE_ALIASES.iterdir():
         if p.is_symlink() or p.is_file():
             p.unlink()
-    for alias in alias_plan(headers, compat):
+    for alias in alias_plan(headers, sdk):
         link = CASE_ALIASES / alias.name
         # Case-insensitive filesystems (macOS) fold names the plan keeps apart.
         if not link.exists():

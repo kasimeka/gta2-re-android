@@ -7,7 +7,7 @@ internal object BirdsEyeCamera {
     fun setCameraHeight(height: CameraHeight) = BirdsEyeCameraNative.setCameraHeight(height.id)
 }
 
-/** Bound by port/android/mods/birdseyecamera. */
+/** Bound by src/android/mods/birdseyecamera. */
 private object BirdsEyeCameraNative {
     init {
         NativeLibrary.load()

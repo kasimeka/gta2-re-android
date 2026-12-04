@@ -2,7 +2,7 @@ package com.gta2.android.mods.radar.map
 
 import android.os.SystemClock
 import com.gta2.android.common.NativeLibrary
-import com.gta2.android.controls.SpareTouches
+import com.gta2.android.port.controls.SpareTouches
 
 /** The radar's pause map: the touches it takes while the game shows it. */
 internal object PauseMap {
@@ -27,7 +27,7 @@ internal object PauseMap {
         )
 }
 
-/** Bound by port/android/mods/radar/map; the gestures may come from any thread. */
+/** Bound by src/android/mods/radar/map; the gestures may come from any thread. */
 internal object PauseMapNative {
     init {
         NativeLibrary.load()

@@ -15,22 +15,20 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 9. `patches/fixes/performance/`: Faster versions of a few upstream hot spots, with the same results.
 10. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
 11. `patches/mods/church-arrow/`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
-12. `patches/mods/radar/`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom right of the game view in dual-screen and under the weapon otherwise.
+12. `patches/mods/radar/`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
 
 ## Layout
 
-The port's own code is in `port/`:
+The port's own code is in `src/`:
 
-- `compat/`: the Windows, DirectX and MSVC headers the game's sources compile against.
-- `common/`: shared plumbing (logging, asserts, the Win32 shim, ring buffers).
-- `game/`, `rendering/`, `sound/`, `controls/`, `hud/`, `settings/`, `movies/`, `gamedataimport/`: what the original game needs to run, with no Android code.
-- `gl/`: the OpenGL ES renderer.
+- `port/`: what the original game needs to run, with no Android code: `game/`, `rendering/`, `sound/`, `controls/`, `hud/`, `settings/`, `movies/`, `gamedataimport/`, the OpenGL ES renderer in `gl/`, the Win32 and C runtime shim in `win32/`, the network stub in `network/` and the 64-bit layout checks in `x64/`. A slice that stands in for a Windows, DirectX or MSVC API keeps the headers the game includes for it in its `sdk/` folder.
+- `common/`: shared plumbing (logging, asserts, ring buffers).
 - `features/`: what the port adds around the original game, such as the dual-screen layout, 3D sound and the texture atlas.
 - `mods/`: what changes the game itself, each on the Mods tab: dynamic lighting, spawn distance, the bird's-eye camera, the church arrow and the radar.
 - `android/`: everything Android: the window, the frame pacing, audio output, and the calls to and from the app, one folder per feature, with the mods' under `android/mods/`.
-
-The patches are grouped the same way: `patches/port/` makes the game run on Android, `patches/fixes/` fixes or speeds up upstream code without changing what it does, and `patches/mods/` hooks the mods in. `patches/series` gives the order they apply in. The app's Kotlin mirrors this, with the mods in `com.gta2.android.mods`.
 - `third_party/`: Swappy and unshield, kept only as far as the app uses them.
+
+The patches are grouped the same way: `patches/port/` makes the game run on Android, `patches/fixes/` fixes or speeds up upstream code without changing what it does, and `patches/mods/` hooks the mods in. `patches/series` gives the order they apply in. The app's Kotlin mirrors this, in `com.gta2.android.port`, `com.gta2.android.features` and `com.gta2.android.mods`.
 
 ## Optional features
 
@@ -96,7 +94,7 @@ adb logcat -d -s GTA2_ALLOC > alloc.log
 python3 scripts/alloc_sites.py app/build/intermediates/cxx/RelWithDebInfo/<hash>/obj/arm64-v8a/libgta2native.so alloc.log
 ```
 
-The code under `port/third_party` is kept only as far as the app uses it. After changing what the app calls, cut what
+The code under `src/third_party` is kept only as far as the app uses it. After changing what the app calls, cut what
 it no longer uses (this builds the app several times):
 
 ```bash
@@ -108,7 +106,7 @@ python3 -m scripts.strip_dead_code
 The linters and formatters are configured in the repository and come with the dev shell. Format before committing:
 
 ```bash
-git ls-files -z 'port/*.cpp' 'port/*.h' 'port/*.hpp' ':!port/third_party' | xargs -0 clang-format -i
+git ls-files -z 'src/*.cpp' 'src/*.h' 'src/*.hpp' ':!src/third_party' | xargs -0 clang-format -i
 git ls-files -z '*.kt' '*.kts' | xargs -0 ktfmt --kotlinlang-style --enable-editorconfig
 ruff format
 shfmt -w scripts
@@ -123,7 +121,7 @@ ruff check && basedpyright          # Python scripts
 shellcheck --enable=all scripts/*.sh
 
 # C++, after a build: <hash> is the folder Gradle created under app/.cxx/RelWithDebInfo/
-clang-tidy -p app/.cxx/RelWithDebInfo/<hash>/arm64-v8a port/sound/audio.cpp
+clang-tidy -p app/.cxx/RelWithDebInfo/<hash>/arm64-v8a src/port/sound/audio.cpp
 ```
 
 `scripts/check.sh` runs all of these over the whole port, plus `cppcheck` and the formatters in check mode.
