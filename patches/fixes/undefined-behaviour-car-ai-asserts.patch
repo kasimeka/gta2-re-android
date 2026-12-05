@@ -1,0 +1,94 @@
+diff --git a/Source/CarAI.cpp b/Source/CarAI.cpp
+index 68eb367..b240f3f 100644
+--- a/Source/CarAI.cpp
++++ b/Source/CarAI.cpp
+@@ -3499,8 +3499,8 @@ void CarAI::UpdateStateMachine_44E560()
+         {
+             if (this->field_4C_curr_direction == GetOppositeFace_42A660(face) && target_dist.mValue < kFpThree_677B9C.mValue)
+             {
+-                assert(pPhysics != NULL);
+                 pPhysics = this->field_0_car->field_58_physics;
++                assert(pPhysics != NULL);
+                 pPhysics->field_91_is_foot_brake_on = 0;
+                 pPhysics->field_93_is_forward_gas_on = 0;
+                 pPhysics->field_94_is_backward_gas_on = 0;
+@@ -3698,8 +3698,8 @@ void CarAI::UpdateStateMachine_44E560()
+                 {
+                     field_0_car->field_50_car_sprite->set_xyz_lazy_420600(gCurrCarAI_TargetX_6779F0, gCurrCarAI_TargetY_6779F4, gCurrCarAI_zpos_677C48);
+                     Ang16::PolarToCartesian_41FC20(gCurrCarAI_TargetCar_6779B0->field_50_car_sprite->field_0_rotation - kAng90_6779E4, gF16fOne_677B94, dx, dy);
+-                    assert(pSprite != NULL);
+                     pSprite = field_0_car->field_50_car_sprite;
++                    assert(pSprite != NULL);
+                     field_0_car->field_50_car_sprite->set_xyz_lazy_420600(pSprite->field_14_xy.x + dx, pSprite->field_14_xy.y + dy, pSprite->field_1C_zpos);
+ 
+                     if (field_0_car->field_50_car_sprite->CheckSpriteMovementRegion_5A2500() == 0)
+@@ -3716,8 +3716,8 @@ void CarAI::UpdateStateMachine_44E560()
+                     gCurrCarAI_DesiredSpeed_677A8C = gCurrCarAI_TargetCar_6779B0->GetCarLinearSpeed_43A240();
+                     if (target_dist < gF16fOne_677B94)
+                     {
+-                        assert(pPhysics != NULL);
+                         pPhysics = this->field_0_car->field_58_physics;
++                        assert(pPhysics != NULL);
+                         pPhysics->field_91_is_foot_brake_on = 0;
+                         pPhysics->field_93_is_forward_gas_on = 0;
+                         pPhysics->field_94_is_backward_gas_on = 0;
+@@ -3725,8 +3725,8 @@ void CarAI::UpdateStateMachine_44E560()
+                     }
+                     else if (gCurrCarAI_Velocity_677B00 < gCurrCarAI_DesiredSpeed_677A8C)
+                     {
+-                        assert(pPhysics != NULL);
+                         pPhysics = this->field_0_car->field_58_physics;
++                        assert(pPhysics != NULL);
+                         pPhysics->field_93_is_forward_gas_on = 1;
+                         pPhysics->field_91_is_foot_brake_on = 0;
+                         pPhysics->field_94_is_backward_gas_on = 0;
+@@ -3734,8 +3734,8 @@ void CarAI::UpdateStateMachine_44E560()
+                     }
+                     else
+                     {
+-                        assert(pPhysics != NULL);
+                         pPhysics = this->field_0_car->field_58_physics;
++                        assert(pPhysics != NULL);
+                         pPhysics->field_95_is_coasting = 1;
+                         pPhysics->field_91_is_foot_brake_on = 0;
+                         pPhysics->field_94_is_backward_gas_on = 0;
+@@ -3827,8 +3827,8 @@ void CarAI::UpdateStateMachine_44E560()
+                     {
+                         field_0_car->field_50_car_sprite->set_xyz_lazy_420600(gCurrCarAI_TargetX_6779F0, gCurrCarAI_TargetY_6779F4, gCurrCarAI_zpos_677C48);
+                         Ang16::PolarToCartesian_41FC20(gCurrCarAI_TargetCar_6779B0->field_50_car_sprite->field_0_rotation - kAng90_6779E4, gF16fOne_677B94, dx, dy);
+-                        assert(pSprite != NULL);
+                         pSprite = field_0_car->field_50_car_sprite;
++                        assert(pSprite != NULL);
+                         field_0_car->field_50_car_sprite->set_xyz_lazy_420600(pSprite->field_14_xy.x + dx, pSprite->field_14_xy.y + dy, pSprite->field_1C_zpos);
+ 
+                         if (field_0_car->field_50_car_sprite->CheckSpriteMovementRegion_5A2500() == 0)
+@@ -3836,8 +3836,8 @@ void CarAI::UpdateStateMachine_44E560()
+                             if ((field_70_nearest_entity = gSpriteGrid_1_679208->FindCollidingSpritePreferType_477E60(this->field_0_car->field_50_car_sprite, sprite_types_enum::none_0)) == NULL)
+                             {
+                                 Ang16::PolarToCartesian_41FC20(field_0_car->field_50_car_sprite->field_0_rotation, gF16fOne_677B94, dx, dy);
+-                                assert(pSprite != NULL);
+                                 pSprite = field_0_car->field_50_car_sprite;
++                                assert(pSprite != NULL);
+                                 field_0_car->field_50_car_sprite->set_xyz_lazy_420600(pSprite->field_14_xy.x + dx, pSprite->field_14_xy.y + dy, pSprite->field_1C_zpos);
+                                 if ((field_70_nearest_entity = gSpriteGrid_1_679208->FindCollidingSpritePreferType_477E60(this->field_0_car->field_50_car_sprite, sprite_types_enum::none_0)) == NULL)
+                                 {
+@@ -3852,8 +3852,8 @@ void CarAI::UpdateStateMachine_44E560()
+                     {
+                         field_0_car->field_50_car_sprite->set_xyz_lazy_420600(gCurrCarAI_TargetX_6779F0, gCurrCarAI_TargetY_6779F4, gCurrCarAI_zpos_677C48);
+                         Ang16::PolarToCartesian_41FC20(gCurrCarAI_TargetCar_6779B0->field_50_car_sprite->field_0_rotation + kAng90_6779E4, gF16fOne_677B94, dx, dy);
+-                        assert(pSprite != NULL);
+                         pSprite = field_0_car->field_50_car_sprite;
++                        assert(pSprite != NULL);
+                         field_0_car->field_50_car_sprite->set_xyz_lazy_420600(pSprite->field_14_xy.x + dx, pSprite->field_14_xy.y + dy, pSprite->field_1C_zpos);
+ 
+                         if (field_0_car->field_50_car_sprite->CheckSpriteMovementRegion_5A2500() == 0)
+@@ -3861,8 +3861,8 @@ void CarAI::UpdateStateMachine_44E560()
+                             if ((field_70_nearest_entity = gSpriteGrid_1_679208->FindCollidingSpritePreferType_477E60(this->field_0_car->field_50_car_sprite, sprite_types_enum::none_0)) == NULL)
+                             {
+                                 Ang16::PolarToCartesian_41FC20(field_0_car->field_50_car_sprite->field_0_rotation, gF16fOne_677B94, dx, dy);
+-                                assert(pSprite != NULL);
+                                 pSprite = field_0_car->field_50_car_sprite;
++                                assert(pSprite != NULL);
+                                 field_0_car->field_50_car_sprite->set_xyz_lazy_420600(pSprite->field_14_xy.x + dx, pSprite->field_14_xy.y + dy, pSprite->field_1C_zpos);
+                                 if ((field_70_nearest_entity = gSpriteGrid_1_679208->FindCollidingSpritePreferType_477E60(this->field_0_car->field_50_car_sprite, sprite_types_enum::none_0)) == NULL)
+                                 {

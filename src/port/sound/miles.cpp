@@ -10,6 +10,9 @@
 // at a time as they play on a stream voice; their status and position come from the mixer.
 #include "3rdParty/mss.h"
 #include "common/gta2_assert.h"
+#if GTA2_DEBUG_CHECKS
+#include "common/log.h"
+#endif
 #include "common/normalise_path.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
@@ -292,10 +295,36 @@ static_assert(LoopOf(Frames{100}, Frames{60}, Frames{50})->start == Frames{0});
 static_assert(!LoopOf(Frames{0}, Frames{0}, std::nullopt));
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
+#if GTA2_DEBUG_CHECKS
+// Each sample the game starts, in the phone's test builds: which sound, how loud, where, and how many play with it.
+void LogStart(SampleId sampleId, const Sample& sample)
+{
+    size_t playing = 0;
+    gSamples.ForEachLive([&playing](SampleId id) { playing += gSamples.At(id).playing ? 1 : 0; });
+    const bool looped = std::holds_alternative<Forever>(sample.loops);
+    if (sample.placement)
+    {
+        const PortAudio::Source3d& at = *sample.placement;
+        PortLog::Print(PortLog::Level::Info, "GTA2_SOUND",
+                       "start 3d slot=%zu len=%u rate=%u loop=%d vol=%.2f right=%.1f ahead=%.1f min=%.1f max=%.1f "
+                       "playing=%zu",
+                       static_cast<size_t>(std::to_underlying(sampleId)), sample.len.n, sample.rateHz.value_or(0),
+                       looped ? 1 : 0, sample.volume.Gain(), at.right, at.ahead, at.minDist, at.maxDist, playing);
+        return;
+    }
+    PortLog::Print(PortLog::Level::Info, "GTA2_SOUND", "start 2d slot=%zu len=%u rate=%u loop=%d vol=%.2f playing=%zu",
+                   static_cast<size_t>(std::to_underlying(sampleId)), sample.len.n, sample.rateHz.value_or(0),
+                   looped ? 1 : 0, sample.volume.Gain(), playing);
+}
+#endif
+
 void Start(SampleId sampleId)
 {
     Sample& sample = gSamples.At(sampleId);
     sample.playing = Playing{Now()};
+#if GTA2_DEBUG_CHECKS
+    LogStart(sampleId, sample);
+#endif
     const PortAudio::PcmView pcm = PcmOf(sample);
     const uint32_t bytesPerFrame = BytesPerFrame(sample.format);
     const auto frames = [bytesPerFrame](Bytes bytes) { return PortAudio::FramesIn(bytes, bytesPerFrame); };

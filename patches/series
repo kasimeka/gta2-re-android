@@ -53,6 +53,10 @@ fixes/sound/music-lookup.patch
 # fixes/target-on-screen: whether a point is on screen, without the original's fixed-point overflow near the camera's eye
 fixes/target-on-screen.patch
 
+# fixes/undefined-behaviour-car-ai-asserts: undefined behaviour. The car AI's asserts read pointers before they are set
+# (uninitialized reads); with asserts on, the compiler cut the code after them. They now check each pointer once set.
+fixes/undefined-behaviour-car-ai-asserts.patch
+
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
 mods/church-arrow.patch
 

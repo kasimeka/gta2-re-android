@@ -120,7 +120,10 @@ endif()
 # and libc++'s debug hardening (bounds-checked containers, optional, span and iterators).
 option(GTA2_DEBUG_CHECKS "Upstream's asserts and libc++'s debug hardening on" OFF)
 if(GTA2_DEBUG_CHECKS)
-    target_compile_options(gta2_game_headers INTERFACE -UNDEBUG -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG)
+    target_compile_options(gta2_game_headers INTERFACE -UNDEBUG -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
+                                                       -DGTA2_DEBUG_CHECKS=1)
+else()
+    target_compile_options(gta2_game_headers INTERFACE -DGTA2_DEBUG_CHECKS=0)
 endif()
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)
