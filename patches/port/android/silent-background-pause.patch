@@ -1,0 +1,20 @@
+diff --git a/Source/sound_obj.cpp b/Source/sound_obj.cpp
+--- a/Source/sound_obj.cpp
++++ b/Source/sound_obj.cpp
+@@ -13,6 +13,7 @@
+ #include "Frontend.hpp"
+ #include "Function.hpp"
+ #include "Game.hpp"
++#include "game/game.h"
+ #include "Globals.hpp"
+ #include "Hud.hpp"
+ #include "Object_5C.hpp"
+@@ -3562,7 +3563,7 @@ void sound_obj::Service_419EF0()
+         }
+         else
+         {
+-            if (!bWasPaused_674E24)
++            if (!bWasPaused_674E24 && !PortGame::ConsumeSilentPause())
+             {
+                 gSampManager_6FFF00.CloseVocalStream_58E6A0(1);
+                 gSampManager_6FFF00.PlayVocal_58E510(1, 7, true); // FREEZE

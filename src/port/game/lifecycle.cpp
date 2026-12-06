@@ -6,6 +6,7 @@
 
 #include <optional>
 #include <string>
+#include <utility>
 #include <variant>
 
 #include "Game.hpp"
@@ -199,6 +200,8 @@ static_assert(FindHitch({.startMs = 0.0, .endMs = 5.0}, {.startMs = 30.0, .endMs
 Engine gEngine = NotStarted{Activity::Active};
 // The last played refresh; none after a pause, the menus or a start.
 std::optional<RefreshTimes> gLastRefresh;
+// Set when backgrounding enters the pause screen so sound_obj::Service_419EF0 skips the "FREEZE!" vocal on return.
+bool gSilentPause = false;
 
 PortGame::PlatformHooks* gHooks = nullptr;
 
@@ -340,8 +343,9 @@ auto IsStarted() -> bool
 
 void Pause(PauseReason reason)
 {
-    if (ShouldPauseGame(gEngine, reason) && gGame_0x40_67E008 != nullptr)
+    if (ShouldPauseGame(gEngine, reason) && gGame_0x40_67E008 != nullptr && !gGame_0x40_67E008->IsPaused_416BC0())
     {
+        gSilentPause = true;
         gGame_0x40_67E008->Pause_4B96B0();
     }
     gEngine = WithActivity(gEngine, Activity::Paused);
@@ -350,6 +354,11 @@ void Pause(PauseReason reason)
     {
         PortAudio::Pause();
     }
+}
+
+auto ConsumeSilentPause() -> bool
+{
+    return std::exchange(gSilentPause, false);
 }
 
 void Resume()

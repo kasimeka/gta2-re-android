@@ -19,6 +19,8 @@ enum class PauseReason : uint8_t
 bool IsStarted();
 // Game's thread: the app went to the background or opened a dialog over the game.
 void Pause(PauseReason reason);
+// Game's thread: true once when the game entered pause from backgrounding, so sound_obj skips "FREEZE!".
+bool ConsumeSilentPause();
 // Game's thread: the app came back.
 void Resume();
 

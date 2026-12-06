@@ -17,6 +17,7 @@ port/android/android-runloop-and-manager.patch
 port/android/frontend-plydat-and-menu.patch
 port/android/android-input-shim.patch
 port/android/frontend-frame-catch-up.patch
+port/android/silent-background-pause.patch
 
 # mods/lighting: dynamic lights from cars, gunfire, fires and explosions
 mods/lighting.patch
