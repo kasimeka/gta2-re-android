@@ -59,9 +59,14 @@ void SetFrameCapFps(JNIEnv* /*unused*/, jobject /*unused*/, jint fps)
 }
 
 // Posted to the game's thread (GameThread.post).
-void PauseNative(JNIEnv* /*unused*/, jobject /*unused*/)
+void PauseForOverlayNative(JNIEnv* /*unused*/, jobject /*unused*/)
 {
-    PortGame::Pause();
+    PortGame::Pause(PortGame::PauseReason::Overlay);
+}
+
+void PauseForBackgroundNative(JNIEnv* /*unused*/, jobject /*unused*/)
+{
+    PortGame::Pause(PortGame::PauseReason::Background);
 }
 
 void ResumeNative(JNIEnv* /*unused*/, jobject /*unused*/)
@@ -87,7 +92,8 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("wakeForTasks", "()V", WakeForTasks),
         Jni::Native("setFrameCapUncapped", "()V", SetFrameCapUncapped),
         Jni::Native("setFrameCapFps", "(I)V", SetFrameCapFps),
-        Jni::Native("pause", "()V", PauseNative),
+        Jni::Native("pauseForOverlay", "()V", PauseForOverlayNative),
+        Jni::Native("pauseForBackground", "()V", PauseForBackgroundNative),
         Jni::Native("resume", "()V", ResumeNative),
         Jni::Native("shutdown", "()V", ShutdownNative),
     });

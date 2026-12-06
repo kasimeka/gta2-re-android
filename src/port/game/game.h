@@ -8,10 +8,17 @@
 namespace PortGame
 {
 
+// Why the engine is paused.
+enum class PauseReason : uint8_t
+{
+    Overlay,    // a dialog over the game; play continues when it closes
+    Background, // the app left the foreground; an active game enters its pause screen
+};
+
 // The engine was started: the game's objects and sound exist (also after its loop ended).
 bool IsStarted();
 // Game's thread: the app went to the background or opened a dialog over the game.
-void Pause();
+void Pause(PauseReason reason);
 // Game's thread: the app came back.
 void Resume();
 

@@ -48,7 +48,7 @@ void PortSettings::OpenGameSettings()
         return;
     }
     PortControls::ReleaseAllKeys();
-    PortGame::Pause();
+    PortGame::Pause(PortGame::PauseReason::Overlay);
     env->CallStaticVoidMethod(gSettingsClass, gOnOpenGameSettings); // NOLINT(cppcoreguidelines-pro-type-vararg): JNI
 }
 

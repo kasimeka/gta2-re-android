@@ -34,6 +34,7 @@
 namespace
 {
 using PortGame::GameScreen;
+using PortGame::PauseReason;
 using PortGame::StartError;
 using LoopStatus = Gta2PortLoopStatus;
 using StartResult = std::expected<void, StartError>;
@@ -122,6 +123,11 @@ constexpr auto IsRunningWith(const Engine& engine, Activity activity) -> bool
     return running != nullptr && running->activity == activity;
 }
 
+constexpr auto ShouldPauseGame(const Engine& engine, PauseReason reason) -> bool
+{
+    return reason == PauseReason::Background && std::holds_alternative<Running>(engine);
+}
+
 static_assert(IsRunningWith(AfterStart(NotStarted{Activity::Paused}, StartResult{}), Activity::Paused));
 static_assert(!HasGame(AfterStart(NotStarted{Activity::Active}, std::unexpected(StartError::NoGameDir))));
 static_assert(IsRunningWith(WithActivity(Running{Activity::Paused}, Activity::Active), Activity::Active));
@@ -132,6 +138,11 @@ static_assert(IsRunningWith(AfterStart(WithActivity(StartFailed{.error = StartEr
                             Activity::Paused));
 static_assert(std::holds_alternative<Exited>(WithActivity(AfterLoop(Running{Activity::Active}, LoopStatus::Ended),
                                                           Activity::Paused)));
+static_assert(ShouldPauseGame(Running{Activity::Active}, PauseReason::Background));
+static_assert(ShouldPauseGame(Running{Activity::Paused}, PauseReason::Background));
+static_assert(!ShouldPauseGame(Running{Activity::Active}, PauseReason::Overlay));
+static_assert(!ShouldPauseGame(NotStarted{Activity::Active}, PauseReason::Background));
+static_assert(!ShouldPauseGame(Exited{}, PauseReason::Background));
 
 struct SliceOutcome
 {
@@ -327,8 +338,12 @@ auto IsStarted() -> bool
     return HasGame(gEngine);
 }
 
-void Pause()
+void Pause(PauseReason reason)
 {
+    if (ShouldPauseGame(gEngine, reason) && gGame_0x40_67E008 != nullptr)
+    {
+        gGame_0x40_67E008->Pause_4B96B0();
+    }
     gEngine = WithActivity(gEngine, Activity::Paused);
     gLastRefresh.reset();
     if (HasGame(gEngine))

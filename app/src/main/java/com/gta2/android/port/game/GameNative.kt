@@ -32,8 +32,11 @@ internal object GameNative {
 
     external fun setFrameCapFps(fps: Int)
 
-    /** The app went to the background or opened a dialog over the game. On the game's thread (post it). */
-    external fun pause()
+    /** A dialog opened over the game. On the game's thread (post it). */
+    external fun pauseForOverlay()
+
+    /** The app left the foreground; an active game also enters its pause screen. On the game's thread (post it). */
+    external fun pauseForBackground()
 
     /** The app came back. On the game's thread (post it). */
     external fun resume()

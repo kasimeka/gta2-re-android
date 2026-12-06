@@ -279,7 +279,7 @@ class MainActivity : AppCompatActivity() {
         game.overlay.releaseAll()
         GameThread.post {
             Controls.releaseAllKeys()
-            GameNative.pause()
+            GameNative.pauseForOverlay()
         }
         SettingsDialog.show(
             this,
@@ -382,7 +382,7 @@ class MainActivity : AppCompatActivity() {
         super.onPause()
         GameThread.post {
             Controls.releaseAllKeys()
-            GameNative.pause()
+            GameNative.pauseForBackground()
         }
     }
 
