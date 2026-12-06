@@ -341,6 +341,11 @@ void Start(SampleId sampleId)
 void Stop(SampleId sampleId)
 {
     Sample& sample = gSamples.At(sampleId);
+#if GTA2_DEBUG_CHECKS
+    PortLog::Print(PortLog::Level::Info, "GTA2_SOUND", "stop slot=%zu len=%u status=%s",
+                   static_cast<size_t>(std::to_underlying(sampleId)), sample.len.n,
+                   SampleStatus(sample, Now()) == SMP_PLAYING ? "playing" : "done");
+#endif
     if (sample.playing)
     {
         PortAudio::StopSample(VoiceOf(sampleId));
@@ -360,6 +365,10 @@ void Update(SampleId sampleId)
 
 void Release(SampleId sampleId)
 {
+#if GTA2_DEBUG_CHECKS
+    PortLog::Print(PortLog::Level::Info, "GTA2_SOUND", "release slot=%zu",
+                   static_cast<size_t>(std::to_underlying(sampleId)));
+#endif
     PortAudio::StopSample(VoiceOf(sampleId));
     gSamples.Release(sampleId);
 }
