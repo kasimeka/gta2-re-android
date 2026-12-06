@@ -7,6 +7,7 @@ import com.gta2.android.port.settings.GameSettings
 import com.gta2.android.port.settings.ModRows
 import com.gta2.android.port.settings.ModSlice
 import com.gta2.android.port.settings.PropertyCodec
+import com.gta2.android.port.settings.RowHandle
 import com.gta2.android.port.settings.Slider
 
 /** Whether the radar shows, its size as a percentage of its usual one, and whether the game's own arrows draw. */
@@ -38,19 +39,24 @@ internal object RadarMod : ModSlice<RadarSettings> {
     override fun normalised(settings: RadarSettings) = settings.copy(size = settings.size.coerceIn(SIZE))
 
     override fun addRows(rows: ModRows, settings: RadarSettings, edit: ((RadarSettings) -> RadarSettings) -> Unit) {
+        var sizeRow: RowHandle? = null
         rows.addSwitch(
             "Radar",
             "A map of the area around you, with the arrows' targets on it",
             settings.mode == RadarMode.SHOWN,
         ) { shown ->
+            sizeRow?.setUsable(shown)
             edit { it.copy(mode = RadarMode.of(shown)) }
         }
-        rows.addSlider(
-            Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SIZE),
-            settings.size,
-        ) { size ->
-            edit { it.copy(size = size) }
-        }
+        sizeRow =
+            rows
+                .addSlider(
+                    Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SIZE),
+                    settings.size,
+                ) { size ->
+                    edit { it.copy(size = size) }
+                }
+                .also { it.setUsable(settings.mode == RadarMode.SHOWN) }
         rows.addSwitch(
             "Disable arrows",
             "Hide the game's arrows to targets off screen; the radar still shows them. Arrows over a target on screen stay",

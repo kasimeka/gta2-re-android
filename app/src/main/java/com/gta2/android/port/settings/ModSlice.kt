@@ -36,11 +36,16 @@ internal interface ModSlice<S : Any> {
     fun spareTouches(tapSlopPx: Float): SpareTouches? = null
 }
 
+/** A row on the Mods tab whose usability can be toggled when another row changes. */
+internal fun interface RowHandle {
+    fun setUsable(usable: Boolean)
+}
+
 /** The Mods tab, as a mod adds its rows to it. */
 internal interface ModRows {
-    fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit)
+    fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit): RowHandle
 
-    fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit)
+    fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit): RowHandle
 
     fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
 }

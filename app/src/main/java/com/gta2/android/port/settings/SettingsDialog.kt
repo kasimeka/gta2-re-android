@@ -244,7 +244,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     /** [slider]'s title with its current value, its description, then the slider itself. */
     // − and + icon buttons at the slider's ends (Material 3 slider guidelines) step one unit per tap and keep stepping
     // while held: a drag lands on an exact value only by luck.
-    fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit) {
+    fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit): View {
         fun labelText(value: Int) = context.getString(R.string.slider_value, slider.title, value, slider.unit)
         val label = titleView(labelText(initial)).apply { setPadding(0, pad / 2, 0, 0) }
         val bar =
@@ -277,9 +277,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 addView(bar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 addView(stepButton(bar, 1, R.drawable.ic_add, R.string.slider_increase, slider.title))
             }
-        parent.addView(label)
-        parent.addView(summaryView(slider.summary))
-        parent.addView(row)
+        val container =
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                addView(label)
+                addView(summaryView(slider.summary))
+                addView(row)
+            }
+        parent.addView(container)
+        return container
     }
 
     // The touch listener only ends a hold's repeating; taps and accessibility actions go through the click listener.
@@ -387,12 +393,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     private fun <S : Any> addModRows(mod: ModSlice<S>, parent: LinearLayout, changed: () -> Unit) {
         val rows =
             object : ModRows {
-                override fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit) {
-                    this@SettingsForm.addSwitch(parent, title, summary, initial, onChange)
-                }
+                override fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit) =
+                    this@SettingsForm.addSwitch(parent, title, summary, initial, onChange).let { row ->
+                        RowHandle { setUsable(row, it) }
+                    }
 
                 override fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit) =
-                    this@SettingsForm.addSlider(parent, slider, initial, onChange)
+                    this@SettingsForm.addSlider(parent, slider, initial, onChange).let { row ->
+                        RowHandle { setUsable(row, it) }
+                    }
 
                 override fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit) =
                     this@SettingsForm.addChoice(
