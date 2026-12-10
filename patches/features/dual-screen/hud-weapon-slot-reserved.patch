@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 972b8e6..5498c42 100644
+index d03e5bd..b917c4f 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2998,6 +2998,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+@@ -2987,6 +2987,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
      }
  
  #if GTA2_DUAL_SCREEN

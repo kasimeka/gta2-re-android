@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 8db1f55..75d77ba 100644
+index b917c4f..daedfa2 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -4,6 +4,9 @@
@@ -12,7 +12,7 @@ index 8db1f55..75d77ba 100644
  #include "hud_message_priority.hpp"
  #include "hud_brief_priority.hpp"
  #include "voice_line.hpp"
-@@ -1149,6 +1152,9 @@ void Hud_Arrow_7C_Array::ClearOrphanInfoPhoneArrows_5D0F80()
+@@ -1138,6 +1141,9 @@ void Hud_Arrow_7C_Array::ClearOrphanInfoPhoneArrows_5D0F80()
  MATCH_FUNC(0x5d0fd0)
  void Hud_Arrow_7C_Array::UpdateArrows_5D0FD0()
  {

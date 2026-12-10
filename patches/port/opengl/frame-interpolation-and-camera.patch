@@ -1,5 +1,5 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 7d7a956..030e964 100644
+index fbd5447..e33358d 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
 @@ -1,5 +1,7 @@
@@ -10,7 +10,7 @@ index 7d7a956..030e964 100644
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
-@@ -371,10 +373,11 @@ s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
+@@ -370,10 +372,11 @@ s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
  MATCH_FUNC(0x435B90)
  void Camera::UpdateBoundaries_435B90()
  {
@@ -25,7 +25,7 @@ index 7d7a956..030e964 100644
  
      field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - v;
      if (field_78_view_bounds.field_0_left < kZero_676818)
-@@ -581,7 +584,7 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
+@@ -580,7 +583,7 @@ void Camera::SetScreenSize_4361B0(u32 width, u32 height)
      field_60_screen_scale.x = Fix16(-1);
      field_60_screen_scale.y = Fix16(-1);
  
@@ -35,10 +35,10 @@ index 7d7a956..030e964 100644
  
  
 diff --git a/Source/SpriteRenderer.cpp b/Source/SpriteRenderer.cpp
-index da43cbe..9656d97 100644
+index d025c54..bd227fb 100644
 --- a/Source/SpriteRenderer.cpp
 +++ b/Source/SpriteRenderer.cpp
-@@ -72,21 +72,7 @@ SpriteRenderer::~SpriteRenderer()
+@@ -71,21 +71,7 @@ SpriteRenderer::~SpriteRenderer()
  MATCH_FUNC(0x5BEE90)
  EXPORT s32 get_rdtsc_5BEE90()
  {
@@ -62,7 +62,7 @@ index da43cbe..9656d97 100644
  
  // Converts a cycle count from get_rdtsc_5BEE90 to milliseconds for the profiler display
 diff --git a/Source/sprite.cpp b/Source/sprite.cpp
-index 830c34f..2f9793e 100644
+index 5d62275..9708b50 100644
 --- a/Source/sprite.cpp
 +++ b/Source/sprite.cpp
 @@ -30,7 +30,7 @@
@@ -126,7 +126,7 @@ index 830c34f..2f9793e 100644
                                                                    Fix16& pRotTransX,
                                                                    Fix16& pRotTransY)
  {
-@@ -2623,7 +2623,7 @@ SpriteManager_8::SpriteManager_8()
+@@ -2622,7 +2622,7 @@ SpriteManager_8::SpriteManager_8()
  }
  
  MATCH_FUNC(0x5A5AA0)

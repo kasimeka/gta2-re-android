@@ -1,8 +1,8 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 4b78672..7f91440 100644
+index 4c3b4f2..e2ebb44 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -390,8 +390,22 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
+@@ -389,8 +389,22 @@ void Camera::ApplyCarVelocityCameraOffset_436200(Car* pCar, Fix16* pOutX, Fix16*
  MATCH_FUNC(0x435A70)
  s32 Camera::IsCoordsPosVisible_435A70(Fix16 x, Fix16 y, Fix16 z)
  {

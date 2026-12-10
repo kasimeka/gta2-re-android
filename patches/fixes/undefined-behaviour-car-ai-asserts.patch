@@ -1,5 +1,5 @@
 diff --git a/Source/CarAI.cpp b/Source/CarAI.cpp
-index 68eb367..b240f3f 100644
+index 0cab738..7af41d2 100644
 --- a/Source/CarAI.cpp
 +++ b/Source/CarAI.cpp
 @@ -3499,8 +3499,8 @@ void CarAI::UpdateStateMachine_44E560()
@@ -49,7 +49,7 @@ index 68eb367..b240f3f 100644
 -                        assert(pPhysics != NULL);
                          pPhysics = this->field_0_car->field_58_physics;
 +                        assert(pPhysics != NULL);
-                         pPhysics->field_95_is_coasting = 1;
+                         pPhysics->field_95_is_coasting = true;
                          pPhysics->field_91_is_foot_brake_on = 0;
                          pPhysics->field_94_is_backward_gas_on = 0;
 @@ -3827,8 +3827,8 @@ void CarAI::UpdateStateMachine_44E560()

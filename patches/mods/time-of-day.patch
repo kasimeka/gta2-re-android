@@ -1,5 +1,5 @@
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index ea8711c..e2c7231 100644
+index 20cd580..a2b50f4 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -12,6 +12,10 @@

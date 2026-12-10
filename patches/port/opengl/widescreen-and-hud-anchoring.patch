@@ -77,7 +77,7 @@ index 7aa1b77..eb53f90 100644
                      gViewCamera_676978->field_A8_ui_scale,
                      palette_types_enum::sprites_2,
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 6dee3f6..207927b 100644
+index b2eec04..870aa07 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -115,7 +115,7 @@ static inline f32 Fix16ToF32_P3(const Fix16& v)
@@ -180,7 +180,7 @@ index 6dee3f6..207927b 100644
      set_vert_xyz_relative_to_cam_inlined(xpos, ypos, zpos, pVert);
  
 diff --git a/Source/MapRenderer.hpp b/Source/MapRenderer.hpp
-index 571143e..f18ba2c 100644
+index eff2f7a..95e5f4f 100644
 --- a/Source/MapRenderer.hpp
 +++ b/Source/MapRenderer.hpp
 @@ -53,10 +53,10 @@ class MapRenderer

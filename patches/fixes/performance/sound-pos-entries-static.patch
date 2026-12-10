@@ -1,8 +1,8 @@
 diff --git a/Source/sound_obj.cpp b/Source/sound_obj.cpp
-index 31d6045..6f11b3c 100644
+index 7bd8645..988f54e 100644
 --- a/Source/sound_obj.cpp
 +++ b/Source/sound_obj.cpp
-@@ -3632,12 +3632,17 @@ s32 sound_obj::AddSoundObject_419FA0(SoundObject* pSoundObj)
+@@ -3639,12 +3639,17 @@ s32 sound_obj::AddSoundObject_419FA0(SoundObject* pSoundObj)
                          switch (pEntSprite->GetType_416B40())
                          {
                              case sprite_types_enum::car_2: // note: sub eax, 2 added via switch case instead of if
@@ -21,7 +21,7 @@ index 31d6045..6f11b3c 100644
                          }
                      }
                      break;
-@@ -3677,18 +3682,9 @@ void sound_obj::FreeSoundEntry_41A090(u32 idx)
+@@ -3684,18 +3689,9 @@ void sound_obj::FreeSoundEntry_41A090(u32 idx)
      switch (pSoundObj->field_0_object_type)
      {
          case SoundObjectTypeEnum::Sprite_1:

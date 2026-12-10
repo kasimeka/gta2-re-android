@@ -1,5 +1,5 @@
 diff --git a/Source/TextureCache.cpp b/Source/TextureCache.cpp
-index c03bf94..0f190d6 100644
+index 951b0c9..ac14269 100644
 --- a/Source/TextureCache.cpp
 +++ b/Source/TextureCache.cpp
 @@ -182,7 +182,10 @@ void TextureCache::ReadTextures_5B92E0()
@@ -15,7 +15,7 @@ index c03bf94..0f190d6 100644
              // 64 256x256 pages of 64x64 8 bit tiles
              *p = pgbh_RegisterTexture(64, 64, gGtx_0x106C_703DD4->get_tile_4C2EB0(i), gGtx_0x106C_703DD4->get_phys_pal_5AA6F0(i), 0);
 diff --git a/Source/gbh_graphics.hpp b/Source/gbh_graphics.hpp
-index 68dc157..7b66847 100644
+index 6d71f19..702757f 100644
 --- a/Source/gbh_graphics.hpp
 +++ b/Source/gbh_graphics.hpp
 @@ -1,29 +1,6 @@

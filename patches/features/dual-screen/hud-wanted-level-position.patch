@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 7fd447e..5fca115 100644
+index 4b32ccb..3e4c6cd 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -531,6 +531,19 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
+@@ -528,6 +528,19 @@ void Hud_CopHead_C_Array::DrawWantedLevel_5D0110()
  {
      Fix16 xpos = (Fix16(640) - (field_4C_w_fp * field_48_cop_level)) / 2;
      Fix16 y_base = field_50_h_fp / 2;

@@ -1,5 +1,5 @@
 diff --git a/Source/ExplodingScore_100.cpp b/Source/ExplodingScore_100.cpp
-index 23e359c..94e4580 100644
+index c9caa1a..d0b93b6 100644
 --- a/Source/ExplodingScore_100.cpp
 +++ b/Source/ExplodingScore_100.cpp
 @@ -3,6 +3,7 @@
@@ -71,7 +71,7 @@ index 23e359c..94e4580 100644
  
      switch (this->field_0_highest_digit_idx)
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index dc0536b..ad8466c 100644
+index a2b50f4..21fb62d 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -1,4 +1,5 @@
@@ -80,7 +80,7 @@ index dc0536b..ad8466c 100644
  #include "rendering/rendering.h"
  #include "Camera.hpp"
  #include "winmain.hpp"
-@@ -3528,7 +3529,8 @@ void MapRenderer::Draw_4F6A20()
+@@ -3530,7 +3531,8 @@ void MapRenderer::Draw_4F6A20()
      if (PortTimeOfDay::AppliesAmbient(frameLighting))
      {
          PortTimeOfDay::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
@@ -90,7 +90,7 @@ index dc0536b..ad8466c 100644
          {
              MapRenderer::ambient_light_tick_4E9EA0();
          }
-@@ -3537,7 +3539,10 @@ void MapRenderer::Draw_4F6A20()
+@@ -3539,7 +3541,10 @@ void MapRenderer::Draw_4F6A20()
      if (gLighting_626A09)
      {
          pgbh_SetAmbient(field_0_ambient.ToFloat());
@@ -103,10 +103,10 @@ index dc0536b..ad8466c 100644
  #endif
  
 diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 25fb0f0..308c5be 100644
+index ed159cd..0629e15 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
-@@ -25,6 +25,7 @@
+@@ -27,6 +27,7 @@
  #include "root_sound.hpp"
  #include "network_data.hpp"
  #include "FpsCounter.hpp"
@@ -114,7 +114,7 @@ index 25fb0f0..308c5be 100644
  #include <ddraw.h>
  #include <direct.h>
  #include <stdio.h>
-@@ -2300,6 +2301,44 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
+@@ -2262,6 +2263,44 @@ EXPORT void __stdcall GetGTA2Version_5E5D60(s32* pVerMinor, s32* pVerMajor)
      return;
  }
  
@@ -159,7 +159,7 @@ index 25fb0f0..308c5be 100644
  // Port: what the loop does on its next call. Leaving the frontend or a game sets up the next stage (the frontend or
  // the game, as bDoFrontEnd_626B68 says) on the following call; Quit waits for the WM_QUIT DestroyWindow posts.
  enum class Gta2PortStage
-@@ -2368,7 +2407,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2330,7 +2369,7 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
              return Gta2PortLoopStatus::Running;
          }
  

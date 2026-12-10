@@ -1,5 +1,5 @@
 diff --git a/Source/Frontend.cpp b/Source/Frontend.cpp
-index 0a6a1be..891f28c 100644
+index e53359e..41f59e4 100644
 --- a/Source/Frontend.cpp
 +++ b/Source/Frontend.cpp
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 0a6a1be..891f28c 100644
  #include "dma_video.hpp"
  #include "enums.hpp"
  #include "error.hpp"
-@@ -906,6 +907,14 @@ s32 Frontend::Run_4AEDB0()
+@@ -892,6 +893,14 @@ s32 Frontend::Run_4AEDB0()
              field_C9E4_last_input_time = Time;
          }
  

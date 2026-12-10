@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 59f44f6..972b8e6 100644
+index 81d8846..d03e5bd 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2821,11 +2821,18 @@ void Hud_MapZone::DrawZoneName_5D5900()
+@@ -2810,11 +2810,18 @@ void Hud_MapZone::DrawZoneName_5D5900()
      if (field_0_timer)
      {
          s32 width = get_sprite_width_4C7220(159);
@@ -22,7 +22,7 @@ index 59f44f6..972b8e6 100644
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2835,7 +2842,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
+@@ -2824,7 +2831,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  160,
                                  320 - (width / 2),
@@ -31,7 +31,7 @@ index 59f44f6..972b8e6 100644
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2845,7 +2852,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
+@@ -2834,7 +2841,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  161,
                                  (width / 2) + 320,
@@ -40,7 +40,7 @@ index 59f44f6..972b8e6 100644
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2855,7 +2862,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
+@@ -2844,7 +2851,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
          DrawFigureScaled_5D7670(sprite_types_enum::user_6,
                                  162,
                                  static_cast<u32>((width / 2) + width + 320),
@@ -49,7 +49,7 @@ index 59f44f6..972b8e6 100644
                                  kAngZero_706610,
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2864,7 +2871,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
+@@ -2853,7 +2860,7 @@ void Hud_MapZone::DrawZoneName_5D5900()
  
          DrawText_5D7720(field_2_wstr,
                          (640 - field_84_text_width) / 2,

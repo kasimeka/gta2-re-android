@@ -1,8 +1,8 @@
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 4f60af5..2d18920 100644
+index 21fb62d..c0fa8bd 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
-@@ -3497,26 +3497,14 @@ void MapRenderer::ClearDrawnTileCount_4F6A10()
+@@ -3496,26 +3496,14 @@ void MapRenderer::ClearDrawnTileCount_4F6A10()
      field_2F00_drawn_tile_count = 0;
  }
  
@@ -15,11 +15,11 @@ index 4f60af5..2d18920 100644
 +// Draw_4F6A20's list without the search for duplicates (the caller never makes any).
 +static inline void AppendToDrawList(MapRenderer* pThis, s32 x, s32 y)
  {
--    Nanobotz* pPos = &pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size];
+-    DrawListBlock* pPos = &pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size];
 -    pPos->field_0_x = x;
 -    pPos->field_4_y = y;
 -
--    Nanobotz* pIter = &pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size - 1];
+-    DrawListBlock* pIter = &pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size - 1];
 -    for (s32 i = pThis->field_2EFC_curr_draw_layer_size - 1; i >= 0; i--, pIter--)
 -    {
 -        if (pIter->IsEqual_46BB60(pPos))
@@ -30,13 +30,13 @@ index 4f60af5..2d18920 100644
 -    ++pThis->field_2EFC_curr_draw_layer_size;
 +    constexpr s32 kCapacity = GTA2_COUNTOF_S(pThis->field_1C_draw_list);
 +    GTA2_ASSERT(pThis->field_2EFC_curr_draw_layer_size < kCapacity, "map draw list full (%d blocks)", kCapacity);
-+    Nanobotz& pos = pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size++];
++    DrawListBlock& pos = pThis->field_1C_draw_list[pThis->field_2EFC_curr_draw_layer_size++];
 +    pos.field_0_x = x;
 +    pos.field_4_y = y;
  }
  
  // https://decomp.me/scratch/VJVUz
-@@ -3656,15 +3644,29 @@ void MapRenderer::Draw_4F6A20()
+@@ -3658,15 +3646,29 @@ void MapRenderer::Draw_4F6A20()
              // Now iter over all blocks at zLayer and set up their rendering order
              // Begin with the blocks at the center of the camera and go away
              // In the end render in reverse order: far blocks to the nearest ones

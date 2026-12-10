@@ -1,12 +1,11 @@
 diff --git a/Source/TextTable.cpp b/Source/TextTable.cpp
-index 5b392a3..069e61a 100644
+index 25ebd79..c96279c 100644
 --- a/Source/TextTable.cpp
 +++ b/Source/TextTable.cpp
-@@ -85,15 +85,30 @@ void TextTable::RemapExtendedChars_5B5930(wchar_t* pStr)
+@@ -85,14 +85,30 @@ void TextTable::RemapExtendedChars_5B5930(wchar_t* pStr)
  MATCH_FUNC(0x5B5960)
  void TextTable::TKEY_Load_5B5960(u32 chunk_size)
  {
--    // TODO: probably an inline
 -    field_0_tKey.field_4_tKey_count = chunk_size / sizeof(TextKeyEntry);
 -    field_0_tKey.field_0_tKey = new TextKeyEntry[field_0_tKey.field_4_tKey_count];
 +    struct DiskTextKeyEntry { u32 offset; char key[8]; };
@@ -38,7 +37,7 @@ index 5b392a3..069e61a 100644
  
  MATCH_FUNC(0x5B59B0)
 diff --git a/Source/error.cpp b/Source/error.cpp
-index 5fa46c8..bb472d6 100644
+index 752bb54..1697187 100644
 --- a/Source/error.cpp
 +++ b/Source/error.cpp
 @@ -8,6 +8,7 @@
@@ -49,16 +48,16 @@ index 5fa46c8..bb472d6 100644
  
  DEFINE_GLOBAL(char_type, bDestroyed_6F5B70, 0x6F5B70);
  DEFINE_GLOBAL(HWND, gHwnd_707F04, 0x707F04);
-@@ -2279,6 +2280,7 @@ EXPORT void FatalError_4A07C0(s32 code, const char_type* pFileName, s32 lineNo,
+@@ -2275,6 +2276,7 @@ EXPORT void FatalError_4A07C0(s32 code, const char_type* pFileName, s32 lineNo,
  MATCH_FUNC(0x4A38C0)
  EXPORT void FatalError_4A38C0(s32 Code, const char_type* pSourceFile, s32 lineNo, ...)
  {
 +    __android_log_print(ANDROID_LOG_ERROR, "GTA2", "FatalError code=%d file=%s line=%d", Code, pSourceFile ? pSourceFile : "(null)", lineNo);
-     if (Code == Gta2Error::FreeloaderEpisodeUnknown)
+     if (Code == Gta2Error::FileOpenError)
      {
          const char_type destroyed = bDestroyed_6F5B70;
 diff --git a/Source/file.cpp b/Source/file.cpp
-index 3e44d7d..6ef8e06 100644
+index 70b0ea0..d1038ae 100644
 --- a/Source/file.cpp
 +++ b/Source/file.cpp
 @@ -82,7 +82,7 @@ void __stdcall File::CheckReadOnlyFile_4A6BE0(const char_type* FileName, s32 exp
@@ -194,7 +193,7 @@ index a28964f..86df857 100644
      EXPORT static char_type __stdcall SkipWhitespace_4A7340(FILE* Stream);
  };
 diff --git a/Source/gtx_0x106C.cpp b/Source/gtx_0x106C.cpp
-index cdfcca6..6556256 100644
+index f196113..f485e4e 100644
 --- a/Source/gtx_0x106C.cpp
 +++ b/Source/gtx_0x106C.cpp
 @@ -428,7 +428,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
@@ -206,27 +205,29 @@ index cdfcca6..6556256 100644
              total += pDst->field_4_deltas[i].field_4_len;
          }
  
-@@ -443,18 +443,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
+@@ -442,20 +442,7 @@ void gtx_0x106C::load_delx_5AAB30(u32 delx_chunk_size)
  MATCH_FUNC(0x5AABF0)
  void gtx_0x106C::SetDeltaDataPtrs_5AABF0()
  {
 -    s32 size;
--    delta_entry* pEntry = static_cast<delta_entry*>(field_50_delta_buffer);
+-    sprite_deltas* pEntry = static_cast<sprite_deltas*>(field_50_delta_buffer);
 -
 -    for (u32 offset = 0; offset < static_cast<u32>(field_60_delta_len); offset += size)
 -    {
--        for (u32 delta_idx = 0; delta_idx < pEntry->field_2_delta_count; delta_idx++)
+-        for (u32 delta_idx = 0; delta_idx < pEntry->field_2_count; delta_idx++)
 -        {
--            *reinterpret_cast<u32*>(&pEntry->field_4_delta[4 * delta_idx]) += *reinterpret_cast<u32*>(&field_48_delta_store); // TODO: fix me
+-            // load_delx_5AAB30 left the delta's offset into the store in field_0_pData
+-            pEntry->field_4_deltas[delta_idx].field_0_pData = reinterpret_cast<delta_store_entry*>(
+-                reinterpret_cast<u32>(pEntry->field_4_deltas[delta_idx].field_0_pData) + reinterpret_cast<u32>(field_48_delta_store));
 -        }
--        size = 8 * pEntry->field_2_delta_count + 4;
--        pEntry = reinterpret_cast<delta_entry*>(reinterpret_cast<char_type*>(pEntry) + size);
+-        size = 8 * pEntry->field_2_count + 4;
+-        pEntry = reinterpret_cast<sprite_deltas*>(reinterpret_cast<u8*>(pEntry) + size);
 -    }
 +    // The port keeps each delta's offset into the store (sprite_delta::field_0_offset): nothing to relocate
  }
  
  MATCH_FUNC(0x5AAC40)
-@@ -487,7 +476,7 @@ void gtx_0x106C::build_delta_container_5AAC70()
+@@ -488,7 +475,7 @@ void gtx_0x106C::build_delta_container_5AAC70()
          pIter = reinterpret_cast<sprite_deltas*>(reinterpret_cast<u8*>(pIter) + size);
      }
  
@@ -235,7 +236,7 @@ index cdfcca6..6556256 100644
      field_54_del->field_0_count = maxSprite + 1;
  
      for (u32 i = 0; i < field_54_del->field_0_count; i++)
-@@ -618,8 +607,26 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
+@@ -619,8 +606,26 @@ void gtx_0x106C::load_map_object_info_5AAF00(u32 obji_chunk_len)
  MATCH_FUNC(0x5AAF80)
  void gtx_0x106C::load_sprite_index_5AAF80(u32 sprx_chunk_size)
  {
@@ -263,7 +264,7 @@ index cdfcca6..6556256 100644
      if ((sprx_chunk_size & ~7u) > 524280)
      {
          FatalError_4A38C0(Gta2Error::TooManySprites, "C:\\Splitting\\Gta2\\Source\\style.cpp", 1198, sprx_chunk_size >> 3);
-@@ -1110,28 +1117,18 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
+@@ -1111,28 +1116,18 @@ void sprite_delta::Delta_5ABA00(u8* pArray)
  {
      // Inline asm in the original (lodsw, rep movsb). Each entry is a u16 offset from the end
      // of the previous run, a u8 length and that many bytes.
@@ -304,7 +305,7 @@ index cdfcca6..6556256 100644
      }
  }
  
-@@ -1141,41 +1138,25 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
+@@ -1142,41 +1137,25 @@ void sprite_delta::Delta_5ABA40(u8* pArray, u32 width)
  {
      // Inline asm in the original (lodsw / loop)
      // Each entry: u16 offset, u8 len, then len bytes written backwards from the end of the row
@@ -366,7 +367,7 @@ index cdfcca6..6556256 100644
  }
  
 diff --git a/Source/gtx_0x106C.hpp b/Source/gtx_0x106C.hpp
-index 5b0b019..6a88336 100644
+index 12195ac..6307ce1 100644
 --- a/Source/gtx_0x106C.hpp
 +++ b/Source/gtx_0x106C.hpp
 @@ -168,7 +168,7 @@ struct sprite_delta

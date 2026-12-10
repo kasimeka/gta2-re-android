@@ -93,6 +93,7 @@ class ScriptThread;
 struct Sound_Params;
 struct SoundEntry;
 class SoundObject;
+struct SoundPosEntry;
 class SpriteGrid;
 class SpriteList;
 class SpriteMask;
@@ -302,6 +303,8 @@ template <>
 inline constexpr bool kHoldsPointers<SoundEntry> = true; // field_8_sound_obj
 template <>
 inline constexpr bool kHoldsPointers<SoundObject> = true; // field_C_pAny
+template <>
+inline constexpr bool kHoldsPointers<SoundPosEntry> = true; // field_4_car
 template <>
 inline constexpr bool kHoldsPointers<SpriteGrid> = true; // field_0_rows
 template <>

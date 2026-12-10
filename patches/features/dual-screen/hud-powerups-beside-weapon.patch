@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 5fca115..59f44f6 100644
+index 3e4c6cd..81d8846 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2990,13 +2990,22 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
+@@ -2979,13 +2979,22 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
          DrawAmmo_5D6060(ammo_idx, ammo);
      }
  
@@ -27,7 +27,7 @@ index 5fca115..59f44f6 100644
          }
      }
  
-@@ -3170,14 +3179,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
+@@ -3159,14 +3168,14 @@ static inline u16 GetPowerupSpriteIndex_5D61A0(gtx_0x106C* pGtx, s32 sprite_pal)
  }
  
  MATCH_FUNC(0x5D61A0)
@@ -44,7 +44,7 @@ index 5fca115..59f44f6 100644
                              kAngZero_706610,
                              palette_types_enum::sprites_2,
                              0,
-@@ -3192,7 +3201,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
+@@ -3181,7 +3190,7 @@ s32 __stdcall DrawPlayerStatsHelper_5D61A0(s32 powerup_idx, s32 base_xpos, u16 o
          s32 x_offset = optional_number < 10 ? 18 : 22;
          DrawText_5D7720(tmpBuff_67BD9C,
                          static_cast<u32>(base_xpos - x_offset),
@@ -54,10 +54,10 @@ index 5fca115..59f44f6 100644
                          palette_types_enum::font_remaps_8,
                          6,
 diff --git a/Source/Hud.hpp b/Source/Hud.hpp
-index 75ef4f8..95b2ff7 100644
+index 3dcb211..c3f1b0f 100644
 --- a/Source/Hud.hpp
 +++ b/Source/Hud.hpp
-@@ -759,4 +759,5 @@ EXPORT char_type* __stdcall get_phone_colour_5D12B0(s32 phone_type);
+@@ -778,4 +778,5 @@ EXPORT char_type* __stdcall get_phone_colour_5D12B0(s32 phone_type);
  EXPORT u8 __stdcall GetMinRespectForPhoneType_5D12E0(s32 phone_type);
  
  EXPORT void __stdcall DrawAmmo_5D6060(s16 ammo_idx, u8 ammo_count);
