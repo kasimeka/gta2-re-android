@@ -1,5 +1,5 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index dbdc385..7d178c0 100644
+index 8bd42cc..b386780 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
 @@ -2,6 +2,9 @@
@@ -12,7 +12,7 @@ index dbdc385..7d178c0 100644
  #include "Car.hpp"
  #include "CarPhysics.hpp"
  #include "Function.hpp"
-@@ -383,9 +386,11 @@ void Camera::UpdateBoundaries_435B90()
+@@ -382,9 +385,11 @@ void Camera::UpdateBoundaries_435B90()
      field_60_screen_scale.x = Fix16(640) * effectiveZoom;
      field_60_screen_scale.y = Fix16(640) * effectiveZoom;
  
@@ -26,7 +26,7 @@ index dbdc385..7d178c0 100644
      field_78_view_bounds.field_0_left = field_98_cur_pos.field_0_x - half_width;
      if (field_78_view_bounds.field_0_left < kZero_676818)
      {
-@@ -406,9 +411,6 @@ void Camera::UpdateBoundaries_435B90()
+@@ -405,9 +410,6 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
      }
  
@@ -36,7 +36,7 @@ index dbdc385..7d178c0 100644
      field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
      if (field_78_view_bounds.field_8_top < kZero_676818)
      {
-@@ -435,6 +437,70 @@ void Camera::UpdateBoundaries_435B90()
+@@ -434,6 +436,70 @@ void Camera::UpdateBoundaries_435B90()
      field_20_padded_view_bounds.field_C_bottom = field_78_view_bounds.field_C_bottom + kFpThreeQuarters_67691C;
  }
  
@@ -108,7 +108,7 @@ index dbdc385..7d178c0 100644
  void Camera::MoveTarget_435D20(bool move_north, bool move_south, bool move_west, bool move_east, bool zoom_in, bool zoom_out)
  {
 diff --git a/Source/Camera.hpp b/Source/Camera.hpp
-index e5863d2..5f0d1ce 100644
+index e5863d2..f8840f5 100644
 --- a/Source/Camera.hpp
 +++ b/Source/Camera.hpp
 @@ -132,6 +132,17 @@ class Camera
@@ -130,10 +130,10 @@ index e5863d2..5f0d1ce 100644
      inline bool IsPointInViewBounds_40CF60(Fix16 x, Fix16 y) const
      {
 diff --git a/Source/Car.cpp b/Source/Car.cpp
-index 2c8aea6..fd6eacd 100644
+index 69dccf1..68ba9f7 100644
 --- a/Source/Car.cpp
 +++ b/Source/Car.cpp
-@@ -832,7 +832,7 @@ bool Car::TrySnapCarToNearestDrivableRoadAndDriveForward_445EC0(Fix16 xpos, Fix1
+@@ -830,7 +830,7 @@ bool Car::TrySnapCarToNearestDrivableRoadAndDriveForward_445EC0(Fix16 xpos, Fix1
                      }
                  }
  
@@ -142,7 +142,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      Fix16 pos_z = gMap_0x370_6F6268->FindGroundZBelowCoord_4E4D40(xpos, ypos, search_z);
                      car_info* pInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(field_84_car_info_idx);
-@@ -1111,7 +1111,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
+@@ -1109,7 +1109,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
                      }
                  }
              }
@@ -151,7 +151,7 @@ index 2c8aea6..fd6eacd 100644
              {
                  Fix16 ground_z = gMap_0x370_6F6268->FindGroundZForCoord_4E5B60(x, y);
                  car_info* pCarInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(car_model);
-@@ -1126,7 +1126,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
+@@ -1124,7 +1124,7 @@ Car* CarManager::SpawnBusAtValidRoadPosition_4453E0(Fix16 x, Fix16 y, s32 road_d
                  rect.SetHiLowZ_41E370(ground_z - kFP16One_6777D0, ground_z + kFP16One_6777D0);
  
                  if (!gSpriteGrid_1_679208->CheckRectForCollisions_477F60(&rect, false, sprite_types_enum::none_0, NULL) && !rect.IsRectBlockedByMap_59DE80() &&
@@ -160,7 +160,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      return CarManager::SpawnCar_426E10_v2(x, y, ground_z, ReturnAngleFromRoadDirection_4F7940(road_direction), car_model);
                  }
-@@ -1309,7 +1309,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
+@@ -1307,7 +1307,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
                      }
                  }
              }
@@ -169,7 +169,7 @@ index 2c8aea6..fd6eacd 100644
              {
                  Fix16 ground_z = gMap_0x370_6F6268->FindGroundZForCoord_4E5B60(x, y);
                  car_info* pCarInfo = gGtx_0x106C_703DD4->get_car_info_5AA3B0(car_model_type);
-@@ -1324,7 +1324,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
+@@ -1322,7 +1322,7 @@ Car* CarManager::SpawnCarOnRoadNetwork_4458B0(Fix16 xpos, Fix16 ypos, s32 road_d
                  rect.SetHiLowZ_41E370(ground_z - kFP16One_6777D0, ground_z + kFP16One_6777D0);
  
                  if (!gSpriteGrid_1_679208->CheckRectForCollisions_477F60(&rect, false, sprite_types_enum::none_0, NULL) && !rect.IsRectBlockedByMap_59DE80() &&
@@ -178,7 +178,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      Car* pCar =
                          SpawnCar_426E10_v2(x, y, ground_z, ReturnAngleFromRoadDirection_4F7940(road_direction), car_model_type);
-@@ -2812,7 +2812,8 @@ bool Car::IsOnScreenForAnyPlayer_43B730() const
+@@ -2807,7 +2807,8 @@ bool Car::IsOnScreenForAnyPlayer_43B730() const
  MATCH_FUNC(0x43b750)
  bool Car::IsVisibleToAnyPlayer_43B750() const
  {
@@ -188,7 +188,7 @@ index 2c8aea6..fd6eacd 100644
  }
  
  MATCH_FUNC(0x43b770)
-@@ -5332,9 +5333,10 @@ void Car::ManageDespawning_442310()
+@@ -5315,9 +5316,10 @@ void Car::ManageDespawning_442310()
          return;
      }
  
@@ -200,7 +200,7 @@ index 2c8aea6..fd6eacd 100644
          {
              field_76_last_seen_timer = 0;
              bIsNotSeen = false;
-@@ -5346,7 +5348,7 @@ void Car::ManageDespawning_442310()
+@@ -5329,7 +5331,7 @@ void Car::ManageDespawning_442310()
          {
              if (gGame_0x40_67E008->GetPlayer_4219E0(i))
              {
@@ -209,7 +209,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      bOnScreenForAnyPlayer = true;
                  }
-@@ -6870,20 +6872,22 @@ TrafficSpawner::~TrafficSpawner()
+@@ -6850,20 +6852,22 @@ TrafficSpawner::~TrafficSpawner()
  MATCH_FUNC(0x582360)
  bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
  {
@@ -234,7 +234,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      return true;
                  }
-@@ -6893,14 +6897,14 @@ bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
+@@ -6873,14 +6877,14 @@ bool TrafficSpawner::IsInsideCameraEdge_582360(s32 direction, Fix16 x, Fix16 y)
          case 4:
              if (field_8_spawn_side == 0)
              {
@@ -251,7 +251,7 @@ index 2c8aea6..fd6eacd 100644
                  {
                      return true;
                  }
-@@ -7160,59 +7164,61 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
+@@ -7140,59 +7144,61 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
  
      Fix16 xpos;
      Fix16 ypos;
@@ -325,7 +325,7 @@ index 2c8aea6..fd6eacd 100644
                  y_step = -1;
              }
              break;
-@@ -7516,7 +7522,7 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
+@@ -7496,7 +7502,7 @@ bool TrafficSpawner::SpawnTrafficCar_582480(s32 spawn_type, s32 arrow_direction,
                              Fix16 car_ypos = sy.GetFloorValue() + kFpHalf_6FF674;
                              Fix16 car_x = sx.GetFloorValue() + kFpHalf_6FF674;
                              Fix16 car_y = car_ypos;
@@ -335,7 +335,7 @@ index 2c8aea6..fd6eacd 100644
                                  if (bRoadblock)
                                  {
 diff --git a/Source/Char_Pool.cpp b/Source/Char_Pool.cpp
-index cf3c054..e7fa9e9 100644
+index 9543bb0..e81c3ed 100644
 --- a/Source/Char_Pool.cpp
 +++ b/Source/Char_Pool.cpp
 @@ -474,10 +474,12 @@ void PedManager::SpawnDummies_46EB60(Camera* pCam)
@@ -365,10 +365,10 @@ index cf3c054..e7fa9e9 100644
                          if (!gMap_0x370_6F6268->IsSlopeB4ToD0At_433430(static_cast<u8>(xpos.ToInt()), static_cast<u8>(ypos.ToInt()), static_cast<u8>(zpos) + 1))
                          {
 diff --git a/Source/Game.cpp b/Source/Game.cpp
-index e4478ce..7e70fc8 100644
+index 41e7ded..76adc91 100644
 --- a/Source/Game.cpp
 +++ b/Source/Game.cpp
-@@ -801,6 +801,63 @@ bool Game::IsPointOnScreen_4B9A80(Fix16 x, Fix16 y)
+@@ -795,6 +795,63 @@ bool Game::IsPointOnScreen_4B9A80(Fix16 x, Fix16 y)
      return false;
  }
  
@@ -433,7 +433,7 @@ index e4478ce..7e70fc8 100644
  bool Game::IsRectVisibleToAnyPlayer_4B9B10(Fix16_Rect* pBounds)
  {
 diff --git a/Source/Game.hpp b/Source/Game.hpp
-index eacc1a7..3b21961 100644
+index eacc1a7..493b350 100644
 --- a/Source/Game.hpp
 +++ b/Source/Game.hpp
 @@ -99,6 +99,14 @@ class Game
@@ -452,7 +452,7 @@ index eacc1a7..3b21961 100644
      EXPORT bool IsCarInAnyPlayerHistory_4B9C10(Car* pCar);
      EXPORT Camera* IterateNextPlayerCamera_4B9C50();
 diff --git a/Source/char.cpp b/Source/char.cpp
-index aae604e..076e5f9 100644
+index 1aab75a..9afa81e 100644
 --- a/Source/char.cpp
 +++ b/Source/char.cpp
 @@ -515,7 +515,9 @@ void Char::InitSprite_5456A0()

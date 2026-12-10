@@ -1,5 +1,5 @@
 diff --git a/Source/Frontend.cpp b/Source/Frontend.cpp
-index 22c45bf..0a6a1be 100644
+index 15c0e3a..e53359e 100644
 --- a/Source/Frontend.cpp
 +++ b/Source/Frontend.cpp
 @@ -34,7 +34,6 @@
@@ -10,7 +10,7 @@ index 22c45bf..0a6a1be 100644
  
  void Start_GTA2Manager_5E4DE0();
  
-@@ -773,13 +772,15 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
+@@ -759,13 +758,15 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
      if (menu_page_idx == MENUPAGE_PLAY && option_idx == 0) // option 0 = change player/name
      {
          u16 plyr_idx = pOption->field_6E_horizontal_selected_idx;
@@ -28,7 +28,7 @@ index 22c45bf..0a6a1be 100644
          {
              // player 1, 2, 3 etc.
              swprintf(tmpBuff_67BD9C, L"%d", plyr_idx);
-@@ -788,7 +789,7 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
+@@ -774,7 +775,7 @@ void Frontend::GetOptionText_4B3AF0(u16 menu_page_idx, u16 option_idx, wchar_t**
          else
          {
              // get saved player name
@@ -37,7 +37,7 @@ index 22c45bf..0a6a1be 100644
          }
      }
      else if (menu_page_idx == MENUPAGE_VIEW_HIGH_SCORE && option_idx == 0)
-@@ -992,6 +993,10 @@ EXTERN_GLOBAL(s32, gGTA2VersionMinor_708284);
+@@ -973,6 +974,10 @@ void Frontend::DrawScoreTable_4B5430(ScoreTableLine* pStrings,
  MATCH_FUNC(0x4AD140)
  void Frontend::DrawMenu_4AD140()
  {
@@ -45,10 +45,10 @@ index 22c45bf..0a6a1be 100644
 +    {
 +        PlyDat::Create_56C2C0();
 +    }
-     const s32 line_height = gText_0x14_704DFC->field_10_lang_code != 'j' ? 14 : 16;
+     const s32 line_height = !gText_0x14_704DFC->LangIsJapanese_452E60() ? 14 : 16;
  
      MenuPage* pMenuPage = &field_136_menu_pages_array[field_132_current_page_idx];
-@@ -1024,8 +1029,9 @@ void Frontend::DrawMenu_4AD140()
+@@ -1005,8 +1010,9 @@ void Frontend::DrawMenu_4AD140()
          {
              u16 idx = pMenuPage->field_4_options_array[0].field_6E_horizontal_selected_idx;
              selected_option_idx = idx;
@@ -60,7 +60,7 @@ index 22c45bf..0a6a1be 100644
  
              if (name_x_offset == 10)
              {
-@@ -2472,6 +2478,10 @@ PlySlot* Frontend::GetCurrPlayerStats_4B43E0()
+@@ -2456,6 +2462,10 @@ PlySlot* Frontend::GetCurrPlayerStats_4B43E0()
  MATCH_FUNC(0x4B42E0)
  void Frontend::UpdateMenuForCurrPlayer_4B42E0()
  {

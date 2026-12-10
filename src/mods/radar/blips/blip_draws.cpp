@@ -157,7 +157,8 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& p
         // Hud_Arrow_7C_Array::FindVisibleGangArrow_5D0EF0); the radar shows every phone the game has placed.
         const bool gang = targets.field_10_gang_info.field_30_gang != nullptr;
         const bool shown = gang ? targets.field_10_gang_info.field_6_in_use != 0 : arrow.IsVisible_4C7050();
-        if (arrow.IsType0_4C6F80() || !shown || target->HasNoTarget_4C6F20() || (gang && sprite >= kGangColours))
+        if (arrow.HasNeitherTarget_4C6F80() || !shown || target->HasNoTarget_4C6F20() ||
+            (gang && sprite >= kGangColours))
         {
             continue;
         }

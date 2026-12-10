@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 6049e6a..ee5e10b 100644
+index 2bc0cd8..667d216 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -1,11 +1,15 @@
@@ -18,7 +18,7 @@ index 6049e6a..ee5e10b 100644
  #include "Game.hpp"
  #include "Gang.hpp"
  #include "Globals.hpp"
-@@ -1573,12 +1577,53 @@ void Hud_Message::FormatMessage_5D1860()
+@@ -1561,12 +1565,53 @@ void Hud_Message::FormatMessage_5D1860()
      }
  }
  
@@ -73,7 +73,7 @@ index 6049e6a..ee5e10b 100644
      }
  }
  
-@@ -1645,6 +1690,8 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
+@@ -1633,6 +1678,8 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
      {
          this->field_AA_y = ypos;
      }
@@ -82,7 +82,7 @@ index 6049e6a..ee5e10b 100644
  
      // Stores in both branches: one store after the if leaves 0 out of a register (ebx)
      if (displayTime == -2)
-@@ -1662,6 +1709,19 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
+@@ -1650,6 +1697,19 @@ void Hud_TextEntry::FormatAndSetupText_5D1B10(const wchar_t* pStr, s16 xpos, s16
  MATCH_FUNC(0x5d1d00)
  void Hud_TextEntry::Draw_5D1D00()
  {
@@ -103,7 +103,7 @@ index 6049e6a..ee5e10b 100644
                      field_A8_x,
                      field_AA_y,
 diff --git a/Source/Hud.hpp b/Source/Hud.hpp
-index 0ca4781..75ef4f8 100644
+index 4d69586..3dcb211 100644
 --- a/Source/Hud.hpp
 +++ b/Source/Hud.hpp
 @@ -6,6 +6,7 @@

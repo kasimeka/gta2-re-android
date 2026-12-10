@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index bf180a4..99aaba7 100644
+index 667d216..7874765 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -1,6 +1,7 @@
@@ -10,7 +10,7 @@ index bf180a4..99aaba7 100644
  #include "dual-screen/dual_screen.h"
  #endif
  #include "hud_message_priority.hpp"
-@@ -3429,11 +3430,20 @@ void Hud::DrawGui_5D6860()
+@@ -3418,11 +3419,20 @@ void Hud::DrawGui_5D6860()
      {
          SetFullAmbient_5D6A70();
          field_1118_player_stats.DrawPlayerStats_5D5C80();

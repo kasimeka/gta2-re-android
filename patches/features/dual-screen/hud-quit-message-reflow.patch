@@ -1,8 +1,8 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 3b1aa67..1719c69 100644
+index 1c5946b..4b32ccb 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -1389,44 +1389,34 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
+@@ -1379,44 +1379,34 @@ void Hud_QuitMessage::DrawQuitMessage_5D1430()
  {
      if (gGame_0x40_67E008->field_38_local_player->field_78A_show_quit_message)
      {

@@ -1,5 +1,5 @@
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
-index 99aaba7..f0194e8 100644
+index 7874765..1c5946b 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -10,6 +10,7 @@
@@ -10,7 +10,7 @@ index 99aaba7..f0194e8 100644
  #include <algorithm>
  #include "Game.hpp"
  #include "Gang.hpp"
-@@ -2220,6 +2221,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2209,6 +2210,8 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
  {
      size_t num_chars;
      char_type brief_face_idx;
@@ -19,7 +19,7 @@ index 99aaba7..f0194e8 100644
  
      if (field_6F8_curr_briefs)
      {
-@@ -2242,7 +2245,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2231,7 +2234,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                  field_502_face_idx = 8; // neutral face
              }
  
@@ -28,7 +28,7 @@ index 99aaba7..f0194e8 100644
              num_chars = wcslen(field_0_str);
              if (bShow_brief_number_67D504)
              {
-@@ -2263,7 +2266,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2252,7 +2255,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      pStartStr_2 = tmpBuff_67BD9C;
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pStartStr_2);
@@ -37,7 +37,7 @@ index 99aaba7..f0194e8 100644
              }
          }
          else
-@@ -2280,7 +2283,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2269,7 +2272,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
              {
                  field_502_face_idx = 8; // neutral face
              }
@@ -46,7 +46,7 @@ index 99aaba7..f0194e8 100644
              num_chars = wcslen(field_0_str);
  
              if (bShow_brief_number_67D504)
-@@ -2298,7 +2301,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
+@@ -2287,7 +2290,7 @@ size_t Hud_Brief::FormatCurrentBrief_5D3470()
                      field_502_face_idx = 8; // neutral face
                  }
                  swprintf(gTmpWideStr_67C7D8, L"(%s)%s", TextTable::Ascii2Wide_5B5DF0(field_6F8_curr_briefs->field_0_brief_id_str), pString);
@@ -55,7 +55,7 @@ index 99aaba7..f0194e8 100644
              }
          }
      }
-@@ -2349,10 +2352,17 @@ void Hud_Brief::DrawBrief_5D3B80()
+@@ -2338,10 +2341,17 @@ void Hud_Brief::DrawBrief_5D3B80()
  {
      if (field_6F8_curr_briefs)
      {
@@ -74,7 +74,7 @@ index 99aaba7..f0194e8 100644
                                  kAngZero_706610, // rot
                                  palette_types_enum::sprites_2,
                                  0,
-@@ -2360,7 +2370,7 @@ void Hud_Brief::DrawBrief_5D3B80()
+@@ -2349,7 +2359,7 @@ void Hud_Brief::DrawBrief_5D3B80()
                                  0);
  
          // u32: converts with the Fix16(u32) constructor, whose out-of-line copy is 0x4926F0

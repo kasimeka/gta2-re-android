@@ -1,8 +1,8 @@
 diff --git a/Source/Camera.cpp b/Source/Camera.cpp
-index 030e964..dbdc385 100644
+index e33358d..8bd42cc 100644
 --- a/Source/Camera.cpp
 +++ b/Source/Camera.cpp
-@@ -127,14 +127,18 @@ bool Camera::IsSpriteInView_435630(Sprite* pSprite, s32 wide_view)
+@@ -126,14 +126,18 @@ bool Camera::IsSpriteInView_435630(Sprite* pSprite, s32 wide_view)
  {
      Fix16 half_width;
      half_width = field_98_cur_pos.field_8_z - pSprite->field_1C_zpos + kFpEight_676840;
@@ -23,7 +23,7 @@ index 030e964..dbdc385 100644
  
      Fix16_Rect rect;
      rect.SetHiLowZ_41E370(pSprite->field_1C_zpos, pSprite->field_1C_zpos);
-@@ -374,12 +378,15 @@ MATCH_FUNC(0x435B90)
+@@ -373,12 +377,15 @@ MATCH_FUNC(0x435B90)
  void Camera::UpdateBoundaries_435B90()
  {
      const Fix16 effectiveZoom = field_98_cur_pos.field_C_zoom * Fix16(PortView::Zoom().Multiple());
@@ -41,7 +41,7 @@ index 030e964..dbdc385 100644
      if (field_78_view_bounds.field_0_left < kZero_676818)
      {
          field_78_view_bounds.field_0_left = Fix16(0);
-@@ -389,7 +396,7 @@ void Camera::UpdateBoundaries_435B90()
+@@ -388,7 +395,7 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_0_left = kMaxMapCoord_67668C;
      }
  
@@ -50,7 +50,7 @@ index 030e964..dbdc385 100644
      if (field_78_view_bounds.field_4_right < kZero_676818)
      {
          field_78_view_bounds.field_4_right = Fix16(0);
-@@ -399,7 +406,8 @@ void Camera::UpdateBoundaries_435B90()
+@@ -398,7 +405,8 @@ void Camera::UpdateBoundaries_435B90()
          field_78_view_bounds.field_4_right = kMaxMapCoord_67668C;
      }
  
@@ -61,7 +61,7 @@ index 030e964..dbdc385 100644
      field_78_view_bounds.field_8_top = field_98_cur_pos.field_4_y - v;
      if (field_78_view_bounds.field_8_top < kZero_676818)
 diff --git a/Source/MapRenderer.cpp b/Source/MapRenderer.cpp
-index 207927b..ea8711c 100644
+index 870aa07..20cd580 100644
 --- a/Source/MapRenderer.cpp
 +++ b/Source/MapRenderer.cpp
 @@ -1,4 +1,5 @@

@@ -37,7 +37,7 @@ index 0476dda..a0197ce 100644
      return Fix16_Point(x / in, y / in);
  }
 diff --git a/Source/Fix16_Point.hpp b/Source/Fix16_Point.hpp
-index 23b4f57..c20b78c 100644
+index eb66ea6..f3c7a08 100644
 --- a/Source/Fix16_Point.hpp
 +++ b/Source/Fix16_Point.hpp
 @@ -45,13 +45,13 @@ struct Fix16_Point_POD
@@ -121,7 +121,7 @@ index 23b4f57..c20b78c 100644
  
      // Divide_442CB0 as a nothrow inline (see DivideInl_55F9E0; CarPhysics::HandleObjectCollision_5606C0,
      // Car::ApplyExplosionImpulse_443710)
-@@ -458,7 +458,7 @@ class Fix16_Point
+@@ -457,7 +457,7 @@ class Fix16_Point
          }
      }
  
@@ -130,7 +130,7 @@ index 23b4f57..c20b78c 100644
      {
          return Fix16_Point(x * in, y * in);
      }
-@@ -471,10 +471,10 @@ class Fix16_Point
+@@ -470,10 +470,10 @@ class Fix16_Point
      EXPORT Fix16_Point MultBy_442C80(const s32& factor) const;
  
      // 10.0 0x442CB0
@@ -143,7 +143,7 @@ index 23b4f57..c20b78c 100644
      {
          if (x == gFix16_6777CC)
          {
-@@ -533,7 +533,7 @@ class Fix16_Point
+@@ -532,7 +532,7 @@ class Fix16_Point
          }
      }
  
@@ -152,7 +152,7 @@ index 23b4f57..c20b78c 100644
  
      EXPORT Ang16 atan2_40ACD0();
  
-@@ -565,7 +565,7 @@ class Fix16_Point
+@@ -564,7 +564,7 @@ class Fix16_Point
      Fix16 y;
  };
  
@@ -162,12 +162,12 @@ index 23b4f57..c20b78c 100644
      x += other.x;
      y += other.y;
 diff --git a/Source/ang16.cpp b/Source/ang16.cpp
-index e18ae12..228e6f3 100644
+index c3a3e92..28d9ded 100644
 --- a/Source/ang16.cpp
 +++ b/Source/ang16.cpp
 @@ -92,7 +92,7 @@ Ang16::Ang16(Fix16* value, s32 not_used)
+ }
  
- // TODO: move
  MATCH_FUNC(0x451730)
 -void __stdcall Ang16::PolarToCartesian_451730(Ang16& angle, Fix16& radius, Fix16& ret1, Fix16& ret2)
 +void __stdcall Ang16::PolarToCartesian_451730(const Ang16& angle, const Fix16& radius, Fix16& ret1, Fix16& ret2)
@@ -175,7 +175,7 @@ index e18ae12..228e6f3 100644
      ret1 = radius * Ang16::sine_40F500(angle);
      ret2 = radius * Ang16::cosine_40F520(angle);
 diff --git a/Source/ang16.hpp b/Source/ang16.hpp
-index 73854f0..0cab4d7 100644
+index 315f7f9..e1dbefc 100644
 --- a/Source/ang16.hpp
 +++ b/Source/ang16.hpp
 @@ -242,10 +242,10 @@ class Ang16
@@ -200,7 +200,7 @@ index 73854f0..0cab4d7 100644
      {
          rValue = value.ToInt();
          Normalize();
-@@ -367,7 +367,7 @@ class Ang16
+@@ -366,7 +366,7 @@ class Ang16
  
  #pragma warning(push)
  #pragma warning(disable : 4101)
@@ -209,7 +209,7 @@ index 73854f0..0cab4d7 100644
  {
      // Never read: its optimizer entry is needed by CarAI::UpdateStateMachine_44E560 (docs/match_attempts.md)
      s32 unused;
-@@ -393,11 +393,11 @@ class Ang8
+@@ -392,11 +392,11 @@ class Ang8
      u8 rValue;
  };
  
@@ -249,7 +249,7 @@ index 2072d33..c5151d2 100644
      Ang16 table_angle;
      if (x == kFPZero_6691B0)
 diff --git a/Source/fix16.hpp b/Source/fix16.hpp
-index 579d31b..cf43f5f 100644
+index 96b3cb8..a5270f7 100644
 --- a/Source/fix16.hpp
 +++ b/Source/fix16.hpp
 @@ -21,7 +21,7 @@ class Fix16

@@ -1,12 +1,11 @@
 diff --git a/Source/Function.hpp b/Source/Function.hpp
-index 2c43a49..a275d5b 100644
+index 0627256..95ef278 100644
 --- a/Source/Function.hpp
 +++ b/Source/Function.hpp
-@@ -189,24 +189,18 @@ void __stdcall LogFuncAddr(u32 codeAddr, s32 mode);
+@@ -189,23 +189,18 @@ void __stdcall LogFuncAddr(u32 codeAddr, s32 mode);
      #define DEFINE_GLOBAL_INIT(type, name, value, addr) type name = value
  
      #define DEFINE_GLOBAL_ARRAY(type, name, size, addr) type name[size]
--//#define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, ...)  type name[size] = { __VA_ARGS__ }
 +    #define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, va_args) type name[size] = {va_args}
  
      #define EXTERN_GLOBAL(type, name) extern type name
