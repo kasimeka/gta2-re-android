@@ -199,7 +199,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     }
 
     // A row that does nothing while another setting overrides it: greyed out and taking no taps.
-    private fun setUsable(row: View, usable: Boolean) {
+    fun setUsable(row: View, usable: Boolean) {
         row.alpha = if (usable) 1f else UNUSABLE_ALPHA
         setEnabledWithin(row, usable)
     }
