@@ -1,0 +1,48 @@
+name: Upstream bump
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency: upstream-bump
+
+jobs:
+  bump:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v7
+      - uses: cachix/install-nix-action@v32
+
+      - id: bump
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ runner.temp }}/body.md
+        run: nix develop --command scripts/upstream_bump.sh
+
+      - if: steps.bump.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BODY: ${{ runner.temp }}/body.md
+          BRANCH: ${{ steps.bump.outputs.branch }}
+          TITLE: ${{ steps.bump.outputs.title }}
+        run: |
+          if [ -n "$(gh pr list --head "$BRANCH" --state open --json number -q '.[].number')" ]; then
+            echo "A PR for $BRANCH is already open."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$BRANCH"
+          git add upstream/pin.json
+          git commit -m "$TITLE"
+          git push --force origin "$BRANCH"
+          url=$(gh pr create --draft --base main --head "$BRANCH" --title "$TITLE" --body-file "$BODY")
+          gh pr list --state open --json number,headRefName \
+            -q ".[] | select(.headRefName | startswith(\"upstream/\")) | select(.headRefName != \"$BRANCH\") | .number" |
+            while read -r n; do gh pr close "$n" --comment "Superseded by $url."; done
