@@ -199,7 +199,6 @@ class AppHooks final : public PortGame::PlatformHooks
         PortDualScreen::AfterFrame(env_);
 #if GTA2_MODS
         PortRadarMap::AfterFrame(env_);
-        PortMultiplayer::PollFrame(0);
 #endif
     }
     void ControlModeStale() override

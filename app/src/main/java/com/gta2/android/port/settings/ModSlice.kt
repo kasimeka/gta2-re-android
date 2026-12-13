@@ -1,5 +1,6 @@
 package com.gta2.android.port.settings
 
+import android.content.Context
 import com.gta2.android.port.controls.SpareTouches
 import com.gta2.android.port.power.PowerBudget
 
@@ -48,6 +49,8 @@ internal interface ModRows {
     fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit): RowHandle
 
     fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
+
+    fun addButton(title: String, summary: String, buttonLabel: String, onClick: (Context) -> Unit): RowHandle
 }
 
 /** One of a choice row's options: its value, its label and the description under it. */

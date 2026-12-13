@@ -1,4 +1,4 @@
-package com.gta2.android.port.multiplayer
+package com.gta2.android.mods.reg2multiplayer
 
 @JvmInline
 value class Port private constructor(val value: Int) {

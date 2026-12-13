@@ -1,6 +1,5 @@
 package com.gta2.android.port.settings
 
-import com.gta2.android.port.multiplayer.MultiplayerTab
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -35,7 +34,6 @@ internal object SettingsDialog {
         DISPLAY(R.string.tab_display),
         CONTROLS(R.string.tab_controls),
         GAME(R.string.tab_game),
-        MULTIPLAYER(R.string.tab_multiplayer),
         MODS(R.string.tab_mods),
     }
 
@@ -60,10 +58,6 @@ internal object SettingsDialog {
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
         tabs[Tab.MODS]?.let { form.fillMods(it, mods) }
-        var dialog: android.app.AlertDialog? = null
-        tabs[Tab.MULTIPLAYER]?.let { container ->
-            container.addView(MultiplayerTab(context) { dialog?.dismiss() }.buildView())
-        }
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -71,8 +65,7 @@ internal object SettingsDialog {
             }
         form.root.addView(ScrollView(context).apply { addView(content) })
 
-        dialog =
-            AlertDialog.Builder(context)
+        AlertDialog.Builder(context)
             .setTitle("GTA2 Settings")
             .setView(form.root)
             .setPositiveButton("Apply") { _, _ -> actions.onApply(form.draft) }
@@ -419,6 +412,39 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                         initial,
                         onChange,
                     )
+
+                override fun addButton(
+                    title: String,
+                    summary: String,
+                    buttonLabel: String,
+                    onClick: (Context) -> Unit,
+                ): RowHandle {
+                    val row =
+                        LinearLayout(parent.context).apply {
+                            orientation = LinearLayout.VERTICAL
+                            setPadding(0, pad / 2, 0, pad / 2)
+                        }
+                    row.addView(TextView(parent.context).apply { text = title })
+                    if (summary.isNotEmpty()) {
+                        row.addView(
+                            TextView(parent.context).apply {
+                                text = summary
+                                textSize = 12f
+                            },
+                        )
+                    }
+                    val btn =
+                        android.widget.Button(parent.context).apply {
+                            text = buttonLabel
+                            setOnClickListener { onClick(parent.context) }
+                        }
+                    row.addView(btn)
+                    parent.addView(row)
+                    return RowHandle { usable ->
+                        row.alpha = if (usable) 1f else 0.45f
+                        btn.isEnabled = usable
+                    }
+                }
             }
         mod.addRows(rows, draft.mods[mod]) { change ->
             draft = draft.copy(mods = draft.mods.with(mod, change(draft.mods[mod])))

@@ -10,7 +10,7 @@
 #include <reg2_transport/transport.hpp>
 #pragma clang diagnostic pop
 
-#include "port/network/multiplayer/multiplayer_world.h"
+#include "mods/reg2-multiplayer/reg2_world.h"
 
 #include "GameSession.hpp"
 #include "NetPlay.hpp"
@@ -45,6 +45,14 @@ std::mutex g_mutex;
 std::unique_ptr<net::Transport> g_transport;
 uint32_t g_server_peer = 0;
 std::thread g_poll_thread;
+enum class SessionPhase : uint8_t {
+    Idle,
+    Hosting,
+    Connecting,
+    Welcomed,
+};
+
+std::atomic<SessionPhase> g_phase{SessionPhase::Idle};
 std::atomic<bool> g_running{false};
 std::atomic<bool> g_welcomed{false};
 std::vector<std::string> g_peers;
@@ -59,7 +67,12 @@ std::atomic<uint32_t> g_pending_buttons{0};
 std::atomic<bool> g_has_pending_buttons{false};
 
 constexpr size_t kDecodedWorldRingCapacity = 4;
+constexpr size_t kCmdRedundancy = 8;
 static_assert((kDecodedWorldRingCapacity & (kDecodedWorldRingCapacity - 1)) == 0, "power of two required");
+
+std::array<net::InputCmd, kCmdRedundancy> g_cmd_history{};
+size_t g_cmd_count = 0;
+uint32_t g_last_cmd_tick = 0;
 
 struct DecodedWorldRing {
     std::array<PortMultiplayer::NetWorldState, kDecodedWorldRingCapacity> slots{};
@@ -150,6 +163,7 @@ void emit_state(int kind, int port, const std::string& host, bool is_host,
 }
 
 void stop_session_locked() {
+    g_phase.store(SessionPhase::Idle, std::memory_order_release);
     g_running.store(false);
     g_welcomed.store(false);
     if (g_poll_thread.joinable()) {
@@ -165,6 +179,8 @@ void stop_session_locked() {
     g_reassembler.Reset();
     g_decoder.Reset();
     g_logged_first_snapshot = false;
+    g_cmd_count = 0;
+    g_last_cmd_tick = 0;
     PortMultiplayer::ResetWorldState();
 }
 
@@ -253,6 +269,7 @@ void handle_packet(const net::TransportEvent& ev) {
         __android_log_print(ANDROID_LOG_INFO, "gta2_mp", "ReadWelcome ok=%d ver=%u map=%s", ok ? 1 : 0, welcome.version, welcome.map.c_str());
         if (ok && welcome.version == net::kProtocolVersion) {
             g_welcomed.store(true);
+            g_phase.store(SessionPhase::Welcomed, std::memory_order_release);
             g_local_slot = welcome.slot;
             g_map_name = welcome.map;
             g_pending_welcome = welcome;
@@ -276,12 +293,22 @@ void poll_loop() {
             }
             has_event = g_transport->Wait(ev, 15);
             if (g_has_pending_buttons.exchange(false) && g_welcomed.load() && !g_is_host && g_server_peer != 0) {
-                static uint32_t s_tick = 0;
+                const uint32_t latest = g_decoder.LatestTick();
+                const uint32_t nextTick = (g_last_cmd_tick + 1 > latest + 2) ? (g_last_cmd_tick + 1) : (latest + 2);
+                g_last_cmd_tick = nextTick;
                 net::InputCmd cmd{};
-                cmd.tick = ++s_tick;
+                cmd.tick = nextTick;
                 cmd.buttons = g_pending_buttons.load();
+                g_cmd_history[g_cmd_count % kCmdRedundancy] = cmd;
+                ++g_cmd_count;
+                const size_t sendCount = g_cmd_count < kCmdRedundancy ? g_cmd_count : kCmdRedundancy;
+                std::array<net::InputCmd, kCmdRedundancy> ordered{};
+                const size_t oldest = g_cmd_count - sendCount;
+                for (size_t i = 0; i < sendCount; ++i) {
+                    ordered[i] = g_cmd_history[(oldest + i) % kCmdRedundancy];
+                }
                 net::BitWriter w;
-                net::WriteCommands(w, g_decoder.LatestTick(), &cmd, 1);
+                net::WriteCommands(w, latest, ordered.data(), static_cast<int>(sendCount));
                 g_transport->Send(g_server_peer, 0, w.Data().data(), w.ByteCount(), false);
                 g_transport->Flush();
             }
@@ -307,6 +334,7 @@ void poll_loop() {
                     case net::TransportEvent::kDisconnect:
                         __android_log_print(ANDROID_LOG_INFO, "gta2_mp", "kDisconnect peer=%u", ev.peer);
                         if (!g_is_host) {
+                            g_phase.store(SessionPhase::Idle, std::memory_order_release);
                             g_running.store(false);
                             emit_state(kEventFailed, g_port, g_host_addr, false, {});
                             return;
@@ -429,6 +457,7 @@ void ApplyPendingWelcome() {
     gNetworkGameSettings_707098.field_20198_game_type = static_cast<u32>(w.gameType);
     gNetworkGameSettings_707098.field_201A0_police_on = (w.police != 0) ? 1 : 0;
     gNetworkGameSettings_707098.field_201A4_game_time_limit = static_cast<u32>(w.timeLimitMin);
+    gNetPlay_7071E8.field_5D4_player_idx = static_cast<s32>(slot);
     gNetPlay_7071E8.field_758_n2.field_4_players_count = static_cast<u8>(players);
     for (u32 i = 0; i < players; ++i) {
         gNetPlay_7071E8.field_758_n2.field_10_players[i].field_0_in_use = 1;
@@ -437,23 +466,23 @@ void ApplyPendingWelcome() {
 }
 
 void PollFrame(uint32_t buttons) {
-    if (!g_running.load() || !g_welcomed.load() || g_is_host) {
+    if (g_phase.load(std::memory_order_acquire) != SessionPhase::Welcomed) {
         return;
     }
     g_pending_buttons.store(buttons);
     g_has_pending_buttons.store(true);
-    static NetWorldState s_latest_world{};
-    static bool s_has_world = false;
-    if (g_world_ring.PopLatest(s_latest_world)) {
-        s_has_world = true;
+    static std::optional<NetWorldState> s_latest_world{};
+    NetWorldState popped{};
+    if (g_world_ring.PopLatest(popped)) {
+        s_latest_world.emplace(popped);
     }
-    ApplyWorldFrame(s_has_world ? &s_latest_world : nullptr,
+    ApplyWorldFrame(s_latest_world.has_value() ? &(*s_latest_world) : nullptr,
                     static_cast<uint8_t>(g_pending_welcome.slot),
                     g_pending_welcome.police);
 }
 
 bool RegisterNatives(JNIEnv* env) {
-    jclass cls = env->FindClass("com/gta2/android/port/multiplayer/MultiplayerBridge");
+    jclass cls = env->FindClass("com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge");
     if (cls == nullptr) return false;
     static const JNINativeMethod kMethods[] = {
         {"nativeHost", "(ILjava/lang/String;)V",

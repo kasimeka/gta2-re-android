@@ -193,8 +193,6 @@ target_compile_options(gta2_core PRIVATE
 # Port: strict C++23, warnings as errors; its runtime checks are GTA2_ASSERTs, on in every build.
 add_library(gta2native SHARED
     ${PORT_SOURCES}
-    ${CMAKE_SOURCE_DIR}/../../../../src/port/network/multiplayer/multiplayer_session.cpp
-    ${CMAKE_SOURCE_DIR}/../../../../src/port/network/multiplayer/multiplayer_world.cpp
     $<TARGET_OBJECTS:gta2_core>
 )
 set_target_properties(gta2native PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
@@ -258,21 +256,23 @@ target_compile_options(swappy_static PRIVATE
 target_compile_definitions(swappy_static PRIVATE ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE)
 target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
-include(FetchContent)
-if(EXISTS "${GTA2_ROOT}/build/reg2-net")
-    set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
+if(GTA2_ENABLE_REG2_MULTIPLAYER)
+    include(FetchContent)
+    if(EXISTS "${GTA2_ROOT}/build/reg2-net")
+        set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
+    endif()
+    FetchContent_Declare(
+        reg2_net
+        GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
+        GIT_TAG a90e779
+    )
+    FetchContent_MakeAvailable(reg2_net)
 endif()
-FetchContent_Declare(
-    reg2_net
-    GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-    GIT_TAG a90e779
-)
-FetchContent_MakeAvailable(reg2_net)
 
 target_link_libraries(gta2native PRIVATE
-    reg2_schema
-    reg2_transport
-    reg2_net
+    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_schema>
+    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_transport>
+    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_net>
     swappy_static
     unshield
     z

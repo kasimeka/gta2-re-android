@@ -1,4 +1,6 @@
-package com.gta2.android.port.multiplayer
+package com.gta2.android.mods.reg2multiplayer
+
+import android.app.AlertDialog
 
 import android.content.Context
 import android.text.InputType
@@ -11,8 +13,8 @@ import android.widget.TextView
 import com.gta2.android.R
 import java.util.Locale
 
-/** Imperative UI shell for the Multiplayer tab inside SettingsDialog. */
-class MultiplayerTab(private val context: Context, private val onJoined: () -> Unit = {}) {
+/** Imperative UI shell for the reG2 Protocol Multiplayer lobby dialog. */
+class Reg2MultiplayerDialog(private val context: Context, private val onJoined: () -> Unit = {}) {
     private var state: LobbyState = LobbyState.Idle
 
     private val nameInput =
@@ -41,6 +43,20 @@ class MultiplayerTab(private val context: Context, private val onJoined: () -> U
     private val joinButton = Button(context).apply { text = context.getString(R.string.mp_join_game) }
     private val startButton = Button(context).apply { text = context.getString(R.string.mp_start_match) }
     private val leaveButton = Button(context).apply { text = context.getString(R.string.mp_leave) }
+
+    fun show() {
+        var dialog: AlertDialog? = null
+        val view = buildView()
+        dialog =
+            AlertDialog.Builder(context)
+                .setTitle(R.string.mp_title_reg2)
+                .setView(view)
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+        onDialogJoined = { dialog.dismiss() }
+    }
+
+    private var onDialogJoined: (() -> Unit)? = null
 
     fun buildView(): View {
         val density = context.resources.displayMetrics.density
@@ -82,7 +98,7 @@ class MultiplayerTab(private val context: Context, private val onJoined: () -> U
             if (name == null || port == null) {
                 dispatch(LobbyEvent.Failed(DisconnectReason.INVALID_INPUT))
             } else {
-                MultiplayerBridge.host(port, name)
+                Reg2MultiplayerBridge.host(port, name)
             }
         }
         joinButton.setOnClickListener {
@@ -92,24 +108,25 @@ class MultiplayerTab(private val context: Context, private val onJoined: () -> U
                 dispatch(LobbyEvent.Failed(DisconnectReason.INVALID_INPUT))
             } else {
                 dispatch(LobbyEvent.ConnectStarted(endpoint))
-                MultiplayerBridge.join(endpoint, name)
+                Reg2MultiplayerBridge.join(endpoint, name)
             }
         }
-        startButton.setOnClickListener { MultiplayerBridge.startMatch() }
-        leaveButton.setOnClickListener { MultiplayerBridge.leave() }
+        startButton.setOnClickListener { Reg2MultiplayerBridge.startMatch() }
+        leaveButton.setOnClickListener { Reg2MultiplayerBridge.leave() }
 
-        MultiplayerBridge.setListener(::dispatch)
+        Reg2MultiplayerBridge.setListener(::dispatch)
         render()
         return root
     }
 
     fun detach() {
-        MultiplayerBridge.setListener(null)
+        Reg2MultiplayerBridge.setListener(null)
     }
 
     private fun dispatch(event: LobbyEvent) {
         state = MultiplayerPolicy.transition(state, event)
         if (event is LobbyEvent.Joined) {
+            onDialogJoined?.invoke()
             onJoined()
         }
         render()

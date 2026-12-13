@@ -1,10 +1,10 @@
-package com.gta2.android.port.multiplayer
+package com.gta2.android.mods.reg2multiplayer
 
 import android.os.Handler
 import android.os.Looper
 
 /** Thin JNI facade over the C++ reg2_net/ENet session. */
-object MultiplayerBridge {
+object Reg2MultiplayerBridge {
     init {
         System.loadLibrary("gta2native")
     }

@@ -35,6 +35,12 @@ val optionalSlices =
             "birdseyecamera.BirdsEyeCameraMod",
         ),
         OptionalSlice("spawnDistance", "SPAWN_DISTANCE", "mods/spawn-distance", "spawndistance.SpawnDistanceMod"),
+        OptionalSlice(
+            "reg2Multiplayer",
+            "REG2_MULTIPLAYER",
+            "mods/reg2-multiplayer",
+            "reg2multiplayer.Reg2MultiplayerMod",
+        ),
         OptionalSlice("dualScreen", "DUAL_SCREEN", "features/dual-screen"),
         OptionalSlice("sound3d", "SOUND_3D", "features/sound3d"),
         OptionalSlice("textureAtlas", "TEXTURE_ATLAS"),
