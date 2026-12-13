@@ -258,8 +258,8 @@ target_compile_definitions(swappy_static PRIVATE ANDROIDGAMESDK_NO_BINARY_DEX_LI
 target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
 include(FetchContent)
-if(EXISTS "/data/data/com.termux/files/home/reg2-net")
-    set(FETCHCONTENT_SOURCE_DIR_REG2_NET "/data/data/com.termux/files/home/reg2-net")
+if(EXISTS "${GTA2_ROOT}/build/reg2-net")
+    set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
 endif()
 FetchContent_Declare(
     reg2_net
