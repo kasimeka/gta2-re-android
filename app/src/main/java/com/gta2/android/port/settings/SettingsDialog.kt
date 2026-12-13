@@ -1,5 +1,7 @@
 package com.gta2.android.port.settings
 
+import com.gta2.android.port.multiplayer.MultiplayerTab
+
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
@@ -33,6 +35,7 @@ internal object SettingsDialog {
         DISPLAY(R.string.tab_display),
         CONTROLS(R.string.tab_controls),
         GAME(R.string.tab_game),
+        MULTIPLAYER(R.string.tab_multiplayer),
         MODS(R.string.tab_mods),
     }
 
@@ -57,6 +60,10 @@ internal object SettingsDialog {
         form.fillControls(tabs.getValue(Tab.CONTROLS))
         form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
         tabs[Tab.MODS]?.let { form.fillMods(it, mods) }
+        var dialog: android.app.AlertDialog? = null
+        tabs[Tab.MULTIPLAYER]?.let { container ->
+            container.addView(MultiplayerTab(context) { dialog?.dismiss() }.buildView())
+        }
         val content =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
@@ -64,7 +71,8 @@ internal object SettingsDialog {
             }
         form.root.addView(ScrollView(context).apply { addView(content) })
 
-        AlertDialog.Builder(context)
+        dialog =
+            AlertDialog.Builder(context)
             .setTitle("GTA2 Settings")
             .setView(form.root)
             .setPositiveButton("Apply") { _, _ -> actions.onApply(form.draft) }

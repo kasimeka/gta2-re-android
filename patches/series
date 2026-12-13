@@ -63,3 +63,6 @@ mods/church-arrow.patch
 
 # mods/radar: an option for a minimap of the level with the HUD's arrows on it
 mods/radar.patch
+
+# multiplayer: reG2 multiplayer loop
+multiplayer/reg2-multiplayer-loop.patch

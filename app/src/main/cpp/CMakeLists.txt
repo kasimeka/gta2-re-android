@@ -191,7 +191,11 @@ target_compile_options(gta2_core PRIVATE
 )
 
 # Port: strict C++23, warnings as errors; its runtime checks are GTA2_ASSERTs, on in every build.
-add_library(gta2native SHARED ${PORT_SOURCES} $<TARGET_OBJECTS:gta2_core>)
+add_library(gta2native SHARED
+    ${PORT_SOURCES}
+    ${CMAKE_SOURCE_DIR}/../../../../src/port/network/multiplayer/multiplayer_session.cpp
+    $<TARGET_OBJECTS:gta2_core>
+)
 set_target_properties(gta2native PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
 target_link_libraries(gta2native PRIVATE gta2_codegen gta2_abi gta2_game_headers)
 target_compile_options(gta2native PRIVATE
@@ -253,7 +257,20 @@ target_compile_options(swappy_static PRIVATE
 target_compile_definitions(swappy_static PRIVATE ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE)
 target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
+include(FetchContent)
+if(EXISTS "/data/data/com.termux/files/home/reg2-net")
+    set(FETCHCONTENT_SOURCE_DIR_REG2_NET "/data/data/com.termux/files/home/reg2-net")
+endif()
+FetchContent_Declare(
+    reg2_net
+    GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
+    GIT_TAG 878feba
+)
+FetchContent_MakeAvailable(reg2_net)
+
 target_link_libraries(gta2native PRIVATE
+    reg2_transport
+    reg2_net
     swappy_static
     unshield
     z

@@ -36,6 +36,13 @@ namespace PortSpawnDistance
 {
 bool RegisterNatives(JNIEnv* env);
 } // namespace PortSpawnDistance
+namespace PortMultiplayer
+{
+bool RegisterNatives(JNIEnv* env);
+void PollFrame(uint32_t buttons);
+bool HasPendingWelcome();
+void ApplyPendingWelcome();
+} // namespace PortMultiplayer
 namespace PortInterp
 {
 bool RegisterNatives(JNIEnv* env);

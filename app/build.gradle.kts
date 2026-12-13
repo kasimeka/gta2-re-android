@@ -143,6 +143,7 @@ val localProps =
 android {
     namespace = "com.gta2.android"
     compileSdk = 37
+    compileSdkMinor = 1
     buildToolsVersion = "36.0.0"
     ndkVersion = "29.0.14206865"
 
