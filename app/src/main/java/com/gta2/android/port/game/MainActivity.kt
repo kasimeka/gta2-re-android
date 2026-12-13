@@ -328,12 +328,13 @@ class MainActivity : AppCompatActivity() {
         val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, Mods.ALL, runningSurfaceSize())
         GameThread.post { applyNative(config) }
         applySpatialization()
+        val mpAction = s.mods.let { mods -> Mods.ALL.firstNotNullOfOrNull { mods.menuAction(it) } }
         when (val game = session) {
             Session.NoGame -> Unit
             is Session.Game ->
                 game.overlay.apply {
                     visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-                    configure(overlayConfig(s, Feature.BUILT))
+                    configure(overlayConfig(s, Feature.BUILT, showMultiplayerButton = mpAction != null))
                 }
         }
     }
@@ -372,7 +373,14 @@ class MainActivity : AppCompatActivity() {
         gamepad.onMotion(event) || super.onGenericMotionEvent(event)
 
     private fun newOverlay(): TouchControlsOverlay =
-        TouchControlsOverlay(context = this, onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) })
+        TouchControlsOverlay(
+            context = this,
+            onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
+            onOpenMultiplayer = {
+                val action = Mods.ALL.firstNotNullOfOrNull { settings.mods.menuAction(it) }
+                action?.invoke(this)
+            },
+        )
             .apply {
                 val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density
                 spareTouches = Mods.ALL.firstNotNullOfOrNull { it.spareTouches(tapSlopPx) }

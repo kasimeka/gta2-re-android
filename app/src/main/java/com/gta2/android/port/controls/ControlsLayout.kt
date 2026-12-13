@@ -33,6 +33,7 @@ internal class OverlayConfig(
     private val portrait: OrientedControls,
     private val landscape: OrientedControls,
     val portraitPanels: PortraitPanels,
+    val showMultiplayerButton: Boolean = false,
 ) {
     fun of(orientation: Orientation): OrientedControls =
         when (orientation) {
@@ -244,6 +245,11 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 0.8f, m.bottomY, small)
             }
+        ButtonId.MENU_MULTIPLAYER ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.45f, m.jumpY - u * 1.95f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f - u * 0.8f, m.bottomY, small)
+            }
         ButtonId.GO -> circle(m.rx, m.by, m.rBig)
         ButtonId.REVERSE -> circle(m.rx - u * 2.15f, m.by + u * 0.2f, m.rMed)
         ButtonId.FIRE -> circle(m.rx - u * 1.55f, m.by - u * 1.75f, m.rMed)
@@ -331,6 +337,7 @@ private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement
         ButtonId.MENU_OK,
         ButtonId.MENU_BACK,
         ButtonId.MENU_OPTIONS,
+        ButtonId.MENU_MULTIPLAYER,
         ButtonId.GO,
         ButtonId.REVERSE -> classicPlacement(id, m)
     }

@@ -39,6 +39,13 @@ internal object Reg2MultiplayerMod : ModSlice<Reg2MultiplayerMode> {
         }
     }
 
+    override fun menuAction(settings: Reg2MultiplayerMode): ((android.content.Context) -> Unit)? =
+        if (settings == Reg2MultiplayerMode.ON) {
+            { ctx -> Reg2MultiplayerDialog(ctx).show() }
+        } else {
+            null
+        }
+
     override fun apply(settings: Reg2MultiplayerMode, game: GameSettings, budget: PowerBudget) {
         if (settings == Reg2MultiplayerMode.OFF) {
             Reg2MultiplayerBridge.leave()

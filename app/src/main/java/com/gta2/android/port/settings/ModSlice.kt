@@ -30,6 +30,8 @@ internal interface ModSlice<S : Any> {
      */
     fun apply(settings: S, game: GameSettings, budget: PowerBudget)
 
+    fun menuAction(settings: S): ((Context) -> Unit)? = null
+
     /**
      * The touches the mod takes that the touch controls leave (the radar's pause map), or none; [tapSlopPx] is how far
      * a tap may wander, in view pixels.
@@ -75,6 +77,9 @@ internal class ModSettings private constructor(private val values: Map<ModSlice<
     override fun hashCode() = values.hashCode()
 
     override fun toString() = values.toString()
+
+    @Suppress("UNCHECKED_CAST")
+    fun <S : Any> menuAction(mod: ModSlice<S>): ((Context) -> Unit)? = mod.menuAction(this[mod])
 
     companion object {
         val DEFAULTS = ModSettings(emptyMap())

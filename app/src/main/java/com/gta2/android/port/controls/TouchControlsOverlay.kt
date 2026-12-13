@@ -40,6 +40,7 @@ import java.util.concurrent.atomic.AtomicLong
 class TouchControlsOverlay(
     context: Context,
     private val onOpenSettings: () -> Unit,
+    private val onOpenMultiplayer: () -> Unit = {},
 ) : View(context) {
 
     private var config = OverlayConfig.DEFAULT
@@ -637,6 +638,10 @@ class TouchControlsOverlay(
         if (id != null) {
             when (val pressed = id.action) {
                 ButtonAction.OpenSettings -> return true
+                ButtonAction.OpenMultiplayer -> {
+                    onOpenMultiplayer()
+                    return false
+                }
                 is ButtonAction.Key -> holdButton(id, pressed.key, pid)
             }
         } else if (spare != null) {
@@ -698,6 +703,7 @@ class TouchControlsOverlay(
         when (val action = id.action) {
             is ButtonAction.Key -> action.key
             ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
+            ButtonAction.OpenMultiplayer -> error("$id opens multiplayer and is never held")
         }
 
     /** Moves the knob to the active stick pointer and sends what changed. */

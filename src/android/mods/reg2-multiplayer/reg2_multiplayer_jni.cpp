@@ -116,7 +116,7 @@ void ensure_bridge(JNIEnv* env) {
         env->GetJavaVM(&g_vm);
     }
     if (g_bridge_class == nullptr) {
-        jclass local = env->FindClass("com/gta2/android/port/multiplayer/MultiplayerBridge");
+        jclass local = env->FindClass("com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge");
         if (local != nullptr) {
             g_bridge_class = reinterpret_cast<jclass>(env->NewGlobalRef(local));
             g_on_native_state = env->GetStaticMethodID(

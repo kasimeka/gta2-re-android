@@ -29,6 +29,8 @@ internal sealed interface ButtonAction {
     data class Key(val key: GameKey) : ButtonAction
 
     data object OpenSettings : ButtonAction
+
+    data object OpenMultiplayer : ButtonAction
 }
 
 internal sealed interface ButtonFace {
@@ -46,6 +48,7 @@ internal enum class ButtonId(val face: ButtonFace, val action: ButtonAction, val
     MENU_OK(ButtonFace.Label("OK"), ButtonAction.Key(GameKey.RETURN), TINT_GO),
     MENU_BACK(ButtonFace.Label("BACK"), ButtonAction.Key(GameKey.ESCAPE), TINT_STOP),
     MENU_OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings),
+    MENU_MULTIPLAYER(ButtonFace.Label("MP"), ButtonAction.OpenMultiplayer),
     GO(ButtonFace.Label("GO", inCar = "GAS"), ButtonAction.Key(GameKey.UP), TINT_GO),
     REVERSE(ButtonFace.Label("REV"), ButtonAction.Key(GameKey.DOWN), TINT_STOP),
     FIRE(ButtonFace.Label("FIRE"), ButtonAction.Key(GameKey.LCONTROL), TINT_FIRE),
@@ -98,6 +101,7 @@ private val MENU_BUTTONS =
         ButtonId.MENU_OK,
         ButtonId.MENU_BACK,
         ButtonId.MENU_OPTIONS,
+        ButtonId.MENU_MULTIPLAYER,
     )
 internal val GAME_BUTTONS =
     arrayOf(
