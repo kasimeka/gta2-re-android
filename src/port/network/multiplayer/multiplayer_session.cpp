@@ -6,8 +6,11 @@
 #include <reg2_net/bitstream.hpp>
 #include <reg2_net/protocol.hpp>
 #include <reg2_net/snapshot.hpp>
+#include <reg2_schema/decoder.hpp>
 #include <reg2_transport/transport.hpp>
 #pragma clang diagnostic pop
+
+#include "port/network/multiplayer/multiplayer_world.h"
 
 #include "GameSession.hpp"
 #include "NetPlay.hpp"
@@ -55,47 +58,32 @@ std::atomic<bool> g_has_pending_welcome{false};
 std::atomic<uint32_t> g_pending_buttons{0};
 std::atomic<bool> g_has_pending_buttons{false};
 
-constexpr size_t kSnapshotRingCapacity = 8;
-constexpr size_t kMaxSnapshotPacketBytes = 4096;
-static_assert((kSnapshotRingCapacity & (kSnapshotRingCapacity - 1)) == 0, "power of two required");
+constexpr size_t kDecodedWorldRingCapacity = 4;
+static_assert((kDecodedWorldRingCapacity & (kDecodedWorldRingCapacity - 1)) == 0, "power of two required");
 
-struct PacketSlot {
-    std::array<uint8_t, kMaxSnapshotPacketBytes> bytes{};
-    size_t len = 0;
-};
-
-struct SnapshotRing {
-    std::array<PacketSlot, kSnapshotRingCapacity> slots{};
+struct DecodedWorldRing {
+    std::array<PortMultiplayer::NetWorldState, kDecodedWorldRingCapacity> slots{};
     std::atomic<size_t> head{0};
     std::atomic<size_t> tail{0};
 
-    bool Push(const uint8_t* data, size_t size) {
-        if (size == 0 || size > kMaxSnapshotPacketBytes) {
-            return false;
-        }
+    void Push(const PortMultiplayer::NetWorldState& state) {
         const size_t h = head.load(std::memory_order_relaxed);
         const size_t t = tail.load(std::memory_order_acquire);
-        if (h - t >= kSnapshotRingCapacity) {
-            // Drop oldest unread slot on overflow so the game thread always gets fresh state.
+        if (h - t >= kDecodedWorldRingCapacity) {
             tail.store(t + 1, std::memory_order_release);
         }
-        PacketSlot& slot = slots[h & (kSnapshotRingCapacity - 1)];
-        std::memcpy(slot.bytes.data(), data, size);
-        slot.len = size;
+        slots[h & (kDecodedWorldRingCapacity - 1)] = state;
         head.store(h + 1, std::memory_order_release);
-        return true;
     }
 
-    bool Pop(PacketSlot& out) {
+    bool PopLatest(PortMultiplayer::NetWorldState& out) {
         const size_t t = tail.load(std::memory_order_relaxed);
         const size_t h = head.load(std::memory_order_acquire);
         if (t == h) {
             return false;
         }
-        const PacketSlot& slot = slots[t & (kSnapshotRingCapacity - 1)];
-        std::memcpy(out.bytes.data(), slot.bytes.data(), slot.len);
-        out.len = slot.len;
-        tail.store(t + 1, std::memory_order_release);
+        out = slots[(h - 1) & (kDecodedWorldRingCapacity - 1)];
+        tail.store(h, std::memory_order_release);
         return true;
     }
 
@@ -104,7 +92,11 @@ struct SnapshotRing {
     }
 };
 
-SnapshotRing g_snapshot_ring{};
+DecodedWorldRing g_world_ring{};
+reg2_schema::SnapshotReassembler g_reassembler{};
+reg2_schema::SnapshotDecoder g_decoder{};
+PortMultiplayer::NetWorldState g_net_world_scratch{};
+bool g_logged_first_snapshot = false;
 
 void ensure_bridge(JNIEnv* env) {
     if (g_vm == nullptr) {
@@ -169,7 +161,11 @@ void stop_session_locked() {
     g_server_peer = 0;
     g_peers.clear();
     g_map_name.clear();
-    g_snapshot_ring.Clear();
+    g_world_ring.Clear();
+    g_reassembler.Reset();
+    g_decoder.Reset();
+    g_logged_first_snapshot = false;
+    PortMultiplayer::ResetWorldState();
 }
 
 uint32_t file_crc32(const char* path) {
@@ -201,8 +197,48 @@ void handle_packet(const net::TransportEvent& ev) {
     if (ev.data.empty()) return;
     net::BitReader r(ev.data.data(), ev.data.size());
     const uint8_t type = static_cast<uint8_t>(r.Bits(8));
-    if (type == net::kMsgSnapshot || type == net::kMsgSnapshotPart) {
-        g_snapshot_ring.Push(ev.data.data(), ev.data.size());
+    if (type == net::kMsgSnapshot) {
+        net::Snapshot snap{};
+        if (g_decoder.Decode(r, snap)) {
+            PortMultiplayer::ExtractWorldState(snap, g_net_world_scratch);
+            g_world_ring.Push(g_net_world_scratch);
+            if (!g_logged_first_snapshot) {
+                g_logged_first_snapshot = true;
+                __android_log_print(ANDROID_LOG_INFO, "gta2_mp",
+                                    "First snapshot tick=%u players=%u cars=%u",
+                                    g_net_world_scratch.tick,
+                                    static_cast<unsigned>(g_net_world_scratch.playerCount),
+                                    static_cast<unsigned>(g_net_world_scratch.carCount));
+            }
+        }
+        return;
+    }
+    if (type == net::kMsgSnapshotPart) {
+        uint32_t tick = 0;
+        int index = 0;
+        int count = 0;
+        std::vector<uint8_t> piece;
+        if (net::ReadSnapshotPart(r, &tick, &index, &count, piece)) {
+            std::vector<uint8_t> whole;
+            if (g_reassembler.FeedPart(tick, static_cast<uint8_t>(index), static_cast<uint8_t>(count), piece, whole)) {
+                net::BitReader wr(whole.data(), whole.size());
+                if (wr.Bits(8) == net::kMsgSnapshot) {
+                    net::Snapshot snap{};
+                    if (g_decoder.Decode(wr, snap)) {
+                        PortMultiplayer::ExtractWorldState(snap, g_net_world_scratch);
+                        g_world_ring.Push(g_net_world_scratch);
+                        if (!g_logged_first_snapshot) {
+                            g_logged_first_snapshot = true;
+                            __android_log_print(ANDROID_LOG_INFO, "gta2_mp",
+                                                "First snapshot (part) tick=%u players=%u cars=%u",
+                                                g_net_world_scratch.tick,
+                                                static_cast<unsigned>(g_net_world_scratch.playerCount),
+                                                static_cast<unsigned>(g_net_world_scratch.carCount));
+                        }
+                    }
+                }
+            }
+        }
         return;
     }
     if (type == net::kMsgReject) {
@@ -245,7 +281,7 @@ void poll_loop() {
                 cmd.tick = ++s_tick;
                 cmd.buttons = g_pending_buttons.load();
                 net::BitWriter w;
-                net::WriteCommands(w, 0, &cmd, 1);
+                net::WriteCommands(w, g_decoder.LatestTick(), &cmd, 1);
                 g_transport->Send(g_server_peer, 0, w.Data().data(), w.ByteCount(), false);
                 g_transport->Flush();
             }
@@ -406,10 +442,14 @@ void PollFrame(uint32_t buttons) {
     }
     g_pending_buttons.store(buttons);
     g_has_pending_buttons.store(true);
-    static PacketSlot s_rx_slot{};
-    while (g_snapshot_ring.Pop(s_rx_slot)) {
-        // Snapshot packets drained lock-free on the game thread without per-frame heap allocation.
+    static NetWorldState s_latest_world{};
+    static bool s_has_world = false;
+    if (g_world_ring.PopLatest(s_latest_world)) {
+        s_has_world = true;
     }
+    ApplyWorldFrame(s_has_world ? &s_latest_world : nullptr,
+                    static_cast<uint8_t>(g_pending_welcome.slot),
+                    g_pending_welcome.police);
 }
 
 bool RegisterNatives(JNIEnv* env) {

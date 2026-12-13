@@ -194,6 +194,7 @@ target_compile_options(gta2_core PRIVATE
 add_library(gta2native SHARED
     ${PORT_SOURCES}
     ${CMAKE_SOURCE_DIR}/../../../../src/port/network/multiplayer/multiplayer_session.cpp
+    ${CMAKE_SOURCE_DIR}/../../../../src/port/network/multiplayer/multiplayer_world.cpp
     $<TARGET_OBJECTS:gta2_core>
 )
 set_target_properties(gta2native PROPERTIES CXX_STANDARD 23 CXX_STANDARD_REQUIRED ON CXX_EXTENSIONS OFF)
@@ -264,11 +265,12 @@ endif()
 FetchContent_Declare(
     reg2_net
     GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-    GIT_TAG 878feba
+    GIT_TAG a90e779
 )
 FetchContent_MakeAvailable(reg2_net)
 
 target_link_libraries(gta2native PRIVATE
+    reg2_schema
     reg2_transport
     reg2_net
     swappy_static
