@@ -261,6 +261,8 @@ target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
 if(GTA2_ENABLE_REG2_MULTIPLAYER)
     include(FetchContent)
+    # One checkout for every build directory (scripts/check.sh's cppcheck reads its headers there)
+    set(FETCHCONTENT_BASE_DIR "${GTA2_ROOT}/build/_deps")
     if(EXISTS "${GTA2_ROOT}/build/reg2-net")
         set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
     endif()

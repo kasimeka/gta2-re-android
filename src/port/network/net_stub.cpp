@@ -1,5 +1,4 @@
 // NetPlay and NetUi: delegates to reg2client when REG2_MULTIPLAYER is on, offline stubs when off.
-// cppcheck-suppress-file functionStatic ; upstream declares these as members
 // NOLINTBEGIN(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init,cppcoreguidelines-pro-bounds-pointer-arithmetic):
 // upstream declares these classes and members
 #include <types.hpp>
