@@ -36,16 +36,24 @@ index 0629e15..51bbe12 100644
              Net_Receive_Players_Inputs_4DA9F0();
              memcpy(&gPrevNetInputs_6F5B28, &gCurrentNetInputs_6F57D8, sizeof(gPrevNetInputs_6F5B28));
          }
-@@ -2346,6 +2365,16 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2346,6 +2365,24 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
      {
          if (bDoFrontEnd_626B68)
          {
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +            if (PortMultiplayer::PollPendingJoin())
 +            {
++                // As reG2's join from the frontend (port/net/menu.cpp, StartGame): the game's own network start fills
++                // the session in (the welcomed map's files, the game's settings) before the map boots
++                bStartNetworkGame_7081F0 = 1;
++                if (!Start_NetworkGame_5E5A30(gHInstance_708220))
++                {
++                    bStartNetworkGame_7081F0 = 0;
++                    PortMultiplayer::OnLeaveNetworkGame();
++                    return Gta2PortLoopStatus::Running;
++                }
 +                Frontend::destroy_4AD070();
 +                bDoFrontEnd_626B68 = false;
-+                bStartNetworkGame_7081F0 = 1;
 +                sStage = Gta2PortStage::StageSetup;
 +                return Gta2PortLoopStatus::Running;
 +            }
@@ -53,7 +61,7 @@ index 0629e15..51bbe12 100644
              const s32 t = gFrontend_67DC84->Run_4AEDB0();
              if (t == Quit_1)
              {
-@@ -2369,9 +2398,35 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2369,9 +2406,35 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
              return Gta2PortLoopStatus::Running;
          }
  
