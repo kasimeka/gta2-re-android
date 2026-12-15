@@ -187,13 +187,16 @@ android {
         buildConfig = true
     }
 
-    // Each optional slice's Kotlin when it is built; a feature's stub (src/<slice>_off) when it is not.
+    // Each optional slice's Kotlin and resources when it is built; a feature's stub (src/<slice>_off) when it is not.
     sourceSets.getByName("main") {
         optionalSlices.forEach { slice ->
             val dir = slice.kotlin
             when {
                 dir == null -> Unit
-                slice.on -> kotlin.directories.add("src/$dir/java")
+                slice.on -> {
+                    kotlin.directories.add("src/$dir/java")
+                    res.directories.add("src/$dir/res")
+                }
                 slice.mod == null -> kotlin.directories.add("src/${dir}_off/java")
             }
         }

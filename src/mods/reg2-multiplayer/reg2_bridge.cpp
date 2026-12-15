@@ -255,6 +255,14 @@ auto UseNetFrameLoop() -> bool
     return reg2client::gPortNetFrameLoop;
 }
 
+void ExtraPlayerPeds()
+{
+    if (reg2client::gPortExtraPlayerPeds != nullptr)
+    {
+        reg2client::gPortExtraPlayerPeds();
+    }
+}
+
 auto ScriptCommandRuns(uint16_t opcode) -> bool
 {
     return reg2client::gPortScriptCommandRuns == nullptr || reg2client::gPortScriptCommandRuns(opcode);

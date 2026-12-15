@@ -1,0 +1,23 @@
+--- a/Source/Game.cpp
++++ b/Source/Game.cpp
+@@ -66,6 +66,9 @@
+ #include "sprite.hpp"
+ #include "TextTable.hpp"
+ #include "winmain.hpp"
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#include "mods/reg2-multiplayer/reg2_bridge.h"
++#endif
+ 
+ DEFINE_GLOBAL_INIT(Fix16, kFpFive_67DECC, Fix16(5), 0x67DECC);
+ DEFINE_GLOBAL_INIT(Fix16, kFpFive_67DFB4, kFpFive_67DECC, 0x67DFB4);
+@@ -316,6 +319,10 @@
+     }
+     gPublicTransport_181C_6FF1D4->SpawnTrainsFromStations_578860(); // trains?
+ 
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    // As reG2: a network game's players past the script's PLAYER_PEDs get a ped too (InitializePlayerState needs one)
++    PortMultiplayer::ExtraPlayerPeds();
++#endif
+     for (s32 i = 0; i < field_23_num_players; i++)
+     {
+         field_4_players[i]->InitializePlayerState_569CB0();

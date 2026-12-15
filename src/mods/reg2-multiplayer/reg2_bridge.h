@@ -34,6 +34,8 @@ void DrawOverlay();
 auto OnNextNetworkGame() -> bool;
 auto OnLeaveNetworkGame() -> int;
 auto UseNetFrameLoop() -> bool;
+// Game::BootGame, before the players' states: a ped for each network player the map's script gave none
+void ExtraPlayerPeds();
 
 // Engine hook queries called from patches/multiplayer/.
 auto ScriptCommandRuns(uint16_t opcode) -> bool;

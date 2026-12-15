@@ -69,3 +69,4 @@ multiplayer/reg2-multiplayer-globals.patch
 multiplayer/reg2-multiplayer-max-players.patch
 multiplayer/reg2-multiplayer-loop.patch
 multiplayer/reg2-multiplayer-prevention.patch
+multiplayer/reg2-multiplayer-player-peds.patch
