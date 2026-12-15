@@ -9,7 +9,7 @@
 #include "game/game.h"
 #include "game/pacing.h"
 #include "game/win_main.h"
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
 #include "common/alloc_check.h"
 
 #include <cinttypes>
@@ -57,7 +57,7 @@ constexpr const char* kGameNative = "com/gta2/android/port/game/GameNative";
 constexpr size_t kMaxEvents = 16;
 // A GTA2_PACE line every this many refreshes.
 constexpr unsigned kPaceLogEvery = 600;
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
 // Allocation check (common/alloc_check.h): refreshes in play, counted from the one that loads the level, that may
 // still allocate; every later refresh in play must allocate nothing.
 constexpr uint64_t kAllocWarmupRefreshes = 240;
@@ -144,7 +144,7 @@ void Post(const Event& event)
     gWake.notify_one();
 }
 
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
 // Refreshes shown in play in a row, the level loading in the first; none outside play.
 auto NextPlayRefreshes(std::optional<uint64_t> played, PortGame::GameScreen screen) -> std::optional<uint64_t>
 {
@@ -197,7 +197,7 @@ class AppHooks final : public PortGame::PlatformHooks
     {
         PortControls::AfterFrame(env_);
         PortDualScreen::AfterFrame(env_);
-#if GTA2_MODS
+#ifdef GTA2_MODS
         PortRadarMap::AfterFrame(env_);
 #endif
     }
@@ -397,7 +397,7 @@ void Run()
     // How the engine's start went; tried on the first refresh with a window.
     std::optional<std::expected<void, PortGame::StartError>> started;
     unsigned refreshes = 0;
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
     std::optional<uint64_t> played; // refreshes in play in a row
 #endif
     while (true)
@@ -447,7 +447,7 @@ void Run()
                                shown.reset();
                                PortControls::ResendControlMode();
                                PortDualScreen::ResendHudContent();
-#if GTA2_MODS
+#ifdef GTA2_MODS
                                PortRadarMap::ResendShown();
 #endif
                            },
@@ -479,7 +479,7 @@ void Run()
             appliedIntervalNs = intervalNs;
             SwappyGL_setSwapIntervalNS(intervalNs);
         }
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
         const AllocCheck::Counts allocsBefore = AllocCheck::ThisThread();
         // Past the warm-up, every allocation site in a refresh of play is logged once: the game, the port and Swappy's
         // swap.
@@ -497,7 +497,7 @@ void Run()
             CallStatic(env, gOnScreenShown, static_cast<jint>(screen));
         }
         Swap(*egl, *target);
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
         AllocCheck::Watch(false);
         played = NextPlayRefreshes(played, screen);
         CheckRefreshAllocations(played, AllocCheck::Since(allocsBefore, AllocCheck::ThisThread()));

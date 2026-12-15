@@ -6,7 +6,7 @@ index 8bd42cc..b386780 100644
  #include "Camera.hpp"
  #include "hud/hud.h"
  #include "rendering/rendering.h"
-+#if GTA2_SPAWN_DISTANCE
++#ifdef GTA2_SPAWN_DISTANCE
 +#include "spawn-distance/spawn_distance.h"
 +#endif
  #include "Car.hpp"
@@ -50,7 +50,7 @@ index 8bd42cc..b386780 100644
 +    half_height = v * Fix16(PortView::Rows() / 640.0f);
 +}
 +
-+#if GTA2_SPAWN_DISTANCE
++#ifdef GTA2_SPAWN_DISTANCE
 +static Fix16 ClampToMap_Port(Fix16 coord)
 +{
 +    if (coord < kZero_676818)
@@ -63,7 +63,7 @@ index 8bd42cc..b386780 100644
 +
 +WorldRect Camera::SpawnBounds_Port() const
 +{
-+#if GTA2_SPAWN_DISTANCE
++#ifdef GTA2_SPAWN_DISTANCE
 +    Fix16 half_width;
 +    Fix16 half_height;
 +    ViewHalfExtents_Port(half_width, half_height);

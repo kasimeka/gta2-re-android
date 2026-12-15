@@ -20,8 +20,9 @@ endforeach()
 # feature defines, include paths and link options, so adding a slice touches only its own folder and the registration
 # list.
 # An optional slice (app/build.gradle.kts lists them, in GTA2_OPTIONAL_SLICES, and sets each GTA2_ENABLE_<switch>):
-# its ON sources when on, its OFF stubs when off, and GTA2_<switch> defined to 1 or 0. A slice and its Android half
-# each call it for their own sources.
+# its ON sources and GTA2_<switch> defined when on, its OFF stubs and GTA2_<switch> undefined when off (code tests it
+# only with #ifdef; scripts/check.sh refuses a switch defined to 0). A slice and its Android half each call it for their
+# own sources.
 function(gta2_optional_slice switch)
     cmake_parse_arguments(PARSE_ARGV 1 slice "" "" "ON;OFF")
     if(NOT switch IN_LIST GTA2_OPTIONAL_SLICES)
@@ -29,10 +30,9 @@ function(gta2_optional_slice switch)
     endif()
     if(GTA2_ENABLE_${switch})
         list(APPEND PORT_SOURCES ${slice_ON})
-        list(APPEND PORT_DEFINES -DGTA2_${switch}=1)
+        list(APPEND PORT_DEFINES -DGTA2_${switch})
     else()
         list(APPEND PORT_SOURCES ${slice_OFF})
-        list(APPEND PORT_DEFINES -DGTA2_${switch}=0)
     endif()
     list(REMOVE_DUPLICATES PORT_DEFINES)
     set(PORT_SOURCES "${PORT_SOURCES}" PARENT_SCOPE)
@@ -50,9 +50,7 @@ file(GLOB FEATURE_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/features/*/sources
 set(MOD_SOURCE_LISTS "")
 if(GTA2_ENABLE_MODS)
     file(GLOB MOD_SOURCE_LISTS CONFIGURE_DEPENDS "${GTA2_SRC}/mods/*/sources.cmake")
-    list(APPEND PORT_DEFINES -DGTA2_MODS=1)
-else()
-    list(APPEND PORT_DEFINES -DGTA2_MODS=0)
+    list(APPEND PORT_DEFINES -DGTA2_MODS)
 endif()
 # The optional features (src/features) and the mods (src/mods) after the vanilla game's slices; the Android host last,
 # since its slices read the feature switches the others set.
@@ -60,14 +58,11 @@ foreach(slice_list ${SLICE_SOURCE_LISTS} ${FEATURE_SOURCE_LISTS} ${MOD_SOURCE_LI
     include("${slice_list}")
 endforeach()
 
-# Every slice Gradle lists has sources here; without mods, theirs are left out and their switches are off.
+# Every slice Gradle lists has sources here; without mods, theirs are left out and their switches stay undefined.
 get_property(GTA2_USED_SLICES GLOBAL PROPERTY GTA2_USED_SLICES)
 foreach(switch ${GTA2_OPTIONAL_SLICES})
-    if(switch IN_LIST GTA2_USED_SLICES)
-    elseif(GTA2_ENABLE_MODS)
+    if(NOT switch IN_LIST GTA2_USED_SLICES AND GTA2_ENABLE_MODS)
         message(FATAL_ERROR "No sources.cmake calls gta2_optional_slice(${switch}), which app/build.gradle.kts lists")
-    else()
-        list(APPEND PORT_DEFINES -DGTA2_${switch}=0)
     endif()
 endforeach()
 
@@ -121,9 +116,7 @@ endif()
 option(GTA2_DEBUG_CHECKS "Upstream's asserts and libc++'s debug hardening on" OFF)
 if(GTA2_DEBUG_CHECKS)
     target_compile_options(gta2_game_headers INTERFACE -UNDEBUG -D_LIBCPP_HARDENING_MODE=_LIBCPP_HARDENING_MODE_DEBUG
-                                                       -DGTA2_DEBUG_CHECKS=1)
-else()
-    target_compile_options(gta2_game_headers INTERFACE -DGTA2_DEBUG_CHECKS=0)
+                                                       -DGTA2_DEBUG_CHECKS)
 endif()
 target_compile_options(gta2_game_headers INTERFACE
     -fms-extensions # upstream headers use MSVC syntax (__int64, pointer-to-u32 casts)

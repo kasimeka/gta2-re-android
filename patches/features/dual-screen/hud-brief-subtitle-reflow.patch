@@ -59,7 +59,7 @@ index 7874765..1c5946b 100644
  {
      if (field_6F8_curr_briefs)
      {
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +        // Dual-screen: drop the subtitle into the space below the centered viewport HUD.
 +        const std::optional<PortHud::UiScale> ui_scale = PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());
 +        const s32 drop = ui_scale ? PortHud::SubtitleDrop(PortHud::SurfacePx{PortDualScreen::ViewportHudBottomGap()}, *ui_scale).rows : 0;

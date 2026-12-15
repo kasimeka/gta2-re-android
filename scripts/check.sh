@@ -77,7 +77,7 @@ while read -r property switch; do
     exit 1
   fi
   features+=("${property}")
-  defines+=("-DGTA2_${switch}=1")
+  defines+=("-DGTA2_${switch}")
 done <<<"${slices}"
 if ((${#features[@]} == 0)); then
   printf 'gradle optionalSlices listed none\n'
@@ -169,8 +169,8 @@ done
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
   '--suppress=*:build/src/*' '--suppress=*:build/_deps/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
-  -DGTA2_MODS=1 "${defines[@]}" \
-  -DGTA2_ALLOC_CHECK=0 -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
+  -DGTA2_MODS "${defines[@]}" \
+  -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
   -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases -Ibuild/_deps/reg2_net-src/include \
   src build/src/Source
 
@@ -214,4 +214,17 @@ step "C++ lint of src/ (clang-tidy)"
 tidy_build ON
 # Built only in the allocation-check variant.
 db=$(db_with ON)
-clang-tidy -p "${db}" --quiet --extra-arg=-UGTA2_ALLOC_CHECK --extra-arg=-DGTA2_ALLOC_CHECK=1 src/common/alloc_check.cpp
+clang-tidy -p "${db}" --quiet --extra-arg=-DGTA2_ALLOC_CHECK src/common/alloc_check.cpp
+
+# A switch is defined when on and absent when off, and code tests it with #ifdef only: one defined to 0 would read as on.
+step "No switch defined to 0"
+zeroes=$(grep -rlE --include=compile_commands.json -e '-D ?GTA2_[A-Z0-9_]+=0\b' app/.cxx || true)
+if [[ -n ${zeroes} ]]; then
+  printf 'A GTA2_ switch is defined to 0 in:\n%s\n' "${zeroes}"
+  exit 1
+fi
+value_tests=$(git grep -nE '^\+?[[:space:]]*#[[:space:]]*(el)?if[[:space:]]+[^d(]*\bGTA2_[A-Z0-9_]+' -- src patches ':!src/third_party' || true)
+if [[ -n ${value_tests} ]]; then
+  printf 'A GTA2_ switch tested for its value, not with #ifdef or defined():\n%s\n' "${value_tests}"
+  exit 1
+fi

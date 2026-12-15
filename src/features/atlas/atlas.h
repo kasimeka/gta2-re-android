@@ -13,7 +13,7 @@
 
 namespace Atlas
 {
-#if GTA2_TEXTURE_ATLAS
+#ifdef GTA2_TEXTURE_ATLAS
 inline constexpr bool kEnabled = true;
 #else
 inline constexpr bool kEnabled = false;

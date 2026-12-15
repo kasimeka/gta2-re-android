@@ -15,7 +15,7 @@
 
 #include "rendering/rendering.h"
 #include "rendering/view.h"
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
 #include "dual-screen/dual_screen.h"
 #endif
 
@@ -50,7 +50,7 @@ auto ViewOf(const Camera& camera) -> View
 {
     const auto width = static_cast<float>(camera.field_68_screen_px_width);
     View view{};
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
     if (PortDualScreen::Active())
     {
         view = {.edges = {.left = -PortDualScreen::ViewportHudRightGap(),

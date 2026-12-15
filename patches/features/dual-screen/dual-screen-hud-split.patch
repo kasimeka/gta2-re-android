@@ -5,7 +5,7 @@ index 667d216..7874765 100644
 @@ -1,6 +1,7 @@
  #define FIX16_POINT_ZERO kFpZero_7064C0
  #include "Hud.hpp"
- #if GTA2_DUAL_SCREEN
+ #ifdef GTA2_DUAL_SCREEN
 +#include "rendering/rendering.h"
  #include "dual-screen/dual_screen.h"
  #endif
@@ -14,7 +14,7 @@ index 667d216..7874765 100644
      {
          SetFullAmbient_5D6A70();
          field_1118_player_stats.DrawPlayerStats_5D5C80();
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +        field_1028_wanted_level.DrawWantedLevel_5D0110();
 +        field_107C_gang_respect_bars.DrawGangRespectBars_5CFA70();
 +        field_1108_health.DrawHealth_5D0260();

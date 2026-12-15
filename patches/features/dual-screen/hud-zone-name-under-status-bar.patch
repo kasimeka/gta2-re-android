@@ -6,7 +6,7 @@ index 81d8846..d03e5bd 100644
      if (field_0_timer)
      {
          s32 width = get_sprite_width_4C7220(159);
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +        // Dual-screen: raise the name from the centred viewport HUD to just under the status bar and camera cutout.
 +        const std::optional<PortHud::UiScale> ui_scale = PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());
 +        const s32 y = 27 - (ui_scale ? PortHud::ToReferenceRows(PortHud::SurfacePx{PortDualScreen::ViewportHudTopLift()}, *ui_scale).rows : 0);

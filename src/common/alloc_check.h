@@ -29,7 +29,7 @@ constexpr bool IsNone(Counts c)
     return c.allocations == 0 && c.frees == 0;
 }
 
-#if GTA2_ALLOC_CHECK
+#ifdef GTA2_ALLOC_CHECK
 // The calling thread's allocator calls since it started.
 Counts ThisThread();
 // Asserts the calling thread made no allocator call since `before` (from ThisThread); `where` names the code.
@@ -39,7 +39,7 @@ void AssertNoneSince(Counts before, const char* where);
 // thread watches at a time.
 void Watch(bool watched);
 // While one lives, its thread's allocator calls go uncounted (nestable): code a checked refresh calls into that
-// allocates by design, the reg2-multiplayer slice's netcode.
+// allocates by design, the reg2-multiplayer slice's netcode. Declared [[maybe_unused]]: in other builds it is empty.
 class Exempt
 {
   public:

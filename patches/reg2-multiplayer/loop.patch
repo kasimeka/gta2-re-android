@@ -4,7 +4,7 @@
  DEFINE_GLOBAL(s32, gWindowX_706B60, 0x706B60);
  DEFINE_GLOBAL(s32, gWindowY_706B64, 0x706B64);
  DEFINE_GLOBAL(s32, bStartNetworkGame_7081F0, 0x7081F0);
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +#include "mods/reg2-multiplayer/reg2_bridge.h"
 +#endif
  DEFINE_GLOBAL(BYTE, gMinimizedState_70827C, 0x70827C);
@@ -14,7 +14,7 @@
  
              gCurrentNetInputs_6F57D8.field_0_inputs[gNetworkPlayerIdx_6F56C8].field_0_Inputs = gInputRecorder_67F8B0.get_input_bits_4CEAC0();
              Net_Send_Our_Inputs_4DACB0();
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +            if (!PortReg2Multiplayer::UseNetFrameLoop())
 +            {
 +                Draw_4DA7B0();
@@ -29,7 +29,7 @@
  // partway between their last two steps when interpolation is on, at the latest step otherwise.
  static bool RunInterpolatedFrame()
  {
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +    // A network game's steps are as long as the netcode paces them (reG2's gPortNetPaceUs), to keep its lead
 +    const s32 frame_ms = bStartNetworkGame_7081F0 ? PortReg2Multiplayer::PacedStepMs(gGame_0x40_67E008->GetFrameDurationMs_4B8BB0())
 +                                                  : gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
@@ -43,7 +43,7 @@
          if (PortInterp::Enabled()) { gta2_interp_snapshot(); }
          do_network_and_local_inputs_4DAF30();
          const bool exit_requested = ExecuteGame_4DA780();
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +        if (bStartNetworkGame_7081F0)
 +        {
 +            PortReg2Multiplayer::OnAfterTick();
@@ -63,7 +63,7 @@
      {
          if (bDoFrontEnd_626B68)
          {
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +            if (PortReg2Multiplayer::PollPendingJoin())
 +            {
 +                // As reG2's join from the frontend (port/net/menu.cpp, StartGame): the game's own network start fills
@@ -88,7 +88,7 @@
              return Gta2PortLoopStatus::Running;
          }
  
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +        if (bStartNetworkGame_7081F0)
 +        {
 +            PortReg2Multiplayer::OnIdle();
@@ -103,7 +103,7 @@
 +#endif
          if (quit)
          {
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +            if (bStartNetworkGame_7081F0)
 +            {
 +                if (PortReg2Multiplayer::OnNextNetworkGame())

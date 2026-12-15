@@ -6,7 +6,7 @@ index 4b32ccb..3e4c6cd 100644
  {
      Fix16 xpos = (Fix16(640) - (field_4C_w_fp * field_48_cop_level)) / 2;
      Fix16 y_base = field_50_h_fp / 2;
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +    if (PortDualScreen::Active())
 +    {
 +        // Dual-screen: left-aligned in the gang bars quadrant, on the row below the last gang bar

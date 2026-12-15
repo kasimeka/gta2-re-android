@@ -5,7 +5,7 @@
  
  // Maximum number of players in a (network) game
 -#define MAX_PLAYERS 6
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +    #define MAX_PLAYERS 10
 +#else
 +    #define MAX_PLAYERS 6
@@ -94,7 +94,7 @@
      bool field_1000_bFreeCarDamageTextures;
      bool field_1001_bFreeTileTextures;
      STexture* field_1004_car_damage_textures[48];
-+#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#ifdef GTA2_REG2_MULTIPLAYER
 +    DigitTexture field_10C4_digit_textures[160];
 +#else
      DigitTexture field_10C4_digit_textures[96];
@@ -106,7 +106,7 @@
      EXPORT TextureCache();
      EXPORT ~TextureCache();
  };
-+#if !defined(GTA2_REG2_MULTIPLAYER) || !GTA2_REG2_MULTIPLAYER
++#ifndef GTA2_REG2_MULTIPLAYER
  GTA2_ASSERT_SIZEOF_ALWAYS(TextureCache, 0x15D8);
 +#endif
  

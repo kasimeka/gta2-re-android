@@ -6,7 +6,7 @@ index 6fdc943..d6bfc99 100644
  #include "crt_stubs.hpp"
  #include "gbh_graphics.hpp"
  #include <stdlib.h>
-+#if GTA2_FANCY_LIGHTING
++#ifdef GTA2_FANCY_LIGHTING
 +#include "lighting.hpp"
 +EXTERN_GLOBAL(char_type, gLighting_626A09);
 +#endif
@@ -17,7 +17,7 @@ index 6fdc943..d6bfc99 100644
              }
          }
      }
-+#if GTA2_FANCY_LIGHTING
++#ifdef GTA2_FANCY_LIGHTING
 +    // min/max are light-grid cells (4 tiles each) by now; the port lights cull in tiles.
 +    PortLighting::SubmitDynamicLights(min_x * 4, min_y * 4, max_x * 4 + 3, max_y * 4 + 3, gLighting_626A09 != 0);
 +#endif

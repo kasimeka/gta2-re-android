@@ -1,6 +1,6 @@
 // The spawn-distance slice's facade: where cars and peds spawn and despawn, as a multiple of the original distance
 // from the camera, which is just past the frame's edges at any zoom (spawn-distance patch). Compiled out with
-// GTA2_ENABLE_SPAWN_DISTANCE=OFF (GTA2_SPAWN_DISTANCE=0): the patch then leaves its hook out and
+// GTA2_ENABLE_SPAWN_DISTANCE=OFF (GTA2_SPAWN_DISTANCE undefined): the patch then leaves its hook out and
 // src/android/mods/spawn-distance binds nothing.
 #pragma once
 #include <algorithm>

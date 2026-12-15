@@ -31,7 +31,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
         PortSettings::RegisterNatives,
         PortReg2Multiplayer::RegisterNatives,
     });
-#if GTA2_MODS
+#ifdef GTA2_MODS
     constexpr auto kMods = std::to_array<Registrar>({
         PortLighting::RegisterNatives,
         PortTimeOfDay::RegisterNatives,

@@ -1,6 +1,6 @@
 // The radar slice's facade: an option for a minimap of the level, with the HUD's arrows on it, and a tall map of it on
 // the pause screen (radar/map) (mods/radar patch).
-// Compiled out with GTA2_ENABLE_RADAR=OFF (GTA2_RADAR=0): the patch then leaves its hook out and
+// Compiled out with GTA2_ENABLE_RADAR=OFF (GTA2_RADAR undefined): the patch then leaves its hook out and
 // src/android/mods/radar binds nothing. Included by upstream's Hud.cpp.
 #pragma once
 #include <stdint.h>

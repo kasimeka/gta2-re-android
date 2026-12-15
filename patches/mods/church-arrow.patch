@@ -6,7 +6,7 @@ index b917c4f..daedfa2 100644
  #include "rendering/rendering.h"
  #include "dual-screen/dual_screen.h"
  #endif
-+#if GTA2_CHURCH_ARROW
++#ifdef GTA2_CHURCH_ARROW
 +#include "church-arrow/church_arrow.h"
 +#endif
  #include "hud_message_priority.hpp"
@@ -16,7 +16,7 @@ index b917c4f..daedfa2 100644
  MATCH_FUNC(0x5d0fd0)
  void Hud_Arrow_7C_Array::UpdateArrows_5D0FD0()
  {
-+#if GTA2_CHURCH_ARROW
++#ifdef GTA2_CHURCH_ARROW
 +    PortChurchArrow::Update(*this);
 +#endif
      FindVisibleGangArrow_5D0EF0();

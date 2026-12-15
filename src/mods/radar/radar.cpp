@@ -19,7 +19,7 @@
 
 #include "hud/hud_layout.h"
 #include "rendering/view.h"
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
 #include "dual-screen/dual_screen.h"
 #endif
 
@@ -37,7 +37,7 @@ HudArrows gHudArrows = HudArrows::Shown;
 auto SquareFor(const Camera& camera, float uiScale) -> Box
 {
     const auto width = static_cast<float>(camera.field_68_screen_px_width);
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
     if (PortDualScreen::Active())
     {
         const HudPoint corner{.x = -PortDualScreen::ViewportHudRightGap(),
@@ -108,7 +108,7 @@ auto PortRadar::PauseStatsDrop() -> int32_t
     {
         return 0;
     }
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
     // As the brief's subtitle drops into the space below the world view's HUD (Hud_Brief::DrawBrief_5D3B80).
     const std::optional<PortHud::UiScale> uiScale =
         PortHud::UiScale::Of(gViewCamera_676978->field_A8_ui_scale.ToFloat());

@@ -1,10 +1,10 @@
 // The in-game MP menu (the MP button): the scoreboard in the top half, the radar's map forced open below it.
 #include "mods/reg2-multiplayer/menu.h"
 
-#if GTA2_RADAR
+#ifdef GTA2_RADAR
 #include "radar/map/pause_map.h"
 #endif
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
 #include "dual-screen/dual_screen.h"
 #endif
 #include "rendering/frame.h"
@@ -82,7 +82,7 @@ auto Status(const reg2client::PlayerRow& row, std::span<char> out) -> std::strin
 void SetMenuOpen(bool open)
 {
     gMenuOpen.store(open, std::memory_order_release);
-#if GTA2_RADAR
+#ifdef GTA2_RADAR
     PortRadarMap::SetForcedOpen(open);
 #endif
 }
@@ -99,7 +99,7 @@ void DrawMenu()
     float top = 0.0F;
     float right = static_cast<float>(cam.field_68_screen_px_width);
     float bottom = static_cast<float>(cam.field_6C_screen_px_height);
-#if GTA2_DUAL_SCREEN
+#ifdef GTA2_DUAL_SCREEN
     if (PortDualScreen::Active())
     {
         left = -PortDualScreen::ViewportHudRightGap();

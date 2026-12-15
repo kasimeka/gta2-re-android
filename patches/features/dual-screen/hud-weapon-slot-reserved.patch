@@ -5,7 +5,7 @@ index d03e5bd..b917c4f 100644
 @@ -2987,6 +2987,14 @@ void Hud_PlayerStats::DrawPlayerStats_5D5C80()
      }
  
- #if GTA2_DUAL_SCREEN
+ #ifdef GTA2_DUAL_SCREEN
 +    if (PortDualScreen::Active())
 +    {
 +        // Size the right HUD panel for the weapon and its ammo count (DrawAmmo_5D6060) even while no weapon

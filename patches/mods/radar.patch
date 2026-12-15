@@ -3,10 +3,10 @@ index daedfa2..cfa8120 100644
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
 @@ -7,6 +7,9 @@
- #if GTA2_CHURCH_ARROW
+ #ifdef GTA2_CHURCH_ARROW
  #include "church-arrow/church_arrow.h"
  #endif
-+#if GTA2_RADAR
++#ifdef GTA2_RADAR
 +#include "radar/radar.h"
 +#endif
  #include "hud_message_priority.hpp"
@@ -16,7 +16,7 @@ index daedfa2..cfa8120 100644
      Camera* pCam;
      s32 arrow_palette_type;
  
-+#if GTA2_RADAR
++#ifdef GTA2_RADAR
 +    // Port: while the radar does the arrows' job, only an arrow over its target on screen still points at it.
 +    const ArrowTrace* pTarget = field_18_targets.field_60_curr_target;
 +    if (!PortRadar::DrawsHudArrow(pTarget != NULL && pTarget->field_20_bIsTargetVisible ? PortRadar::ArrowTarget::OnScreen
@@ -33,7 +33,7 @@ index daedfa2..cfa8120 100644
      u16 sprite_pal = 0;
      if (gGame_0x40_67E008->IsPaused_416BC0() && !gGame_0x40_67E008->field_38_local_player->field_78A_show_quit_message)
      {
-+#if GTA2_RADAR
++#ifdef GTA2_RADAR
 +        // Port: the radar's pause map takes the pill's place, and the stats line goes below it.
 +        const bool show_pill = PortRadar::ShowsPausePill();
 +        const s32 stats_drop = PortRadar::PauseStatsDrop();
@@ -77,7 +77,7 @@ index daedfa2..cfa8120 100644
          field_107C_gang_respect_bars.DrawGangRespectBars_5CFA70();
          field_1108_health.DrawHealth_5D0260();
 +#endif
-+#if GTA2_RADAR
++#ifdef GTA2_RADAR
 +        PortRadar::Draw(field_1F18_arrows);
  #endif
          field_4C_zone_name.DrawZoneName_5D5900();

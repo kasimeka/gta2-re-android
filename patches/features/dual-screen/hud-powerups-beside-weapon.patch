@@ -7,7 +7,7 @@ index 3e4c6cd..81d8846 100644
      }
  
 -    s32 powerup_xpos = 639;
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +    // Port: dual-screen puts status effects (fast reload, kill frenzy...) left of the weapon icon, on its row.
 +    const std::optional<PortHud::SpriteSize> weapon_icon = ammo_idx == -1
 +        ? std::nullopt

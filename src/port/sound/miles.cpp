@@ -10,7 +10,7 @@
 // at a time as they play on a stream voice; their status and position come from the mixer.
 #include "3rdParty/mss.h"
 #include "common/gta2_assert.h"
-#if GTA2_DEBUG_CHECKS
+#ifdef GTA2_DEBUG_CHECKS
 #include "common/log.h"
 #endif
 #include "common/normalise_path.h"
@@ -295,7 +295,7 @@ static_assert(LoopOf(Frames{100}, Frames{60}, Frames{50})->start == Frames{0});
 static_assert(!LoopOf(Frames{0}, Frames{0}, std::nullopt));
 // NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
-#if GTA2_DEBUG_CHECKS
+#ifdef GTA2_DEBUG_CHECKS
 // Each sample the game starts, in the phone's test builds: which sound, how loud, where, and how many play with it.
 void LogStart(SampleId sampleId, const Sample& sample)
 {
@@ -322,7 +322,7 @@ void Start(SampleId sampleId)
 {
     Sample& sample = gSamples.At(sampleId);
     sample.playing = Playing{Now()};
-#if GTA2_DEBUG_CHECKS
+#ifdef GTA2_DEBUG_CHECKS
     LogStart(sampleId, sample);
 #endif
     const PortAudio::PcmView pcm = PcmOf(sample);
@@ -341,7 +341,7 @@ void Start(SampleId sampleId)
 void Stop(SampleId sampleId)
 {
     Sample& sample = gSamples.At(sampleId);
-#if GTA2_DEBUG_CHECKS
+#ifdef GTA2_DEBUG_CHECKS
     PortLog::Print(PortLog::Level::Info, "GTA2_SOUND", "stop slot=%zu len=%u status=%s",
                    static_cast<size_t>(std::to_underlying(sampleId)), sample.len.n,
                    SampleStatus(sample, Now()) == SMP_PLAYING ? "playing" : "done");
@@ -365,7 +365,7 @@ void Update(SampleId sampleId)
 
 void Release(SampleId sampleId)
 {
-#if GTA2_DEBUG_CHECKS
+#ifdef GTA2_DEBUG_CHECKS
     PortLog::Print(PortLog::Level::Info, "GTA2_SOUND", "release slot=%zu",
                    static_cast<size_t>(std::to_underlying(sampleId)));
 #endif

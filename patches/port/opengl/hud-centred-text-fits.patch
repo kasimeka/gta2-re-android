@@ -5,7 +5,7 @@ index 2bc0cd8..667d216 100644
 @@ -1,11 +1,15 @@
  #define FIX16_POINT_ZERO kFpZero_7064C0
  #include "Hud.hpp"
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +#include "dual-screen/dual_screen.h"
 +#endif
  #include "hud_message_priority.hpp"
@@ -37,7 +37,7 @@ index 2bc0cd8..667d216 100644
 +        case PortHud::TextPlacement::AtGivenRow:
 +            return static_cast<f32>(y) * scale;
 +        case PortHud::TextPlacement::UnderZoneName:
-+#if GTA2_DUAL_SCREEN
++#ifdef GTA2_DUAL_SCREEN
 +            return kTitleTop * ui_scale - PortDualScreen::ViewportHudTopLift();
 +#else
 +            return kTitleTop * ui_scale;
