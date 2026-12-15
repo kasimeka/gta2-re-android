@@ -77,8 +77,6 @@ static_assert(std::is_trivially_copy_assignable_v<Camera>);
 std::optional<Snapshot> sSnapshot;
 std::optional<SavedCamera> sSavedCamera;
 bool sEnabled = true;
-unsigned sStepsSinceDraw = 1;
-unsigned sTotalSteps = 0;
 
 // Empty until the game has its sprite pool.
 auto Sprites() -> std::span<Sprite>
@@ -253,27 +251,6 @@ void gta2_interp_restore()
     std::ranges::for_each(std::span(sSaved).first(sSavedCount) | std::views::reverse,
                           [](const Saved& saved) { SetPose(*saved.sprite, saved.pose); });
     sSavedCount = 0;
-}
-
-auto gta2_interp_steps_before_draw() -> unsigned
-{
-    return sEnabled ? sStepsSinceDraw : 1U;
-}
-
-void gta2_interp_count_step()
-{
-    ++sStepsSinceDraw;
-    ++sTotalSteps;
-}
-
-auto gta2_interp_total_steps() -> unsigned
-{
-    return sTotalSteps;
-}
-
-void gta2_interp_count_draw()
-{
-    sStepsSinceDraw = 0;
 }
 
 auto PortInterp::Enabled() -> bool

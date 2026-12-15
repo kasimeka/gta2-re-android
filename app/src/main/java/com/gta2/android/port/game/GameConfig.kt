@@ -66,7 +66,7 @@ internal fun nativeConfig(
     size: SurfaceSize?,
 ) =
     NativeConfig(
-        interpolation = settings.interpolation && budget.interpolation,
+        interpolation = Feature.INTERPOLATION in features && settings.interpolation && budget.interpolation,
         dualScreen = dualScreen(settings, features),
         viewportHudScale = settings.portraitViewportHudScale / PERCENT,
         masterVolume = settings.masterVolume,

@@ -361,13 +361,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         ) {
             draft = draft.copy(widescreen = it)
         }
-        addSwitch(
-            tab,
-            "Frame interpolation",
-            "Draw a frame on every screen refresh, moving everything smoothly between game steps",
-            draft.interpolation,
-        ) {
-            draft = draft.copy(interpolation = it)
+        if (Feature.INTERPOLATION in Feature.BUILT) {
+            addSwitch(
+                tab,
+                "Frame interpolation",
+                "Draw a frame on every screen refresh, moving everything smoothly between game steps",
+                draft.interpolation,
+            ) {
+                draft = draft.copy(interpolation = it)
+            }
         }
         addView(tab)
     }

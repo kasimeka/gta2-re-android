@@ -6,7 +6,8 @@ import java.util.EnumSet
 /** An optional slice (app/build.gradle.kts) whose absence the rest of the app works around. */
 internal enum class Feature {
     DUAL_SCREEN,
-    SOUND_3D;
+    SOUND_3D,
+    INTERPOLATION;
 
     companion object {
         /** The features this build has. */
@@ -15,6 +16,7 @@ internal enum class Feature {
                 when (it) {
                     DUAL_SCREEN -> BuildConfig.DUAL_SCREEN
                     SOUND_3D -> BuildConfig.SOUND_3D
+                    INTERPOLATION -> BuildConfig.INTERPOLATION
                 }
             }
     }

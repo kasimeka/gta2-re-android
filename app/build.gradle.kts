@@ -44,6 +44,7 @@ val optionalSlices =
         OptionalSlice("dualScreen", "DUAL_SCREEN", "features/dual-screen"),
         OptionalSlice("sound3d", "SOUND_3D", "features/sound3d"),
         OptionalSlice("textureAtlas", "TEXTURE_ATLAS"),
+        OptionalSlice("interpolation", "INTERPOLATION"),
     )
 
 /** Writes com.gta2.android.mods.Mods: the [mods] this build has (each a ModSlice under that package), in order. */
