@@ -29,7 +29,6 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
         PortControls::RegisterNatives,
         PortGameDataImport::RegisterNatives,
         PortSettings::RegisterNatives,
-        PortReg2Multiplayer::RegisterNatives,
     });
 #ifdef GTA2_MODS
     constexpr auto kMods = std::to_array<Registrar>({
@@ -40,6 +39,7 @@ extern "C" JNIEXPORT auto JNI_OnLoad(JavaVM* javaVm, void* /*unused*/) -> jint
         PortChurchArrow::RegisterNatives,
         PortBirdsEyeCamera::RegisterNatives,
         PortSpawnDistance::RegisterNatives,
+        PortReg2Multiplayer::RegisterNatives,
     });
 #else
     // The vanilla game (GTA2_ENABLE_MODS=OFF) has none of the mods' code.
