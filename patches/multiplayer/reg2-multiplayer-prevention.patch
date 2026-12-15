@@ -5,8 +5,8 @@ diff --git a/Source/ScriptThread.cpp b/Source/ScriptThread.cpp
  #include "voice_line.hpp"
  #include "objects_more.hpp"
  #include "ScriptThread.hpp"
-+#if GTA2_REG2_MULTIPLAYER
-+#include "mods/reg2-multiplayer/world_sync.h"
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#include "mods/reg2-multiplayer/reg2_bridge.h"
 +#include "winmain.hpp"
 +#endif
  #include "CarAI.hpp"
@@ -16,8 +16,8 @@ diff --git a/Source/ScriptThread.cpp b/Source/ScriptThread.cpp
      {
          SCR_CMD_HEADER* pCmd = gScriptManager_6F8060->GetBasePointer_512770(field_4_next_cmd);
          gBasePtr_6F8070 = static_cast<SCR_POINTER*>(pCmd);
-+#if GTA2_REG2_MULTIPLAYER
-+        if (bStartNetworkGame_7081F0 && !PortMultiplayer::ShouldRunScriptCommand(pCmd->field_2_type))
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++        if (bStartNetworkGame_7081F0 && !PortMultiplayer::ScriptCommandRuns(pCmd->field_2_type))
 +        {
 +            ScriptThread::Next_503620(gBasePtr_6F8070);
 +            return;
@@ -33,8 +33,8 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
  #include "CarInfoTable.hpp"
  #include "CarPhysics.hpp"
  #include "Car.hpp"
-+#if GTA2_REG2_MULTIPLAYER
-+#include "mods/reg2-multiplayer/world_sync.h"
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++#include "mods/reg2-multiplayer/reg2_bridge.h"
 +#endif
  #include "Char_Pool.hpp"
  #include "ScriptManager.hpp"
@@ -46,7 +46,7 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
 -    this->field_1AC_cam.x = pChar->field_80_sprite_ptr->field_14_xy.x;
 -    this->field_1AC_cam.y = pChar->field_80_sprite_ptr->field_14_xy.y;
 -    this->field_1AC_cam.z = pChar->field_80_sprite_ptr->field_1C_zpos;
-+#if GTA2_REG2_MULTIPLAYER
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +    if (bStartNetworkGame_7081F0 && !pChar)
 +    {
 +        StartPedWalking_470200(this->field_1AC_cam.x, this->field_1AC_cam.y, this->field_1AC_cam.z);
@@ -67,7 +67,7 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
                      if (bSkip_police_67D4F9 || field_240_occupation == ped_ocupation_enum::empty)
                      {
 -                        field_20A_wanted_points = cop_level_ped_enum::cop_0_stars;
-+#if GTA2_REG2_MULTIPLAYER
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +                        if (!bStartNetworkGame_7081F0 || field_240_occupation == ped_ocupation_enum::empty)
 +#endif
 +                        {
@@ -80,8 +80,8 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
  MATCH_FUNC(0x46f9d0)
  void Ped::Kill_46F9D0()
  {
-+#if GTA2_REG2_MULTIPLAYER
-+    if (bStartNetworkGame_7081F0 && field_238_ped_type == ped_type::player_2 && !PortMultiplayer::AllowPlayerKill())
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    if (bStartNetworkGame_7081F0 && !PortMultiplayer::PedMayDie(this))
 +    {
 +        return;
 +    }
@@ -92,13 +92,14 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2801,6 +2801,12 @@
+@@ -2801,6 +2801,13 @@
  //https://decomp.me/scratch/3hVt8
  MATCH_FUNC(0x5d5770)
  void Hud_MpMessage::AnnounceKill_5D5770(Player* killer, Player* victim)
  {
-+#if GTA2_REG2_MULTIPLAYER
-+    if (bStartNetworkGame_7081F0 && !PortMultiplayer::AllowKillNotice())
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    extern bool PortMultiplayer_ServerKillNotices();
++    if (bStartNetworkGame_7081F0 && PortMultiplayer_ServerKillNotices())
 +    {
 +        return;
 +    }
@@ -113,7 +114,7 @@ diff --git a/Source/Car.cpp b/Source/Car.cpp
          forward_gas_on = 1;
      }
  
-+#if GTA2_REG2_MULTIPLAYER
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +    if (bStartNetworkGame_7081F0 && !field_58_physics)
 +    {
 +        return;

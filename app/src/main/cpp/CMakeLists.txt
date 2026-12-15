@@ -267,15 +267,16 @@ if(GTA2_ENABLE_REG2_MULTIPLAYER)
     FetchContent_Declare(
         reg2_net
         GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-        GIT_TAG a90e779
+        GIT_TAG a4f9909
     )
     FetchContent_MakeAvailable(reg2_net)
+    # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.
+    target_link_libraries(reg2client PRIVATE gta2_abi)
+    target_include_directories(gta2native SYSTEM PRIVATE "${reg2_net_SOURCE_DIR}/include")
 endif()
 
 target_link_libraries(gta2native PRIVATE
-    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_schema>
-    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_transport>
-    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2_net>
+    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2client>
     swappy_static
     unshield
     z

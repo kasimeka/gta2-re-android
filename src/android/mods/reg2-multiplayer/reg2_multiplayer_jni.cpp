@@ -1,7 +1,6 @@
 #include <jni.h>
 
-#include "mods/reg2-multiplayer/session.h"
-#include "mods/reg2-multiplayer/world_sync.h"
+#include "mods/reg2-multiplayer/reg2_bridge.h"
 
 #include <string>
 #include <vector>
