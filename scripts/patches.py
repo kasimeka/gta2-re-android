@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
+import json
 import os
 import subprocess
 import sys
@@ -11,7 +13,7 @@ import tempfile
 from dataclasses import dataclass
 from enum import Enum
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING, assert_never
+from typing import TYPE_CHECKING, assert_never, cast
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -125,6 +127,28 @@ def check(src_dir: Path, patches_dir: Path, entries: tuple[PurePosixPath, ...]) 
     print(f"All {len(entries)} patches apply cleanly in series.")
 
 
+def restore_mtimes(src_dir: Path) -> int:
+    """The mtimes fetch_upstream.py noted before its reset (<src_dir>.prepare-mtimes.json), back on each file the
+    series left the same, so ninja does not rebuild it; returns how many."""
+    manifest = src_dir.parent / f"{src_dir.name}.prepare-mtimes.json"
+    if not manifest.is_file():
+        return 0
+    entries = cast("dict[str, list[str | int]]", json.loads(manifest.read_text()))
+    kept = 0
+    for relative, (sha, mtime_ns) in entries.items():
+        path = src_dir / relative
+        if (
+            isinstance(sha, str)
+            and isinstance(mtime_ns, int)
+            and path.is_file()
+            and hashlib.sha256(path.read_bytes()).hexdigest() == sha
+        ):
+            os.utime(path, ns=(mtime_ns, mtime_ns))
+            kept += 1
+    manifest.unlink()
+    return kept
+
+
 def run(src_dir: Path, patches_dir: Path, steps: Plan) -> None:
     match steps:
         case Show(entries):
@@ -137,6 +161,9 @@ def run(src_dir: Path, patches_dir: Path, steps: Plan) -> None:
                 print(f"[{direction.value}] {e}")
                 git_apply(src_dir, patches_dir / e, git_args(direction))
             print(summary(direction, len(entries)))
+            kept = restore_mtimes(src_dir)
+            if kept > 0:
+                print(f"Kept the mtimes of {kept} unchanged files.")
         case _:
             assert_never(steps)
 

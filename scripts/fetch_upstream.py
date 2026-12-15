@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import dataclasses
+import hashlib
 import json
 import re
 import subprocess
@@ -20,6 +21,8 @@ if TYPE_CHECKING:
 ROOT = Path(__file__).resolve().parent.parent
 UPSTREAM_JSON = ROOT / "upstream" / "pin.json"
 BUILD_SRC = ROOT / "build" / "src"
+# Each file's hash and mtime before the reset, for patches.py apply to keep the mtimes of the files it leaves the same
+PREPARE_MTIMES = ROOT / "build" / "src.prepare-mtimes.json"
 CASE_ALIASES = ROOT / "build" / "case-aliases"
 PORT_SLICES = ROOT / "src" / "port"
 DEFAULT_BRANCH = "master"
@@ -134,6 +137,18 @@ def generate_case_aliases() -> None:
     print(f"Generated case aliases in {CASE_ALIASES}")
 
 
+def remember_mtimes() -> None:
+    """Notes each file's hash and mtime (PREPARE_MTIMES), so a re-prepare does not rebuild what stays the same."""
+    if not BUILD_SRC.is_dir():
+        return
+    git_dir = BUILD_SRC / ".git"
+    files = (p for p in BUILD_SRC.rglob("*") if p.is_file() and not p.is_symlink() and git_dir not in p.parents)
+    entries = {
+        str(p.relative_to(BUILD_SRC)): [hashlib.sha256(p.read_bytes()).hexdigest(), p.stat().st_mtime_ns] for p in files
+    }
+    _ = PREPARE_MTIMES.write_text(json.dumps(entries))
+
+
 def load_upstream() -> Upstream:
     try:
         return Upstream.from_json(UPSTREAM_JSON.read_text())
@@ -167,6 +182,7 @@ def main() -> None:
         run(["git", "remote", "set-url", "origin", upstream.repo], cwd=BUILD_SRC)
 
     run(["git", "fetch", "--depth", "1", source, fetch_ref(upstream, mode)], cwd=BUILD_SRC)
+    remember_mtimes()
     run(["git", "checkout", "--force", "FETCH_HEAD"], cwd=BUILD_SRC)
     match mode:
         case Mode.PINNED:
