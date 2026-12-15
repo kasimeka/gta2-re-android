@@ -28,6 +28,7 @@ import com.gta2.android.features.dualscreen.HudContentListener
 import com.gta2.android.features.dualscreen.PanelStyle
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlin.math.min
 
 /**
  * The multi-touch gamepad over the game, with a pad for each control mode (menus, on foot, in a car).
@@ -42,6 +43,8 @@ class TouchControlsOverlay(
     private val onOpenSettings: () -> Unit,
     private val onOpenMultiplayer: () -> Unit = {},
     private val onToggleMultiplayerOverlay: () -> Unit = {},
+    /** Where the game's view ends, in view pixels: above the dual-screen HUD panels, or the bottom. UI thread. */
+    private val onGameViewBottom: (Float) -> Unit = {},
 ) : View(context) {
 
     private var config = OverlayConfig.DEFAULT
@@ -334,6 +337,7 @@ class TouchControlsOverlay(
                 layOutPanels(layout, width.toFloat(), height.toFloat())
                 panelsStale = false
                 upload.keepHudPanels(panels.hudLeft, panels.hudRight)
+                onGameViewBottom(min(panels.hudLeft.top, panels.hudRight.top))
             } else {
                 upload.keepHudPanelsAsSent()
             }
@@ -341,6 +345,7 @@ class TouchControlsOverlay(
             stripShift = 0f
             panelsStale = true
             upload.keepHudPanelsAsSent()
+            onGameViewBottom(height.toFloat())
         }
     }
 

@@ -20,9 +20,9 @@ import com.gta2.android.port.settings.ModSlice
 /**
  * In-game MP overlay controller:
  * - Single-tap MP button toggles the native scoreboard + scrollable/zoomable map.
- * - During active MP gameplay (when MP pause/map overlay is closed), shows a compact translucent CHAT button beside the
- *   chat area (right of the small radar). Tapping it highlights an inline Minecraft-style input rectangle right below
- *   the chat messages and pops up the keyboard.
+ * - During active MP gameplay (when MP pause/map overlay is closed), shows a compact translucent CHAT button just above
+ *   where the game's view ends, with the chat lines over it. Tapping it highlights an inline Minecraft-style input
+ *   rectangle right below the chat lines and pops up the keyboard.
  */
 internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.ScoreboardOverlay {
     private val main = Handler(Looper.getMainLooper())
@@ -34,7 +34,6 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
 
     private val density = context.resources.displayMetrics.density
     private val screenW = context.resources.displayMetrics.widthPixels
-    private val screenH = context.resources.displayMetrics.heightPixels
 
     private val container =
         FrameLayout(context).apply {
@@ -133,8 +132,23 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
         LinearLayout(context).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
-            val isPortrait = screenH > screenW
-            val bottomOffset = if (isPortrait) (screenH * 0.455f).toInt() else (8 * density).toInt()
+            addView(chatInput)
+            addView(chatPill)
+        }
+
+    // The chat lines still showing (the game publishes them each frame), right above the input
+    private val chatLog: TextView =
+        TextView(context).apply {
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            setShadowLayer(2 * density, 0f, 0f, Color.BLACK)
+            visibility = View.GONE
+        }
+
+    // The log over the input, just above where the game's view ends (the dual-screen HUD's top, or the screen's bottom)
+    private val chatColumn: LinearLayout =
+        LinearLayout(context).apply {
+            orientation = LinearLayout.VERTICAL
             layoutParams =
                 FrameLayout.LayoutParams(
                         FrameLayout.LayoutParams.MATCH_PARENT,
@@ -142,19 +156,30 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
                         Gravity.BOTTOM or Gravity.END,
                     )
                     .apply {
-                        marginStart = (screenW * 0.27f).toInt()
-                        marginEnd = (8 * density).toInt()
-                        bottomMargin = bottomOffset
+                        marginStart = (screenW * CHAT_LEFT_FRACTION).toInt()
+                        marginEnd = (EDGE_DP * density).toInt()
+                        bottomMargin = (EDGE_DP * density).toInt()
                     }
-            addView(chatInput)
-            addView(chatPill)
+            addView(chatLog)
+            addView(chatRow)
+        }
+
+    private val pollChat =
+        object : Runnable {
+            override fun run() {
+                if (!active) return
+                val text = Reg2ChatNative.chatText().trimEnd()
+                if (text != chatLog.text.toString()) chatLog.text = text
+                updateChatVisibility()
+                main.postDelayed(this, CHAT_POLL_MS)
+            }
         }
 
     override val overlayView: View
         get() = container
 
     init {
-        container.addView(chatRow)
+        container.addView(chatColumn)
         Reg2MultiplayerBridge.setSessionActiveListener { nowActive ->
             main.post {
                 if (nowActive != active) {
@@ -167,9 +192,19 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
                         closeInlineChat()
                     }
                     updateChatVisibility()
+                    if (active) main.post(pollChat)
                     onActiveChanged?.invoke(active)
                 }
             }
+        }
+    }
+
+    override fun setGameViewBottom(px: Float) {
+        val params = chatColumn.layoutParams as FrameLayout.LayoutParams
+        val margin = (container.height - px).toInt().coerceAtLeast(0) + (EDGE_DP * density).toInt()
+        if (container.height > 0 && params.bottomMargin != margin) {
+            params.bottomMargin = margin
+            chatColumn.layoutParams = params
         }
     }
 
@@ -191,6 +226,14 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
     private fun updateChatVisibility() {
         chatPill.visibility = if (active && !open) View.VISIBLE else View.GONE
         chatInput.visibility = if (active && !open && chatTyping) View.VISIBLE else View.GONE
+        chatLog.visibility = if (active && !open && chatLog.text.isNotEmpty()) View.VISIBLE else View.GONE
+    }
+
+    private companion object {
+        // The chat leaves the left of the view to the radar and the HUD's left side
+        const val CHAT_LEFT_FRACTION = 0.27f
+        const val EDGE_DP = 8
+        const val CHAT_POLL_MS = 250L
     }
 
     private fun openInlineChat() {

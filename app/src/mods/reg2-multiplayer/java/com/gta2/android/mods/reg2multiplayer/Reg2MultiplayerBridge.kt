@@ -75,8 +75,6 @@ object Reg2MultiplayerBridge {
     private const val EVENT_PEERS_UPDATED = 3
     private const val EVENT_FAILED = 4
 
-    fun scoreboardText(): String = nativeScoreboardText()
-
     fun setOverlayOpen(open: Boolean) {
         nativeSetOverlayOpen(open)
     }
@@ -88,9 +86,6 @@ object Reg2MultiplayerBridge {
         }
     }
 
-    /** Before a chat key's press: the character it types, for the server's copy of the line. */
-    fun noteTyped(dik: Int, ch: Int) = nativeNoteTyped(dik, ch)
-
     private external fun nativeHost(port: Int, playerName: String)
 
     private external fun nativeJoin(host: String, port: Int, playerName: String)
@@ -99,9 +94,5 @@ object Reg2MultiplayerBridge {
 
     private external fun nativeStartMatch()
 
-    private external fun nativeScoreboardText(): String
-
     private external fun nativeSetOverlayOpen(open: Boolean)
-
-    private external fun nativeNoteTyped(dik: Int, ch: Int)
 }

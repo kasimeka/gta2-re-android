@@ -49,8 +49,7 @@ auto ScriptCommandRuns(uint16_t opcode) -> bool;
 auto PedMayDie(void* ped) -> bool;
 auto ServerKillNotices() -> bool;
 
-// Android UI glue (scoreboard overlay, inline chat).
-void FormatScoreboard(std::string& out);
+// Android UI glue: the MP button opens the MP menu.
 void SetOverlayOpen(bool open);
 
 } // namespace PortReg2Multiplayer

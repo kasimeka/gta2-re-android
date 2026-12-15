@@ -66,6 +66,12 @@ void PortRadar::SetMode(RadarMode mode)
     gMode = mode;
 }
 
+auto PortRadar::ShownBox(const Camera& camera) -> std::optional<Box>
+{
+    return gMode == RadarMode::Shown ? std::optional{SquareFor(camera, camera.field_A8_ui_scale.ToFloat())}
+                                     : std::nullopt;
+}
+
 void PortRadar::SetSize(RadarSize size)
 {
     gSize = size;

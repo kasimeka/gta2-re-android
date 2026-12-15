@@ -2,6 +2,7 @@
 
 #include "mods/reg2-multiplayer/adapter.h"
 #include "mods/reg2-multiplayer/menu.h"
+#include "mods/reg2-multiplayer/overlay.h"
 #include "common/alloc_check.h"
 #include "common/log.h"
 #include "reg2client/hooks.hpp"
@@ -18,14 +19,6 @@
 #include <mutex>
 #include <string>
 #include <vector>
-
-namespace net::engine
-{
-struct NetworkGame
-{
-    char storage[256];
-};
-} // namespace net::engine
 
 namespace PortReg2Multiplayer
 {
@@ -62,33 +55,6 @@ void EmitState(SessionEventKind kind, int port, const std::string& host, bool is
     if (cb != nullptr)
     {
         cb(kind, port, host, isHost, peers);
-    }
-}
-
-void WideToUtf8(const wchar_t* src, std::string& out)
-{
-    if (src == nullptr)
-    {
-        return;
-    }
-    for (const wchar_t* p = src; *p != 0; ++p)
-    {
-        const uint16_t ch = static_cast<uint16_t>(*p);
-        if (ch < 0x80)
-        {
-            out.push_back(static_cast<char>(ch));
-        }
-        else if (ch < 0x800)
-        {
-            out.push_back(static_cast<char>(0xC0 | (ch >> 6)));
-            out.push_back(static_cast<char>(0x80 | (ch & 0x3F)));
-        }
-        else
-        {
-            out.push_back(static_cast<char>(0xE0 | (ch >> 12)));
-            out.push_back(static_cast<char>(0x80 | ((ch >> 6) & 0x3F)));
-            out.push_back(static_cast<char>(0x80 | (ch & 0x3F)));
-        }
     }
 }
 
@@ -174,10 +140,8 @@ auto PollPendingJoin() -> bool
 
     if (phase == JoinPhase::Polling)
     {
-        alignas(16) unsigned char welcomedBuf[4096]{};
-        auto* gameOut = reinterpret_cast<net::engine::NetworkGame*>(welcomedBuf);
         std::string err;
-        const auto status = reg2client::PollJoin(gameOut, &err);
+        const auto status = reg2client::PollJoin(nullptr, &err); // Play boots the welcomed game itself
         if (status == reg2client::JoinStatus::Waiting)
         {
             return false;
@@ -225,9 +189,9 @@ void OnIdle()
 void DrawOverlay()
 {
     [[maybe_unused]] const AllocCheck::Exempt netcode;
-    if (reg2client::gPortDrawOverlay != nullptr)
+    if (reg2client::gPortDrawOverlay != nullptr) // set while a network game plays
     {
-        reg2client::gPortDrawOverlay();
+        DrawNetOverlay();
     }
     DrawMenu();
 }
@@ -320,38 +284,6 @@ extern "C++" auto PortReg2Multiplayer_ServerKillNotices() -> bool
 
 namespace PortReg2Multiplayer
 {
-
-void FormatScoreboard(std::string& out)
-{
-    out.clear();
-    if (gGame_0x40_67E008 == nullptr)
-    {
-        return;
-    }
-    const int numPlayers = static_cast<int>(gGame_0x40_67E008->field_23_num_players);
-    for (int i = 0; i < numPlayers && i < MAX_PLAYERS; ++i)
-    {
-        const Player* p = gGame_0x40_67E008->field_4_players[i];
-        if (p == nullptr)
-        {
-            continue;
-        }
-        std::string name;
-        WideToUtf8(gGameSession_67E8E0.field_4B4_player_names[i].field_0_name, name);
-        if (name.empty())
-        {
-            name = "Player " + std::to_string(i + 1);
-        }
-        const int frags = static_cast<int>(gGameSession_67E8E0.field_490_frags_list[i]);
-        const int points = static_cast<int>(gGameSession_67E8E0.field_49C_points_list[i]);
-        out += name;
-        out += "  ";
-        out += std::to_string(frags);
-        out += " frags  $";
-        out += std::to_string(points);
-        out += '\n';
-    }
-}
 
 void SetOverlayOpen(bool open)
 {

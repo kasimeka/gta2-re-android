@@ -1,5 +1,6 @@
 // The in-game MP menu (the MP button): the scoreboard in the top half, the radar's map forced open below it.
 #include "mods/reg2-multiplayer/menu.h"
+#include "mods/reg2-multiplayer/hud_text.h"
 
 #ifdef GTA2_RADAR
 #include "radar/map/pause_map.h"
@@ -15,10 +16,8 @@
 
 #include <windows.h>
 #include <types.hpp>
-#include "Draw.hpp"
 #include "Game.hpp"
 #include "Player.hpp"
-#include "gtx_0x106C.hpp"
 
 #include <algorithm>
 #include <array>
@@ -33,18 +32,6 @@ namespace PortReg2Multiplayer
 namespace
 {
 std::atomic<bool> gMenuOpen{false};
-
-// The panel's text: a row's name, or a number, as the game's wide text
-constexpr size_t kWideChars = 112;
-using Wide = std::array<wchar_t, kWideChars>;
-
-void ToWide(std::string_view text, Wide& out)
-{
-    const size_t n = std::min(text.size(), out.size() - 1);
-    std::ranges::transform(text.substr(0, n), out.begin(),
-                           [](char c) { return static_cast<wchar_t>(static_cast<unsigned char>(c)); });
-    out.at(n) = L'\0';
-}
 
 void DrawRect(float x0, float y0, float x1, float y1, uint32_t rgba)
 {
@@ -61,10 +48,7 @@ void DrawRect(float x0, float y0, float x1, float y1, uint32_t rgba)
 
 void Text(std::string_view text, s32 x, s32 y, u16 remap)
 {
-    Wide wide{};
-    ToWide(text, wide);
-    DrawText_5D7720(wide.data(), Fix16(x), Fix16(y), static_cast<u16>(gStyleTextFont_703BAA),
-                    palette_types_enum::font_remaps_8, remap, 0, 0);
+    HudText::DrawRemap(text, x, y, remap);
 }
 
 // A row's last column: dead, a bot, or its ping

@@ -26,7 +26,7 @@ internal object Reg2ChatTyper {
         presses.forEachIndexed { i, (key, typed) ->
             main.postDelayed(
                 {
-                    typed?.let { Reg2MultiplayerBridge.noteTyped(key.dik, it.code) }
+                    typed?.let { Reg2ChatNative.noteTyped(key.dik, it.code) }
                     ControlsNative.tap(key)
                 },
                 i * KEY_GAP_MS,

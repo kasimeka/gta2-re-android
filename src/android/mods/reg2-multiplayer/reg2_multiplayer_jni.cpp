@@ -2,6 +2,7 @@
 #include "android/natives.h"
 #include "common/gta2_assert.h"
 #include "mods/reg2-multiplayer/adapter.h"
+#include "mods/reg2-multiplayer/overlay.h"
 #include "mods/reg2-multiplayer/reg2_bridge.h"
 
 #include <array>
@@ -119,13 +120,6 @@ void StartMatch(JNIEnv* /*unused*/, jobject /*unused*/)
 {
 }
 
-auto ScoreboardText(JNIEnv* env, jobject /*unused*/) -> jstring
-{
-    std::string out;
-    PortReg2Multiplayer::FormatScoreboard(out);
-    return env->NewStringUTF(out.c_str());
-}
-
 void OverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
 {
     PortReg2Multiplayer::SetOverlayOpen(open == JNI_TRUE);
@@ -137,6 +131,14 @@ void TypedByKey(JNIEnv* /*unused*/, jobject /*unused*/, jint dik, jint ch)
     GTA2_ASSERT(dik > 0 && dik <= 0xFF, "scan code %d is not a DIK code", dik);
     GTA2_ASSERT(ch >= 0 && ch <= 0xFFFF, "character %d is not UTF-16", ch);
     PortReg2Multiplayer::NoteTyped(static_cast<uint8_t>(dik), static_cast<uint16_t>(ch));
+}
+
+// The chat lines showing now, one a line (UI thread; the game thread publishes them each frame)
+auto ChatText(JNIEnv* env, jobject /*unused*/) -> jstring
+{
+    static std::string text;
+    PortReg2Multiplayer::ChatLines(text);
+    return env->NewStringUTF(text.c_str());
 }
 
 } // namespace
@@ -151,11 +153,14 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("nativeJoin", "(Ljava/lang/String;ILjava/lang/String;)V", Join),
         Jni::Native("nativeLeave", "()V", Leave),
         Jni::Native("nativeStartMatch", "()V", StartMatch),
-        Jni::Native("nativeScoreboardText", "()Ljava/lang/String;", ScoreboardText),
         Jni::Native("nativeSetOverlayOpen", "(Z)V", OverlayOpen),
-        Jni::Native("nativeNoteTyped", "(II)V", TypedByKey),
     });
-    return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
+    static const auto kChatMethods = std::to_array({
+        Jni::Native("noteTyped", "(II)V", TypedByKey),
+        Jni::Native("chatText", "()Ljava/lang/String;", ChatText),
+    });
+    return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods) &&
+           Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2ChatNative", kChatMethods);
 }
 
 } // namespace PortReg2Multiplayer

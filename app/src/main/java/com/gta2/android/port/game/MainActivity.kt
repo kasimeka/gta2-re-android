@@ -402,6 +402,7 @@ class MainActivity : AppCompatActivity() {
                     action?.invoke(this)
                 },
                 onToggleMultiplayerOverlay = { scoreboardOverlay?.toggle() },
+                onGameViewBottom = { px -> scoreboardOverlay?.setGameViewBottom(px) },
             )
             .apply {
                 val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density

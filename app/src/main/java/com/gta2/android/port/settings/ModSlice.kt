@@ -41,6 +41,9 @@ internal interface ModSlice<S : Any> {
         fun toggle()
 
         fun setOnActiveChanged(listener: (Boolean) -> Unit)
+
+        /** Where the game's view ends, in view pixels (above the dual-screen HUD panels, or the bottom). */
+        fun setGameViewBottom(px: Float) = Unit
     }
 
     /**
