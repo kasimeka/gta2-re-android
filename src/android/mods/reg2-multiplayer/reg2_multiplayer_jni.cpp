@@ -1,7 +1,9 @@
-#include <jni.h>
-
+#include "android/common/jni_registry.h"
+#include "android/natives.h"
 #include "mods/reg2-multiplayer/reg2_bridge.h"
 
+#include <array>
+#include <jni.h>
 #include <string>
 #include <vector>
 
@@ -89,55 +91,45 @@ void emit_jni_state(PortMultiplayer::SessionEventKind kind, int port, const std:
     }
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeHost(JNIEnv* env,
-                                                                                           jobject /* thiz */,
-                                                                                           jint port,
-                                                                                           jstring player_name)
+void Host(JNIEnv* env, jobject /*unused*/, jint port, jstring player_name)
 {
     ensure_bridge(env);
     PortMultiplayer::SetSessionEventCallback(emit_jni_state);
     PortMultiplayer::StartHostSession(port, to_std_string(env, player_name));
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeJoin(JNIEnv* env,
-                                                                                           jobject /* thiz */,
-                                                                                           jstring host, jint port,
-                                                                                           jstring player_name)
+void Join(JNIEnv* env, jobject /*unused*/, jstring host, jint port, jstring player_name)
 {
     ensure_bridge(env);
     PortMultiplayer::SetSessionEventCallback(emit_jni_state);
     PortMultiplayer::StartJoinSession(to_std_string(env, host), port, to_std_string(env, player_name));
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeLeave(JNIEnv* env,
-                                                                                            jobject /* thiz */)
+void Leave(JNIEnv* env, jobject /*unused*/)
 {
     ensure_bridge(env);
     PortMultiplayer::SetSessionEventCallback(emit_jni_state);
     PortMultiplayer::StopSession();
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeStartMatch(JNIEnv* /* env */,
-                                                                                                 jobject /* thiz */)
+// A reG2 server starts its own matches: the lobby's button does nothing here
+void StartMatch(JNIEnv* /*unused*/, jobject /*unused*/)
 {
 }
 
-JNIEXPORT jstring JNICALL
-Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeScoreboardText(JNIEnv* env, jobject /* thiz */)
+auto ScoreboardText(JNIEnv* env, jobject /*unused*/) -> jstring
 {
     std::string out;
     PortMultiplayer::FormatScoreboard(out);
     return env->NewStringUTF(out.c_str());
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeSetOverlayOpen(
-    JNIEnv* /* env */, jobject /* thiz */, jboolean open)
+void SetOverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
 {
     PortMultiplayer::SetOverlayOpen(open == JNI_TRUE);
 }
 
-JNIEXPORT void JNICALL Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeSendChat(
-    JNIEnv* env, jobject /* thiz */, jstring text)
+void SendChat(JNIEnv* env, jobject /*unused*/, jstring text)
 {
     PortMultiplayer::SendChatMessage(to_std_string(env, text));
 }
@@ -147,34 +139,18 @@ JNIEXPORT void JNICALL Java_com_gta2_android_mods_reg2multiplayer_Reg2Multiplaye
 namespace PortMultiplayer
 {
 
-bool RegisterNatives(JNIEnv* env)
+auto RegisterNatives(JNIEnv* env) -> bool
 {
-    jclass cls = env->FindClass("com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge");
-    if (cls == nullptr)
-    {
-        return false;
-    }
-    static const JNINativeMethod kMethods[] = {
-        {"nativeHost", "(ILjava/lang/String;)V",
-         reinterpret_cast<void*>(Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeHost)},
-        {"nativeJoin", "(Ljava/lang/String;ILjava/lang/String;)V",
-         reinterpret_cast<void*>(Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeJoin)},
-        {"nativeLeave", "()V",
-         reinterpret_cast<void*>(Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeLeave)},
-        {"nativeStartMatch", "()V",
-         reinterpret_cast<void*>(Java_com_gta2_android_port_multiplayer_MultiplayerBridge_nativeStartMatch)},
-        {"nativeScoreboardText", "()Ljava/lang/String;",
-         reinterpret_cast<void*>(
-             Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeScoreboardText)},
-        {"nativeSetOverlayOpen", "(Z)V",
-         reinterpret_cast<void*>(
-             Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeSetOverlayOpen)},
-        {"nativeSendChat", "(Ljava/lang/String;)V",
-         reinterpret_cast<void*>(Java_com_gta2_android_mods_reg2multiplayer_Reg2MultiplayerBridge_nativeSendChat)},
-    };
-    const jint rc = env->RegisterNatives(cls, kMethods, sizeof(kMethods) / sizeof(kMethods[0]));
-    env->DeleteLocalRef(cls);
-    return rc == JNI_OK;
+    static const auto kMethods = std::to_array({
+        Jni::Native("nativeHost", "(ILjava/lang/String;)V", Host),
+        Jni::Native("nativeJoin", "(Ljava/lang/String;ILjava/lang/String;)V", Join),
+        Jni::Native("nativeLeave", "()V", Leave),
+        Jni::Native("nativeStartMatch", "()V", StartMatch),
+        Jni::Native("nativeScoreboardText", "()Ljava/lang/String;", ScoreboardText),
+        Jni::Native("nativeSetOverlayOpen", "(Z)V", SetOverlayOpen),
+        Jni::Native("nativeSendChat", "(Ljava/lang/String;)V", SendChat),
+    });
+    return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
 }
 
 } // namespace PortMultiplayer

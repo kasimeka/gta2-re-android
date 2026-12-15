@@ -3,8 +3,10 @@
 #include "common/gta2_assert.h"
 #include "common/log.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdlib>
+#include <span>
 
 namespace PortMultiplayer
 {
@@ -48,16 +50,9 @@ auto RegisteredGlobals(size_t* count) -> const PortGlobalEntry* const*
 
 auto RegisteredGlobalAt(unsigned int ogAddr) -> void*
 {
-    const auto& entries = Storage();
-    const size_t total = Count();
-    for (size_t i = 0; i < total; ++i)
-    {
-        if (entries[i]->mOgAddr == ogAddr)
-        {
-            return const_cast<void*>(entries[i]->mVar);
-        }
-    }
-    return nullptr;
+    const std::span<const PortGlobalEntry* const> entries(Storage().data(), Count());
+    const auto found = std::ranges::find(entries, ogAddr, &PortGlobalEntry::mOgAddr);
+    return found == entries.end() ? nullptr : const_cast<void*>((*found)->mVar);
 }
 
 auto RegisteredGlobalAtOrDie(unsigned int ogAddr) -> void*

@@ -28,7 +28,6 @@ void StopSession();
 
 // Game-thread lifecycle hooks called from winmain.cpp.
 auto PollPendingJoin() -> bool;
-void OnNetworkGameStarted();
 void OnAfterTick();
 void OnIdle();
 void DrawOverlay();
@@ -39,11 +38,7 @@ auto UseNetFrameLoop() -> bool;
 // Engine hook queries called from patches/multiplayer/.
 auto ScriptCommandRuns(uint16_t opcode) -> bool;
 auto PedMayDie(void* ped) -> bool;
-auto PedMayFire(void* ped) -> bool;
-auto PedMayGo(void* ped) -> bool;
-auto CarMayExplode(void* car) -> bool;
 auto ServerKillNotices() -> bool;
-auto ServerKillAwards() -> bool;
 
 // Android UI glue (scoreboard overlay, inline chat).
 void FormatScoreboard(std::string& out);

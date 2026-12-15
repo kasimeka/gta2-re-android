@@ -197,11 +197,6 @@ auto PollPendingJoin() -> bool
     return false;
 }
 
-void OnNetworkGameStarted()
-{
-    InitReg2Client();
-}
-
 void OnAfterTick()
 {
     if (reg2client::gPortNetAfterTickHook != nullptr)
@@ -270,21 +265,6 @@ auto PedMayDie(void* ped) -> bool
     return reg2client::gPortPedMayDie == nullptr || reg2client::gPortPedMayDie(reg2client::PedPtr(ped));
 }
 
-auto PedMayFire(void* ped) -> bool
-{
-    return reg2client::gPortPedMayFire == nullptr || reg2client::gPortPedMayFire(reg2client::PedPtr(ped));
-}
-
-auto PedMayGo(void* ped) -> bool
-{
-    return reg2client::gPortPedMayGo == nullptr || reg2client::gPortPedMayGo(reg2client::PedPtr(ped));
-}
-
-auto CarMayExplode(void* car) -> bool
-{
-    return reg2client::gPortCarMayExplode == nullptr || reg2client::gPortCarMayExplode(reg2client::CarPtr(car));
-}
-
 auto ServerKillNotices() -> bool
 {
     return reg2client::gPortServerKillNotices;
@@ -300,11 +280,6 @@ extern "C++" auto PortMultiplayer_ServerKillNotices() -> bool
 namespace PortMultiplayer
 {
 
-auto ServerKillAwards() -> bool
-{
-    return reg2client::gPortServerKillAwards;
-}
-
 void FormatScoreboard(std::string& out)
 {
     out.clear();
@@ -315,7 +290,7 @@ void FormatScoreboard(std::string& out)
     const int numPlayers = static_cast<int>(gGame_0x40_67E008->field_23_num_players);
     for (int i = 0; i < numPlayers && i < MAX_PLAYERS; ++i)
     {
-        Player* p = gGame_0x40_67E008->field_4_players[i];
+        const Player* p = gGame_0x40_67E008->field_4_players[i];
         if (p == nullptr)
         {
             continue;
