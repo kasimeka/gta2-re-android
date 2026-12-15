@@ -81,9 +81,9 @@ index a2b50f4..21fb62d 100644
  #include "Camera.hpp"
  #include "winmain.hpp"
 @@ -3530,7 +3531,8 @@ void MapRenderer::Draw_4F6A20()
-     if (PortTimeOfDay::AppliesAmbient(frameLighting))
+     if (PortDayNight::AppliesAmbient(frameLighting))
      {
-         PortTimeOfDay::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
+         PortDayNight::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 -        if (gLighting_626A09)
 +        // Port: the fade advances once per logic step however often the frame is drawn (interpolation).
 +        for (u32 steps = gLighting_626A09 ? gta2_interp_steps_before_draw() : 0; steps; steps--)

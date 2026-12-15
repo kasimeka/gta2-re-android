@@ -8,7 +8,7 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 2. `patches/port/opengl/`: OpenGL ES renderer hooks, widescreen HUD anchoring, frame interpolation, camera smoothing, and view bounds and map drawing that cover a tall portrait viewport.
 3. `patches/port/android/`: Android run loop, manager UI hook, `PlyDat` fix in the frontend, and input.
 4. `patches/mods/lighting.patch`: Dynamic lighting (headlights, brake lights, gunfire, fires, explosions). It applies in game.
-5. `patches/mods/time-of-day.patch`: Always dusk, always noon, or a day/night cycle, with or without dynamic lighting; how the map is lit each frame.
+5. `patches/mods/day-night.patch`: How the map is lit each frame, as the lighting mods ask it (`src/mods/day-night`, shared by the time of day setting, always dusk, always noon or a day/night cycle, and dynamic lighting).
 6. `patches/features/dual-screen/`: Portrait dual-screen layout, with the 3D world on top and the HUD below, plus HUD reflow for subtitles, the wanted level, power-ups, the zone name (kept under the status bar and camera cutout) and the empty weapon slot.
 7. `patches/mods/spawn-distance.patch`: A setting for where cars and pedestrians spawn and despawn, from on screen to twice the original distance off screen (the original by default).
 8. `patches/features/interpolation.patch`: A frame on every display refresh, with sprites, lights and the camera drawn between logic steps.

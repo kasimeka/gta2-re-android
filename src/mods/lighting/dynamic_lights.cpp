@@ -8,7 +8,7 @@
 #include "explosion_type.hpp"
 #include "rendering/scene_lights.h"
 #include "sprite.hpp"
-#include "time-of-day/time_of_day.h"
+#include "day-night/day_night.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -300,23 +300,19 @@ void AddLights(std::span<const std::optional<Light>> lights)
 void SetFancyLightingEnabled(bool enabled)
 {
     sFancyLighting = enabled;
-}
-
-auto IsFancyLightingEnabled() -> bool
-{
-    return sFancyLighting;
+    PortDayNight::SetDynamicLights(enabled);
 }
 
 // NOLINTNEXTLINE(readability-function-cognitive-complexity): one short guarded pass per game pool
 void SubmitDynamicLights(int min_x, int min_y, int max_x, int max_y, bool duskLighting)
 {
-    if (!IsFancyLightingEnabled())
+    if (!sFancyLighting)
     {
         return;
     }
 
-    const PortTimeOfDay::Clock clock = PortTimeOfDay::ReadClock(duskLighting);
-    const f32 night = PortTimeOfDay::NightAmount(clock);
+    const PortDayNight::Clock clock = PortDayNight::ReadClock(duskLighting);
+    const f32 night = PortDayNight::NightAmount(clock);
     const WorldRect area{.minX = static_cast<f32>(min_x) - kCullMargin,
                          .minY = static_cast<f32>(min_y) - kCullMargin,
                          .maxX = static_cast<f32>(max_x) + kCullMargin,

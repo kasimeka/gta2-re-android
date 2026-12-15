@@ -6,25 +6,24 @@ index 20cd580..a2b50f4 100644
  #include "TextureCache.hpp"
  #include "winmain.hpp"
  #include "block_face.hpp"
-+#if defined(GTA2_TIME_OF_DAY) || defined(GTA2_FANCY_LIGHTING)
-+#include "lighting.hpp"
-+#include "time-of-day/time_of_day.h"
++#ifdef GTA2_MODS
++#include "day-night/day_night.h"
 +#endif
++
  
  DEFINE_GLOBAL(MapRenderer*, gpMapRenderer_6F66E4, 0x6F66E4);
  DEFINE_GLOBAL_INIT(Fix16_Point, kZeroOnePoint_6F6484, Fix16_Point(Fix16(0), Fix16(1)), 0x6F6484);
-@@ -3518,11 +3522,26 @@ MATCH_FUNC(0x4f6a20)
+@@ -3518,11 +3522,25 @@ MATCH_FUNC(0x4f6a20)
  void MapRenderer::Draw_4F6A20()
  {
      // set ambient level
-+#if defined(GTA2_TIME_OF_DAY) || defined(GTA2_FANCY_LIGHTING)
++#ifdef GTA2_MODS
 +    // Decided every frame, so switching any lighting option off in game goes back to full brightness at once.
-+    const PortTimeOfDay::FrameLighting frameLighting =
-+        PortTimeOfDay::LightingForFrame(gLighting_626A09 != 0, PortLighting::IsFancyLightingEnabled());
-+    gLightingDrawFlag_7068F4 = PortTimeOfDay::AppliesAmbient(frameLighting) ? 0x8000 : 0;
-+    if (PortTimeOfDay::AppliesAmbient(frameLighting))
++    const PortDayNight::FrameLighting frameLighting = PortDayNight::ForFrame(gLighting_626A09 != 0);
++    gLightingDrawFlag_7068F4 = PortDayNight::AppliesAmbient(frameLighting) ? 0x8000 : 0;
++    if (PortDayNight::AppliesAmbient(frameLighting))
 +    {
-+        PortTimeOfDay::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
++        PortDayNight::SetAmbient(field_0_ambient.ToFloat(), gLighting_626A09 != 0);
 +        if (gLighting_626A09)
 +        {
 +            MapRenderer::ambient_light_tick_4E9EA0();
@@ -40,17 +39,17 @@ index 20cd580..a2b50f4 100644
  
      // render all things
      for (s32 zLayer = 0; zLayer < 7; zLayer++)
-@@ -3608,12 +3627,25 @@ void MapRenderer::Draw_4F6A20()
+@@ -3608,12 +3626,25 @@ void MapRenderer::Draw_4F6A20()
              gScreenScaleTop_6F628C = inv_depth_top * gViewCamera_676978->field_60_screen_scale.x;
  
              // if zLayer = 0, reset lights
-+#if defined(GTA2_TIME_OF_DAY) || defined(GTA2_FANCY_LIGHTING)
++#ifdef GTA2_MODS
 +            // Lights from the last lit frame must not linger once lighting is switched off.
 +            if (zLayer == 0)
 +            {
 +                pgbh_ResetLights();
 +            }
-+            if (zLayer == 0 && PortTimeOfDay::CollectsLights(frameLighting))
++            if (zLayer == 0 && PortDayNight::CollectsLights(frameLighting))
 +            {
 +                pgbh_SetCamera(static_cast<f32>(min_x), static_cast<f32>(min_y), static_cast<f32>(max_x), static_cast<f32>(max_y));
 +                LightGrid::SubmitLightsInArea_4D6E50(min_x, min_y, max_x, max_y);

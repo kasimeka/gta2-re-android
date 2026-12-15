@@ -22,8 +22,8 @@ port/android/silent-background-pause.patch
 # mods/lighting: dynamic lights from cars, gunfire, fires and explosions
 mods/lighting.patch
 
-# mods/time-of-day: always dusk, always noon or a day/night cycle; how the map draw lights each frame
-mods/time-of-day.patch
+# mods/day-night: how the map draw lights each frame, as the lighting mods want it (day-night/day_night.h)
+mods/day-night.patch
 
 # features/dual-screen: portrait dual-screen HUD split and HUD reflow
 features/dual-screen/dual-screen-hud-split.patch
