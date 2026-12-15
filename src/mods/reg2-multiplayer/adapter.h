@@ -19,6 +19,6 @@ void NotifyFrameRendered();
 void RouteStdoutToLog();
 
 // UI thread, before it presses the key: the character a chat key's press types (the netcode's TypedChar)
-void NoteTyped(uint8_t dik, uint16_t ch);
+void NoteTyped(uint8_t dik, uint16_t typed);
 
 } // namespace PortReg2Multiplayer

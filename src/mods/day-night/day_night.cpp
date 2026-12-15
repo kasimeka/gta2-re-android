@@ -112,14 +112,14 @@ constexpr auto FrameLightingFor(bool dynamicLights, bool cycleEnabled, bool dusk
 }
 } // namespace
 
-void SetCycle(bool on)
+void SetCycle(bool enabled)
 {
-    gCycle.store(on, std::memory_order_relaxed);
+    gCycle.store(enabled, std::memory_order_relaxed);
 }
 
-void SetDynamicLights(bool on)
+void SetDynamicLights(bool enabled)
 {
-    gDynamicLights.store(on, std::memory_order_relaxed);
+    gDynamicLights.store(enabled, std::memory_order_relaxed);
 }
 
 auto ForFrame(bool duskLighting) -> FrameLighting

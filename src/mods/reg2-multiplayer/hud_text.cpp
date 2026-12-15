@@ -1,14 +1,18 @@
 // See hud_text.h.
 #include "mods/reg2-multiplayer/hud_text.h"
 
-#include <windows.h>
 #include <types.hpp>
 #include "Draw.hpp"
 #include "Frontend.hpp"
+#include "enums.hpp"
+#include "fix16.hpp"
 #include "gtx_0x106C.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
+#include <cstdint>
+#include <string_view>
 
 namespace PortReg2Multiplayer::HudText
 {
@@ -23,7 +27,7 @@ auto Widen(std::string_view text) -> Wide
     Wide wide{};
     const size_t n = std::min(text.size(), kMaxChars);
     std::ranges::transform(text.substr(0, n), wide.begin(),
-                           [](char c) { return static_cast<wchar_t>(static_cast<unsigned char>(c)); });
+                           [](char byte) { return static_cast<wchar_t>(static_cast<unsigned char>(byte)); });
     return wide;
 }
 

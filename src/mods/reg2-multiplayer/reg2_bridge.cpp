@@ -7,18 +7,16 @@
 #include "common/alloc_check.h"
 #include "common/log.h"
 #include "common/triple_buffer.h"
+#include "reg2client/game_generated.hpp"
 #include "reg2client/hooks.hpp"
 #include "reg2client/session.hpp"
 
-#include <windows.h>
-#include <types.hpp>
-#include "Game.hpp"
-#include "GameSession.hpp"
-#include "Player.hpp"
-
 #include <algorithm>
 #include <atomic>
+#include <cstdint>
+#include <limits>
 #include <string>
+#include <utility>
 
 namespace PortReg2Multiplayer
 {
@@ -53,9 +51,9 @@ int32_t gPaceCarryUs = 0;
 
 void EmitState(SessionEventKind kind, int port, const std::string& host)
 {
-    if (SessionEventCallback cb = gEventCb.load(std::memory_order_acquire))
+    if (const SessionEventCallback emit = gEventCb.load(std::memory_order_acquire))
     {
-        cb(kind, port, host, false, {});
+        emit(kind, port, host, false, {});
     }
 }
 
@@ -68,9 +66,9 @@ void MoveTo(JoinPhase phase, SessionEventKind kind, const std::string& message)
 
 } // namespace
 
-void SetSessionEventCallback(SessionEventCallback cb)
+void SetSessionEventCallback(SessionEventCallback callback)
 {
-    gEventCb.store(cb, std::memory_order_release);
+    gEventCb.store(callback, std::memory_order_release);
 }
 
 void StartHostSession(int port, const std::string& /*playerName*/)
@@ -82,7 +80,8 @@ void StartJoinSession(const std::string& host, int port, const std::string& play
 {
     gRequests.Back() = reg2client::JoinRequest{
         .host = host,
-        .port = static_cast<uint16_t>(port > 0 && port <= 65535 ? port : 0),
+        .port = static_cast<uint16_t>(port > 0 && std::cmp_less_equal(port, std::numeric_limits<uint16_t>::max()) ? port
+                                                                                                                  : 0),
         .name = playerName,
     };
     gRequests.Publish();
@@ -118,6 +117,7 @@ auto PollPendingJoin() -> bool
         std::string err;
         if (!reg2client::Join(req, &err))
         {
+            // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): printf-style log
             PortLog::Print(PortLog::Level::Error, "GTA2_MP", "reg2client::Join failed: %s", err.c_str());
             MoveTo(JoinPhase::Idle, SessionEventKind::Error, err.empty() ? "Join failed" : err);
             return false;
@@ -139,6 +139,7 @@ auto PollPendingJoin() -> bool
     case reg2client::JoinStatus::Waiting:
         return false;
     case reg2client::JoinStatus::Failed:
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-vararg): printf-style log
         PortLog::Print(PortLog::Level::Error, "GTA2_MP", "reg2client::PollJoin failed: %s", err.c_str());
         MoveTo(JoinPhase::Idle, SessionEventKind::Error, err.empty() ? "Connection failed" : err);
         return false;
@@ -247,16 +248,6 @@ auto ServerKillNotices() -> bool
 {
     return reg2client::gPortServerKillNotices;
 }
-
-} // namespace PortReg2Multiplayer
-
-extern "C++" auto PortReg2Multiplayer_ServerKillNotices() -> bool
-{
-    return PortReg2Multiplayer::ServerKillNotices();
-}
-
-namespace PortReg2Multiplayer
-{
 
 void SetOverlayOpen(bool open)
 {

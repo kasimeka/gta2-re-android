@@ -62,7 +62,7 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
  
      this->set_health_4039A0(100);
      this->SetPedType_403920(ped_type::player_2);
-@@ -4405,7 +4408,12 @@ bool Ped::PoolUpdate()
+@@ -4405,7 +4418,12 @@ bool Ped::PoolUpdate()
                  {
                      if (bSkip_police_67D4F9 || field_240_occupation == ped_ocupation_enum::empty)
                      {
@@ -76,7 +76,7 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
                      }
                      else if (field_238_ped_type == ped_type::player_2 && field_200_id)
                      {
-@@ -11510,6 +11518,12 @@ void Ped::UpdateStatsForKiller_46F720()
+@@ -11510,6 +11528,12 @@ void Ped::UpdateStatsForKiller_46F720()
  MATCH_FUNC(0x46f9d0)
  void Ped::Kill_46F9D0()
  {
@@ -92,14 +92,23 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
 diff --git a/Source/Hud.cpp b/Source/Hud.cpp
 --- a/Source/Hud.cpp
 +++ b/Source/Hud.cpp
-@@ -2801,6 +2801,13 @@
+@@ -38,6 +38,9 @@
+ #include "root_sound.hpp"
+ #include "TextTable.hpp"
+ #include "winmain.hpp"
++#ifdef GTA2_REG2_MULTIPLAYER
++#include "mods/reg2-multiplayer/reg2_bridge.h"
++#endif
+ 
+ DEFINE_GLOBAL(Hud*, gHud_2B00_706620, 0x706620);
+ DEFINE_GLOBAL(s16, gDebugFont_706600, 0x706600);
+@@ -2801,7 +2804,13 @@
  //https://decomp.me/scratch/3hVt8
  MATCH_FUNC(0x5d5770)
  void Hud_MpMessage::AnnounceKill_5D5770(Player* killer, Player* victim)
  {
 +#ifdef GTA2_REG2_MULTIPLAYER
-+    extern bool PortReg2Multiplayer_ServerKillNotices();
-+    if (bStartNetworkGame_7081F0 && PortReg2Multiplayer_ServerKillNotices())
++    if (bStartNetworkGame_7081F0 && PortReg2Multiplayer::ServerKillNotices())
 +    {
 +        return;
 +    }

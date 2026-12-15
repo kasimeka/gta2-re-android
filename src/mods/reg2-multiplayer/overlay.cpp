@@ -9,13 +9,13 @@
 #endif
 #include "reg2client/session.hpp"
 
-#include <windows.h>
-#include <types.hpp>
 #include "Camera.hpp"
+#include "Function.hpp"
 #include "Game.hpp"
 
 #include <algorithm>
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -80,7 +80,7 @@ void DrawCorner(const std::vector<std::string>& corner, int warning, const Camer
     (void)camera;
 #endif
     const auto xFor = [&left](std::string_view text) { return left.value_or(kWidth - kEdge - HudText::Width(text)); };
-    int32_t y = bottom - (static_cast<int32_t>(corner.size()) - 1) * kLine;
+    int32_t y = bottom - ((static_cast<int32_t>(corner.size()) - 1) * kLine);
     for (const std::string& line : corner)
     {
         HudText::Draw(line, xFor(line), y);
@@ -89,7 +89,7 @@ void DrawCorner(const std::vector<std::string>& corner, int warning, const Camer
     if (warning > 0)
     {
         const std::string_view word = warning >= 2 ? "NO SIGNAL" : "LAG";
-        HudText::DrawRemap(word, xFor(word), bottom - static_cast<int32_t>(corner.size()) * kLine,
+        HudText::DrawRemap(word, xFor(word), bottom - (static_cast<int32_t>(corner.size()) * kLine),
                            warning >= 2 ? kRed : kYellow);
     }
 }
@@ -146,25 +146,25 @@ auto DrawTable(std::span<const std::string> rows, int32_t y) -> int32_t
         const std::vector<std::string_view> cells = Cells(rows[r]);
         widths.resize(std::max(widths.size(), cells.size()), 0);
         right.resize(widths.size(), true);
-        for (size_t c = 0; c < cells.size(); c++)
+        for (size_t col = 0; col < cells.size(); col++)
         {
-            widths[c] = std::max(widths[c], HudText::Width(cells[c]));
-            right[c] = right[c] && (r == 0 || cells[c].empty() || Numeric(cells[c]));
+            widths[col] = std::max(widths[col], HudText::Width(cells[col]));
+            right[col] = right[col] && (r == 0 || cells[col].empty() || Numeric(cells[col]));
         }
     }
     int32_t total = 0;
-    for (size_t c = 0; c < widths.size(); c++)
+    for (size_t col = 0; col < widths.size(); col++)
     {
-        total += widths[c] + (c > 0 && widths[c] > 0 ? kGap : 0);
+        total += widths[col] + (col > 0 && widths[col] > 0 ? kGap : 0);
     }
     for (const std::string& row : rows)
     {
         const std::vector<std::string_view> cells = Cells(row);
         int32_t x = (kWidth - total) / 2;
-        for (size_t c = 0; c < cells.size(); c++)
+        for (size_t col = 0; col < cells.size(); col++)
         {
-            HudText::Draw(cells[c], right[c] ? x + widths[c] - HudText::Width(cells[c]) : x, y);
-            x += widths[c] + (widths[c] > 0 ? kGap : 0);
+            HudText::Draw(cells[col], right[col] ? x + widths[col] - HudText::Width(cells[col]) : x, y);
+            x += widths[col] + (widths[col] > 0 ? kGap : 0);
         }
         y += kLine;
     }
@@ -199,11 +199,14 @@ void DrawPanel(const reg2client::Overlay& overlay)
     }
     if (!overlay.announcement.empty())
     {
-        DrawCentredWrapped(overlay.announcement, overlay.panel.empty() ? kHeight / 4 : std::max(y + 8, kHeight / 4));
+        constexpr int32_t kBelowPanel = 8;
+        DrawCentredWrapped(overlay.announcement,
+                           overlay.panel.empty() ? kHeight / 4 : std::max(y + kBelowPanel, kHeight / 4));
     }
     if (!overlay.banner.empty())
     {
-        HudText::Draw(overlay.banner, (kWidth - HudText::Width(overlay.banner)) / 2, (kHeight / 2) - 24);
+        constexpr int32_t kAboveMiddle = 24;
+        HudText::Draw(overlay.banner, (kWidth - HudText::Width(overlay.banner)) / 2, (kHeight / 2) - kAboveMiddle);
     }
     if (!overlay.centre.empty())
     {

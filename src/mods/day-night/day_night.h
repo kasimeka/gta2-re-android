@@ -47,9 +47,9 @@ constexpr bool CollectsLights(FrameLighting lighting)
 
 // The time of day slice: day and night follow the game's tick. Off (and so when that slice is compiled out), it is the
 // game's dusk or full daylight.
-void SetCycle(bool on);
+void SetCycle(bool enabled);
 // The lighting slice: its dynamic lights are on, which gathers lights in daylight too.
-void SetDynamicLights(bool on);
+void SetDynamicLights(bool enabled);
 
 // ambient: the level's own ambient light (MapRenderer's).
 void SetAmbient(float ambient, bool duskLighting);

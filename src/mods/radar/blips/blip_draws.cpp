@@ -46,31 +46,17 @@ constexpr float kPlayerInset = 6.0F;
 constexpr float kMissionHalfSide = 4.0F;
 constexpr PortRadar::Rgba kMissionColour{0xFFFF40B0U};
 
-PortRadar::Rgba ArrowBlipColour(const ArrowTrace& target, size_t sprite)
+auto ArrowBlipColour(const ArrowTrace& target, size_t sprite) -> PortRadar::Rgba
 {
     if (target.field_10_target_type != ArrowTargetType::Player_6)
     {
         return kMissionColour;
     }
-    switch (sprite)
-    {
-    case 1:
-        return PortRadar::RgbaOf(0x0028D050U); // green
-    case 2:
-        return PortRadar::RgbaOf(0x003888FFU); // blue
-    case 3:
-        return PortRadar::RgbaOf(0x00D8D8E0U); // silver
-    case 4:
-        return PortRadar::RgbaOf(0x0020D8E8U); // cyan
-    case 5:
-        return PortRadar::RgbaOf(0x00FFE030U); // yellow
-    case 6:
-        return PortRadar::RgbaOf(0x00FF8820U); // orange
-    case 7:
-        return PortRadar::RgbaOf(0x00FF3838U); // red
-    default:
-        return kMissionColour;
-    }
+    // The player arrows' sprites from 1: green, blue, silver, cyan, yellow, orange, red
+    constexpr auto kPlayerColours = std::to_array<uint32_t>(
+        {0x0028D050U, 0x003888FFU, 0x00D8D8E0U, 0x0020D8E8U, 0x00FFE030U, 0x00FF8820U, 0x00FF3838U});
+    return sprite >= 1 && sprite <= kPlayerColours.size() ? PortRadar::RgbaOf(kPlayerColours.at(sprite - 1))
+                                                          : kMissionColour;
 }
 constexpr float kPlaceHalfSide = 3.0F;
 // Garages are a G in the mission titles' font, whose letters come outlined; this tall either side of its middle.

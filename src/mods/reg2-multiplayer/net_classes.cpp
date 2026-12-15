@@ -9,6 +9,7 @@
 
 #include "common/alloc_check.h"
 #include "mods/reg2-multiplayer/adapter.h"
+#include "reg2client/game_generated.hpp"
 #include "reg2client/netplay.hpp"
 
 NetPlay gNetPlay_7071E8;

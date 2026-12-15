@@ -3,20 +3,30 @@
 #include "mods/reg2-multiplayer/port_globals.h"
 #include "mods/reg2-multiplayer/smoothing.h"
 
+#include <reg2client/decomp.hpp>
+#include <reg2client/game_generated.hpp>
+#include <reg2client/hooks.hpp>
+#include <reg2client/host.hpp>
+#include <reg2client/port_stats.hpp>
+#include <reg2client/reg2client.hpp>
+
 #include <windows.h>
-#include <types.hpp>
 #include "NetPlay.hpp"
 #include "rng.hpp"
 
+#include <zconf.h>
 #include <zlib.h>
 
 #include <algorithm>
 #include <array>
 #include <atomic>
+#include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
-#include <ctime>
+#include <span>
+#include <utility>
 
 namespace PortReg2Multiplayer
 {
@@ -39,9 +49,8 @@ std::array<std::atomic<uint16_t>, kDiks> gTyped{};
 
 auto NowNsImpl() -> unsigned long long
 {
-    timespec ts{};
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return static_cast<unsigned long long>(ts.tv_sec) * 1000000000ULL + static_cast<unsigned long long>(ts.tv_nsec);
+    const auto now = std::chrono::steady_clock::now().time_since_epoch();
+    return static_cast<unsigned long long>(std::chrono::duration_cast<std::chrono::nanoseconds>(now).count());
 }
 
 // reG2's port/src/cd_scripts.cpp: the CD release's res-2p..res-6p.SCR, each counted as the freeware's
@@ -52,32 +61,33 @@ struct CdScript
     uint32_t mGenerator; // the first changed generator's offset in the script data; the second is 0x48 after it
 };
 constexpr std::array<CdScript, 5> kCdScripts{{
-    {0x08EA64EB, 0x93AB6BC9, 0x2AD4},
-    {0xEEC14D32, 0xBDADCD12, 0x2AF0},
-    {0x5250B2E2, 0x221DB4C4, 0x2B0C},
-    {0x1C8D0F49, 0xB69AC4CB, 0x2B28},
-    {0x5C8D77BB, 0x88F9DFB3, 0x2B44},
+    {.mCdCrc = 0x08EA64EB, .mFreewareCrc = 0x93AB6BC9, .mGenerator = 0x2AD4},
+    {.mCdCrc = 0xEEC14D32, .mFreewareCrc = 0xBDADCD12, .mGenerator = 0x2AF0},
+    {.mCdCrc = 0x5250B2E2, .mFreewareCrc = 0x221DB4C4, .mGenerator = 0x2B0C},
+    {.mCdCrc = 0x1C8D0F49, .mFreewareCrc = 0xB69AC4CB, .mGenerator = 0x2B28},
+    {.mCdCrc = 0x5C8D77BB, .mFreewareCrc = 0x88F9DFB3, .mGenerator = 0x2B44},
 }};
 
 // reG2's CdScripts::Fix: a data file's CRC-32 (zlib's, as the server's), 0 when it is missing; a CD script's is the
 // freeware's, and its script data (when given) gets the freeware's two generators
 auto FixCdScript(const char* path, uint8_t* scriptData) -> uint32_t
 {
-    FILE* f = gta2_fopen(path, "rb");
-    if (f == nullptr)
+    FILE* file = gta2_fopen(path, "rb");
+    if (file == nullptr)
     {
         return 0;
     }
+    constexpr size_t kChunk = size_t{1} << 16U;
     uLong crc = crc32(0L, Z_NULL, 0);
-    std::array<Bytef, 1 << 16> buffer{};
+    std::array<Bytef, kChunk> buffer{};
     size_t n = 0;
-    while ((n = fread(buffer.data(), 1, buffer.size(), f)) > 0)
+    while ((n = fread(buffer.data(), 1, buffer.size(), file)) > 0)
     {
         crc = crc32(crc, buffer.data(), static_cast<uInt>(n));
     }
-    gta2_fclose(f);
+    gta2_fclose(file);
 
-    const auto script = std::ranges::find(kCdScripts, static_cast<uint32_t>(crc), &CdScript::mCdCrc);
+    const auto* const script = std::ranges::find(kCdScripts, static_cast<uint32_t>(crc), &CdScript::mCdCrc);
     if (script == kCdScripts.end())
     {
         return static_cast<uint32_t>(crc);
@@ -85,28 +95,42 @@ auto FixCdScript(const char* path, uint8_t* scriptData) -> uint32_t
     if (scriptData != nullptr)
     {
         // SCR_GENERATOR's mType, mObjId and mAmmo: the CD's two 5-shot rocket launchers become powerups 237 and 235
+        constexpr size_t kSecondGenerator = 0x48;
+        constexpr size_t kType = 2;
+        constexpr size_t kObjId = 0x1A;
+        constexpr size_t kAmmo = 0x20;
+        constexpr uint8_t kDecSet4 = 32; // GENERATOR_DECSET4
+        constexpr uint8_t kFirstPowerup = 237;
+        constexpr uint8_t kSecondPowerup = 235;
+        // NOLINTBEGIN(cppcoreguidelines-pro-bounds-pointer-arithmetic): the netcode hands the script data over bare
         uint8_t* first = scriptData + script->mGenerator;
-        uint8_t* second = first + 0x48;
-        first[2] = 32; // GENERATOR_DECSET4
-        first[0x1A] = 237;
-        first[0x20] = 0;
-        second[0x1A] = 235;
-        second[0x20] = 1;
+        uint8_t* second = first + kSecondGenerator;
+        first[kType] = kDecSet4;
+        first[kObjId] = kFirstPowerup;
+        first[kAmmo] = 0;
+        second[kObjId] = kSecondPowerup;
+        second[kAmmo] = 1;
+        // NOLINTEND(cppcoreguidelines-pro-bounds-pointer-arithmetic)
     }
     return script->mFreewareCrc;
 }
 
 auto TypedBy(int dik) -> uint16_t
 {
-    return dik >= 0 && static_cast<size_t>(dik) < kDiks
-               ? gTyped.at(static_cast<size_t>(dik)).load(std::memory_order_acquire)
-               : 0;
+    return dik >= 0 && std::cmp_less(dik, kDiks) ? gTyped.at(static_cast<size_t>(dik)).load(std::memory_order_acquire)
+                                                 : 0;
 }
 
+// What the netcode asks for as its traffic limit (Host::TrafficLimit)
+constexpr reg2client::s32 kTrafficLimit = 16;
+
+// NOLINTBEGIN(bugprone-easily-swappable-parameters,cppcoreguidelines-interfaces-global-init): reg2client's signatures;
+// the lambdas read the game's globals when called, not here
 const reg2client::Host kHost = {
     .Globals = []() -> std::span<const reg2client::PortGlobal* const> {
         size_t count = 0;
         const PortGlobalEntry* const* ptr = RegisteredGlobals(&count);
+        // NOLINTNEXTLINE(cppcoreguidelines-pro-type-reinterpret-cast): the library's mirror of PortGlobalEntry
         return {reinterpret_cast<const reg2client::PortGlobal* const*>(ptr), count};
     },
     .GlobalAt = [](unsigned int ogAddr) -> void* { return RegisteredGlobalAtOrDie(ogAddr); },
@@ -115,18 +139,21 @@ const reg2client::Host kHost = {
     },
     .interp =
         {
-            .SetOffset = [](reg2client::SpritePtr s, reg2client::f32 dx, reg2client::f32 dy, reg2client::s32 rot,
-                            reg2client::f32 ease) { Smoothing::SetOffset(static_cast<Sprite*>(s), dx, dy, rot, ease); },
-            .OffsetOf = [](reg2client::SpritePtr s, reg2client::f32* dx, reg2client::f32* dy, reg2client::s32* rot)
-                -> bool { return Smoothing::OffsetOf(static_cast<Sprite*>(s), dx, dy, rot); },
-            .GlideFrom = [](reg2client::SpritePtr s, reg2client::f32 dx, reg2client::f32 dy,
-                            reg2client::f64 steps) { Smoothing::GlideFrom(static_cast<Sprite*>(s), dx, dy, steps); },
-            .GlideOffset = [](reg2client::SpritePtr s, reg2client::f32* dx, reg2client::f32* dy) -> bool {
-                return Smoothing::GlideOffset(static_cast<Sprite*>(s), dx, dy);
+            .SetOffset =
+                [](reg2client::SpritePtr sprite, reg2client::f32 dx, reg2client::f32 dy, reg2client::s32 rot,
+                   reg2client::f32 ease) { Smoothing::SetOffset(static_cast<Sprite*>(sprite), dx, dy, rot, ease); },
+            .OffsetOf = [](reg2client::SpritePtr sprite, reg2client::f32* dx, reg2client::f32* dy, reg2client::s32* rot)
+                -> bool { return Smoothing::OffsetOf(static_cast<Sprite*>(sprite), dx, dy, rot); },
+            .GlideFrom =
+                [](reg2client::SpritePtr sprite, reg2client::f32 dx, reg2client::f32 dy, reg2client::f64 steps) {
+                    Smoothing::GlideFrom(static_cast<Sprite*>(sprite), dx, dy, steps);
+                },
+            .GlideOffset = [](reg2client::SpritePtr sprite, reg2client::f32* dx, reg2client::f32* dy) -> bool {
+                return Smoothing::GlideOffset(static_cast<Sprite*>(sprite), dx, dy);
             },
             .SlideFrom =
-                [](reg2client::SpritePtr s, reg2client::SpritePtr from, reg2client::f32 muzzle, bool slide) {
-                    Smoothing::SlideFrom(static_cast<Sprite*>(s), static_cast<Sprite*>(from), muzzle, slide);
+                [](reg2client::SpritePtr sprite, reg2client::SpritePtr from, reg2client::f32 muzzle, bool slide) {
+                    Smoothing::SlideFrom(static_cast<Sprite*>(sprite), static_cast<Sprite*>(from), muzzle, slide);
                 },
             .SnapshotResim = Smoothing::SnapshotResim,
             .TakeSlideMeasure = Smoothing::TakeSlideMeasure,
@@ -170,9 +197,10 @@ const reg2client::Host kHost = {
             .TypedChar = [](int dik) -> unsigned short { return TypedBy(dik); },
         },
     .GameRandInt = [](reg2client::s16 max) -> reg2client::s16 { return gRng_6F6784.get_int_4F7AE0(max); },
-    .TrafficLimit = []() -> reg2client::s32 { return 16; },
+    .TrafficLimit = []() -> reg2client::s32 { return kTrafficLimit; },
     .UiCentred = [](bool /*on*/) {},
 };
+// NOLINTEND(bugprone-easily-swappable-parameters,cppcoreguidelines-interfaces-global-init)
 
 } // namespace
 
@@ -192,9 +220,9 @@ void NotifyFrameRendered()
     gFrameCount.fetch_add(1, std::memory_order_relaxed);
 }
 
-void NoteTyped(uint8_t dik, uint16_t ch)
+void NoteTyped(uint8_t dik, uint16_t typed)
 {
-    gTyped.at(dik).store(ch, std::memory_order_release);
+    gTyped.at(dik).store(typed, std::memory_order_release);
 }
 
 } // namespace PortReg2Multiplayer

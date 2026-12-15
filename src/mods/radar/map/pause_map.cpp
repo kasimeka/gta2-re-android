@@ -70,9 +70,13 @@ auto ViewOf(const Camera& camera) -> View
     }
     if (gForcedOpen.load(std::memory_order_acquire))
     {
-        view.edges.top = view.edges.top + (view.edges.bottom - view.edges.top) * 0.50F;
-        view.room.top = 4.0F;
-        view.room.bottom = 6.0F;
+        // Under a menu over the top half (the multiplayer scoreboard), with a small margin round it
+        constexpr float kMenuShare = 0.5F;
+        constexpr float kRoomTop = 4.0F;
+        constexpr float kRoomBottom = 6.0F;
+        view.edges.top += (view.edges.bottom - view.edges.top) * kMenuShare;
+        view.room.top = kRoomTop;
+        view.room.bottom = kRoomBottom;
     }
     return view;
 }

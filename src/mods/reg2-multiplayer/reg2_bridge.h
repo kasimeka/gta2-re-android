@@ -21,7 +21,7 @@ enum class SessionEventKind : int
 using SessionEventCallback = void (*)(SessionEventKind kind, int port, const std::string& host, bool isHost,
                                       const std::vector<std::string>& peers);
 
-void SetSessionEventCallback(SessionEventCallback cb);
+void SetSessionEventCallback(SessionEventCallback callback);
 void StartHostSession(int port, const std::string& playerName);
 void StartJoinSession(const std::string& host, int port, const std::string& playerName);
 void StopSession();

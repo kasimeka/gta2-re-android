@@ -2,9 +2,9 @@
 // ApplyOffsets, ApplyGlides, ApplySlides, FromPose), on fixed tables, one entry a sprite slot.
 #include "mods/reg2-multiplayer/smoothing.h"
 
-#include <windows.h>
 #include <types.hpp>
 #include "ang16.hpp"
+#include "enums.hpp"
 #include "sprite.hpp"
 
 #include <algorithm>
@@ -158,34 +158,38 @@ auto IsCarOrPed(const Sprite& sprite) -> bool
 }
 
 // An eased offset a step on: a critically damped spring to none, its drawn motion without a kink at a correction
-void Ease(Offset& o)
+void Ease(Offset& off)
 {
-    const float w = 1.0F / o.ease;
-    const float e = std::exp(-w);
-    const float tx = o.vx + w * o.dx;
-    const float ty = o.vy + w * o.dy;
-    const float tr = o.vrot + w * o.rot;
-    o.dx = (o.dx + tx) * e;
-    o.dy = (o.dy + ty) * e;
-    o.rot = (o.rot + tr) * e;
-    o.vx = (o.vx - w * tx) * e;
-    o.vy = (o.vy - w * ty) * e;
-    o.vrot = (o.vrot - w * tr) * e;
+    const float w = 1.0F / off.ease;
+    const float decay = std::exp(-w);
+    const float pullX = off.vx + (w * off.dx);
+    const float pullY = off.vy + (w * off.dy);
+    const float pullRot = off.vrot + (w * off.rot);
+    off.dx = (off.dx + pullX) * decay;
+    off.dy = (off.dy + pullY) * decay;
+    off.rot = (off.rot + pullRot) * decay;
+    off.vx = (off.vx - w * pullX) * decay;
+    off.vy = (off.vy - w * pullY) * decay;
+    off.vrot = (off.vrot - w * pullRot) * decay;
 }
 
-auto Settled(const Offset& o) -> bool
+auto Settled(const Offset& off) -> bool
 {
     constexpr float kBlock = 1.0F / 1024;
     constexpr float kHalfTurn = 0.5F;
-    return std::abs(o.dx) < kBlock && std::abs(o.dy) < kBlock && std::abs(o.vx) < kBlock && std::abs(o.vy) < kBlock &&
-           std::abs(o.rot) < kHalfTurn && std::abs(o.vrot) < kHalfTurn;
+    return std::abs(off.dx) < kBlock && std::abs(off.dy) < kBlock && std::abs(off.vx) < kBlock &&
+           std::abs(off.vy) < kBlock && std::abs(off.rot) < kHalfTurn && std::abs(off.vrot) < kHalfTurn;
 }
 
 // What is left of a glide at <time>: eased out, fastest at first
-auto GlideLeft(const Glide& g, double time) -> float
+auto GlideLeft(const Glide& glide, double time) -> float
 {
-    const double f = g.start < 0 ? 0 : g.steps > 0 ? (time - g.start) / g.steps : 1;
-    return f <= 0 ? 1.0F : f >= 1 ? 0.0F : static_cast<float>((1 - f) * (1 - f));
+    if (glide.start < 0)
+    {
+        return 1.0F;
+    }
+    const double done = glide.steps > 0 ? std::clamp((time - glide.start) / glide.steps, 0.0, 1.0) : 1.0;
+    return static_cast<float>((1 - done) * (1 - done));
 }
 
 // A sprite drawn from the corrected game after a rollback: anything but a car or a ped, whose slot and id may hold
@@ -233,25 +237,25 @@ void ApplyGlides(std::span<Sprite> pool)
 {
     for (size_t i = 0; i < pool.size(); i++)
     {
-        Glide& g = gGlides.at(i);
-        if (g.id == 0)
+        Glide& glide = gGlides.at(i);
+        if (glide.id == 0)
         {
             continue;
         }
-        if (g.start < 0)
+        if (glide.start < 0)
         {
-            g.start = gDrawTime;
+            glide.start = gDrawTime;
         }
-        const float left = GlideLeft(g, gDrawTime);
-        if (pool[i].field_20_instance_id != g.id || left <= 0)
+        const float left = GlideLeft(glide, gDrawTime);
+        if (pool[i].field_20_instance_id != glide.id || left <= 0)
         {
-            g = Glide{};
+            glide = Glide{};
             continue;
         }
         Save(pool[i], i);
         Pose drawn = PoseOf(pool[i]);
-        drawn.x += ToFix(g.dx * left);
-        drawn.y += ToFix(g.dy * left);
+        drawn.x += ToFix(glide.dx * left);
+        drawn.y += ToFix(glide.dy * left);
         SetPose(pool[i], drawn);
     }
 }
@@ -261,16 +265,17 @@ void ApplyOffsets(std::span<Sprite> pool, float alpha)
 {
     for (size_t i = 0; i < pool.size(); i++)
     {
-        const Offset& o = gOffsets.at(i);
-        if (o.id == 0 || pool[i].field_20_instance_id != o.id)
+        const Offset& off = gOffsets.at(i);
+        if (off.id == 0 || pool[i].field_20_instance_id != off.id)
         {
             continue;
         }
         Save(pool[i], i);
         Pose drawn = PoseOf(pool[i]);
-        drawn.x += ToFix(o.prevDx + (o.dx - o.prevDx) * alpha);
-        drawn.y += ToFix(o.prevDy + (o.dy - o.prevDy) * alpha);
-        drawn.rot = NormalTurn(drawn.rot + static_cast<s32>(std::lround(o.prevRot + (o.rot - o.prevRot) * alpha)));
+        drawn.x += ToFix(off.prevDx + ((off.dx - off.prevDx) * alpha));
+        drawn.y += ToFix(off.prevDy + ((off.dy - off.prevDy) * alpha));
+        drawn.rot =
+            NormalTurn(drawn.rot + static_cast<s32>(std::lround(off.prevRot + ((off.rot - off.prevRot) * alpha))));
         SetPose(pool[i], drawn);
     }
 }
@@ -289,11 +294,11 @@ void ApplySlides()
             continue;
         }
         const Sprite& from = *slide.from;
-        const float gx =
-            from.field_14_xy.x.ToFloat() + slide.muzzle * Ang16::sine_40F500(from.field_0_rotation).ToFloat();
-        const float gy =
-            from.field_14_xy.y.ToFloat() + slide.muzzle * Ang16::cosine_40F520(from.field_0_rotation).ToFloat();
-        const float gz = from.field_1C_zpos.ToFloat();
+        const float gunX =
+            from.field_14_xy.x.ToFloat() + (slide.muzzle * Ang16::sine_40F500(from.field_0_rotation).ToFloat());
+        const float gunY =
+            from.field_14_xy.y.ToFloat() + (slide.muzzle * Ang16::cosine_40F520(from.field_0_rotation).ToFloat());
+        const float gunZ = from.field_1C_zpos.ToFloat();
         const float x = sprite.field_14_xy.x.ToFloat();
         const float y = sprite.field_14_xy.y.ToFloat();
         const float z = sprite.field_1C_zpos.ToFloat();
@@ -302,24 +307,24 @@ void ApplySlides()
         {
             slide.start = gDrawTime;
         }
-        const float f = slide.slide ? static_cast<float>((gDrawTime - slide.start) / kSlideSteps) : 1.0F;
-        if (f < 1.0F)
+        const float done = slide.slide ? static_cast<float>((gDrawTime - slide.start) / kSlideSteps) : 1.0F;
+        if (done < 1.0F)
         {
             if (const auto slot = SlotOf(&sprite))
             {
                 Save(sprite, *slot);
             }
             Pose drawn = PoseOf(sprite);
-            drawn.x = ToFix(gx + (x - gx) * f);
-            drawn.y = ToFix(gy + (y - gy) * f);
-            drawn.z = ToFix(gz + (z - gz) * f);
+            drawn.x = ToFix(gunX + ((x - gunX) * done));
+            drawn.y = ToFix(gunY + ((y - gunY) * done));
+            drawn.z = ToFix(gunZ + ((z - gunZ) * done));
             SetPose(sprite, drawn);
         }
         if (first && gMeasureCount < kMaxMeasures)
         {
-            const float dx = sprite.field_14_xy.x.ToFloat() - gx;
-            const float dy = sprite.field_14_xy.y.ToFloat() - gy;
-            gMeasures.at(gMeasureCount++) = {std::hypot(x - gx, y - gy), std::hypot(dx, dy)};
+            const float dx = sprite.field_14_xy.x.ToFloat() - gunX;
+            const float dy = sprite.field_14_xy.y.ToFloat() - gunY;
+            gMeasures.at(gMeasureCount++) = {std::hypot(x - gunX, y - gunY), std::hypot(dx, dy)};
         }
         gSlides.at(kept++) = slide;
     }
@@ -334,31 +339,32 @@ void SetOffset(const Sprite* sprite, float dx, float dy, int rot, float ease)
     {
         return;
     }
-    Offset& o = gOffsets.at(*slot);
-    if (o.id != sprite->field_20_instance_id)
+    Offset& off = gOffsets.at(*slot);
+    if (off.id != sprite->field_20_instance_id)
     {
-        o = Offset{.id = sprite->field_20_instance_id, .ease = ease};
+        off = Offset{.id = sprite->field_20_instance_id, .ease = ease};
     }
     if (ease == 0 || (dx == 0 && dy == 0 && rot == 0))
     {
-        o.vx = o.vy = o.vrot = 0;
+        off.vx = off.vy = off.vrot = 0;
     }
-    o.dx = dx;
-    o.dy = dy;
-    o.rot = static_cast<float>(rot);
-    o.ease = ease;
+    off.dx = dx;
+    off.dy = dy;
+    off.rot = static_cast<float>(rot);
+    off.ease = ease;
 }
 
 auto OffsetOf(const Sprite* sprite, float* dx, float* dy, int* rot) -> bool
 {
     const auto slot = SlotOf(sprite);
-    const Offset* o = slot && gOffsets.at(*slot).id == sprite->field_20_instance_id ? &gOffsets.at(*slot) : nullptr;
-    *dx = o != nullptr ? o->dx : 0;
-    *dy = o != nullptr ? o->dy : 0;
-    *rot = o != nullptr ? static_cast<int>(std::lround(o->rot)) : 0;
-    return o != nullptr;
+    const Offset* off = slot && gOffsets.at(*slot).id == sprite->field_20_instance_id ? &gOffsets.at(*slot) : nullptr;
+    *dx = off != nullptr ? off->dx : 0;
+    *dy = off != nullptr ? off->dy : 0;
+    *rot = off != nullptr ? static_cast<int>(std::lround(off->rot)) : 0;
+    return off != nullptr;
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): reg2client's Host::interp
 void GlideFrom(const Sprite* sprite, float dx, float dy, double steps)
 {
     const auto slot = SlotOf(sprite);
@@ -366,19 +372,19 @@ void GlideFrom(const Sprite* sprite, float dx, float dy, double steps)
     {
         return;
     }
-    Glide& g = gGlides.at(*slot);
-    if (g.id == sprite->field_20_instance_id) // still gliding: from where it is drawn now
+    Glide& glide = gGlides.at(*slot);
+    if (glide.id == sprite->field_20_instance_id) // still gliding: from where it is drawn now
     {
-        const float left = GlideLeft(g, gDrawTime);
-        g.dx = g.dx * left + dx;
-        g.dy = g.dy * left + dy;
+        const float left = GlideLeft(glide, gDrawTime);
+        glide.dx = glide.dx * left + dx;
+        glide.dy = glide.dy * left + dy;
     }
     else
     {
-        g = Glide{.id = sprite->field_20_instance_id, .dx = dx, .dy = dy};
+        glide = Glide{.id = sprite->field_20_instance_id, .dx = dx, .dy = dy};
     }
-    g.start = -1;
-    g.steps = steps;
+    glide.start = -1;
+    glide.steps = steps;
 }
 
 auto GlideOffset(const Sprite* sprite, float* dx, float* dy) -> bool
@@ -388,10 +394,10 @@ auto GlideOffset(const Sprite* sprite, float* dx, float* dy) -> bool
     {
         return false;
     }
-    const Glide& g = gGlides.at(*slot);
-    const float left = GlideLeft(g, gDrawTime);
-    *dx = g.dx * left;
-    *dy = g.dy * left;
+    const Glide& glide = gGlides.at(*slot);
+    const float left = GlideLeft(glide, gDrawTime);
+    *dx = glide.dx * left;
+    *dy = glide.dy * left;
     return left > 0;
 }
 
@@ -399,11 +405,17 @@ void SlideFrom(Sprite* sprite, const Sprite* from, float muzzle, bool slide)
 {
     if (sprite != nullptr && from != nullptr && gSlideCount < kMaxSlides)
     {
-        gSlides.at(gSlideCount++) =
-            Slide{sprite, from, sprite->field_20_instance_id, from->field_20_instance_id, muzzle, slide, -1.0};
+        gSlides.at(gSlideCount++) = Slide{.sprite = sprite,
+                                          .from = from,
+                                          .id = sprite->field_20_instance_id,
+                                          .fromId = from->field_20_instance_id,
+                                          .muzzle = muzzle,
+                                          .slide = slide,
+                                          .start = -1.0};
     }
 }
 
+// NOLINTNEXTLINE(bugprone-easily-swappable-parameters): reg2client's Host::interp
 auto TakeSlideMeasure(float* wouldBe, float* drawn) -> bool
 {
     if (gMeasureCount == 0)
@@ -430,23 +442,23 @@ void BeforeStep()
 {
     gSteps++;
     gResimValid = false;
-    for (Offset& o : gOffsets)
+    for (Offset& off : gOffsets)
     {
-        if (o.id == 0)
+        if (off.id == 0)
         {
             continue;
         }
-        if ((o.dx == 0 && o.dy == 0 && o.rot == 0) || (o.ease > 0 && Settled(o)))
+        if ((off.dx == 0 && off.dy == 0 && off.rot == 0) || (off.ease > 0 && Settled(off)))
         {
-            o = Offset{};
+            off = Offset{};
             continue;
         }
-        o.prevDx = o.dx;
-        o.prevDy = o.dy;
-        o.prevRot = o.rot;
-        if (o.ease > 0)
+        off.prevDx = off.dx;
+        off.prevDy = off.dy;
+        off.prevRot = off.rot;
+        if (off.ease > 0)
         {
-            Ease(o);
+            Ease(off);
         }
     }
 }
