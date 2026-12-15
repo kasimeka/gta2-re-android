@@ -164,16 +164,15 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
             addView(chatRow)
         }
 
-    private val pollChat =
-        object : Runnable {
-            override fun run() {
-                if (!active) return
-                val text = Reg2ChatNative.chatText().trimEnd()
-                if (text != chatLog.text.toString()) chatLog.text = text
-                updateChatVisibility()
-                main.postDelayed(this, CHAT_POLL_MS)
-            }
-        }
+    private val pollChat = Runnable { refreshChatLog() }
+
+    private fun refreshChatLog() {
+        if (!active) return
+        val text = Reg2ChatNative.chatText().trimEnd()
+        if (text != chatLog.text.toString()) chatLog.text = text
+        updateChatVisibility()
+        main.postDelayed(pollChat, CHAT_POLL_MS)
+    }
 
     override val overlayView: View
         get() = container
