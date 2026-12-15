@@ -112,7 +112,6 @@ void StartJoinSession(const std::string& host, int port, const std::string& play
         gActivePort = port;
         gPhase = JoinPhase::RequestPending;
     }
-    EmitState(SessionEventKind::Connecting, port, host, false, {});
 }
 
 void StopSession()

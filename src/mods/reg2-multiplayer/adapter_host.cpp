@@ -7,6 +7,9 @@
 #include "NetPlay.hpp"
 #include "rng.hpp"
 
+#include <zlib.h>
+
+#include <algorithm>
 #include <array>
 #include <atomic>
 #include <cstddef>
@@ -39,6 +42,58 @@ auto NowNsImpl() -> unsigned long long
     timespec ts{};
     clock_gettime(CLOCK_MONOTONIC, &ts);
     return static_cast<unsigned long long>(ts.tv_sec) * 1000000000ULL + static_cast<unsigned long long>(ts.tv_nsec);
+}
+
+// reG2's port/src/cd_scripts.cpp: the CD release's res-2p..res-6p.SCR, each counted as the freeware's
+struct CdScript
+{
+    uint32_t mCdCrc;
+    uint32_t mFreewareCrc;
+    uint32_t mGenerator; // the first changed generator's offset in the script data; the second is 0x48 after it
+};
+constexpr std::array<CdScript, 5> kCdScripts{{
+    {0x08EA64EB, 0x93AB6BC9, 0x2AD4},
+    {0xEEC14D32, 0xBDADCD12, 0x2AF0},
+    {0x5250B2E2, 0x221DB4C4, 0x2B0C},
+    {0x1C8D0F49, 0xB69AC4CB, 0x2B28},
+    {0x5C8D77BB, 0x88F9DFB3, 0x2B44},
+}};
+
+// reG2's CdScripts::Fix: a data file's CRC-32 (zlib's, as the server's), 0 when it is missing; a CD script's is the
+// freeware's, and its script data (when given) gets the freeware's two generators
+auto FixCdScript(const char* path, uint8_t* scriptData) -> uint32_t
+{
+    FILE* f = gta2_fopen(path, "rb");
+    if (f == nullptr)
+    {
+        return 0;
+    }
+    uLong crc = crc32(0L, Z_NULL, 0);
+    std::array<Bytef, 1 << 16> buffer{};
+    size_t n = 0;
+    while ((n = fread(buffer.data(), 1, buffer.size(), f)) > 0)
+    {
+        crc = crc32(crc, buffer.data(), static_cast<uInt>(n));
+    }
+    gta2_fclose(f);
+
+    const auto script = std::ranges::find(kCdScripts, static_cast<uint32_t>(crc), &CdScript::mCdCrc);
+    if (script == kCdScripts.end())
+    {
+        return static_cast<uint32_t>(crc);
+    }
+    if (scriptData != nullptr)
+    {
+        // SCR_GENERATOR's mType, mObjId and mAmmo: the CD's two 5-shot rocket launchers become powerups 237 and 235
+        uint8_t* first = scriptData + script->mGenerator;
+        uint8_t* second = first + 0x48;
+        first[2] = 32; // GENERATOR_DECSET4
+        first[0x1A] = 237;
+        first[0x20] = 0;
+        second[0x1A] = 235;
+        second[0x20] = 1;
+    }
+    return script->mFreewareCrc;
 }
 
 auto PopChatChar() -> uint16_t
@@ -90,8 +145,8 @@ const reg2client::Host kHost = {
             .OfferNetwork = [](reg2client::s32, const wchar_t*) {},
             .OnPlayers = []() -> bool { return false; },
         },
-    .OpenFile = [](const char* name, const char* mode) -> FILE* { return fopen(name, mode); },
-    .FixCdScript = [](const char*, uint8_t*) -> uint32_t { return 0; },
+    .OpenFile = gta2_fopen,
+    .FixCdScript = FixCdScript,
     .FontRemap = [](reg2client::s32 /*font*/, reg2client::s32 player) -> reg2client::s32 { return player; },
     .MixerStats = [](reg2client::PortMixerStats* out) {
         if (out != nullptr)

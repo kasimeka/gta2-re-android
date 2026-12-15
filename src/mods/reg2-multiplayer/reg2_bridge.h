@@ -10,10 +10,11 @@ namespace PortMultiplayer
 
 enum class SessionEventKind : int
 {
+    // The ids Reg2MultiplayerBridge.onNativeState reads (EVENT_*)
     Idle = 0,
     Hosting = 1,
-    Connecting = 2,
-    Connected = 3,
+    Connected = 2,
+    PeersUpdated = 3,
     Error = 4,
 };
 
