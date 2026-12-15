@@ -51,10 +51,12 @@ tidy_build() {
   local db
   db=$(db_with "$1")
   python3 -c '
-import json, sys
+import json, os, sys
+src = os.path.realpath("src") + os.sep
 for entry in json.load(open(sys.argv[1] + "/compile_commands.json")):
-    if "/src/" in entry["file"] and "/build/src/" not in entry["file"] and "/third_party/" not in entry["file"]:
-        print(entry["file"], end="\0")' "${db}" \
+    file = os.path.realpath(os.path.join(entry["directory"], entry["file"]))
+    if file.startswith(src) and "/third_party/" not in file:
+        print(file, end="\0")' "${db}" \
     | xargs -0 -P 8 -n 4 clang-tidy -p "${db}" --quiet
 }
 
