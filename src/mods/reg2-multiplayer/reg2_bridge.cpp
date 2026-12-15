@@ -6,6 +6,7 @@
 #include "mods/reg2-multiplayer/smoothing.h"
 #include "common/alloc_check.h"
 #include "common/log.h"
+#include "common/triple_buffer.h"
 #include "reg2client/hooks.hpp"
 #include "reg2client/session.hpp"
 
@@ -17,83 +18,81 @@
 
 #include <algorithm>
 #include <atomic>
-#include <mutex>
 #include <string>
-#include <vector>
 
 namespace PortReg2Multiplayer
 {
 namespace
 {
 
+// The UI's last word to the game thread, which takes it on its next poll
+enum class Command : uint8_t
+{
+    None,
+    Join, // the request in gRequests
+    Leave,
+};
+
+// Where a join is, the game thread's alone
 enum class JoinPhase : uint8_t
 {
     Idle,
-    RequestPending,
     Polling,
     InGame,
-    LeavePending,
 };
 
-std::mutex gMutex;
-SessionEventCallback gEventCb = nullptr;
+std::atomic<SessionEventCallback> gEventCb{nullptr};
+std::atomic<Command> gCommand{Command::None};
+TripleBuffer<reg2client::JoinRequest> gRequests; // UI thread to the game thread
 JoinPhase gPhase = JoinPhase::Idle;
-reg2client::JoinRequest gPendingReq{};
+std::string gActiveHost;
+int gActivePort = 0;
 constexpr int32_t kUsPerMs = 1000;
 // What the steps so far fell short of the netcode's pace, under a millisecond (the game's clock counts whole ones)
 int32_t gPaceCarryUs = 0;
-std::string gActiveHost;
-int gActivePort = 0;
 
-void EmitState(SessionEventKind kind, int port, const std::string& host, bool isHost,
-               const std::vector<std::string>& peers)
+void EmitState(SessionEventKind kind, int port, const std::string& host)
 {
-    SessionEventCallback cb = nullptr;
+    if (SessionEventCallback cb = gEventCb.load(std::memory_order_acquire))
     {
-        std::lock_guard<std::mutex> lock(gMutex);
-        cb = gEventCb;
+        cb(kind, port, host, false, {});
     }
-    if (cb != nullptr)
-    {
-        cb(kind, port, host, isHost, peers);
-    }
+}
+
+// Game thread: the join's every change of phase, and what the app is told of it
+void MoveTo(JoinPhase phase, SessionEventKind kind, const std::string& message)
+{
+    gPhase = phase;
+    EmitState(kind, kind == SessionEventKind::Connected || kind == SessionEventKind::Error ? gActivePort : 0, message);
 }
 
 } // namespace
 
 void SetSessionEventCallback(SessionEventCallback cb)
 {
-    std::lock_guard<std::mutex> lock(gMutex);
-    gEventCb = cb;
+    gEventCb.store(cb, std::memory_order_release);
 }
 
 void StartHostSession(int port, const std::string& /*playerName*/)
 {
-    EmitState(SessionEventKind::Error, port, "reg2client is client-only; join a reG2 server", false, {});
+    EmitState(SessionEventKind::Error, port, "reg2client is client-only; join a reG2 server");
 }
 
 void StartJoinSession(const std::string& host, int port, const std::string& playerName)
 {
-    {
-        std::lock_guard<std::mutex> lock(gMutex);
-        gPendingReq = reg2client::JoinRequest{
-            .host = host,
-            .port = static_cast<uint16_t>(port > 0 && port <= 65535 ? port : 0),
-            .name = playerName,
-        };
-        gActiveHost = host;
-        gActivePort = port;
-        gPhase = JoinPhase::RequestPending;
-    }
+    gRequests.Back() = reg2client::JoinRequest{
+        .host = host,
+        .port = static_cast<uint16_t>(port > 0 && port <= 65535 ? port : 0),
+        .name = playerName,
+    };
+    gRequests.Publish();
+    gCommand.store(Command::Join, std::memory_order_release);
 }
 
 void StopSession()
 {
-    {
-        std::lock_guard<std::mutex> lock(gMutex);
-        gPhase = JoinPhase::LeavePending;
-    }
-    EmitState(SessionEventKind::Idle, 0, "", false, {});
+    gCommand.store(Command::Leave, std::memory_order_release);
+    EmitState(SessionEventKind::Idle, 0, "");
 }
 
 auto PollPendingJoin() -> bool
@@ -101,73 +100,55 @@ auto PollPendingJoin() -> bool
     [[maybe_unused]] const AllocCheck::Exempt netcode;
     InitReg2Client();
 
-    JoinPhase phase = JoinPhase::Idle;
-    reg2client::JoinRequest req{};
-    std::string host;
-    int port = 0;
+    switch (gCommand.exchange(Command::None, std::memory_order_acq_rel))
     {
-        std::lock_guard<std::mutex> lock(gMutex);
-        phase = gPhase;
-        req = gPendingReq;
-        host = gActiveHost;
-        port = gActivePort;
-    }
-
-    if (phase == JoinPhase::LeavePending)
-    {
+    case Command::Leave:
         reg2client::CancelJoin();
-        std::lock_guard<std::mutex> lock(gMutex);
         gPhase = JoinPhase::Idle;
         return false;
-    }
-
-    if (phase == JoinPhase::RequestPending)
+    case Command::Join:
     {
+        if (gPhase == JoinPhase::Polling)
+        {
+            reg2client::CancelJoin();
+        }
+        const reg2client::JoinRequest& req = gRequests.Latest();
+        gActiveHost = req.host;
+        gActivePort = req.port;
         std::string err;
         if (!reg2client::Join(req, &err))
         {
             PortLog::Print(PortLog::Level::Error, "GTA2_MP", "reg2client::Join failed: %s", err.c_str());
-            {
-                std::lock_guard<std::mutex> lock(gMutex);
-                gPhase = JoinPhase::Idle;
-            }
-            EmitState(SessionEventKind::Error, port, err.empty() ? "Join failed" : err, false, {});
+            MoveTo(JoinPhase::Idle, SessionEventKind::Error, err.empty() ? "Join failed" : err);
             return false;
         }
-        std::lock_guard<std::mutex> lock(gMutex);
         gPhase = JoinPhase::Polling;
-        phase = JoinPhase::Polling;
+        break;
+    }
+    case Command::None:
+        break;
     }
 
-    if (phase == JoinPhase::Polling)
+    if (gPhase != JoinPhase::Polling)
     {
-        std::string err;
-        const auto status = reg2client::PollJoin(nullptr, &err); // Play boots the welcomed game itself
-        if (status == reg2client::JoinStatus::Waiting)
-        {
-            return false;
-        }
-        if (status == reg2client::JoinStatus::Failed)
-        {
-            PortLog::Print(PortLog::Level::Error, "GTA2_MP", "reg2client::PollJoin failed: %s", err.c_str());
-            {
-                std::lock_guard<std::mutex> lock(gMutex);
-                gPhase = JoinPhase::Idle;
-            }
-            EmitState(SessionEventKind::Error, port, err.empty() ? "Connection failed" : err, false, {});
-            return false;
-        }
-        {
-            std::lock_guard<std::mutex> lock(gMutex);
-            gPhase = JoinPhase::InGame;
-        }
-        Smoothing::Clear();
-        reg2client::Play();
-        EmitState(SessionEventKind::Connected, port, host, false, {});
-        return true;
+        return false;
     }
-
-    return false;
+    std::string err;
+    switch (reg2client::PollJoin(nullptr, &err)) // Play boots the welcomed game itself
+    {
+    case reg2client::JoinStatus::Waiting:
+        return false;
+    case reg2client::JoinStatus::Failed:
+        PortLog::Print(PortLog::Level::Error, "GTA2_MP", "reg2client::PollJoin failed: %s", err.c_str());
+        MoveTo(JoinPhase::Idle, SessionEventKind::Error, err.empty() ? "Connection failed" : err);
+        return false;
+    case reg2client::JoinStatus::Welcomed:
+        break;
+    }
+    Smoothing::Clear();
+    reg2client::Play();
+    MoveTo(JoinPhase::InGame, SessionEventKind::Connected, gActiveHost);
+    return true;
 }
 
 void OnAfterTick()
@@ -233,19 +214,8 @@ auto OnLeaveNetworkGame() -> int
     [[maybe_unused]] const AllocCheck::Exempt netcode;
     const int page = reg2client::Leave();
     Smoothing::Clear();
-    {
-        std::lock_guard<std::mutex> lock(gMutex);
-        gPhase = JoinPhase::Idle;
-    }
     const std::string& why = reg2client::LeftWhy();
-    if (!why.empty())
-    {
-        EmitState(SessionEventKind::Error, 0, why, false, {});
-    }
-    else
-    {
-        EmitState(SessionEventKind::Idle, 0, "", false, {});
-    }
+    MoveTo(JoinPhase::Idle, why.empty() ? SessionEventKind::Idle : SessionEventKind::Error, why);
     return page;
 }
 
