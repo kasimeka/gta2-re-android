@@ -124,7 +124,7 @@ auto ScoreboardText(JNIEnv* env, jobject /*unused*/) -> jstring
     return env->NewStringUTF(out.c_str());
 }
 
-void SetOverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
+void OverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
 {
     PortMultiplayer::SetOverlayOpen(open == JNI_TRUE);
 }
@@ -147,7 +147,7 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("nativeLeave", "()V", Leave),
         Jni::Native("nativeStartMatch", "()V", StartMatch),
         Jni::Native("nativeScoreboardText", "()Ljava/lang/String;", ScoreboardText),
-        Jni::Native("nativeSetOverlayOpen", "(Z)V", SetOverlayOpen),
+        Jni::Native("nativeSetOverlayOpen", "(Z)V", OverlayOpen),
         Jni::Native("nativeSendChat", "(Ljava/lang/String;)V", SendChat),
     });
     return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
