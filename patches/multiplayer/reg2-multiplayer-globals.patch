@@ -1,0 +1,26 @@
+--- a/Source/Function.hpp
++++ b/Source/Function.hpp
+@@ -184,12 +184,23 @@
+     #define WIP_IMPLEMENTED
+     #define __stdcall
+ 
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    #include "reg2-multiplayer/port_globals.h"
++    #define DEFINE_GLOBAL(type, name, addr) type name; PORT_GLOBAL_REGISTER(name, addr)
++    #define DEFINE_STATIC_GLOBAL(type, name, addr) static type name; PORT_GLOBAL_REGISTER(name, addr)
++    #define DEFINE_GLOBAL_INIT(type, name, value, addr) type name = value; PORT_GLOBAL_REGISTER(name, addr)
++
++    #define DEFINE_GLOBAL_ARRAY(type, name, size, addr) type name[size]; PORT_GLOBAL_REGISTER(name, addr)
++    #define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, va_args) \
++        type name[size] = {va_args}; PORT_GLOBAL_REGISTER(name, addr)
++#else
+     #define DEFINE_GLOBAL(type, name, addr) type name
+     #define DEFINE_STATIC_GLOBAL(type, name, addr) static type name
+     #define DEFINE_GLOBAL_INIT(type, name, value, addr) type name = value
+ 
+     #define DEFINE_GLOBAL_ARRAY(type, name, size, addr) type name[size]
+     #define DEFINE_GLOBAL_ARRAY_INIT(type, name, size, addr, va_args) type name[size] = {va_args}
++#endif
+ 
+     #define EXTERN_GLOBAL(type, name) extern type name
+     #define EXTERN_GLOBAL_ARRAY(type, name, size) extern type name[size]
