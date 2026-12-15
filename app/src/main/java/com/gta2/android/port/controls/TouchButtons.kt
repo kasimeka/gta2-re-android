@@ -157,22 +157,28 @@ internal fun shownButtons(
     scheme: ControlScheme,
     showMultiplayerButton: Boolean = false,
     inMultiplayerGame: Boolean = false,
-): Array<ButtonId> =
-    when (pad) {
-        Pad.MENU -> if (showMultiplayerButton) MENU_BUTTONS_WITH_MP else MENU_BUTTONS
-        Pad.ON_FOOT ->
-            when (scheme) {
-                ControlScheme.COMPACT -> if (inMultiplayerGame) COMPACT_BUTTONS_MP else COMPACT_BUTTONS
-                ControlScheme.CLASSIC ->
-                    when (walk) {
-                        WalkStick.EIGHT_WAY -> if (inMultiplayerGame) WALK_BUTTONS_MP else WALK_BUTTONS
-                        WalkStick.STEER_SLIDER -> if (inMultiplayerGame) GAME_BUTTONS_MP else GAME_BUTTONS
-                    }
-            }
-        Pad.IN_CAR ->
-            when (scheme) {
-                ControlScheme.COMPACT -> if (inMultiplayerGame) COMPACT_CAR_BUTTONS_MP else COMPACT_CAR_BUTTONS
-                ControlScheme.CLASSIC -> if (inMultiplayerGame) CAR_BUTTONS_MP else CAR_BUTTONS
+): Array<ButtonId> {
+    val (plain, multiplayer) =
+        when (pad) {
+            Pad.MENU -> MENU_BUTTONS to MENU_BUTTONS_WITH_MP
+            Pad.ON_FOOT -> onFootButtons(walk, scheme)
+            Pad.IN_CAR ->
+                when (scheme) {
+                    ControlScheme.COMPACT -> COMPACT_CAR_BUTTONS to COMPACT_CAR_BUTTONS_MP
+                    ControlScheme.CLASSIC -> CAR_BUTTONS to CAR_BUTTONS_MP
+                }
+        }
+    val withMultiplayer = if (pad == Pad.MENU) showMultiplayerButton else inMultiplayerGame
+    return if (withMultiplayer) multiplayer else plain
+}
+
+private fun onFootButtons(walk: WalkStick, scheme: ControlScheme): Pair<Array<ButtonId>, Array<ButtonId>> =
+    when (scheme) {
+        ControlScheme.COMPACT -> COMPACT_BUTTONS to COMPACT_BUTTONS_MP
+        ControlScheme.CLASSIC ->
+            when (walk) {
+                WalkStick.EIGHT_WAY -> WALK_BUTTONS to WALK_BUTTONS_MP
+                WalkStick.STEER_SLIDER -> GAME_BUTTONS to GAME_BUTTONS_MP
             }
     }
 

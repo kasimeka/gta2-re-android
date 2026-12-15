@@ -638,19 +638,14 @@ class TouchControlsOverlay(
         val id =
             buttonAt(shown(), layout, stripShift, at.x, at.y)?.takeIf { spare == null || it in PAUSE_SCREEN_BUTTONS }
         if (id != null) {
-            when (val pressed = id.action) {
-                ButtonAction.OpenSettings -> return true
-                ButtonAction.OpenMultiplayer -> {
-                    onOpenMultiplayer()
-                    return false
-                }
-                ButtonAction.ToggleMultiplayer -> {
-                    onToggleMultiplayerOverlay()
-                    return false
-                }
-                is ButtonAction.Key -> holdButton(id, pressed.key, pid)
+            return when (val pressed = id.action) {
+                ButtonAction.OpenSettings -> true
+                ButtonAction.OpenMultiplayer -> false.also { onOpenMultiplayer() }
+                ButtonAction.ToggleMultiplayer -> false.also { onToggleMultiplayerOverlay() }
+                is ButtonAction.Key -> false.also { holdButton(id, pressed.key, pid) }
             }
-        } else if (spare != null) {
+        }
+        if (spare != null) {
             spare.down(pid, at)
         } else if (stickKind() != StickKind.NONE && layout.stickZone.contains(at.x, at.y)) {
             pointers.pressStick(pid, at)
@@ -708,9 +703,9 @@ class TouchControlsOverlay(
     private fun keyOf(id: ButtonId): GameKey =
         when (val action = id.action) {
             is ButtonAction.Key -> action.key
-            ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
-            ButtonAction.OpenMultiplayer -> error("$id opens multiplayer and is never held")
-            ButtonAction.ToggleMultiplayer -> error("$id toggles multiplayer overlay and is never held")
+            ButtonAction.OpenSettings,
+            ButtonAction.OpenMultiplayer,
+            ButtonAction.ToggleMultiplayer -> error("$id is tapped, never held")
         }
 
     /** Moves the knob to the active stick pointer and sends what changed. */

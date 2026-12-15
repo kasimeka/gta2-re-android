@@ -36,11 +36,9 @@ data class Endpoint(val host: String, val port: Port) {
 
         fun parse(rawHost: String, rawPort: String): Endpoint? {
             val host = rawHost.trim()
-            if (host.isEmpty() || host.length > MAX_HOST_LENGTH || host.any(Char::isWhitespace)) {
-                return null
-            }
-            val port = Port.parse(rawPort) ?: return null
-            return Endpoint(host, port)
+            val validHost = host.isNotEmpty() && host.length <= MAX_HOST_LENGTH && host.none(Char::isWhitespace)
+            val port = Port.parse(rawPort)
+            return if (validHost && port != null) Endpoint(host, port) else null
         }
     }
 }
