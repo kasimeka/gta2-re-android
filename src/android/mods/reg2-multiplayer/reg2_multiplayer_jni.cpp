@@ -132,7 +132,7 @@ void OverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
 }
 
 // Before the chat presses a key (Reg2ChatTyper): the character its press types, for the server's copy of the line
-void NoteTyped(JNIEnv* /*unused*/, jobject /*unused*/, jint dik, jint ch)
+void TypedByKey(JNIEnv* /*unused*/, jobject /*unused*/, jint dik, jint ch)
 {
     GTA2_ASSERT(dik > 0 && dik <= 0xFF, "scan code %d is not a DIK code", dik);
     GTA2_ASSERT(ch >= 0 && ch <= 0xFFFF, "character %d is not UTF-16", ch);
@@ -153,7 +153,7 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("nativeStartMatch", "()V", StartMatch),
         Jni::Native("nativeScoreboardText", "()Ljava/lang/String;", ScoreboardText),
         Jni::Native("nativeSetOverlayOpen", "(Z)V", OverlayOpen),
-        Jni::Native("nativeNoteTyped", "(II)V", NoteTyped),
+        Jni::Native("nativeNoteTyped", "(II)V", TypedByKey),
     });
     return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
 }
