@@ -220,7 +220,15 @@ clang-tidy -p "${db}" --quiet --extra-arg=-DGTA2_ALLOC_CHECK src/common/alloc_ch
 
 # A switch is defined when on and absent when off, and code tests it with #ifdef only: one defined to 0 would read as on.
 step "No switch defined to 0"
-zeroes=$(grep -rlE --include=compile_commands.json -e '-D ?GTA2_[A-Z0-9_]+=0\b' app/.cxx || true)
+# Only the builds configured since the build files last changed: an older one would be reconfigured before its next use.
+newest_build_file=app/src/main/cpp/CMakeLists.txt
+for build_file in app/build.gradle.kts src/*/sources.cmake src/*/*/sources.cmake; do
+  if [[ ${build_file} -nt ${newest_build_file} ]]; then
+    newest_build_file=${build_file}
+  fi
+done
+zeroes=$(find app/.cxx -name compile_commands.json -newer "${newest_build_file}" -print0 \
+  | xargs -0 -r grep -lE -e '-D ?GTA2_[A-Z0-9_]+=0\b' || true)
 if [[ -n ${zeroes} ]]; then
   printf 'A GTA2_ switch is defined to 0 in:\n%s\n' "${zeroes}"
   exit 1
