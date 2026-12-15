@@ -272,6 +272,8 @@ if(GTA2_ENABLE_REG2_MULTIPLAYER)
     FetchContent_MakeAvailable(reg2_net)
     # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.
     target_link_libraries(reg2client PRIVATE gta2_abi)
+    # Its data files open where the game's do
+    target_compile_options(reg2client PRIVATE -include "${GTA2_SRC}/mods/reg2-multiplayer/reg2client_files.h")
     target_include_directories(gta2native SYSTEM PRIVATE "${reg2_net_SOURCE_DIR}/include")
 endif()
 
