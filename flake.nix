@@ -95,6 +95,7 @@
               sdk
               pkgs.gradle_9
               pkgs.ninja
+              pkgs.ccache
               pkgs.git
               # Linters and formatters (README, "Checks")
               ndkClangTools
@@ -118,14 +119,25 @@
             ANDROID_HOME = sdkRoot;
             ANDROID_SDK_ROOT = sdkRoot;
             ANDROID_NDK_ROOT = ndkRoot;
+            # Every native build directory (one per -Pgta2.* variant, and a fresh one after a clean) compiles through
+            # ccache, so an unchanged source is compiled once
+            CMAKE_C_COMPILER_LAUNCHER = "ccache";
+            CMAKE_CXX_COMPILER_LAUNCHER = "ccache";
 
             shellHook = ''
+              # Paths under the checkout hash relative to it, so other checkouts and worktrees share the cache
+              export CCACHE_BASEDIR="$PWD"
               # Profiling tools from the NDK: simpleperf and its scripts, llvm-symbolizer, llvm-readelf. Appended, so
               # the NDK's clang and ld never shadow the shell's own.
               export PATH="$PATH:${ndkRoot}/simpleperf/bin/${ndkHost}/x86_64:${ndkRoot}/simpleperf:${ndkBin}"
 
+              # sdk.dir follows the shell's SDK, which moves whenever the flake's SDK packages change; the rest of
+              # local.properties (signing) is kept
               if [ ! -f local.properties ]; then
                 printf 'sdk.dir=%s\n' "$ANDROID_HOME" > local.properties
+              elif ! grep -qxF "sdk.dir=$ANDROID_HOME" local.properties; then
+                { grep -v '^sdk\.dir=' local.properties; printf 'sdk.dir=%s\n' "$ANDROID_HOME"; } > local.properties.new
+                mv local.properties.new local.properties
               fi
 
               echo "GTA2 Android dev shell: $(java -version 2>&1 | head -n1)"

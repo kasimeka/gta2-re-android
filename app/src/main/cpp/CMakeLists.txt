@@ -213,8 +213,11 @@ target_compile_options(gta2native PRIVATE
 )
 
 set(GTA2_EXPORTS "${CMAKE_CURRENT_LIST_DIR}/libgta2native.map")
+# The ThinLTO link keeps each module's optimised code by its inputs' hash, so a link after a few changed sources
+# optimises only those again; the output is the same.
+set(GTA2_THINLTO_CACHE "-Wl,--thinlto-cache-dir=${CMAKE_BINARY_DIR}/thinlto-cache;-Wl,--thinlto-cache-policy=cache_size_bytes=1g")
 target_link_options(gta2native PRIVATE
-    "$<${GTA2_OPTIMISED}:-flto=thin;-Wl,--icf=safe;-Wl,-O3>"
+    "$<${GTA2_OPTIMISED}:-flto=thin;-Wl,--icf=safe;-Wl,-O3;${GTA2_THINLTO_CACHE}>"
     -Wl,--gc-sections
     -Wl,--as-needed
     -Wl,--exclude-libs,ALL
