@@ -54,14 +54,22 @@ PortRadar::Rgba ArrowBlipColour(const ArrowTrace& target, size_t sprite)
     }
     switch (sprite)
     {
-        case 1: return PortRadar::RgbaOf(0x0028D050U); // green
-        case 2: return PortRadar::RgbaOf(0x003888FFU); // blue
-        case 3: return PortRadar::RgbaOf(0x00D8D8E0U); // silver
-        case 4: return PortRadar::RgbaOf(0x0020D8E8U); // cyan
-        case 5: return PortRadar::RgbaOf(0x00FFE030U); // yellow
-        case 6: return PortRadar::RgbaOf(0x00FF8820U); // orange
-        case 7: return PortRadar::RgbaOf(0x00FF3838U); // red
-        default: return kMissionColour;
+    case 1:
+        return PortRadar::RgbaOf(0x0028D050U); // green
+    case 2:
+        return PortRadar::RgbaOf(0x003888FFU); // blue
+    case 3:
+        return PortRadar::RgbaOf(0x00D8D8E0U); // silver
+    case 4:
+        return PortRadar::RgbaOf(0x0020D8E8U); // cyan
+    case 5:
+        return PortRadar::RgbaOf(0x00FFE030U); // yellow
+    case 6:
+        return PortRadar::RgbaOf(0x00FF8820U); // orange
+    case 7:
+        return PortRadar::RgbaOf(0x00FF3838U); // red
+    default:
+        return kMissionColour;
     }
 }
 constexpr float kPlaceHalfSide = 3.0F;
@@ -204,10 +212,9 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& p
         {
             continue;
         }
-        missions[missionCount++] =
-            Mission{.at = aim,
-                    .level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ),
-                    .colour = ArrowBlipColour(*target, sprite)};
+        missions[missionCount++] = Mission{.at = aim,
+                                           .level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ),
+                                           .colour = ArrowBlipColour(*target, sprite)};
     }
     for (size_t gangColour = 0; gangColour < nearest.size(); ++gangColour)
     {

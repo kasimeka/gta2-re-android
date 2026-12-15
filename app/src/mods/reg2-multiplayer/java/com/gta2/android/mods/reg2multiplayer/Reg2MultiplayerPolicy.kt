@@ -61,8 +61,7 @@ sealed interface LobbyState {
 
     data class Connecting(val endpoint: Endpoint) : LobbyState
 
-    data class InLobby(val endpoint: Endpoint, val players: List<Peer>, val isHost: Boolean) :
-        LobbyState
+    data class InLobby(val endpoint: Endpoint, val players: List<Peer>, val isHost: Boolean) : LobbyState
 
     data class Failed(val reason: DisconnectReason, val detail: String? = null) : LobbyState
 }
@@ -72,8 +71,7 @@ sealed interface LobbyEvent {
 
     data class ConnectStarted(val endpoint: Endpoint) : LobbyEvent
 
-    data class Joined(val endpoint: Endpoint, val players: List<Peer>, val isHost: Boolean) :
-        LobbyEvent
+    data class Joined(val endpoint: Endpoint, val players: List<Peer>, val isHost: Boolean) : LobbyEvent
 
     data class PeersUpdated(val players: List<Peer>) : LobbyEvent
 
@@ -87,23 +85,16 @@ object MultiplayerPolicy {
 
     fun transition(state: LobbyState, event: LobbyEvent): LobbyState =
         when (event) {
-            is LobbyEvent.HostStarted ->
-                LobbyState.Hosting(event.port, listOf(event.self))
-            is LobbyEvent.ConnectStarted ->
-                LobbyState.Connecting(event.endpoint)
-            is LobbyEvent.Joined ->
-                LobbyState.InLobby(event.endpoint, event.players.take(MAX_PLAYERS), event.isHost)
+            is LobbyEvent.HostStarted -> LobbyState.Hosting(event.port, listOf(event.self))
+            is LobbyEvent.ConnectStarted -> LobbyState.Connecting(event.endpoint)
+            is LobbyEvent.Joined -> LobbyState.InLobby(event.endpoint, event.players.take(MAX_PLAYERS), event.isHost)
             is LobbyEvent.PeersUpdated ->
                 when (state) {
-                    is LobbyState.Hosting ->
-                        state.copy(players = event.players.take(MAX_PLAYERS))
-                    is LobbyState.InLobby ->
-                        state.copy(players = event.players.take(MAX_PLAYERS))
+                    is LobbyState.Hosting -> state.copy(players = event.players.take(MAX_PLAYERS))
+                    is LobbyState.InLobby -> state.copy(players = event.players.take(MAX_PLAYERS))
                     else -> state
                 }
-            is LobbyEvent.Failed ->
-                LobbyState.Failed(event.reason, event.detail)
-            LobbyEvent.Left ->
-                LobbyState.Idle
+            is LobbyEvent.Failed -> LobbyState.Failed(event.reason, event.detail)
+            LobbyEvent.Left -> LobbyState.Idle
         }
 }

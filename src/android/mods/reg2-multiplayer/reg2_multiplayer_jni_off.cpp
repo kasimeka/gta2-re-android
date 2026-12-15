@@ -1,18 +1,27 @@
 #include "android/natives.h"
 
-namespace PortMultiplayer {
+namespace PortMultiplayer
+{
 
-bool RegisterNatives(JNIEnv* /*env*/) {
+bool RegisterNatives(JNIEnv* /*env*/)
+{
     return true;
 }
 
-bool HasPendingWelcome() {
+bool HasPendingWelcome()
+{
     return false;
 }
 
-void ApplyPendingWelcome() {}
+void ApplyPendingWelcome()
+{
+}
 
-void PollFrame(uint32_t /*buttons*/) {}
-void OnExitGame() {}
+void PollFrame(uint32_t /*buttons*/)
+{
+}
+void OnExitGame()
+{
+}
 
-}  // namespace PortMultiplayer
+} // namespace PortMultiplayer

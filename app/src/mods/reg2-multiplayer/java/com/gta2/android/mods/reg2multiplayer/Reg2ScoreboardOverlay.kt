@@ -20,9 +20,9 @@ import com.gta2.android.port.settings.ModSlice
 /**
  * In-game MP overlay controller:
  * - Single-tap MP button toggles the native scoreboard + scrollable/zoomable map.
- * - During active MP gameplay (when MP pause/map overlay is closed), shows a compact translucent
- *   CHAT button beside the chat area (right of the small radar). Tapping it highlights an inline
- *   Minecraft-style input rectangle right below the chat messages and pops up the keyboard.
+ * - During active MP gameplay (when MP pause/map overlay is closed), shows a compact translucent CHAT button beside the
+ *   chat area (right of the small radar). Tapping it highlights an inline Minecraft-style input rectangle right below
+ *   the chat messages and pops up the keyboard.
  */
 internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.ScoreboardOverlay {
     private val main = Handler(Looper.getMainLooper())
@@ -102,16 +102,19 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
             visibility = View.GONE
             layoutParams =
                 LinearLayout.LayoutParams(
-                    0,
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    1f,
-                ).apply {
-                    marginEnd = (6 * density).toInt()
-                }
+                        0,
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        1f,
+                    )
+                    .apply {
+                        marginEnd = (6 * density).toInt()
+                    }
             setOnEditorActionListener { _, actionId, event ->
                 val isSend =
                     actionId == EditorInfo.IME_ACTION_SEND ||
-                        (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
+                        (event != null &&
+                            event.keyCode == KeyEvent.KEYCODE_ENTER &&
+                            event.action == KeyEvent.ACTION_DOWN)
                 if (isSend) {
                     submitInlineChat()
                     true
@@ -131,18 +134,18 @@ internal class Reg2ScoreboardOverlay(private val context: Context) : ModSlice.Sc
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.END or Gravity.CENTER_VERTICAL
             val isPortrait = screenH > screenW
-            val bottomOffset =
-                if (isPortrait) (screenH * 0.455f).toInt() else (8 * density).toInt()
+            val bottomOffset = if (isPortrait) (screenH * 0.455f).toInt() else (8 * density).toInt()
             layoutParams =
                 FrameLayout.LayoutParams(
-                    FrameLayout.LayoutParams.MATCH_PARENT,
-                    FrameLayout.LayoutParams.WRAP_CONTENT,
-                    Gravity.BOTTOM or Gravity.END,
-                ).apply {
-                    marginStart = (screenW * 0.27f).toInt()
-                    marginEnd = (8 * density).toInt()
-                    bottomMargin = bottomOffset
-                }
+                        FrameLayout.LayoutParams.MATCH_PARENT,
+                        FrameLayout.LayoutParams.WRAP_CONTENT,
+                        Gravity.BOTTOM or Gravity.END,
+                    )
+                    .apply {
+                        marginStart = (screenW * 0.27f).toInt()
+                        marginEnd = (8 * density).toInt()
+                        bottomMargin = bottomOffset
+                    }
             addView(chatInput)
             addView(chatPill)
         }

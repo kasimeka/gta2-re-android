@@ -351,7 +351,7 @@ class MainActivity : AppCompatActivity() {
                             Feature.BUILT,
                             showMultiplayerButton = mpAction != null,
                             inMultiplayerGame = inMultiplayerGame,
-                        ),
+                        )
                     )
                 }
         }
@@ -395,14 +395,14 @@ class MainActivity : AppCompatActivity() {
 
     private fun newOverlay(): TouchControlsOverlay =
         TouchControlsOverlay(
-            context = this,
-            onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
-            onOpenMultiplayer = {
-                val action = Mods.ALL.firstNotNullOfOrNull { settings.mods.menuAction(it) }
-                action?.invoke(this)
-            },
-            onToggleMultiplayerOverlay = { scoreboardOverlay?.toggle() },
-        )
+                context = this,
+                onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
+                onOpenMultiplayer = {
+                    val action = Mods.ALL.firstNotNullOfOrNull { settings.mods.menuAction(it) }
+                    action?.invoke(this)
+                },
+                onToggleMultiplayerOverlay = { scoreboardOverlay?.toggle() },
+            )
             .apply {
                 val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density
                 spareTouches = Mods.ALL.firstNotNullOfOrNull { it.spareTouches(tapSlopPx) }

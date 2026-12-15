@@ -18,8 +18,8 @@ enum class SessionEventKind : int
     Error = 4,
 };
 
-using SessionEventCallback =
-    void (*)(SessionEventKind kind, int port, const std::string& host, bool isHost, const std::vector<std::string>& peers);
+using SessionEventCallback = void (*)(SessionEventKind kind, int port, const std::string& host, bool isHost,
+                                      const std::vector<std::string>& peers);
 
 void SetSessionEventCallback(SessionEventCallback cb);
 void StartHostSession(int port, const std::string& playerName);

@@ -121,7 +121,8 @@ const reg2client::Host kHost = {
     },
     .interp =
         {
-            .SetOffset = [](reg2client::SpritePtr, reg2client::f32, reg2client::f32, reg2client::s32, reg2client::f32) {},
+            .SetOffset = [](reg2client::SpritePtr, reg2client::f32, reg2client::f32, reg2client::s32,
+                            reg2client::f32) {},
             .OffsetOf = [](reg2client::SpritePtr, reg2client::f32*, reg2client::f32*, reg2client::s32*) -> bool {
                 return false;
             },
@@ -148,12 +149,13 @@ const reg2client::Host kHost = {
     .OpenFile = gta2_fopen,
     .FixCdScript = FixCdScript,
     .FontRemap = [](reg2client::s32 /*font*/, reg2client::s32 player) -> reg2client::s32 { return player; },
-    .MixerStats = [](reg2client::PortMixerStats* out) {
-        if (out != nullptr)
-        {
-            std::memset(out, 0, sizeof(*out));
-        }
-    },
+    .MixerStats =
+        [](reg2client::PortMixerStats* out) {
+            if (out != nullptr)
+            {
+                std::memset(out, 0, sizeof(*out));
+            }
+        },
     .clock =
         {
             .NowMs = []() -> uint32_t { return static_cast<uint32_t>(timeGetTime()); },

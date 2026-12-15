@@ -1,16 +1,15 @@
 package com.gta2.android.mods.reg2multiplayer
 
 import android.app.AlertDialog
-
 import android.content.Context
 import android.text.InputType
-import androidx.core.content.edit
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.content.edit
 import com.gta2.android.R
 import java.util.Locale
 
@@ -165,7 +164,8 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
                 leaveButton.visibility = View.VISIBLE
             }
             is LobbyState.Connecting -> {
-                statusText.text = context.getString(R.string.mp_status_connecting, "${s.endpoint.host}:${s.endpoint.port.value}")
+                statusText.text =
+                    context.getString(R.string.mp_status_connecting, "${s.endpoint.host}:${s.endpoint.port.value}")
                 peersText.text = ""
                 hostButton.isEnabled = false
                 joinButton.isEnabled = false

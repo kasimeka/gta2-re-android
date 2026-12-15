@@ -132,9 +132,11 @@ private val COMPACT_CAR_BUTTONS = COMPACT_BUTTONS + RADIO_BUTTONS
 
 private val GAME_BUTTONS_MP = GAME_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
 private val WALK_BUTTONS_MP = WALK_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
-private val COMPACT_BUTTONS_MP = COMPACT_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val COMPACT_BUTTONS_MP =
+    COMPACT_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
 private val CAR_BUTTONS_MP = CAR_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
-private val COMPACT_CAR_BUTTONS_MP = COMPACT_CAR_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val COMPACT_CAR_BUTTONS_MP =
+    COMPACT_CAR_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
 
 // The compact layout's utility strip and thumb panel; compactPlacement orders the strip.
 internal val COMPACT_STRIP =

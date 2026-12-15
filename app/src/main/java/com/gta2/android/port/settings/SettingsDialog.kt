@@ -1,6 +1,5 @@
 package com.gta2.android.port.settings
 
-
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
@@ -430,7 +429,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                             TextView(parent.context).apply {
                                 text = summary
                                 textSize = 12f
-                            },
+                            }
                         )
                     }
                     val btn =

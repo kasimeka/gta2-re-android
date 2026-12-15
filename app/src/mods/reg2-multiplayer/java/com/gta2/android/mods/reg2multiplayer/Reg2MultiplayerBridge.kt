@@ -39,10 +39,9 @@ object Reg2MultiplayerBridge {
 
     @JvmStatic
     fun onNativeState(kind: Int, port: Int, host: String, isHost: Boolean, peerNames: Array<String>) {
-        val parsedPeers =
-            peerNames.mapIndexedNotNull { idx, raw ->
-                PlayerName.parse(raw)?.let { Peer(idx, it) }
-            }
+        val parsedPeers = peerNames.mapIndexedNotNull { idx, raw ->
+            PlayerName.parse(raw)?.let { Peer(idx, it) }
+        }
         val event =
             when (kind) {
                 EVENT_HOST_STARTED ->
@@ -57,15 +56,15 @@ object Reg2MultiplayerBridge {
                         isHost,
                     )
                 EVENT_PEERS_UPDATED -> LobbyEvent.PeersUpdated(parsedPeers)
-                EVENT_FAILED ->
-                    LobbyEvent.Failed(DisconnectReason.DISCONNECTED, host.takeIf { it.isNotBlank() })
+                EVENT_FAILED -> LobbyEvent.Failed(DisconnectReason.DISCONNECTED, host.takeIf { it.isNotBlank() })
                 else -> LobbyEvent.Left
             }
         main.post {
             listener?.invoke(event)
             when (event) {
                 is LobbyEvent.Joined -> sessionActiveListener?.invoke(true)
-                is LobbyEvent.Left, is LobbyEvent.Failed -> sessionActiveListener?.invoke(false)
+                is LobbyEvent.Left,
+                is LobbyEvent.Failed -> sessionActiveListener?.invoke(false)
                 else -> Unit
             }
         }
@@ -90,10 +89,16 @@ object Reg2MultiplayerBridge {
     }
 
     private external fun nativeHost(port: Int, playerName: String)
+
     private external fun nativeJoin(host: String, port: Int, playerName: String)
+
     private external fun nativeLeave()
+
     private external fun nativeStartMatch()
+
     private external fun nativeScoreboardText(): String
+
     private external fun nativeSetOverlayOpen(open: Boolean)
+
     private external fun nativeSendChat(text: String)
 }

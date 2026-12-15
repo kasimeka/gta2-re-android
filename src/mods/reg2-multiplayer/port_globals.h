@@ -69,13 +69,13 @@ constexpr auto PointeeSizeOf(const T*) -> unsigned int
 template <class T>
 constexpr auto PointeeSizeOf(T* const*) -> unsigned int
 {
-    return PointeeSizeImpl<T>(std::integral_constant<bool, IsComplete<T>::value && !IsWinHandle<T>::value>{});
+    return PointeeSizeImpl<T>(std::integral_constant < bool, IsComplete<T>::value && !IsWinHandle<T>::value > {});
 }
 
 } // namespace PortMultiplayer
 
-#define PORT_GLOBAL_REGISTER_AS(id, var, addr)                                                               \
-    static const ::PortMultiplayer::PortGlobalRegistrar portGlobal_##id(                                     \
-        &(var), static_cast<unsigned int>(addr), static_cast<unsigned int>(sizeof(var)), #var,               \
-        ::PortMultiplayer::PointeeSizeOf(&(var)))
+#define PORT_GLOBAL_REGISTER_AS(id, var, addr)                                                                         \
+    static const ::PortMultiplayer::PortGlobalRegistrar portGlobal_##id(&(var), static_cast<unsigned int>(addr),       \
+                                                                        static_cast<unsigned int>(sizeof(var)), #var,  \
+                                                                        ::PortMultiplayer::PointeeSizeOf(&(var)))
 #define PORT_GLOBAL_REGISTER(name, addr) PORT_GLOBAL_REGISTER_AS(name, name, addr)
