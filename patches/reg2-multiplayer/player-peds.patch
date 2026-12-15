@@ -16,7 +16,7 @@
  
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +    // As reG2: a network game's players past the script's PLAYER_PEDs get a ped too (InitializePlayerState needs one)
-+    PortMultiplayer::ExtraPlayerPeds();
++    PortReg2Multiplayer::ExtraPlayerPeds();
 +#endif
      for (s32 i = 0; i < field_23_num_players; i++)
      {

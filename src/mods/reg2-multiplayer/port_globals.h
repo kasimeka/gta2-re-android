@@ -5,7 +5,7 @@
 #include <cstddef>
 #include <type_traits>
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 struct PortGlobalEntry
@@ -72,10 +72,10 @@ constexpr auto PointeeSizeOf(T* const*) -> unsigned int
     return PointeeSizeImpl<T>(std::integral_constant < bool, IsComplete<T>::value && !IsWinHandle<T>::value > {});
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer
 
 #define PORT_GLOBAL_REGISTER_AS(id, var, addr)                                                                         \
-    static const ::PortMultiplayer::PortGlobalRegistrar portGlobal_##id(&(var), static_cast<unsigned int>(addr),       \
-                                                                        static_cast<unsigned int>(sizeof(var)), #var,  \
-                                                                        ::PortMultiplayer::PointeeSizeOf(&(var)))
+    static const ::PortReg2Multiplayer::PortGlobalRegistrar portGlobal_##id(                                           \
+        &(var), static_cast<unsigned int>(addr), static_cast<unsigned int>(sizeof(var)), #var,                         \
+        ::PortReg2Multiplayer::PointeeSizeOf(&(var)))
 #define PORT_GLOBAL_REGISTER(name, addr) PORT_GLOBAL_REGISTER_AS(name, name, addr)

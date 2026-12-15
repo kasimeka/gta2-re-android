@@ -17,7 +17,7 @@
 #include <cstring>
 #include <ctime>
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 namespace
 {
@@ -30,7 +30,6 @@ static_assert(offsetof(PortGlobalEntry, mName) == offsetof(reg2client::PortGloba
 static_assert(offsetof(PortGlobalEntry, mOgAddr) == offsetof(reg2client::PortGlobal, mOgAddr));
 
 std::atomic<unsigned> gFrameCount{0};
-std::atomic<bool> gScoresHeld{false};
 
 constexpr size_t kChatQueueCap = 256;
 std::array<uint16_t, kChatQueueCap> gChatQueue{};
@@ -166,7 +165,8 @@ const reg2client::Host kHost = {
     .input =
         {
             .PadMode = []() -> bool { return false; },
-            .ScoresHeld = []() -> bool { return gScoresHeld.load(std::memory_order_relaxed); },
+            // The MP button opens this mod's own menu (menu.cpp), not the netcode's scoreboard
+            .ScoresHeld = []() -> bool { return false; },
             .TypedChar = [](int /*dik*/) -> unsigned short { return PopChatChar(); },
         },
     .GameRandInt = [](reg2client::s16 max) -> reg2client::s16 { return gRng_6F6784.get_int_4F7AE0(max); },
@@ -183,18 +183,13 @@ auto BuildReg2Host() -> const reg2client::Host&
 
 auto InitReg2Client() -> reg2client::Hooks&
 {
-    static reg2client::Hooks& hooks = reg2client::Init(BuildReg2Game(), BuildReg2Host());
+    static reg2client::Hooks& hooks = (RouteStdoutToLog(), reg2client::Init(BuildReg2Game(), BuildReg2Host()));
     return hooks;
 }
 
 void NotifyFrameRendered()
 {
     gFrameCount.fetch_add(1, std::memory_order_relaxed);
-}
-
-void SetScoresHeld(bool held)
-{
-    gScoresHeld.store(held, std::memory_order_relaxed);
 }
 
 void PushChatChar(uint16_t ch)
@@ -209,4 +204,4 @@ void PushChatChar(uint16_t ch)
     gChatTail.store(tail + 1, std::memory_order_release);
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

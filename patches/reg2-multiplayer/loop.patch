@@ -1,32 +1,21 @@
-diff --git a/Source/winmain.cpp b/Source/winmain.cpp
-index 0629e15..51bbe12 100644
 --- a/Source/winmain.cpp
 +++ b/Source/winmain.cpp
-@@ -342,6 +342,18 @@ DEFINE_GLOBAL(s32, full_height_706798, 0x706798);
+@@ -342,6 +342,9 @@
  DEFINE_GLOBAL(s32, gWindowX_706B60, 0x706B60);
  DEFINE_GLOBAL(s32, gWindowY_706B64, 0x706B64);
  DEFINE_GLOBAL(s32, bStartNetworkGame_7081F0, 0x7081F0);
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+namespace PortMultiplayer
-+{
-+bool PollPendingJoin();
-+void OnAfterTick();
-+void OnIdle();
-+void DrawOverlay();
-+bool OnNextNetworkGame();
-+int OnLeaveNetworkGame();
-+bool UseNetFrameLoop();
-+} // namespace PortMultiplayer
++#include "mods/reg2-multiplayer/reg2_bridge.h"
 +#endif
  DEFINE_GLOBAL(BYTE, gMinimizedState_70827C, 0x70827C);
  DEFINE_GLOBAL(BYTE, bVideoModeResetPending_706C5D, 0x706C5D);
  DEFINE_GLOBAL(BYTE, bReplayMode_6F5B71, 0x6F5B71);
-@@ -1417,7 +1429,14 @@ EXPORT void __stdcall do_network_and_local_inputs_4DAF30()
+@@ -1417,7 +1420,14 @@
  
              gCurrentNetInputs_6F57D8.field_0_inputs[gNetworkPlayerIdx_6F56C8].field_0_Inputs = gInputRecorder_67F8B0.get_input_bits_4CEAC0();
              Net_Send_Our_Inputs_4DACB0();
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+            if (!PortMultiplayer::UseNetFrameLoop())
++            if (!PortReg2Multiplayer::UseNetFrameLoop())
 +            {
 +                Draw_4DA7B0();
 +            }
@@ -36,12 +25,46 @@ index 0629e15..51bbe12 100644
              Net_Receive_Players_Inputs_4DA9F0();
              memcpy(&gPrevNetInputs_6F5B28, &gCurrentNetInputs_6F57D8, sizeof(gPrevNetInputs_6F5B28));
          }
-@@ -2346,6 +2365,24 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2268,7 +2278,13 @@
+ // partway between their last two steps when interpolation is on, at the latest step otherwise.
+ static bool RunInterpolatedFrame()
+ {
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    // A network game's steps are as long as the netcode paces them (reG2's gPortNetPaceUs), to keep its lead
++    const s32 frame_ms = bStartNetworkGame_7081F0 ? PortReg2Multiplayer::PacedStepMs(gGame_0x40_67E008->GetFrameDurationMs_4B8BB0())
++                                                  : gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
++#else
+     const s32 frame_ms = gGame_0x40_67E008->GetFrameDurationMs_4B8BB0();
++#endif
+     const std::optional<PortInterp::StepMs> step = PortInterp::StepMs::Of(frame_ms);
+     GTA2_ASSERT(step.has_value(), "logic step of %d ms", frame_ms);
+     // One step length for the whole refresh: a fast-forward toggled by a step takes effect from the next refresh.
+@@ -2287,7 +2303,19 @@
+         if (PortInterp::Enabled()) { gta2_interp_snapshot(); }
+         do_network_and_local_inputs_4DAF30();
+         const bool exit_requested = ExecuteGame_4DA780();
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++        if (bStartNetworkGame_7081F0)
++        {
++            PortReg2Multiplayer::OnAfterTick();
++            gMatchStartTime_6F5A28 += PortReg2Multiplayer::NextStepMs(step->Ms());
++        }
++        else
++        {
++            gMatchStartTime_6F5A28 += step->Ms();
++        }
++#else
+         gMatchStartTime_6F5A28 += step->Ms();
++#endif
+         gta2_interp_count_step();
+         if (exit_requested)
+         {
+@@ -2346,6 +2374,24 @@
      {
          if (bDoFrontEnd_626B68)
          {
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+            if (PortMultiplayer::PollPendingJoin())
++            if (PortReg2Multiplayer::PollPendingJoin())
 +            {
 +                // As reG2's join from the frontend (port/net/menu.cpp, StartGame): the game's own network start fills
 +                // the session in (the welcomed map's files, the game's settings) before the map boots
@@ -49,7 +72,7 @@ index 0629e15..51bbe12 100644
 +                if (!Start_NetworkGame_5E5A30(gHInstance_708220))
 +                {
 +                    bStartNetworkGame_7081F0 = 0;
-+                    PortMultiplayer::OnLeaveNetworkGame();
++                    PortReg2Multiplayer::OnLeaveNetworkGame();
 +                    return Gta2PortLoopStatus::Running;
 +                }
 +                Frontend::destroy_4AD070();
@@ -61,20 +84,19 @@ index 0629e15..51bbe12 100644
              const s32 t = gFrontend_67DC84->Run_4AEDB0();
              if (t == Quit_1)
              {
-@@ -2369,9 +2406,35 @@ extern "C" Gta2PortLoopStatus Gta2Port_RunLoopSlice()
+@@ -2369,9 +2415,34 @@
              return Gta2PortLoopStatus::Running;
          }
  
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +        if (bStartNetworkGame_7081F0)
 +        {
-+            PortMultiplayer::OnIdle();
++            PortReg2Multiplayer::OnIdle();
 +        }
-+        const bool quit = (!bStartNetworkGame_7081F0 || PortMultiplayer::UseNetFrameLoop()) && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
++        const bool quit = (!bStartNetworkGame_7081F0 || PortReg2Multiplayer::UseNetFrameLoop()) && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
 +        if (bStartNetworkGame_7081F0 && !quit)
 +        {
-+            PortMultiplayer::OnAfterTick();
-+            PortMultiplayer::DrawOverlay();
++            PortReg2Multiplayer::FrameDrawn();
 +        }
 +#else
          const bool quit = !bStartNetworkGame_7081F0 && !bSkip_draw_67D4EA ? RunInterpolatedFrame() : RunGameFrame_4DA850();
@@ -84,13 +106,13 @@ index 0629e15..51bbe12 100644
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
 +            if (bStartNetworkGame_7081F0)
 +            {
-+                if (PortMultiplayer::OnNextNetworkGame())
++                if (PortReg2Multiplayer::OnNextNetworkGame())
 +                {
 +                    CleanUpInputAndOthers_4DA700();
 +                    sStage = Gta2PortStage::StageSetup;
 +                    return Gta2PortLoopStatus::Running;
 +                }
-+                PortMultiplayer::OnLeaveNetworkGame();
++                PortReg2Multiplayer::OnLeaveNetworkGame();
 +                bStartNetworkGame_7081F0 = 0;
 +            }
 +#endif

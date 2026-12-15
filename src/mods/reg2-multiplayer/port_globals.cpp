@@ -8,7 +8,7 @@
 #include <cstdlib>
 #include <span>
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 namespace
@@ -66,4 +66,4 @@ auto RegisteredGlobalAtOrDie(unsigned int ogAddr) -> void*
     return ptr;
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

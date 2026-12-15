@@ -3,7 +3,7 @@
 
 #include "reg2client/reg2client.hpp"
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 auto BuildReg2Game() -> const reg2client::Game&;
@@ -15,10 +15,10 @@ auto InitReg2Client() -> reg2client::Hooks&;
 // Called once per rendered frame from the game loop to feed reg2client's clock.FrameCount().
 void NotifyFrameRendered();
 
-// Set by the Android UI overlay when the player holds/opens the scoreboard.
-void SetScoresHeld(bool held);
+// The netcode's own log (its "net:" lines, printed to stdout as reG2 does) into the app's log, GTA2_NET, from then on
+void RouteStdoutToLog();
 
 // Enqueues a UTF-16 character from the Android inline chat input for reg2client's TypedChar().
 void PushChatChar(uint16_t ch);
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

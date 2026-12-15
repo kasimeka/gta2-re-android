@@ -35,6 +35,8 @@ struct Keys
     pthread_key_t watched;
     // Set while a site is being reported, so the report's own allocations (if any) are not reported again.
     pthread_key_t reporting;
+    // How many AllocCheck::Exempt scopes the thread is in: none counted while above 0.
+    pthread_key_t exempt;
 };
 pthread_once_t gKeysOnce = PTHREAD_ONCE_INIT;
 Keys gKeys;
@@ -45,6 +47,7 @@ void CreateKeys()
     GTA2_ASSERT(pthread_key_create(&gKeys.frees, nullptr) == 0, "no pthread key for free counts");
     GTA2_ASSERT(pthread_key_create(&gKeys.watched, nullptr) == 0, "no pthread key for the watched flag");
     GTA2_ASSERT(pthread_key_create(&gKeys.reporting, nullptr) == 0, "no pthread key for the reporting flag");
+    GTA2_ASSERT(pthread_key_create(&gKeys.exempt, nullptr) == 0, "no pthread key for the exempt depth");
 }
 
 auto GetKeys() -> const Keys&
@@ -177,6 +180,10 @@ void ReportSite(size_t size)
 void CountAllocation(size_t size)
 {
     const Keys& keys = GetKeys();
+    if (Read(keys.exempt) != 0)
+    {
+        return;
+    }
     Bump(keys.allocations);
     if (Read(keys.watched) != 0 && Read(keys.reporting) == 0)
     {
@@ -188,9 +195,10 @@ void CountAllocation(size_t size)
 
 void CountFree(const void* block)
 {
-    if (block != nullptr)
+    const Keys& keys = GetKeys();
+    if (block != nullptr && Read(keys.exempt) == 0)
     {
-        Bump(GetKeys().frees);
+        Bump(keys.frees);
     }
 }
 } // namespace
@@ -206,6 +214,17 @@ auto ThisThread() -> Counts
 void Watch(bool watched)
 {
     Set(GetKeys().watched, watched);
+}
+
+Exempt::Exempt()
+{
+    Bump(GetKeys().exempt);
+}
+
+Exempt::~Exempt()
+{
+    const pthread_key_t key = GetKeys().exempt;
+    pthread_setspecific(key, std::bit_cast<void*>(static_cast<uintptr_t>(Read(key) - 1)));
 }
 
 void AssertNoneSince(Counts before, const char* where)

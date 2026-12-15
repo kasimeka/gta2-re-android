@@ -1,0 +1,12 @@
+--- a/Source/Game.cpp
++++ b/Source/Game.cpp
+@@ -417,6 +417,9 @@
+         gMike_A80_6F7328->DebugDrawProfiling_4FF250();
+     }
+ 
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++    PortReg2Multiplayer::DrawOverlay(); // what the network game draws over the frame (the scoreboard, the ping), as reG2
++#endif
+     pgbh_EndScene();
+     FreeSurface_5D7DC0();
+ }

@@ -76,7 +76,7 @@ extern GridSpriteLink_Pool* gGridSpriteLink_Pool_679200;
 extern Light** gLightGrid_6F5400;
 extern u8 gNumDummyChars_6787E2;
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 namespace
 {
@@ -1858,6 +1858,6 @@ auto BuildReg2Game() -> const reg2client::Game&
     return kGame;
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer
 #pragma clang diagnostic pop
 // NOLINTEND

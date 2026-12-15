@@ -78,7 +78,7 @@ sealed interface LobbyEvent {
     data object Left : LobbyEvent
 }
 
-object MultiplayerPolicy {
+object Reg2MultiplayerPolicy {
     const val MAX_PLAYERS = 6
 
     fun transition(state: LobbyState, event: LobbyEvent): LobbyState =

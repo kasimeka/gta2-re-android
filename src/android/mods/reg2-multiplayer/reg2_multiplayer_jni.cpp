@@ -48,7 +48,7 @@ void ensure_bridge(JNIEnv* env)
     }
 }
 
-void emit_jni_state(PortMultiplayer::SessionEventKind kind, int port, const std::string& host, bool is_host,
+void emit_jni_state(PortReg2Multiplayer::SessionEventKind kind, int port, const std::string& host, bool is_host,
                     const std::vector<std::string>& peers)
 {
     if (g_vm == nullptr || g_bridge_class == nullptr || g_on_native_state == nullptr)
@@ -94,22 +94,22 @@ void emit_jni_state(PortMultiplayer::SessionEventKind kind, int port, const std:
 void Host(JNIEnv* env, jobject /*unused*/, jint port, jstring player_name)
 {
     ensure_bridge(env);
-    PortMultiplayer::SetSessionEventCallback(emit_jni_state);
-    PortMultiplayer::StartHostSession(port, to_std_string(env, player_name));
+    PortReg2Multiplayer::SetSessionEventCallback(emit_jni_state);
+    PortReg2Multiplayer::StartHostSession(port, to_std_string(env, player_name));
 }
 
 void Join(JNIEnv* env, jobject /*unused*/, jstring host, jint port, jstring player_name)
 {
     ensure_bridge(env);
-    PortMultiplayer::SetSessionEventCallback(emit_jni_state);
-    PortMultiplayer::StartJoinSession(to_std_string(env, host), port, to_std_string(env, player_name));
+    PortReg2Multiplayer::SetSessionEventCallback(emit_jni_state);
+    PortReg2Multiplayer::StartJoinSession(to_std_string(env, host), port, to_std_string(env, player_name));
 }
 
 void Leave(JNIEnv* env, jobject /*unused*/)
 {
     ensure_bridge(env);
-    PortMultiplayer::SetSessionEventCallback(emit_jni_state);
-    PortMultiplayer::StopSession();
+    PortReg2Multiplayer::SetSessionEventCallback(emit_jni_state);
+    PortReg2Multiplayer::StopSession();
 }
 
 // A reG2 server starts its own matches: the lobby's button does nothing here
@@ -120,23 +120,23 @@ void StartMatch(JNIEnv* /*unused*/, jobject /*unused*/)
 auto ScoreboardText(JNIEnv* env, jobject /*unused*/) -> jstring
 {
     std::string out;
-    PortMultiplayer::FormatScoreboard(out);
+    PortReg2Multiplayer::FormatScoreboard(out);
     return env->NewStringUTF(out.c_str());
 }
 
 void OverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
 {
-    PortMultiplayer::SetOverlayOpen(open == JNI_TRUE);
+    PortReg2Multiplayer::SetOverlayOpen(open == JNI_TRUE);
 }
 
 void SendChat(JNIEnv* env, jobject /*unused*/, jstring text)
 {
-    PortMultiplayer::SendChatMessage(to_std_string(env, text));
+    PortReg2Multiplayer::SendChatMessage(to_std_string(env, text));
 }
 
 } // namespace
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 auto RegisterNatives(JNIEnv* env) -> bool
@@ -153,4 +153,4 @@ auto RegisterNatives(JNIEnv* env) -> bool
     return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

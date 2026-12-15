@@ -1,6 +1,6 @@
 #include "android/natives.h"
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 bool RegisterNatives(JNIEnv* /*env*/)
@@ -8,4 +8,4 @@ bool RegisterNatives(JNIEnv* /*env*/)
     return true;
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

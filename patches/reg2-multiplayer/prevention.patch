@@ -17,7 +17,7 @@ diff --git a/Source/ScriptThread.cpp b/Source/ScriptThread.cpp
          SCR_CMD_HEADER* pCmd = gScriptManager_6F8060->GetBasePointer_512770(field_4_next_cmd);
          gBasePtr_6F8070 = static_cast<SCR_POINTER*>(pCmd);
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+        if (bStartNetworkGame_7081F0 && !PortMultiplayer::ScriptCommandRuns(pCmd->field_2_type))
++        if (bStartNetworkGame_7081F0 && !PortReg2Multiplayer::ScriptCommandRuns(pCmd->field_2_type))
 +        {
 +            ScriptThread::Next_503620(gBasePtr_6F8070);
 +            return;
@@ -81,7 +81,7 @@ diff --git a/Source/Ped.cpp b/Source/Ped.cpp
  void Ped::Kill_46F9D0()
  {
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+    if (bStartNetworkGame_7081F0 && !PortMultiplayer::PedMayDie(this))
++    if (bStartNetworkGame_7081F0 && !PortReg2Multiplayer::PedMayDie(this))
 +    {
 +        return;
 +    }
@@ -98,8 +98,8 @@ diff --git a/Source/Hud.cpp b/Source/Hud.cpp
  void Hud_MpMessage::AnnounceKill_5D5770(Player* killer, Player* victim)
  {
 +#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
-+    extern bool PortMultiplayer_ServerKillNotices();
-+    if (bStartNetworkGame_7081F0 && PortMultiplayer_ServerKillNotices())
++    extern bool PortReg2Multiplayer_ServerKillNotices();
++    if (bStartNetworkGame_7081F0 && PortReg2Multiplayer_ServerKillNotices())
 +    {
 +        return;
 +    }

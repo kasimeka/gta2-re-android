@@ -1,6 +1,8 @@
 #include "mods/reg2-multiplayer/reg2_bridge.h"
 
 #include "mods/reg2-multiplayer/adapter.h"
+#include "mods/reg2-multiplayer/menu.h"
+#include "common/alloc_check.h"
 #include "common/log.h"
 #include "reg2client/hooks.hpp"
 #include "reg2client/session.hpp"
@@ -11,6 +13,7 @@
 #include "GameSession.hpp"
 #include "Player.hpp"
 
+#include <algorithm>
 #include <atomic>
 #include <mutex>
 #include <string>
@@ -24,7 +27,7 @@ struct NetworkGame
 };
 } // namespace net::engine
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 namespace
 {
@@ -42,6 +45,9 @@ std::mutex gMutex;
 SessionEventCallback gEventCb = nullptr;
 JoinPhase gPhase = JoinPhase::Idle;
 reg2client::JoinRequest gPendingReq{};
+constexpr int32_t kUsPerMs = 1000;
+// What the steps so far fell short of the netcode's pace, under a millisecond (the game's clock counts whole ones)
+int32_t gPaceCarryUs = 0;
 std::string gActiveHost;
 int gActivePort = 0;
 
@@ -125,6 +131,7 @@ void StopSession()
 
 auto PollPendingJoin() -> bool
 {
+    const AllocCheck::Exempt netcode;
     InitReg2Client();
 
     JoinPhase phase = JoinPhase::Idle;
@@ -199,6 +206,7 @@ auto PollPendingJoin() -> bool
 
 void OnAfterTick()
 {
+    const AllocCheck::Exempt netcode;
     if (reg2client::gPortNetAfterTickHook != nullptr)
     {
         reg2client::gPortNetAfterTickHook();
@@ -207,6 +215,7 @@ void OnAfterTick()
 
 void OnIdle()
 {
+    const AllocCheck::Exempt netcode;
     if (reg2client::gPortIdleHook != nullptr)
     {
         reg2client::gPortIdleHook();
@@ -215,24 +224,47 @@ void OnIdle()
 
 void DrawOverlay()
 {
-    NotifyFrameRendered();
+    const AllocCheck::Exempt netcode;
     if (reg2client::gPortDrawOverlay != nullptr)
     {
         reg2client::gPortDrawOverlay();
     }
-    if (reg2client::gPortDrawNetStandings != nullptr)
+    DrawMenu();
+}
+
+void FrameDrawn()
+{
+    NotifyFrameRendered();
+}
+
+auto PacedStepMs(int32_t gameMs) -> int32_t
+{
+    const int32_t paceUs = reg2client::gPortNetPaceUs;
+    return paceUs > 0 ? std::max(1, (paceUs + kUsPerMs / 2) / kUsPerMs) : gameMs;
+}
+
+auto NextStepMs(uint32_t gameMs) -> uint32_t
+{
+    const int32_t paceUs = reg2client::gPortNetPaceUs;
+    if (paceUs <= 0)
     {
-        reg2client::gPortDrawNetStandings();
+        gPaceCarryUs = 0;
+        return gameMs;
     }
+    const int32_t dueUs = paceUs + gPaceCarryUs;
+    gPaceCarryUs = dueUs % kUsPerMs;
+    return static_cast<uint32_t>(dueUs / kUsPerMs);
 }
 
 auto OnNextNetworkGame() -> bool
 {
+    const AllocCheck::Exempt netcode;
     return reg2client::gPortNextNetworkGame != nullptr && reg2client::gPortNextNetworkGame();
 }
 
 auto OnLeaveNetworkGame() -> int
 {
+    const AllocCheck::Exempt netcode;
     const int page = reg2client::Leave();
     {
         std::lock_guard<std::mutex> lock(gMutex);
@@ -257,6 +289,7 @@ auto UseNetFrameLoop() -> bool
 
 void ExtraPlayerPeds()
 {
+    const AllocCheck::Exempt netcode;
     if (reg2client::gPortExtraPlayerPeds != nullptr)
     {
         reg2client::gPortExtraPlayerPeds();
@@ -278,14 +311,14 @@ auto ServerKillNotices() -> bool
     return reg2client::gPortServerKillNotices;
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer
 
-extern "C++" auto PortMultiplayer_ServerKillNotices() -> bool
+extern "C++" auto PortReg2Multiplayer_ServerKillNotices() -> bool
 {
-    return PortMultiplayer::ServerKillNotices();
+    return PortReg2Multiplayer::ServerKillNotices();
 }
 
-namespace PortMultiplayer
+namespace PortReg2Multiplayer
 {
 
 void FormatScoreboard(std::string& out)
@@ -322,7 +355,7 @@ void FormatScoreboard(std::string& out)
 
 void SetOverlayOpen(bool open)
 {
-    SetScoresHeld(open);
+    SetMenuOpen(open);
 }
 
 void SendChatMessage(const std::string& text)
@@ -337,4 +370,4 @@ void SendChatMessage(const std::string& text)
     PushChatChar('\r');
 }
 
-} // namespace PortMultiplayer
+} // namespace PortReg2Multiplayer

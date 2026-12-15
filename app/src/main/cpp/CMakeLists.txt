@@ -269,7 +269,7 @@ if(GTA2_ENABLE_REG2_MULTIPLAYER)
     FetchContent_Declare(
         reg2_net
         GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-        GIT_TAG 4c2e9d1
+        GIT_TAG bfa94fe
     )
     FetchContent_MakeAvailable(reg2_net)
     # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.

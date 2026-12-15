@@ -64,9 +64,11 @@ mods/church-arrow.patch
 # mods/radar: an option for a minimap of the level with the HUD's arrows on it
 mods/radar.patch
 
-# multiplayer: reG2 multiplayer globals registry, 10-player capacity, loop, and client-side entity-spawn prevention
-multiplayer/reg2-multiplayer-globals.patch
-multiplayer/reg2-multiplayer-max-players.patch
-multiplayer/reg2-multiplayer-loop.patch
-multiplayer/reg2-multiplayer-prevention.patch
-multiplayer/reg2-multiplayer-player-peds.patch
+# reg2-multiplayer: the globals registry, 10-player capacity, the loop, client-side entity-spawn prevention, a ped for
+# every network player, and what the netcode draws
+reg2-multiplayer/globals.patch
+reg2-multiplayer/max-players.patch
+reg2-multiplayer/loop.patch
+reg2-multiplayer/prevention.patch
+reg2-multiplayer/player-peds.patch
+reg2-multiplayer/draw.patch

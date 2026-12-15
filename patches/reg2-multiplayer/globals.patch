@@ -24,3 +24,23 @@
  
      #define EXTERN_GLOBAL(type, name) extern type name
      #define EXTERN_GLOBAL_ARRAY(type, name, size) extern type name[size]
+--- a/Source/map_0x370.cpp
++++ b/Source/map_0x370.cpp
+@@ -265,10 +265,17 @@
+     return -1;
+ }
+ 
++#if defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER
++// As reG2: a file static, registered with the globals, so a network game rolls it back
++DEFINE_STATIC_GLOBAL(s16, sLastIdx_6F626C, 0x6F626C);
++#endif
++
+ MATCH_FUNC(0x4DF0F0)
+ gmp_map_zone* Map_0x370::GetNextZoneOfTypeRoundRobin_4DF0F0(u8 zone_type)
+ {
++#if !(defined(GTA2_REG2_MULTIPLAYER) && GTA2_REG2_MULTIPLAYER)
+     static s16 sLastIdx_6F626C; // the turn, one for every zone type: a call for one type moves it on for the others too
++#endif
+ 
+     s16 zone_stack[40];
+ 

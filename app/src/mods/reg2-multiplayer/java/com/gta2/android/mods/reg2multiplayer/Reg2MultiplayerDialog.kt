@@ -131,7 +131,7 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
     }
 
     private fun dispatch(event: LobbyEvent) {
-        state = MultiplayerPolicy.transition(state, event)
+        state = Reg2MultiplayerPolicy.transition(state, event)
         if (event is LobbyEvent.Joined) {
             onDialogJoined?.invoke()
             onJoined()
@@ -177,7 +177,7 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
                     context.resources.getQuantityString(
                         R.plurals.mp_status_connected,
                         s.players.size,
-                        "${s.players.size}/${MultiplayerPolicy.MAX_PLAYERS}",
+                        "${s.players.size}/${Reg2MultiplayerPolicy.MAX_PLAYERS}",
                         s.players.size,
                     )
                 peersText.text = s.players.joinToString("\n") { "• ${it.name.value}" }
