@@ -7,5 +7,6 @@ gta2_optional_slice(REG2_MULTIPLAYER ON
     mods/reg2-multiplayer/menu.cpp
     mods/reg2-multiplayer/hud_text.cpp
     mods/reg2-multiplayer/overlay.cpp
+    mods/reg2-multiplayer/smoothing.cpp
     mods/reg2-multiplayer/stdout_log.cpp
 )

@@ -39,11 +39,6 @@ auto Width(std::string_view text) -> int32_t
     return Frontend::GetMaxTextWidth_5D8990(wide.data(), Font());
 }
 
-auto LineHeight() -> int32_t
-{
-    return GetLineSpacingFromFontType_5D7700(Font());
-}
-
 void Draw(std::string_view text, int32_t x, int32_t y)
 {
     const Wide wide = Widen(text);

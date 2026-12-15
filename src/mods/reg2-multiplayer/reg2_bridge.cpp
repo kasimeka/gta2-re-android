@@ -3,6 +3,7 @@
 #include "mods/reg2-multiplayer/adapter.h"
 #include "mods/reg2-multiplayer/menu.h"
 #include "mods/reg2-multiplayer/overlay.h"
+#include "mods/reg2-multiplayer/smoothing.h"
 #include "common/alloc_check.h"
 #include "common/log.h"
 #include "reg2client/hooks.hpp"
@@ -160,6 +161,7 @@ auto PollPendingJoin() -> bool
             std::lock_guard<std::mutex> lock(gMutex);
             gPhase = JoinPhase::InGame;
         }
+        Smoothing::Clear();
         reg2client::Play();
         EmitState(SessionEventKind::Connected, port, host, false, {});
         return true;
@@ -230,6 +232,7 @@ auto OnLeaveNetworkGame() -> int
 {
     [[maybe_unused]] const AllocCheck::Exempt netcode;
     const int page = reg2client::Leave();
+    Smoothing::Clear();
     {
         std::lock_guard<std::mutex> lock(gMutex);
         gPhase = JoinPhase::Idle;

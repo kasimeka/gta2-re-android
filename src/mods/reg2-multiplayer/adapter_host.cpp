@@ -1,6 +1,7 @@
 #include "mods/reg2-multiplayer/adapter.h"
 
 #include "mods/reg2-multiplayer/port_globals.h"
+#include "mods/reg2-multiplayer/smoothing.h"
 
 #include <windows.h>
 #include <types.hpp>
@@ -114,16 +115,21 @@ const reg2client::Host kHost = {
     },
     .interp =
         {
-            .SetOffset = [](reg2client::SpritePtr, reg2client::f32, reg2client::f32, reg2client::s32,
-                            reg2client::f32) {},
-            .OffsetOf = [](reg2client::SpritePtr, reg2client::f32*, reg2client::f32*, reg2client::s32*) -> bool {
-                return false;
+            .SetOffset = [](reg2client::SpritePtr s, reg2client::f32 dx, reg2client::f32 dy, reg2client::s32 rot,
+                            reg2client::f32 ease) { Smoothing::SetOffset(static_cast<Sprite*>(s), dx, dy, rot, ease); },
+            .OffsetOf = [](reg2client::SpritePtr s, reg2client::f32* dx, reg2client::f32* dy, reg2client::s32* rot)
+                -> bool { return Smoothing::OffsetOf(static_cast<Sprite*>(s), dx, dy, rot); },
+            .GlideFrom = [](reg2client::SpritePtr s, reg2client::f32 dx, reg2client::f32 dy,
+                            reg2client::f64 steps) { Smoothing::GlideFrom(static_cast<Sprite*>(s), dx, dy, steps); },
+            .GlideOffset = [](reg2client::SpritePtr s, reg2client::f32* dx, reg2client::f32* dy) -> bool {
+                return Smoothing::GlideOffset(static_cast<Sprite*>(s), dx, dy);
             },
-            .GlideFrom = [](reg2client::SpritePtr, reg2client::f32, reg2client::f32, reg2client::f64) {},
-            .GlideOffset = [](reg2client::SpritePtr, reg2client::f32*, reg2client::f32*) -> bool { return false; },
-            .SlideFrom = [](reg2client::SpritePtr, reg2client::SpritePtr, reg2client::f32, bool) {},
-            .SnapshotResim = []() {},
-            .TakeSlideMeasure = [](reg2client::f32*, reg2client::f32*) -> bool { return false; },
+            .SlideFrom =
+                [](reg2client::SpritePtr s, reg2client::SpritePtr from, reg2client::f32 muzzle, bool slide) {
+                    Smoothing::SlideFrom(static_cast<Sprite*>(s), static_cast<Sprite*>(from), muzzle, slide);
+                },
+            .SnapshotResim = Smoothing::SnapshotResim,
+            .TakeSlideMeasure = Smoothing::TakeSlideMeasure,
         },
     .shotFlash =
         {

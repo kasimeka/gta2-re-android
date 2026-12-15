@@ -7,7 +7,6 @@
 namespace PortReg2Multiplayer::HudText
 {
 auto Width(std::string_view text) -> int32_t;
-auto LineHeight() -> int32_t;
 void Draw(std::string_view text, int32_t x, int32_t y);
 // In one of the font's remaps (colours)
 void DrawRemap(std::string_view text, int32_t x, int32_t y, uint16_t remap);
