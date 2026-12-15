@@ -64,7 +64,7 @@ sealed interface LobbyState {
     data class InLobby(val endpoint: Endpoint, val players: List<Peer>, val isHost: Boolean) :
         LobbyState
 
-    data class Failed(val reason: DisconnectReason) : LobbyState
+    data class Failed(val reason: DisconnectReason, val detail: String? = null) : LobbyState
 }
 
 sealed interface LobbyEvent {
@@ -77,7 +77,7 @@ sealed interface LobbyEvent {
 
     data class PeersUpdated(val players: List<Peer>) : LobbyEvent
 
-    data class Failed(val reason: DisconnectReason) : LobbyEvent
+    data class Failed(val reason: DisconnectReason, val detail: String? = null) : LobbyEvent
 
     data object Left : LobbyEvent
 }
@@ -102,7 +102,7 @@ object MultiplayerPolicy {
                     else -> state
                 }
             is LobbyEvent.Failed ->
-                LobbyState.Failed(event.reason)
+                LobbyState.Failed(event.reason, event.detail)
             LobbyEvent.Left ->
                 LobbyState.Idle
         }

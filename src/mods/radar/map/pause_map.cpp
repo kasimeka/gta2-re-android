@@ -32,6 +32,7 @@ std::atomic<float> gPanY{0.0F};
 std::atomic<float> gZoomLog{0.0F};
 std::atomic<float> gFocusX{0.0F};
 std::atomic<float> gFocusY{0.0F};
+std::atomic<bool> gForcedOpen{false};
 std::atomic<bool> gRecentre{false};
 
 // What the map shows while it is open; none while closed.
@@ -48,19 +49,32 @@ struct View
 auto ViewOf(const Camera& camera) -> View
 {
     const auto width = static_cast<float>(camera.field_68_screen_px_width);
+    View view{};
 #if GTA2_DUAL_SCREEN
     if (PortDualScreen::Active())
     {
-        return {.edges = {.left = -PortDualScreen::ViewportHudRightGap(),
+        view = {.edges = {.left = -PortDualScreen::ViewportHudRightGap(),
                           .top = -PortDualScreen::ViewportHudTopLift(),
                           .right = width + PortDualScreen::ViewportHudRightGap(),
                           .bottom = static_cast<float>(kRefRows) + PortDualScreen::ViewportHudBottomGap()},
                 .room = PortRadarMap::kDualScreenRoom};
     }
+    else
 #endif
-    return {
-        .edges = {.left = 0, .top = 0, .right = width, .bottom = static_cast<float>(camera.field_6C_screen_px_height)},
-        .room = PortRadarMap::kSingleScreenRoom};
+    {
+        view = {.edges = {.left = 0,
+                          .top = 0,
+                          .right = width,
+                          .bottom = static_cast<float>(camera.field_6C_screen_px_height)},
+                .room = PortRadarMap::kSingleScreenRoom};
+    }
+    if (gForcedOpen.load(std::memory_order_acquire))
+    {
+        view.edges.top = view.edges.top + (view.edges.bottom - view.edges.top) * 0.50F;
+        view.room.top = 4.0F;
+        view.room.bottom = 6.0F;
+    }
+    return view;
 }
 
 void DropGestures()
@@ -94,10 +108,16 @@ auto Moved(const Window& window, const Box& box, PortRadarMap::Blocks player) ->
 }
 } // namespace
 
+void PortRadarMap::SetForcedOpen(bool open)
+{
+    gForcedOpen.store(open, std::memory_order_release);
+}
+
 auto PortRadarMap::Wanted() -> bool
 {
     const Game* game = gGame_0x40_67E008;
-    return game != nullptr && game->IsPaused_416BC0() && !game->field_38_local_player->field_78A_show_quit_message;
+    return game != nullptr && (game->IsPaused_416BC0() || gForcedOpen.load(std::memory_order_acquire)) &&
+           !game->field_38_local_player->field_78A_show_quit_message;
 }
 
 void PortRadarMap::Draw(const Hud_Arrow_7C_Array& arrows, const Camera& camera, const Ped& player)

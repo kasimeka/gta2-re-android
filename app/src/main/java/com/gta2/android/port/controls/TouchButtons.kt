@@ -31,6 +31,8 @@ internal sealed interface ButtonAction {
     data object OpenSettings : ButtonAction
 
     data object OpenMultiplayer : ButtonAction
+
+    data object ToggleMultiplayer : ButtonAction
 }
 
 internal sealed interface ButtonFace {
@@ -49,6 +51,7 @@ internal enum class ButtonId(val face: ButtonFace, val action: ButtonAction, val
     MENU_BACK(ButtonFace.Label("BACK"), ButtonAction.Key(GameKey.ESCAPE), TINT_STOP),
     MENU_OPTIONS(ButtonFace.Label("OPT"), ButtonAction.OpenSettings),
     MENU_MULTIPLAYER(ButtonFace.Label("MP"), ButtonAction.OpenMultiplayer),
+    MULTIPLAYER(ButtonFace.Label("MP"), ButtonAction.ToggleMultiplayer),
     GO(ButtonFace.Label("GO", inCar = "GAS"), ButtonAction.Key(GameKey.UP), TINT_GO),
     REVERSE(ButtonFace.Label("REV"), ButtonAction.Key(GameKey.DOWN), TINT_STOP),
     FIRE(ButtonFace.Label("FIRE"), ButtonAction.Key(GameKey.LCONTROL), TINT_FIRE),
@@ -101,8 +104,8 @@ private val MENU_BUTTONS =
         ButtonId.MENU_OK,
         ButtonId.MENU_BACK,
         ButtonId.MENU_OPTIONS,
-        ButtonId.MENU_MULTIPLAYER,
     )
+private val MENU_BUTTONS_WITH_MP = MENU_BUTTONS + ButtonId.MENU_MULTIPLAYER
 internal val GAME_BUTTONS =
     arrayOf(
         ButtonId.GO,
@@ -127,6 +130,12 @@ internal val RADIO_BUTTONS = arrayOf(ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
 internal val CAR_BUTTONS = GAME_BUTTONS + RADIO_BUTTONS
 private val COMPACT_CAR_BUTTONS = COMPACT_BUTTONS + RADIO_BUTTONS
 
+private val GAME_BUTTONS_MP = GAME_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val WALK_BUTTONS_MP = WALK_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val COMPACT_BUTTONS_MP = COMPACT_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val CAR_BUTTONS_MP = CAR_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+private val COMPACT_CAR_BUTTONS_MP = COMPACT_CAR_BUTTONS.map { if (it == ButtonId.PAUSE) ButtonId.MULTIPLAYER else it }.toTypedArray()
+
 // The compact layout's utility strip and thumb panel; compactPlacement orders the strip.
 internal val COMPACT_STRIP =
     arrayOf(
@@ -140,22 +149,28 @@ internal val COMPACT_STRIP =
 internal val COMPACT_THUMBS =
     arrayOf(ButtonId.FIRE, ButtonId.CAR, ButtonId.JUMP, ButtonId.RADIO_NEXT, ButtonId.RADIO_PREV)
 
-internal fun shownButtons(pad: Pad, walk: WalkStick, scheme: ControlScheme): Array<ButtonId> =
+internal fun shownButtons(
+    pad: Pad,
+    walk: WalkStick,
+    scheme: ControlScheme,
+    showMultiplayerButton: Boolean = false,
+    inMultiplayerGame: Boolean = false,
+): Array<ButtonId> =
     when (pad) {
-        Pad.MENU -> MENU_BUTTONS
+        Pad.MENU -> if (showMultiplayerButton) MENU_BUTTONS_WITH_MP else MENU_BUTTONS
         Pad.ON_FOOT ->
             when (scheme) {
-                ControlScheme.COMPACT -> COMPACT_BUTTONS
+                ControlScheme.COMPACT -> if (inMultiplayerGame) COMPACT_BUTTONS_MP else COMPACT_BUTTONS
                 ControlScheme.CLASSIC ->
                     when (walk) {
-                        WalkStick.EIGHT_WAY -> WALK_BUTTONS
-                        WalkStick.STEER_SLIDER -> GAME_BUTTONS
+                        WalkStick.EIGHT_WAY -> if (inMultiplayerGame) WALK_BUTTONS_MP else WALK_BUTTONS
+                        WalkStick.STEER_SLIDER -> if (inMultiplayerGame) GAME_BUTTONS_MP else GAME_BUTTONS
                     }
             }
         Pad.IN_CAR ->
             when (scheme) {
-                ControlScheme.COMPACT -> COMPACT_CAR_BUTTONS
-                ControlScheme.CLASSIC -> CAR_BUTTONS
+                ControlScheme.COMPACT -> if (inMultiplayerGame) COMPACT_CAR_BUTTONS_MP else COMPACT_CAR_BUTTONS
+                ControlScheme.CLASSIC -> if (inMultiplayerGame) CAR_BUTTONS_MP else CAR_BUTTONS
             }
     }
 

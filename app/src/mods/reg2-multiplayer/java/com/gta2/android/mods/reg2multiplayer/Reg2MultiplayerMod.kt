@@ -20,21 +20,11 @@ internal object Reg2MultiplayerMod : ModSlice<Reg2MultiplayerMode> {
         settings: Reg2MultiplayerMode,
         edit: ((Reg2MultiplayerMode) -> Reg2MultiplayerMode) -> Unit,
     ) {
-        val lobbyRow =
-            rows.addButton(
-                "reG2 Protocol Multiplayer",
-                "Connect to reG2 protocol servers (default 37.120.165.27:27920)",
-                "Open reG2 lobby",
-            ) { ctx ->
-                Reg2MultiplayerDialog(ctx).show()
-            }
-        lobbyRow.setUsable(settings == Reg2MultiplayerMode.ON)
         rows.addSwitch(
-            "Enable reG2 protocol",
-            "Allow connecting to reG2 multiplayer servers",
+            "reG2 Protocol Multiplayer",
+            "Show the MP button to connect to reG2 servers",
             settings == Reg2MultiplayerMode.ON,
         ) { enabled ->
-            lobbyRow.setUsable(enabled)
             edit { Reg2MultiplayerMode.of(enabled) }
         }
     }
@@ -45,6 +35,9 @@ internal object Reg2MultiplayerMod : ModSlice<Reg2MultiplayerMode> {
         } else {
             null
         }
+
+    override fun scoreboardOverlay(context: android.content.Context): ModSlice.ScoreboardOverlay =
+        Reg2ScoreboardOverlay(context)
 
     override fun apply(settings: Reg2MultiplayerMode, game: GameSettings, budget: PowerBudget) {
         if (settings == Reg2MultiplayerMode.OFF) {

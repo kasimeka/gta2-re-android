@@ -34,6 +34,7 @@ internal class OverlayConfig(
     private val landscape: OrientedControls,
     val portraitPanels: PortraitPanels,
     val showMultiplayerButton: Boolean = false,
+    val inMultiplayerGame: Boolean = false,
 ) {
     fun of(orientation: Orientation): OrientedControls =
         when (orientation) {
@@ -276,6 +277,11 @@ private fun classicPlacement(id: ButtonId, m: Metrics): Placement {
                 Orientation.PORTRAIT -> circle(m.jumpX, m.jumpY - u * 1.95f, small)
                 Orientation.LANDSCAPE -> circle(m.w * 0.5f + u * 1.6f, m.bottomY, small)
             }
+        ButtonId.MULTIPLAYER ->
+            when (m.orientation) {
+                Orientation.PORTRAIT -> circle(m.jumpX - u * 1.16f, m.jumpY - u * 2.4f, small)
+                Orientation.LANDSCAPE -> circle(m.w * 0.5f, m.bottomY, small)
+            }
         // The radio pair, smaller still, beside the stick in every layout.
         ButtonId.RADIO_NEXT -> radioBesideStick(classicStick(m), m, Side.RIGHT)
         ButtonId.RADIO_PREV -> radioBesideStick(classicStick(m), m, Side.LEFT)
@@ -340,6 +346,7 @@ private fun compactPlacement(id: ButtonId, m: Metrics, stripY: Float): Placement
         ButtonId.MENU_MULTIPLAYER,
         ButtonId.GO,
         ButtonId.REVERSE -> classicPlacement(id, m)
+        ButtonId.MULTIPLAYER -> stripSlot(1, m, stripY)
     }
 
 // Rectangles fit their labels better than circles in this narrow row; sized from the control unit like everything

@@ -213,7 +213,7 @@ auto Hooks() -> PortGame::PlatformHooks&
 
 auto ShownScreen() -> GameScreen
 {
-    return bDoFrontEnd_626B68 ? GameScreen::Menus : GameScreen::Play;
+    return (bDoFrontEnd_626B68 || gGame_0x40_67E008 == nullptr) ? GameScreen::Menus : GameScreen::Play;
 }
 
 auto BootGame(const std::string& gameDir) -> StartResult
@@ -307,7 +307,7 @@ auto Refresh() -> GameScreen
                             .slices = slices};
     };
     SliceOutcome outcome = runSlice(1);
-    while (NeedsAnotherSlice(outcome))
+    while (bDoFrontEnd_626B68 && NeedsAnotherSlice(outcome))
     {
         outcome = runSlice(outcome.slices + 1);
     }

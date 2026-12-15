@@ -11,9 +11,14 @@ object Reg2MultiplayerBridge {
 
     private val main = Handler(Looper.getMainLooper())
     private var listener: ((LobbyEvent) -> Unit)? = null
+    private var sessionActiveListener: ((Boolean) -> Unit)? = null
 
     fun setListener(onEvent: ((LobbyEvent) -> Unit)?) {
         listener = onEvent
+    }
+
+    fun setSessionActiveListener(onChanged: ((Boolean) -> Unit)?) {
+        sessionActiveListener = onChanged
     }
 
     fun host(port: Port, name: PlayerName) {
@@ -52,10 +57,18 @@ object Reg2MultiplayerBridge {
                         isHost,
                     )
                 EVENT_PEERS_UPDATED -> LobbyEvent.PeersUpdated(parsedPeers)
-                EVENT_FAILED -> LobbyEvent.Failed(DisconnectReason.DISCONNECTED)
+                EVENT_FAILED ->
+                    LobbyEvent.Failed(DisconnectReason.DISCONNECTED, host.takeIf { it.isNotBlank() })
                 else -> LobbyEvent.Left
             }
-        main.post { listener?.invoke(event) }
+        main.post {
+            listener?.invoke(event)
+            when (event) {
+                is LobbyEvent.Joined -> sessionActiveListener?.invoke(true)
+                is LobbyEvent.Left, is LobbyEvent.Failed -> sessionActiveListener?.invoke(false)
+                else -> Unit
+            }
+        }
     }
 
     private const val EVENT_HOST_STARTED = 1
@@ -63,8 +76,24 @@ object Reg2MultiplayerBridge {
     private const val EVENT_PEERS_UPDATED = 3
     private const val EVENT_FAILED = 4
 
+    fun scoreboardText(): String = nativeScoreboardText()
+
+    fun setOverlayOpen(open: Boolean) {
+        nativeSetOverlayOpen(open)
+    }
+
+    fun sendChat(text: String) {
+        val trimmed = text.trim()
+        if (trimmed.isNotEmpty()) {
+            nativeSendChat(trimmed)
+        }
+    }
+
     private external fun nativeHost(port: Int, playerName: String)
     private external fun nativeJoin(host: String, port: Int, playerName: String)
     private external fun nativeLeave()
     private external fun nativeStartMatch()
+    private external fun nativeScoreboardText(): String
+    private external fun nativeSetOverlayOpen(open: Boolean)
+    private external fun nativeSendChat(text: String)
 }

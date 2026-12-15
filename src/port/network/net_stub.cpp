@@ -55,7 +55,15 @@ void NetPlay::Disconnect_520D10()
 }
 auto NetPlay::CountActivePlayers_521350() -> s32
 {
-    return 1;
+    s32 count = 0;
+    for (u32 i = 0; i < GTA2_COUNTOF(field_758_n2.field_10_players); ++i)
+    {
+        if (field_758_n2.field_10_players[i].field_0_in_use != 0)
+        {
+            ++count;
+        }
+    }
+    return count > 0 ? count : 1;
 }
 void NetPlay::GetPlayerName_521100(wchar_t* Destination, u32 /*unused*/)
 {

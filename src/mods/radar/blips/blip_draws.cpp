@@ -45,6 +45,25 @@ constexpr float kPlayerInset = 6.0F;
 // Mission targets: one purple, whatever the arrow's colour, larger than the places.
 constexpr float kMissionHalfSide = 4.0F;
 constexpr PortRadar::Rgba kMissionColour{0xFFFF40B0U};
+
+PortRadar::Rgba ArrowBlipColour(const ArrowTrace& target, size_t sprite)
+{
+    if (target.field_10_target_type != ArrowTargetType::Player_6)
+    {
+        return kMissionColour;
+    }
+    switch (sprite)
+    {
+        case 1: return PortRadar::RgbaOf(0x0028D050U); // green
+        case 2: return PortRadar::RgbaOf(0x003888FFU); // blue
+        case 3: return PortRadar::RgbaOf(0x00D8D8E0U); // silver
+        case 4: return PortRadar::RgbaOf(0x0020D8E8U); // cyan
+        case 5: return PortRadar::RgbaOf(0x00FFE030U); // yellow
+        case 6: return PortRadar::RgbaOf(0x00FF8820U); // orange
+        case 7: return PortRadar::RgbaOf(0x00FF3838U); // red
+        default: return kMissionColour;
+    }
+}
 constexpr float kPlaceHalfSide = 3.0F;
 // Garages are a G in the mission titles' font, whose letters come outlined; this tall either side of its middle.
 constexpr float kGarageLetterHalf = 10.0F;
@@ -144,6 +163,7 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& p
     {
         PortRadar::Blocks at;
         PortRadar::Level level;
+        PortRadar::Rgba colour;
     };
     std::array<Mission, std::extent_v<decltype(arrows.field_0_array)>> missions{};
     size_t missionCount = 0;
@@ -185,7 +205,9 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& p
             continue;
         }
         missions[missionCount++] =
-            Mission{.at = aim, .level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ)};
+            Mission{.at = aim,
+                    .level = PortRadar::LevelOf(target->field_1C_aim_z.ToFloat(), playerZ),
+                    .colour = ArrowBlipColour(*target, sprite)};
     }
     for (size_t gangColour = 0; gangColour < nearest.size(); ++gangColour)
     {
@@ -199,7 +221,7 @@ void PortRadar::DrawArrowBlips(const Hud_Arrow_7C_Array& arrows, const Places& p
     {
         const HudPoint spot = PortRadar::InView(window, box, mission.at, 0.0F);
         DrawOutlined(PortRadar::ShapeOf(mission.level, spot, half + (kOutline * unit), kOutlineColour),
-                     PortRadar::ShapeOf(mission.level, spot, half, kMissionColour));
+                     PortRadar::ShapeOf(mission.level, spot, half, mission.colour));
     }
 }
 

@@ -260,6 +260,17 @@ class MainActivity : AppCompatActivity() {
         }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
+        val scoreboard = Mods.ALL.firstNotNullOfOrNull { it.scoreboardOverlay(this) }
+        scoreboardOverlay = scoreboard
+        scoreboard?.overlayView?.let { rootLayout.addView(it) }
+        if (scoreboard != null) {
+            scoreboard.setOnActiveChanged { active ->
+                if (inMultiplayerGame != active) {
+                    inMultiplayerGame = active
+                    applySettings()
+                }
+            }
+        }
         // The game's renderer draws the controls; the overlay hands it their look on the GL thread.
         overlay.onGameThread = GameThread::post
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
@@ -334,7 +345,14 @@ class MainActivity : AppCompatActivity() {
             is Session.Game ->
                 game.overlay.apply {
                     visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-                    configure(overlayConfig(s, Feature.BUILT, showMultiplayerButton = mpAction != null))
+                    configure(
+                        overlayConfig(
+                            s,
+                            Feature.BUILT,
+                            showMultiplayerButton = mpAction != null,
+                            inMultiplayerGame = inMultiplayerGame,
+                        ),
+                    )
                 }
         }
     }
@@ -372,6 +390,9 @@ class MainActivity : AppCompatActivity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean =
         gamepad.onMotion(event) || super.onGenericMotionEvent(event)
 
+    private var inMultiplayerGame = false
+    private var scoreboardOverlay: com.gta2.android.port.settings.ModSlice.ScoreboardOverlay? = null
+
     private fun newOverlay(): TouchControlsOverlay =
         TouchControlsOverlay(
             context = this,
@@ -380,6 +401,7 @@ class MainActivity : AppCompatActivity() {
                 val action = Mods.ALL.firstNotNullOfOrNull { settings.mods.menuAction(it) }
                 action?.invoke(this)
             },
+            onToggleMultiplayerOverlay = { scoreboardOverlay?.toggle() },
         )
             .apply {
                 val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density

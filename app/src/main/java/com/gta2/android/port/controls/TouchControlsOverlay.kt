@@ -41,6 +41,7 @@ class TouchControlsOverlay(
     context: Context,
     private val onOpenSettings: () -> Unit,
     private val onOpenMultiplayer: () -> Unit = {},
+    private val onToggleMultiplayerOverlay: () -> Unit = {},
 ) : View(context) {
 
     private var config = OverlayConfig.DEFAULT
@@ -155,7 +156,8 @@ class TouchControlsOverlay(
 
     private fun stickKind(): StickKind = stickKind(pad, config.walk, scheme())
 
-    private fun shown(): Array<ButtonId> = shownButtons(pad, config.walk, scheme())
+    private fun shown(): Array<ButtonId> =
+        shownButtons(pad, config.walk, scheme(), config.showMultiplayerButton, config.inMultiplayerGame)
 
     private fun showsDualScreenPanels(): Boolean =
         when (config.portraitPanels) {
@@ -642,6 +644,10 @@ class TouchControlsOverlay(
                     onOpenMultiplayer()
                     return false
                 }
+                ButtonAction.ToggleMultiplayer -> {
+                    onToggleMultiplayerOverlay()
+                    return false
+                }
                 is ButtonAction.Key -> holdButton(id, pressed.key, pid)
             }
         } else if (spare != null) {
@@ -704,6 +710,7 @@ class TouchControlsOverlay(
             is ButtonAction.Key -> action.key
             ButtonAction.OpenSettings -> error("$id opens the settings and is never held")
             ButtonAction.OpenMultiplayer -> error("$id opens multiplayer and is never held")
+            ButtonAction.ToggleMultiplayer -> error("$id toggles multiplayer overlay and is never held")
         }
 
     /** Moves the knob to the active stick pointer and sends what changed. */
@@ -825,4 +832,4 @@ private const val RECT_CORNER = 0.35f
 private const val LABEL_ALPHA_BOOST = 1.4f
 
 // While the pause map takes the fingers, the only buttons that still work: the pause screen's.
-private val PAUSE_SCREEN_BUTTONS = setOf(ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS)
+private val PAUSE_SCREEN_BUTTONS = setOf(ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS, ButtonId.MULTIPLAYER)

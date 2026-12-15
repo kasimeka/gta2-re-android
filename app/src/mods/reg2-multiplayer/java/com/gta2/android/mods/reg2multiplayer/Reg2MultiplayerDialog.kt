@@ -4,6 +4,7 @@ import android.app.AlertDialog
 
 import android.content.Context
 import android.text.InputType
+import androidx.core.content.edit
 import android.view.View
 import android.view.ViewGroup
 import android.widget.Button
@@ -15,24 +16,25 @@ import java.util.Locale
 
 /** Imperative UI shell for the reG2 Protocol Multiplayer lobby dialog. */
 class Reg2MultiplayerDialog(private val context: Context, private val onJoined: () -> Unit = {}) {
+    private val prefs = context.getSharedPreferences("reg2_multiplayer", Context.MODE_PRIVATE)
     private var state: LobbyState = LobbyState.Idle
 
     private val nameInput =
         EditText(context).apply {
             hint = "Player name"
-            setText(PlayerName.DEFAULT.value)
+            setText(prefs.getString("name", PlayerName.DEFAULT.value) ?: PlayerName.DEFAULT.value)
             maxLines = 1
         }
     private val hostInput =
         EditText(context).apply {
             hint = "Host IP (e.g. 37.120.165.27)"
-            setText(Endpoint.DEFAULT_HOST)
+            setText(prefs.getString("host", Endpoint.DEFAULT_HOST) ?: Endpoint.DEFAULT_HOST)
             maxLines = 1
         }
     private val portInput =
         EditText(context).apply {
             hint = "Port"
-            setText(String.format(Locale.US, "%d", Port.DEFAULT_PORT))
+            setText(String.format(Locale.US, "%d", prefs.getInt("port", Port.DEFAULT_PORT)))
             inputType = InputType.TYPE_CLASS_NUMBER
             maxLines = 1
         }
@@ -98,6 +100,7 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
             if (name == null || port == null) {
                 dispatch(LobbyEvent.Failed(DisconnectReason.INVALID_INPUT))
             } else {
+                prefs.edit { putString("name", name.value).putInt("port", port.value) }
                 Reg2MultiplayerBridge.host(port, name)
             }
         }
@@ -107,6 +110,11 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
             if (name == null || endpoint == null) {
                 dispatch(LobbyEvent.Failed(DisconnectReason.INVALID_INPUT))
             } else {
+                prefs.edit {
+                    putString("name", name.value)
+                    putString("host", endpoint.host)
+                    putInt("port", endpoint.port.value)
+                }
                 dispatch(LobbyEvent.ConnectStarted(endpoint))
                 Reg2MultiplayerBridge.join(endpoint, name)
             }
@@ -179,7 +187,7 @@ class Reg2MultiplayerDialog(private val context: Context, private val onJoined: 
                 leaveButton.visibility = View.VISIBLE
             }
             is LobbyState.Failed -> {
-                statusText.text = context.getString(R.string.mp_status_error, s.reason.message)
+                statusText.text = context.getString(R.string.mp_status_error, s.detail ?: s.reason.message)
                 peersText.text = ""
                 hostButton.isEnabled = true
                 joinButton.isEnabled = true

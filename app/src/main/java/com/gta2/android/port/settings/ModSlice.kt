@@ -32,6 +32,17 @@ internal interface ModSlice<S : Any> {
 
     fun menuAction(settings: S): ((Context) -> Unit)? = null
 
+    fun scoreboardOverlay(context: Context): ScoreboardOverlay? = null
+
+    interface ScoreboardOverlay {
+        val overlayView: android.view.View?
+            get() = null
+
+        fun toggle()
+
+        fun setOnActiveChanged(listener: (Boolean) -> Unit)
+    }
+
     /**
      * The touches the mod takes that the touch controls leave (the radar's pause map), or none; [tapSlopPx] is how far
      * a tap may wander, in view pixels.
