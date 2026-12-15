@@ -52,6 +52,5 @@ auto ServerKillNotices() -> bool;
 // Android UI glue (scoreboard overlay, inline chat).
 void FormatScoreboard(std::string& out);
 void SetOverlayOpen(bool open);
-void SendChatMessage(const std::string& text);
 
 } // namespace PortReg2Multiplayer

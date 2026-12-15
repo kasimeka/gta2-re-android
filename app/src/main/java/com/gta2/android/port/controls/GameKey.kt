@@ -19,6 +19,7 @@ internal enum class GameKey(val dik: Int, val vk: Int, val ch: Int) {
     F1(0x3B, 0x70, 0),
     F2(0x3C, 0x71, 0),
     F6(0x40, 0x75, 0),
+    F10(0x44, 0x79, 0),
 
     // The weapon keys type lower case, the text-entry letters upper case.
     Z(0x2C, 0x5A, 'z'.code),

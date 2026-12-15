@@ -18,7 +18,7 @@ void NotifyFrameRendered();
 // The netcode's own log (its "net:" lines, printed to stdout as reG2 does) into the app's log, GTA2_NET, from then on
 void RouteStdoutToLog();
 
-// Enqueues a UTF-16 character from the Android inline chat input for reg2client's TypedChar().
-void PushChatChar(uint16_t ch);
+// UI thread, before it presses the key: the character a chat key's press types (the netcode's TypedChar)
+void NoteTyped(uint8_t dik, uint16_t ch);
 
 } // namespace PortReg2Multiplayer

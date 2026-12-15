@@ -84,9 +84,12 @@ object Reg2MultiplayerBridge {
     fun sendChat(text: String) {
         val trimmed = text.trim()
         if (trimmed.isNotEmpty()) {
-            nativeSendChat(trimmed)
+            Reg2ChatTyper.type(trimmed)
         }
     }
+
+    /** Before a chat key's press: the character it types, for the server's copy of the line. */
+    fun noteTyped(dik: Int, ch: Int) = nativeNoteTyped(dik, ch)
 
     private external fun nativeHost(port: Int, playerName: String)
 
@@ -100,5 +103,5 @@ object Reg2MultiplayerBridge {
 
     private external fun nativeSetOverlayOpen(open: Boolean)
 
-    private external fun nativeSendChat(text: String)
+    private external fun nativeNoteTyped(dik: Int, ch: Int)
 }

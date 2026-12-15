@@ -72,3 +72,4 @@ reg2-multiplayer/loop.patch
 reg2-multiplayer/prevention.patch
 reg2-multiplayer/player-peds.patch
 reg2-multiplayer/draw.patch
+reg2-multiplayer/hud-scores.patch

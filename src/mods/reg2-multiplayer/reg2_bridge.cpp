@@ -131,7 +131,7 @@ void StopSession()
 
 auto PollPendingJoin() -> bool
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     InitReg2Client();
 
     JoinPhase phase = JoinPhase::Idle;
@@ -206,7 +206,7 @@ auto PollPendingJoin() -> bool
 
 void OnAfterTick()
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     if (reg2client::gPortNetAfterTickHook != nullptr)
     {
         reg2client::gPortNetAfterTickHook();
@@ -215,7 +215,7 @@ void OnAfterTick()
 
 void OnIdle()
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     if (reg2client::gPortIdleHook != nullptr)
     {
         reg2client::gPortIdleHook();
@@ -224,7 +224,7 @@ void OnIdle()
 
 void DrawOverlay()
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     if (reg2client::gPortDrawOverlay != nullptr)
     {
         reg2client::gPortDrawOverlay();
@@ -258,13 +258,13 @@ auto NextStepMs(uint32_t gameMs) -> uint32_t
 
 auto OnNextNetworkGame() -> bool
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     return reg2client::gPortNextNetworkGame != nullptr && reg2client::gPortNextNetworkGame();
 }
 
 auto OnLeaveNetworkGame() -> int
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     const int page = reg2client::Leave();
     {
         std::lock_guard<std::mutex> lock(gMutex);
@@ -289,7 +289,7 @@ auto UseNetFrameLoop() -> bool
 
 void ExtraPlayerPeds()
 {
-    const AllocCheck::Exempt netcode;
+    [[maybe_unused]] const AllocCheck::Exempt netcode;
     if (reg2client::gPortExtraPlayerPeds != nullptr)
     {
         reg2client::gPortExtraPlayerPeds();
@@ -356,18 +356,6 @@ void FormatScoreboard(std::string& out)
 void SetOverlayOpen(bool open)
 {
     SetMenuOpen(open);
-}
-
-void SendChatMessage(const std::string& text)
-{
-    for (const char ch : text)
-    {
-        if (ch >= 0x20 && ch < 0x7F)
-        {
-            PushChatChar(static_cast<uint16_t>(ch));
-        }
-    }
-    PushChatChar('\r');
 }
 
 } // namespace PortReg2Multiplayer

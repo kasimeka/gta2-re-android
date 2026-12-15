@@ -31,10 +31,10 @@ static_assert(offsetof(PortGlobalEntry, mOgAddr) == offsetof(reg2client::PortGlo
 
 std::atomic<unsigned> gFrameCount{0};
 
-constexpr size_t kChatQueueCap = 256;
-std::array<uint16_t, kChatQueueCap> gChatQueue{};
-std::atomic<size_t> gChatHead{0};
-std::atomic<size_t> gChatTail{0};
+// The character each key's last press typed (reG2's port_TypedChar), by DirectInput code: the UI thread notes it as
+// it presses the key, the netcode reads it on the game thread for the server's copy of the chat
+constexpr size_t kDiks = 256;
+std::array<std::atomic<uint16_t>, kDiks> gTyped{};
 
 auto NowNsImpl() -> unsigned long long
 {
@@ -95,17 +95,11 @@ auto FixCdScript(const char* path, uint8_t* scriptData) -> uint32_t
     return script->mFreewareCrc;
 }
 
-auto PopChatChar() -> uint16_t
+auto TypedBy(int dik) -> uint16_t
 {
-    const size_t head = gChatHead.load(std::memory_order_relaxed);
-    const size_t tail = gChatTail.load(std::memory_order_acquire);
-    if (head == tail)
-    {
-        return 0;
-    }
-    const uint16_t ch = gChatQueue[head % kChatQueueCap];
-    gChatHead.store(head + 1, std::memory_order_release);
-    return ch;
+    return dik >= 0 && static_cast<size_t>(dik) < kDiks
+               ? gTyped.at(static_cast<size_t>(dik)).load(std::memory_order_acquire)
+               : 0;
 }
 
 const reg2client::Host kHost = {
@@ -167,7 +161,7 @@ const reg2client::Host kHost = {
             .PadMode = []() -> bool { return false; },
             // The MP button opens this mod's own menu (menu.cpp), not the netcode's scoreboard
             .ScoresHeld = []() -> bool { return false; },
-            .TypedChar = [](int /*dik*/) -> unsigned short { return PopChatChar(); },
+            .TypedChar = [](int dik) -> unsigned short { return TypedBy(dik); },
         },
     .GameRandInt = [](reg2client::s16 max) -> reg2client::s16 { return gRng_6F6784.get_int_4F7AE0(max); },
     .TrafficLimit = []() -> reg2client::s32 { return 16; },
@@ -192,16 +186,9 @@ void NotifyFrameRendered()
     gFrameCount.fetch_add(1, std::memory_order_relaxed);
 }
 
-void PushChatChar(uint16_t ch)
+void NoteTyped(uint8_t dik, uint16_t ch)
 {
-    const size_t tail = gChatTail.load(std::memory_order_relaxed);
-    const size_t head = gChatHead.load(std::memory_order_acquire);
-    if (tail - head >= kChatQueueCap)
-    {
-        return;
-    }
-    gChatQueue[tail % kChatQueueCap] = ch;
-    gChatTail.store(tail + 1, std::memory_order_release);
+    gTyped.at(dik).store(ch, std::memory_order_release);
 }
 
 } // namespace PortReg2Multiplayer

@@ -1,5 +1,7 @@
 #include "android/common/jni_registry.h"
 #include "android/natives.h"
+#include "common/gta2_assert.h"
+#include "mods/reg2-multiplayer/adapter.h"
 #include "mods/reg2-multiplayer/reg2_bridge.h"
 
 #include <array>
@@ -129,9 +131,12 @@ void OverlayOpen(JNIEnv* /*unused*/, jobject /*unused*/, jboolean open)
     PortReg2Multiplayer::SetOverlayOpen(open == JNI_TRUE);
 }
 
-void SendChat(JNIEnv* env, jobject /*unused*/, jstring text)
+// Before the chat presses a key (Reg2ChatTyper): the character its press types, for the server's copy of the line
+void NoteTyped(JNIEnv* /*unused*/, jobject /*unused*/, jint dik, jint ch)
 {
-    PortReg2Multiplayer::SendChatMessage(to_std_string(env, text));
+    GTA2_ASSERT(dik > 0 && dik <= 0xFF, "scan code %d is not a DIK code", dik);
+    GTA2_ASSERT(ch >= 0 && ch <= 0xFFFF, "character %d is not UTF-16", ch);
+    PortReg2Multiplayer::NoteTyped(static_cast<uint8_t>(dik), static_cast<uint16_t>(ch));
 }
 
 } // namespace
@@ -148,7 +153,7 @@ auto RegisterNatives(JNIEnv* env) -> bool
         Jni::Native("nativeStartMatch", "()V", StartMatch),
         Jni::Native("nativeScoreboardText", "()Ljava/lang/String;", ScoreboardText),
         Jni::Native("nativeSetOverlayOpen", "(Z)V", OverlayOpen),
-        Jni::Native("nativeSendChat", "(Ljava/lang/String;)V", SendChat),
+        Jni::Native("nativeNoteTyped", "(II)V", NoteTyped),
     });
     return Jni::RegisterNatives(env, "com/gta2/android/mods/reg2multiplayer/Reg2MultiplayerBridge", kMethods);
 }
