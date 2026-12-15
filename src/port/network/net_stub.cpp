@@ -1,226 +1,99 @@
-// NetPlay and NetUi: delegates to reg2client when REG2_MULTIPLAYER is on, offline stubs when off.
-// NOLINTBEGIN(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init,cppcoreguidelines-pro-bounds-pointer-arithmetic):
+// NetPlay and NetUi offline, built when no netcode is (the reg2-multiplayer mod's net_classes.cpp delegates them to
+// reg2client): no session to join, one player, nothing sent or received.
+// NOLINTBEGIN(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init):
 // upstream declares these classes and members
+// cppcheck-suppress-file functionStatic ; upstream declares them members
 #include <types.hpp>
 #include <windows.h>
 #include "NetUi.hpp"
 #include "NetPlay.hpp"
 
-#ifdef GTA2_REG2_MULTIPLAYER
-#include "common/alloc_check.h"
-#include "mods/reg2-multiplayer/adapter.h"
-#include "reg2client/netplay.hpp"
-#endif
+#include <algorithm>
 
 NetPlay gNetPlay_7071E8;
 
-NetPlay::NetPlay()
-{
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    PortReg2Multiplayer::InitReg2Client();
-    reg2client::GameNetPlay::Construct(reg2client::NetPlayPtr(this));
-#endif
-}
+NetPlay::NetPlay() = default;
 NetPlay::~NetPlay() = default;
 
 NetUi::NetUi() = default;
 NetUi::~NetUi() = default;
 
-auto NetUi::cb_FillSessionList_519D30(NetUi* ui, Network_NameList* names) -> s32
+auto NetUi::cb_FillSessionList_519D30(NetUi* /*pThis*/, Network_NameList* /*pSessions*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetUi::cb_FillSessionList(ui, names);
-#else
-    (void)ui;
-    (void)names;
     return 0;
-#endif
 }
-auto NetUi::ShowNetworkUiBlocking_519BD0(HINSTANCE instance) -> s32
+auto NetUi::ShowNetworkUiBlocking_519BD0(HINSTANCE /*hInstance*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetUi::ShowNetworkUiBlocking(instance);
-#else
-    (void)instance;
     return 0;
-#endif
 }
-void NetUi::CopyGameSettings_51C7F0(NetworkGameSettings* settings)
+void NetUi::CopyGameSettings_51C7F0(NetworkGameSettings* /*pSettings*/)
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    reg2client::GameNetUi::CopyGameSettings(reg2client::NetworkGameSettingsPtr(settings));
-#else
-    (void)settings;
-#endif
 }
 auto NetUi::GetMapName_51CA10() -> char_type*
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetUi::GetMapName();
-#else
     return nullptr;
-#endif
 }
 auto NetUi::GetMapStyName_51CA50() -> char_type*
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetUi::GetMapStyName();
-#else
     return nullptr;
-#endif
 }
 auto NetUi::GetMapScrName_51CA90() -> char_type*
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetUi::GetMapScrName();
-#else
     return nullptr;
-#endif
 }
 
 auto NetPlay::InitializeConnection_51E5C0() -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::InitializeConnection();
-#else
     return 0;
-#endif
 }
 auto NetPlay::WaitForPlayersSync_5213E0() -> bool
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::WaitForPlayersSync();
-#else
     return true;
-#endif
 }
-auto NetPlay::DeletePlayerFromGroup_521000(u32 player) -> s32
+auto NetPlay::DeletePlayerFromGroup_521000(u32 /*idx*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::DeletePlayerFromGroup(player);
-#else
-    (void)player;
     return 0;
-#endif
 }
 void NetPlay::Disconnect_520D10()
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    reg2client::GameNetPlay::Disconnect();
-#endif
 }
 auto NetPlay::CountActivePlayers_521350() -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::CountActivePlayers();
-#else
-    s32 count = 0;
-    for (u32 i = 0; i < GTA2_COUNTOF(field_758_n2.field_10_players); ++i)
-    {
-        if (field_758_n2.field_10_players[i].field_0_in_use != 0)
-        {
-            ++count;
-        }
-    }
-    return count > 0 ? count : 1;
-#endif
+    const auto inUse = std::ranges::count_if(field_758_n2.field_10_players,
+                                             [](const Network_Player& player) { return player.field_0_in_use != 0; });
+    return std::max(static_cast<s32>(inUse), 1);
 }
-void NetPlay::GetPlayerName_521100(wchar_t* Destination, u32 player)
+void NetPlay::GetPlayerName_521100(wchar_t* Destination, u32 /*idx*/)
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    reg2client::GameNetPlay::GetPlayerName(Destination, player);
-#else
-    (void)player;
     if (Destination != nullptr)
     {
-        Destination[0] = 0;
+        *Destination = 0;
     }
-#endif
 }
-auto NetPlay::ReceiveGameMessage_521890(Network_Buffer* buffer, s32* from, u32* size) -> bool
+auto NetPlay::ReceiveGameMessage_521890(Network_Buffer* /*pOut*/, s32* /*pPlayerIdx*/, u32* /*packet_subtype*/) -> bool
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::ReceiveGameMessage(buffer, from, size);
-#else
-    (void)buffer;
-    (void)from;
-    (void)size;
     return false;
-#endif
 }
-auto NetPlay::SendGiveUp_521DB0(s32 player) -> s32
+auto NetPlay::SendGiveUp_521DB0(s32 /*value*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::SendGiveUp(player);
-#else
-    (void)player;
     return 0;
-#endif
 }
 auto NetPlay::SendPlayerIsQuitting_521D20() -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::SendPlayerIsQuitting();
-#else
     return 0;
-#endif
 }
-void NetPlay::SendToAll_521B20(Network_Buffer* buffer)
+void NetPlay::SendToAll_521B20(Network_Buffer* /*pSendData*/)
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    reg2client::GameNetPlay::SendToAll(buffer);
-#else
-    (void)buffer;
-#endif
 }
-auto NetPlay::SendToPlayer_521630(Network_Buffer* buffer, s32 player, char_type flags) -> s32
+auto NetPlay::SendToPlayer_521630(Network_Buffer* /*pSendData*/, s32 /*player_idx*/, char_type /*delayed_ticks*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::SendToPlayer(buffer, player, flags);
-#else
-    (void)buffer;
-    (void)player;
-    (void)flags;
     return 0;
-#endif
 }
-void NetPlay::SetExitGameCallBack_521330(s32 kind, Game* game)
+void NetPlay::SetExitGameCallBack_521330(s32 /*pFunc*/, Game* /*pGame*/)
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    reg2client::GameNetPlay::SetExitGameCallBack(kind, reg2client::GamePtr(game));
-#else
-    (void)kind;
-    (void)game;
-#endif
 }
-auto NetPlay::SetProtoAndConnection_51DAE0(GUID* guid, Network_Buffer* buffer) -> s32
+auto NetPlay::SetProtoAndConnection_51DAE0(GUID* /*pProtocolGuid*/, Network_Buffer* /*pUseThisConnection*/) -> s32
 {
-#ifdef GTA2_REG2_MULTIPLAYER
-    [[maybe_unused]] const AllocCheck::Exempt netcode;
-    return reg2client::GameNetPlay::SetProtoAndConnection(guid, buffer);
-#else
-    (void)guid;
-    (void)buffer;
     return 0;
-#endif
 }
-// NOLINTEND(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init,cppcoreguidelines-pro-bounds-pointer-arithmetic)
+// NOLINTEND(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init)
