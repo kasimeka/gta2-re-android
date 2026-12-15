@@ -36,7 +36,6 @@ constexpr int32_t kLine = 16;
 constexpr int32_t kEdge = 8;
 // The corner's lines without a radar to sit above: reG2's place, three lines higher, clear of the HUD's lower edge
 constexpr int32_t kCornerBottom = kHeight - 24 - (3 * kLine);
-constexpr int32_t kAboveRadar = 4;
 constexpr uint16_t kYellow = 7;
 constexpr uint16_t kRed = 5;
 
@@ -73,6 +72,7 @@ void DrawCorner(const std::vector<std::string>& corner, int warning, const Camer
 #ifdef GTA2_RADAR
     if (const auto radar = PortRadar::ShownBox(camera))
     {
+        constexpr int32_t kAboveRadar = 4;
         bottom = static_cast<int32_t>(radar->topLeft.y) - kAboveRadar - kLine;
         left = static_cast<int32_t>(radar->topLeft.x);
     }
