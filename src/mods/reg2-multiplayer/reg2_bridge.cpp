@@ -3,6 +3,7 @@
 #include "mods/reg2-multiplayer/adapter.h"
 #include "mods/reg2-multiplayer/menu.h"
 #include "mods/reg2-multiplayer/overlay.h"
+#include "mods/reg2-multiplayer/quit_prompt.h"
 #include "mods/reg2-multiplayer/smoothing.h"
 #include "common/alloc_check.h"
 #include "common/log.h"
@@ -147,6 +148,7 @@ auto PollPendingJoin() -> bool
         break;
     }
     Smoothing::Clear();
+    QuitPrompt::Clear();
     reg2client::Play();
     MoveTo(JoinPhase::InGame, SessionEventKind::Connected, gActiveHost);
     return true;
@@ -176,6 +178,7 @@ void DrawOverlay()
     if (reg2client::gPortDrawOverlay != nullptr) // set while a network game plays
     {
         DrawNetOverlay();
+        QuitPrompt::Draw();
     }
     DrawMenu();
 }
@@ -215,6 +218,7 @@ auto OnLeaveNetworkGame() -> int
     [[maybe_unused]] const AllocCheck::Exempt netcode;
     const int page = reg2client::Leave();
     Smoothing::Clear();
+    QuitPrompt::Clear();
     const std::string& why = reg2client::LeftWhy();
     MoveTo(JoinPhase::Idle, why.empty() ? SessionEventKind::Idle : SessionEventKind::Error, why);
     return page;

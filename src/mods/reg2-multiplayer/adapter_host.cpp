@@ -1,6 +1,7 @@
 #include "mods/reg2-multiplayer/adapter.h"
 
 #include "mods/reg2-multiplayer/port_globals.h"
+#include "mods/reg2-multiplayer/quit_prompt.h"
 #include "mods/reg2-multiplayer/smoothing.h"
 
 #include <reg2client/decomp.hpp>
@@ -166,9 +167,9 @@ const reg2client::Host kHost = {
         },
     .menu =
         {
-            .PauseOpen = []() -> bool { return false; },
-            .PauseHandleKey = [](reg2client::s32, reg2client::u16) -> bool { return false; },
-            .PauseTakeChoice = []() -> reg2client::s32 { return 0; },
+            .PauseOpen = QuitPrompt::IsOpen,
+            .PauseHandleKey = QuitPrompt::HandleKey,
+            .PauseTakeChoice = QuitPrompt::TakeChoice,
             .OfferNetwork = [](reg2client::s32, const wchar_t*) {},
             .OnPlayers = []() -> bool { return false; },
         },
