@@ -8,6 +8,7 @@
 #include "common/alloc_check.h"
 #include "common/log.h"
 #include "common/triple_buffer.h"
+#include "controls/controls.h"
 #include "reg2client/game_generated.hpp"
 #include "reg2client/hooks.hpp"
 #include "reg2client/session.hpp"
@@ -175,6 +176,9 @@ void OnIdle()
 void DrawOverlay()
 {
     [[maybe_unused]] const AllocCheck::Exempt netcode;
+    // The results' map vote takes the arrows and Enter (reG2 turns a gamepad's d-pad and A into them): the touch
+    // controls show the menu's arrows and OK while it is open
+    PortControls::SetMenuOverGame(reg2client::gPortNetRoundPad == 2);
     if (reg2client::gPortDrawOverlay != nullptr) // set while a network game plays
     {
         DrawNetOverlay();

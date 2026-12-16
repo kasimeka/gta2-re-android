@@ -54,4 +54,10 @@ void DrawRemap(std::string_view text, int32_t x, int32_t y, uint16_t remap)
     const Wide wide = Widen(text);
     DrawText_5D7720(wide.data(), Fix16(x), Fix16(y), Font(), palette_types_enum::font_remaps_8, remap, 0, 0);
 }
+
+void DrawAt(std::string_view text, float x, float y, float scale)
+{
+    const Wide wide = Widen(text);
+    DrawText_5D8A10(wide.data(), Fix16(x), Fix16(y), Font(), Fix16(scale), palette_types_enum::sprites_2, 0, 0, 0);
+}
 } // namespace PortReg2Multiplayer::HudText

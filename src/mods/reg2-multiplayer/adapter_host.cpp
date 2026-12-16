@@ -195,6 +195,8 @@ const reg2client::Host kHost = {
     .input =
         {
             .PadMode = []() -> bool { return false; },
+            // Always: the touch controls are this port's only ones
+            .TouchMode = []() -> bool { return true; },
             // The MP button opens this mod's own menu (menu.cpp), not the netcode's scoreboard
             .ScoresHeld = []() -> bool { return false; },
             .TypedChar = [](int dik) -> unsigned short { return TypedBy(dik); },

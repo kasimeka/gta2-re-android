@@ -56,6 +56,9 @@ constinit std::atomic<bool> gPendingOverflowed{false};
 // The analog stick drives the standard direction keys.
 std::optional<StickPosition> gStick;
 
+// SetMenuOverGame's
+bool gMenuOverGame = false;
+
 enum class Direction : uint8_t
 {
     Left,
@@ -416,6 +419,12 @@ void ReleaseAllKeys()
 
 auto CurrentMode() -> ControlMode
 {
-    return ControlModeFor(FrontendNow(), PlayerNow());
+    const ControlMode mode = ControlModeFor(FrontendNow(), PlayerNow());
+    return gMenuOverGame && (mode == ControlMode::OnFoot || mode == ControlMode::InCar) ? ControlMode::Menu : mode;
+}
+
+void SetMenuOverGame(bool shown)
+{
+    gMenuOverGame = shown;
 }
 } // namespace PortControls

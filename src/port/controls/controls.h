@@ -37,4 +37,7 @@ void BeforeFrame();
 void ReleaseAllKeys();
 // The mode for what the game shows now. Game thread.
 ControlMode CurrentMode();
+// Something over the game takes the menu's controls while it shows (a network game's map vote): the arrows and OK
+// instead of the stick and FIRE. Set every frame by what shows it. Game thread.
+void SetMenuOverGame(bool shown);
 } // namespace PortControls

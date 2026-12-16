@@ -2,7 +2,7 @@
 <resources>
     <string name="mp_title_reg2">reG2 Protocol Multiplayer</string>
     <string name="mp_chat">Chat</string>
-    <string name="mp_chat_hint">Message or /command</string>
+    <string name="mp_chat_hint">Message, or /help for the commands</string>
     <string name="mp_host_game">Host game</string>
     <string name="mp_join_game">Join game</string>
     <string name="mp_start_match">Start match</string>

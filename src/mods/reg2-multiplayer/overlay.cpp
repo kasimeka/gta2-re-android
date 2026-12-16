@@ -64,8 +64,9 @@ void PublishChat(const std::vector<std::string>& lines)
 }
 
 // The round's line and the ping, the last at the bottom: above the radar when it shows, left-aligned with it; else
-// right-aligned where reG2 has them, a little higher. The connection warning above them.
-void DrawCorner(const std::vector<std::string>& corner, int warning, const Camera& camera)
+// right-aligned where reG2 has them, a little higher. The connection warning above them. The top of what it took, in
+// the HUD's units (kept to the bottom edge)
+auto DrawCorner(const std::vector<std::string>& corner, int warning, const Camera& camera) -> int32_t
 {
     int32_t bottom = kCornerBottom;
     std::optional<int32_t> left;
@@ -86,29 +87,52 @@ void DrawCorner(const std::vector<std::string>& corner, int warning, const Camer
         HudText::Draw(line, xFor(line), y);
         y += kLine;
     }
+    const int32_t top = bottom - (static_cast<int32_t>(corner.size()) * kLine);
     if (warning > 0)
     {
         const std::string_view word = warning >= 2 ? "NO SIGNAL" : "LAG";
-        HudText::DrawRemap(word, xFor(word), bottom - (static_cast<int32_t>(corner.size()) * kLine),
-                           warning >= 2 ? kRed : kYellow);
+        HudText::DrawRemap(word, xFor(word), top, warning >= 2 ? kRed : kYellow);
     }
+    return top;
 }
 
-// <text> centred at <y>, wrapped at spaces to fit the width less a margin; the y under it
-auto DrawCentredWrapped(std::string_view text, int32_t y) -> int32_t
+// The round's panel on the screen as it is, not in the HUD's 640x480: that layout keeps each part to its nearest edge
+// (rows past y 320 to the bottom, columns past x 500 to the right), which pulls a tall or wide panel apart on a narrow
+// screen. Laid out in the font's units, `scale` pixels each: shrunk from the UI scale as far as kMinShrink to fit
+// the screen's width and the room above the corner's lines; what is wider still wraps (a line) or is cut (a table)
+struct Fit
 {
-    constexpr int32_t kMargin = 32;
+    float scale;                              // pixels to the font's unit
+    float screenWidth;                        // pixels
+    [[nodiscard]] auto Width() const -> float // the screen's, in units
+    {
+        return screenWidth / scale;
+    }
+};
+
+constexpr int32_t kGap = 24; // between a table's columns
+constexpr int32_t kWrapMargin = 32;
+constexpr float kMinShrink = 0.6F;
+
+void DrawCentred(std::string_view line, float y, const Fit& fit)
+{
+    HudText::DrawAt(line, (fit.screenWidth - (static_cast<float>(HudText::Width(line)) * fit.scale)) / 2, y, fit.scale);
+}
+
+// <text> centred at <y> (pixels), wrapped at spaces to fit the width less a margin; the y under it
+auto DrawCentredWrapped(std::string_view text, float y, const Fit& fit) -> float
+{
+    const float width = fit.Width() - static_cast<float>(kWrapMargin);
     while (!text.empty())
     {
         size_t end = text.size();
-        while (HudText::Width(text.substr(0, end)) > kWidth - kMargin &&
+        while (static_cast<float>(HudText::Width(text.substr(0, end))) > width &&
                text.rfind(' ', end - 1) != std::string_view::npos && text.rfind(' ', end - 1) > 0)
         {
             end = text.rfind(' ', end - 1);
         }
-        const std::string_view line = text.substr(0, end);
-        HudText::Draw(line, (kWidth - HudText::Width(line)) / 2, y);
-        y += kLine;
+        DrawCentred(text.substr(0, end), y, fit);
+        y += static_cast<float>(kLine) * fit.scale;
         text = end < text.size() ? text.substr(end + 1) : std::string_view();
     }
     return y;
@@ -134,39 +158,51 @@ auto Numeric(std::string_view cell) -> bool
     return cell == "-" || (!cell.empty() && cell.front() >= '0' && cell.front() <= '9');
 }
 
-// Rows with tabs as a centred table: each column as wide as its widest cell, a column of numbers under its heading
-// right-aligned (the font is proportional); the y under it
-auto DrawTable(std::span<const std::string> rows, int32_t y) -> int32_t
+// Rows with tabs as a table: each column as wide as its widest cell, a column of numbers under its heading
+// right-aligned (the font is proportional)
+struct Table
 {
-    constexpr int32_t kGap = 24;
     std::vector<int32_t> widths;
     std::vector<bool> right;
+    int32_t total = 0; // units
+};
+
+auto LayOutTable(std::span<const std::string> rows) -> Table
+{
+    Table t;
     for (size_t r = 0; r < rows.size(); r++)
     {
         const std::vector<std::string_view> cells = Cells(rows[r]);
-        widths.resize(std::max(widths.size(), cells.size()), 0);
-        right.resize(widths.size(), true);
+        t.widths.resize(std::max(t.widths.size(), cells.size()), 0);
+        t.right.resize(t.widths.size(), true);
         for (size_t col = 0; col < cells.size(); col++)
         {
-            widths[col] = std::max(widths[col], HudText::Width(cells[col]));
-            right[col] = right[col] && (r == 0 || cells[col].empty() || Numeric(cells[col]));
+            t.widths[col] = std::max(t.widths[col], HudText::Width(cells[col]));
+            t.right[col] = t.right[col] && (r == 0 || cells[col].empty() || Numeric(cells[col]));
         }
     }
-    int32_t total = 0;
-    for (size_t col = 0; col < widths.size(); col++)
+    for (size_t col = 0; col < t.widths.size(); col++)
     {
-        total += widths[col] + (col > 0 && widths[col] > 0 ? kGap : 0);
+        t.total += t.widths[col] + (col > 0 && t.widths[col] > 0 ? kGap : 0);
     }
+    return t;
+}
+
+// Centred at <y> (pixels); the y under it
+auto DrawTable(std::span<const std::string> rows, float y, const Fit& fit) -> float
+{
+    const Table t = LayOutTable(rows);
     for (const std::string& row : rows)
     {
         const std::vector<std::string_view> cells = Cells(row);
-        int32_t x = (kWidth - total) / 2;
+        float x = (fit.screenWidth - (static_cast<float>(t.total) * fit.scale)) / 2;
         for (size_t col = 0; col < cells.size(); col++)
         {
-            HudText::Draw(cells[col], right[col] ? x + widths[col] - HudText::Width(cells[col]) : x, y);
-            x += widths[col] + (widths[col] > 0 ? kGap : 0);
+            const int32_t indent = t.right[col] ? t.widths[col] - HudText::Width(cells[col]) : 0;
+            HudText::DrawAt(cells[col], x + (static_cast<float>(indent) * fit.scale), y, fit.scale);
+            x += static_cast<float>(t.widths[col] + (t.widths[col] > 0 ? kGap : 0)) * fit.scale;
         }
-        y += kLine;
+        y += static_cast<float>(kLine) * fit.scale;
     }
     return y;
 }
@@ -176,32 +212,81 @@ auto IsTableRow(const std::string& line) -> bool
     return line.find('\t') != std::string::npos;
 }
 
-// The round's panel near the top (the HUD's score and wanted level are above it), the announcement under it
-void DrawPanel(const reg2client::Overlay& overlay)
+// The panel's runs of table rows and single lines, in order
+template <class Each>
+void ForEachPart(const std::vector<std::string>& panel, Each each)
 {
-    constexpr int32_t kPanelTop = 56;
-    int32_t y = kPanelTop;
-    for (size_t i = 0; i < overlay.panel.size();)
+    for (size_t i = 0; i < panel.size();)
     {
-        if (IsTableRow(overlay.panel[i]))
+        size_t end = i + 1;
+        if (IsTableRow(panel[i]))
         {
-            size_t end = i;
-            while (end < overlay.panel.size() && IsTableRow(overlay.panel[end]))
+            while (end < panel.size() && IsTableRow(panel[end]))
             {
                 end++;
             }
-            y = DrawTable(std::span(overlay.panel).subspan(i, end - i), y);
-            i = end;
-            continue;
         }
-        y = overlay.panel[i].empty() ? y + kLine : DrawCentredWrapped(overlay.panel[i], y);
-        i++;
+        each(std::span(panel).subspan(i, end - i), IsTableRow(panel[i]));
+        i = end;
     }
+}
+
+// The panel at full size (the UI scale): its widest part and its lines, in units
+struct Extent
+{
+    int32_t width = 0;
+    int32_t lines = 0;
+};
+
+auto Measure(const std::vector<std::string>& panel) -> Extent
+{
+    Extent extent;
+    ForEachPart(panel, [&extent](std::span<const std::string> part, bool table) {
+        extent.width = std::max(extent.width, table ? LayOutTable(part).total : HudText::Width(part.front()));
+        extent.lines += static_cast<int32_t>(part.size());
+    });
+    return extent;
+}
+
+// The round's panel near the top (the HUD's score and wanted level are above it), shrunk to fit above <bottom>
+// (pixels), the announcement under it
+void DrawPanel(const reg2client::Overlay& overlay, const Camera& camera, float bottom)
+{
+    constexpr int32_t kPanelTop = 56;
+    constexpr int32_t kEdges = 2 * kEdge;
+    const float unit = camera.field_A8_ui_scale.ToFloat();
+    const auto screenWidth = static_cast<float>(camera.field_68_screen_px_width);
+    const float top = static_cast<float>(kPanelTop) * unit;
+    const Extent extent = Measure(overlay.panel);
+    const float wide = extent.width > 0 ? (screenWidth - (static_cast<float>(kEdges) * unit)) /
+                                              (static_cast<float>(extent.width) * unit)
+                                        : 1;
+    const float tall = extent.lines > 0 ? (bottom - top) / (static_cast<float>(extent.lines * kLine) * unit) : 1;
+    const Fit fit{.scale = unit * std::clamp(std::min(wide, tall), kMinShrink, 1.0F), .screenWidth = screenWidth};
+    float y = top;
+    ForEachPart(overlay.panel, [&y, &fit](std::span<const std::string> part, bool table) {
+        if (table)
+        {
+            y = DrawTable(part, y, fit);
+        }
+        else if (part.front().empty())
+        {
+            y += static_cast<float>(kLine) * fit.scale;
+        }
+        else
+        {
+            y = DrawCentredWrapped(part.front(), y, fit);
+        }
+    });
     if (!overlay.announcement.empty())
     {
         constexpr int32_t kBelowPanel = 8;
+        constexpr float kQuarterDown = static_cast<float>(kHeight) / 4;
+        const float quarter = kQuarterDown * unit;
         DrawCentredWrapped(overlay.announcement,
-                           overlay.panel.empty() ? kHeight / 4 : std::max(y + kBelowPanel, kHeight / 4));
+                           overlay.panel.empty() ? quarter
+                                                 : std::max(y + (static_cast<float>(kBelowPanel) * fit.scale), quarter),
+                           fit);
     }
     if (!overlay.banner.empty())
     {
@@ -224,8 +309,14 @@ void DrawNetOverlay()
     {
         return;
     }
-    DrawCorner(overlay.corner, overlay.warning, *gViewCamera_676978);
-    DrawPanel(overlay);
+    const Camera& camera = *gViewCamera_676978;
+    const int32_t cornerTop = DrawCorner(overlay.corner, overlay.warning, camera);
+    // The corner is kept to the bottom edge: its distance to the HUD's bottom is its distance to the screen's
+    constexpr int32_t kAboveCorner = 8;
+    const float unit = camera.field_A8_ui_scale.ToFloat();
+    const float bottom = static_cast<float>(camera.field_6C_screen_px_height) -
+                         (static_cast<float>(kHeight - cornerTop + kAboveCorner) * unit);
+    DrawPanel(overlay, camera, bottom);
 }
 
 void ChatLines(std::string& out)
