@@ -656,7 +656,11 @@ const reg2client::LayoutTable kLayouts = {
     .RollingDigitCounter = {.size = static_cast<uint32_t>(sizeof(RollingDigitCounter)),
                             .mValue = static_cast<uint32_t>(offsetof(RollingDigitCounter, field_0_value))},
     .STexture = {.size = static_cast<uint32_t>(sizeof(STexture))},
-    .ScriptManager = {.size = static_cast<uint32_t>(sizeof(ScriptManager))},
+    .ScriptManager = {.size = static_cast<uint32_t>(sizeof(ScriptManager)),
+                      .mMissionScriptData =
+                          static_cast<uint32_t>(offsetof(ScriptManager, field_13354_mission_script_data)),
+                      .mMissionStartCmd =
+                          static_cast<uint32_t>(offsetof(ScriptManager, field_C1D34_mission_start_cmd))},
     .ScriptThread = {.size = static_cast<uint32_t>(sizeof(ScriptThread)),
                      .mpNext = static_cast<uint32_t>(offsetof(ScriptThread, mpNext)),
                      .mNextCmd = static_cast<uint32_t>(offsetof(ScriptThread, field_4_next_cmd)),
