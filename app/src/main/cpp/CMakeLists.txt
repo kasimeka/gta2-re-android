@@ -263,7 +263,7 @@ if(GTA2_ENABLE_REG2_MULTIPLAYER)
     FetchContent_Declare(
         reg2_net
         GIT_REPOSITORY https://github.com/kasimeka/reG2.git
-        GIT_TAG 1a0e0878df1f3d913a7473301cfcc60aac750bca
+        GIT_TAG a405ceb6b95a3a5e91ec47f02e9f90353124a8f4
         SOURCE_SUBDIR port/reg2net/client
     )
     FetchContent_MakeAvailable(reg2_net)
