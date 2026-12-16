@@ -173,7 +173,7 @@ cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --erro
   '--suppress=*:build/src/*' '--suppress=*:build/_deps/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
   -DGTA2_MODS "${defines[@]}" \
   -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
-  -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases -Ibuild/_deps/reg2_net-src/include \
+  -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases -Ibuild/_deps/reg2_net-src/port/reg2net/common/include -Ibuild/_deps/reg2_net-src/port/reg2net/client/include \
   src build/src/Source
 
 step "Unused dependencies (dependency-analysis)"

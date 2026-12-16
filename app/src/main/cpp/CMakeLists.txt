@@ -259,17 +259,22 @@ if(GTA2_ENABLE_REG2_MULTIPLAYER)
     if(EXISTS "${GTA2_ROOT}/build/reg2-net")
         set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
     endif()
+    # reG2's network client package (port/reg2net/client), which brings in its common package itself
     FetchContent_Declare(
         reg2_net
-        GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-        GIT_TAG 0951207
+        GIT_REPOSITORY https://github.com/kasimeka/reG2.git
+        GIT_TAG 0ef844a96d6b700c6b66c02f85324fad6642e30a
+        SOURCE_SUBDIR port/reg2net/client
     )
     FetchContent_MakeAvailable(reg2_net)
-    # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.
-    target_link_libraries(reg2client PRIVATE gta2_abi)
-    # Its data files open where the game's do
-    target_compile_options(reg2client PRIVATE -include "${GTA2_SRC}/mods/reg2-multiplayer/reg2client_files.h")
-    target_include_directories(gta2native SYSTEM PRIVATE "${reg2_net_SOURCE_DIR}/include")
+    foreach(target reg2client reg2net_common)
+        # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.
+        target_link_libraries(${target} PRIVATE gta2_abi)
+        # Its data files open where the game's do
+        target_compile_options(${target} PRIVATE -include "${GTA2_SRC}/mods/reg2-multiplayer/reg2client_files.h")
+    endforeach()
+    target_include_directories(gta2native SYSTEM PRIVATE "${reg2_net_SOURCE_DIR}/port/reg2net/common/include"
+        "${reg2_net_SOURCE_DIR}/port/reg2net/client/include")
 endif()
 
 target_link_libraries(gta2native PRIVATE

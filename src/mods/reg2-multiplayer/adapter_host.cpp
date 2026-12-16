@@ -175,6 +175,8 @@ const reg2client::Host kHost = {
         },
     .OpenFile = gta2_fopen,
     .FixCdScript = FixCdScript,
+    // Every map is played, whatever its files: the server's own Industrial-6P too
+    .DifferingMapFile = nullptr,
     .FontRemap = [](reg2client::s32 /*font*/, reg2client::s32 player) -> reg2client::s32 { return player; },
     .MixerStats =
         [](reg2client::PortMixerStats* out) {
