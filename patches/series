@@ -66,6 +66,10 @@ fixes/trailer-kill-frenzy.patch
 # and destructor a block off the conveyor; the two declarations are moved onto it, as in B-$hep's fixed ste.scr
 fixes/redneck-crusher.patch
 
+# fixes/flamethrower-car-entry: the flamethrower does nothing once its ped has gone into a car while firing, and a shot
+# that finds no free bullet object is not fired
+fixes/flamethrower-car-entry.patch
+
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
 mods/church-arrow.patch
 

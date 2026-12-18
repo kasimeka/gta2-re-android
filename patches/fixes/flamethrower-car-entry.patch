@@ -1,0 +1,31 @@
+diff --git a/Source/Weapon.cpp b/Source/Weapon.cpp
+--- a/Source/Weapon.cpp
++++ b/Source/Weapon.cpp
+@@ -233,6 +233,13 @@
+ 
+     Sprite* pProbeSprite = gObject_5C_6F8F84->field_58_collision_probe_sprite;
+     Object* pNewBullet = gObject_5C_6F8F84->NewPhysicsObj_5299B0(bullet_type, xpos, ypos, zpos, rot);
++    // Port: the object pool can be full, as the flamethrower's bullet every frame makes likely, and the original read
++    // the missing bullet. No shot is fired then, and no flame drawn for it.
++    if (pNewBullet == NULL)
++    {
++        bAllowFlameSegment_706D60 = false;
++        return NULL;
++    }
+ 
+     probe_x = field_24_pPed->get_cam_x() + (xpos - field_24_pPed->get_cam_x()) / kFP16Two_706EC0;
+     probe_y = field_24_pPed->get_cam_y() + (ypos - field_24_pPed->get_cam_y()) / kFP16Two_706EC0;
+@@ -269,6 +276,13 @@
+ MATCH_FUNC(0x5dd0f0)
+ void Weapon::flamethrower_5DD0F0()
+ {
++    // Port: a ped getting into a car loses its game object while the trigger is still held, and the original drew the
++    // flame from it. With no game object the ped is in the car, where its flamethrower does not fire.
++    if (field_24_pPed->field_168_game_object == NULL)
++    {
++        return;
++    }
++
+     Ang16 ped_rot;
+     Fix16_Point cartesian_offset;
+     Fix16_Point ped_velocity;

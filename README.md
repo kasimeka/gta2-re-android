@@ -17,8 +17,9 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 11. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
 12. `patches/fixes/trailer-kill-frenzy.patch`: A save made after a kill frenzy on a trailer loads. As in vike's 11.44, `GIVE_WEAPON` and `PUT_CAR_ON_TRAILER` do nothing for a char or car that is missing.
 13. `patches/fixes/redneck-crusher.patch`: The Rednecks' car crusher in Residential pays out. The original script puts its reward generator and destructor a block off the conveyor; both are moved onto it, as in B-$hep's fixed `ste.scr`.
-14. `patches/mods/church-arrow.patch`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
-15. `patches/mods/radar.patch`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
+14. `patches/fixes/flamethrower-car-entry.patch`: Getting into a car while firing the flamethrower is safe. The flamethrower does nothing once its ped has left the street for the car, and a shot that finds no free bullet object is not fired.
+15. `patches/mods/church-arrow.patch`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
+16. `patches/mods/radar.patch`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
 
 ## Layout
 
