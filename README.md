@@ -16,8 +16,9 @@ A native ARM64 Android port of [CriminalRETeam/gta2_re](https://github.com/Crimi
 10. `patches/fixes/performance/`: Faster versions of a few upstream hot spots, with the same results.
 11. `patches/fixes/sound/`: Sounds playing when a level loads stop before its sounds are read in, so none plays half-loaded data.
 12. `patches/fixes/trailer-kill-frenzy.patch`: A save made after a kill frenzy on a trailer loads. As in vike's 11.44, `GIVE_WEAPON` and `PUT_CAR_ON_TRAILER` do nothing for a char or car that is missing.
-13. `patches/mods/church-arrow.patch`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
-14. `patches/mods/radar.patch`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
+13. `patches/fixes/redneck-crusher.patch`: The Rednecks' car crusher in Residential pays out. The original script puts its reward generator and destructor a block off the conveyor; both are moved onto it, as in B-$hep's fixed `ste.scr`.
+14. `patches/mods/church-arrow.patch`: A setting (off by default) for an extra HUD arrow pointing at the district's church, where the game saves.
+15. `patches/mods/radar.patch`: A setting (off by default) for a radar: a map of the area around you with the HUD's arrows on it, at the bottom left of the game view in dual-screen and on the left under the kill frenzy timer otherwise, and a map of the level on the pause screen.
 
 ## Layout
 
@@ -30,7 +31,7 @@ The port's own code is in `src/`:
 - `android/`: everything Android: the window, the frame pacing, audio output, and the calls to and from the app, one folder per feature, with the mods' under `android/mods/`.
 - `third_party/`: Swappy and unshield, kept only as far as the app uses them.
 
-The patches are grouped the same way: `patches/port/` makes the game run on Android, `patches/features/` hooks the features in, `patches/mods/` the mods, and `patches/fixes/` fixes or speeds up upstream code without changing what it does. A slice with one patch has a single file named after it (`patches/mods/radar.patch`); one with several has a folder. `patches/series` gives the order they apply in. `src/android/` splits the same way (`port/`, `features/`, `mods/`), and so does the app's Kotlin: its source sets in `app/src/features/` and `app/src/mods/`, its packages `com.gta2.android.port`, `com.gta2.android.features` and `com.gta2.android.mods`.
+The patches are grouped the same way: `patches/port/` makes the game run on Android, `patches/features/` hooks the features in, `patches/mods/` the mods, and `patches/fixes/` fixes or speeds up upstream code, or fixes bugs in the original game's data, without changing what it does otherwise. A slice with one patch has a single file named after it (`patches/mods/radar.patch`); one with several has a folder. `patches/series` gives the order they apply in. `src/android/` splits the same way (`port/`, `features/`, `mods/`), and so does the app's Kotlin: its source sets in `app/src/features/` and `app/src/mods/`, its packages `com.gta2.android.port`, `com.gta2.android.features` and `com.gta2.android.mods`.
 
 ## Optional features
 

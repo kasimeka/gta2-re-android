@@ -1,0 +1,56 @@
+diff --git a/Source/ScriptThread.cpp b/Source/ScriptThread.cpp
+--- a/Source/ScriptThread.cpp
++++ b/Source/ScriptThread.cpp
+@@ -718,11 +718,44 @@
+                                                                     kFpOne_6F77C4);
+ 
+     pPointer->field_8_obj->SetConveyorSpeed_529030(pCmd->field_18_speed.field_0_x, pCmd->field_18_speed.field_1_y);
++}
++
++// Port: the original Residential script (ste.scr) puts the Rednecks' car crusher's reward generator and destructor a
++// block off its conveyor, at y 83.5 instead of 82.5, so a crushed car never pays out. B-$hep's fixed ste.scr moves both,
++// and so does this, for only those two declarations.
++static const Fix16 kRedneckCrusherBadY(0x14E000, 0);    // 83.5
++static const Fix16 kRedneckCrusherY(0x14A000, 0);       // 82.5
++static const Fix16 kRedneckCrusherZ(0xC000, 0);         // 3.0
++static const Fix16 kRedneckGeneratorX(0x12000, 0);      // 4.5
++static const u16 kRedneckGeneratorObjId = 65;
++static const Fix16 kRedneckDestructorX(0x26000, 0);     // 9.5
++static const Fix16 kRedneckDestructorSizeX(0x8000, 0);  // 2.0
++static const Fix16 kRedneckDestructorSizeY(0x4000, 0);  // 1.0
++
++static void FixRedneckCrusherGenerator(SCR_GENERATOR* pCmd)
++{
++    if (pCmd->field_C_pos.x == kRedneckGeneratorX && pCmd->field_C_pos.y == kRedneckCrusherBadY &&
++        pCmd->field_C_pos.z == kRedneckCrusherZ && pCmd->field_1A_obj_id == kRedneckGeneratorObjId)
++    {
++        pCmd->field_C_pos.y = kRedneckCrusherY;
++    }
++}
++
++static void FixRedneckCrusherDestructor(SCR_DESTRUCTOR* pCmd)
++{
++    SCR_Rect_f& rect = pCmd->field_C_rect;
++    if (rect.field_0_pos.x == kRedneckDestructorX && rect.field_0_pos.y == kRedneckCrusherBadY &&
++        rect.field_0_pos.z == kRedneckCrusherZ && rect.field_C_size.field_0_x == kRedneckDestructorSizeX &&
++        rect.field_C_size.field_4_y == kRedneckDestructorSizeY)
++    {
++        rect.field_0_pos.y = kRedneckCrusherY;
++    }
+ }
+ 
+ MATCH_FUNC(0x504420)
+ void ScriptThread::SCRCMD_GENERATOR_DECSET_504420(SCR_GENERATOR* pCmd, SCR_POINTER* pPointer)
+ {
++    FixRedneckCrusherGenerator(pCmd);
+     if (pCmd->field_C_pos.z == kFp255_6F7570)
+     {
+         pCmd->field_C_pos.z =
+@@ -747,6 +780,7 @@
+ MATCH_FUNC(0x504530)
+ void ScriptThread::SCRCMD_DESTRUCTOR_DECSET_504530(SCR_DESTRUCTOR* pCmd, SCR_POINTER* pPointer)
+ {
++    FixRedneckCrusherDestructor(pCmd);
+     if (pCmd->field_C_rect.field_0_pos.z == kFp255_6F7570)
+     {
+         pCmd->field_C_rect.field_0_pos.z = gMap_0x370_6F6268->FindGroundZForCoord_4E5B60(pCmd->field_C_rect.field_0_pos.x,

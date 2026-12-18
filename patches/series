@@ -62,6 +62,10 @@ fixes/undefined-behaviour-car-ai-asserts.patch
 # so a save made mid trailer kill frenzy loads
 fixes/trailer-kill-frenzy.patch
 
+# fixes/redneck-crusher: the Rednecks' car crusher pays out. The original Residential script puts its reward generator
+# and destructor a block off the conveyor; the two declarations are moved onto it, as in B-$hep's fixed ste.scr
+fixes/redneck-crusher.patch
+
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
 mods/church-arrow.patch
 
