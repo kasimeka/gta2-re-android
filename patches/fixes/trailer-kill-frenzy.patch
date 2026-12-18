@@ -1,0 +1,71 @@
+diff --git a/Source/ScriptThread.cpp b/Source/ScriptThread.cpp
+--- a/Source/ScriptThread.cpp
++++ b/Source/ScriptThread.cpp
+@@ -2626,21 +2626,31 @@
+     SCR_FOUR_PARAMS* pCmd4 = reinterpret_cast<SCR_FOUR_PARAMS*>(gBasePtr_6F8070);
+     SCR_POINTER* pPointer = static_cast<SCR_POINTER*>(gScriptManager_6F8060->GetBasePointer_512770(gBasePtr_6F8070->field_8_index));
+ 
++    // Port: the char or car can be missing, such as a trailer kill frenzy's car after a saved game loads, and the
++    // original read a null pointer. As in vike's 11.44, the command then does nothing.
+     if (ScriptThread::GetEntityTypeOfCommand_503410(pPointer->field_2_type) == script_entity_type::char_1)
+     {
+-        if (gBasePtr_6F8070->field_2_type == SCRCMD_GIVE_WEAPON1)
+-        {
+-            pPointer->field_8_char->AddWeaponWithAmmo_45DD30(pCmd->field_A_signed_2, 100);
+-        }
+-        else
++        Ped* pPed = pPointer->field_8_char;
++        if (pPed != NULL)
+         {
+-            pPointer->field_8_char->AddWeaponWithAmmo_45DD30(pCmd4->field_A_signed_2, static_cast<char_type>(pCmd4->field_C_signed_3));
++            if (gBasePtr_6F8070->field_2_type == SCRCMD_GIVE_WEAPON1)
++            {
++                pPed->AddWeaponWithAmmo_45DD30(pCmd->field_A_signed_2, 100);
++            }
++            else
++            {
++                pPed->AddWeaponWithAmmo_45DD30(pCmd4->field_A_signed_2, static_cast<char_type>(pCmd4->field_C_signed_3));
++            }
+         }
+     }
+     else
+     {
+-        // Always 50 ammo for cars
+-        gWeapon_8_707018->allocate_5E3D50(pCmd->field_A_signed_2, 50, pPointer->field_8_car);
++        Car* pCar = pPointer->field_8_car;
++        if (pCar != NULL)
++        {
++            // Always 50 ammo for cars
++            gWeapon_8_707018->allocate_5E3D50(pCmd->field_A_signed_2, 50, pCar);
++        }
+     }
+     ScriptThread::Next_503620(gBasePtr_6F8070);
+ }
+@@ -5683,13 +5693,16 @@
+     SCR_POINTER* pCarPointer = static_cast<SCR_POINTER*>(gScriptManager_6F8060->GetBasePointer_512770(gBasePtr_6F8070->field_8_index));
+     SCR_POINTER* pDstCarPointer = static_cast<SCR_POINTER*>(gScriptManager_6F8060->GetBasePointer_512770(pCmd->field_A_trailer_car_idx));
+ 
++    Car* pCar = pCarPointer->field_8_car;
+     Car* pDstCar = pDstCarPointer->field_8_car;
+-    if (pDstCar->field_88_despawn_status != car_despawn_status::despawned_6)
++    // Port: either car can be missing, such as after a saved game loads mid trailer kill frenzy, and the original read a
++    // null pointer. As in vike's 11.44, the command then does nothing.
++    if (pCar != NULL && pDstCar != NULL && pDstCar->field_88_despawn_status != car_despawn_status::despawned_6)
+     {
+         if (pDstCar->IsTrailerCab_41E460())
+         {
+             // put car on the trailer attached to the truck cab
+-            pDstCar->GetSprite_440840()->AttachSprite_5A3100(pCarPointer->field_8_car->field_50_car_sprite,
++            pDstCar->GetSprite_440840()->AttachSprite_5A3100(pCar->field_50_car_sprite,
+                                                                        kFpZero_6F77C0,
+                                                                        kFpZero_6F77C0,
+                                                                        kAng180_6F771E);
+@@ -5697,7 +5710,7 @@
+         else
+         {
+             // put car directly on the trailer
+-            pDstCar->field_50_car_sprite->AttachSprite_5A3100(pCarPointer->field_8_car->field_50_car_sprite,
++            pDstCar->field_50_car_sprite->AttachSprite_5A3100(pCar->field_50_car_sprite,
+                                                                         kFpZero_6F77C0,
+                                                                         kFpZero_6F77C0,
+                                                                         kAng180_6F771E);

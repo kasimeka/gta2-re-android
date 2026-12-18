@@ -58,6 +58,10 @@ fixes/target-on-screen.patch
 # (uninitialized reads); with asserts on, the compiler cut the code after them. They now check each pointer once set.
 fixes/undefined-behaviour-car-ai-asserts.patch
 
+# fixes/trailer-kill-frenzy: GIVE_WEAPON and PUT_CAR_ON_TRAILER do nothing for a missing char or car, as in vike's 11.44,
+# so a save made mid trailer kill frenzy loads
+fixes/trailer-kill-frenzy.patch
+
 # mods/church-arrow: an option for an extra arrow pointing at the district's church
 mods/church-arrow.patch
 
