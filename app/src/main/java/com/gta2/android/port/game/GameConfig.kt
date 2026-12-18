@@ -86,12 +86,7 @@ internal fun nativeConfig(
     )
 
 /** How [settings] set the touch controls up in this build ([features]). */
-internal fun overlayConfig(
-    settings: GameSettings,
-    features: Set<Feature>,
-    showMultiplayerButton: Boolean = false,
-    inMultiplayerGame: Boolean = false,
-): OverlayConfig {
+internal fun overlayConfig(settings: GameSettings, features: Set<Feature>): OverlayConfig {
     fun controls(o: Orientation) =
         settings.of(o).let { OrientedControls(it.touchOpacity / PERCENT, it.touchScale / PERCENT, it.scheme) }
     return OverlayConfig(
@@ -99,7 +94,5 @@ internal fun overlayConfig(
         portrait = controls(Orientation.PORTRAIT),
         landscape = controls(Orientation.LANDSCAPE),
         portraitPanels = if (dualScreen(settings, features)) PortraitPanels.DUAL_SCREEN else PortraitPanels.OFF,
-        showMultiplayerButton = showMultiplayerButton,
-        inMultiplayerGame = inMultiplayerGame,
     )
 }

@@ -252,28 +252,7 @@ target_compile_options(swappy_static PRIVATE
 target_compile_definitions(swappy_static PRIVATE ANDROIDGAMESDK_NO_BINARY_DEX_LINKAGE)
 target_link_libraries(swappy_static PRIVATE gta2_codegen)
 
-if(GTA2_ENABLE_REG2_MULTIPLAYER)
-    include(FetchContent)
-    # One checkout for every build directory (scripts/check.sh's cppcheck reads its headers there)
-    set(FETCHCONTENT_BASE_DIR "${GTA2_ROOT}/build/_deps")
-    if(EXISTS "${GTA2_ROOT}/build/reg2-net")
-        set(FETCHCONTENT_SOURCE_DIR_REG2_NET "${GTA2_ROOT}/build/reg2-net")
-    endif()
-    FetchContent_Declare(
-        reg2_net
-        GIT_REPOSITORY https://github.com/kasimeka/reg2-net.git
-        GIT_TAG 0951207
-    )
-    FetchContent_MakeAvailable(reg2_net)
-    # Match gta2_core's ABI (2-byte wchar_t, signed char, MSVC bitfields) so ThinLTO links cleanly.
-    target_link_libraries(reg2client PRIVATE gta2_abi)
-    # Its data files open where the game's do
-    target_compile_options(reg2client PRIVATE -include "${GTA2_SRC}/mods/reg2-multiplayer/reg2client_files.h")
-    target_include_directories(gta2native SYSTEM PRIVATE "${reg2_net_SOURCE_DIR}/include")
-endif()
-
 target_link_libraries(gta2native PRIVATE
-    $<$<BOOL:${GTA2_ENABLE_REG2_MULTIPLAYER}>:reg2client>
     swappy_static
     unshield
     z

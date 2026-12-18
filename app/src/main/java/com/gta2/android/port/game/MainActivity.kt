@@ -260,17 +260,6 @@ class MainActivity : AppCompatActivity() {
         }
         rootLayout.addView(surfaceView)
         rootLayout.addView(overlay)
-        val scoreboard = Mods.ALL.firstNotNullOfOrNull { it.scoreboardOverlay(this) }
-        scoreboardOverlay = scoreboard
-        scoreboard?.overlayView?.let { rootLayout.addView(it) }
-        if (scoreboard != null) {
-            scoreboard.setOnActiveChanged { active ->
-                if (inMultiplayerGame != active) {
-                    inMultiplayerGame = active
-                    applySettings()
-                }
-            }
-        }
         // The game's renderer draws the controls; the overlay hands it their look on the GL thread.
         overlay.onGameThread = GameThread::post
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
@@ -339,20 +328,12 @@ class MainActivity : AppCompatActivity() {
         val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, Mods.ALL, runningSurfaceSize())
         GameThread.post { applyNative(config) }
         applySpatialization()
-        val mpAction = s.mods.let { mods -> Mods.ALL.firstNotNullOfOrNull { mods.menuAction(it) } }
         when (val game = session) {
             Session.NoGame -> Unit
             is Session.Game ->
                 game.overlay.apply {
                     visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-                    configure(
-                        overlayConfig(
-                            s,
-                            Feature.BUILT,
-                            showMultiplayerButton = mpAction != null,
-                            inMultiplayerGame = inMultiplayerGame,
-                        )
-                    )
+                    configure(overlayConfig(s, Feature.BUILT))
                 }
         }
     }
@@ -390,20 +371,8 @@ class MainActivity : AppCompatActivity() {
     override fun onGenericMotionEvent(event: MotionEvent): Boolean =
         gamepad.onMotion(event) || super.onGenericMotionEvent(event)
 
-    private var inMultiplayerGame = false
-    private var scoreboardOverlay: com.gta2.android.port.settings.ModSlice.ScoreboardOverlay? = null
-
     private fun newOverlay(): TouchControlsOverlay =
-        TouchControlsOverlay(
-                context = this,
-                onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) },
-                onOpenMultiplayer = {
-                    val action = Mods.ALL.firstNotNullOfOrNull { settings.mods.menuAction(it) }
-                    action?.invoke(this)
-                },
-                onToggleMultiplayerOverlay = { scoreboardOverlay?.toggle() },
-                onGameViewBottom = { px -> scoreboardOverlay?.setGameViewBottom(px) },
-            )
+        TouchControlsOverlay(context = this, onOpenSettings = { openSettingsDialog(SettingsDialog.Tab.DISPLAY) })
             .apply {
                 val tapSlopPx = TAP_SLOP_DP * resources.displayMetrics.density
                 spareTouches = Mods.ALL.firstNotNullOfOrNull { it.spareTouches(tapSlopPx) }

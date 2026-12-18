@@ -32,7 +32,6 @@ std::atomic<float> gPanY{0.0F};
 std::atomic<float> gZoomLog{0.0F};
 std::atomic<float> gFocusX{0.0F};
 std::atomic<float> gFocusY{0.0F};
-std::atomic<bool> gForcedOpen{false};
 std::atomic<bool> gRecentre{false};
 
 // What the map shows while it is open; none while closed.
@@ -68,16 +67,6 @@ auto ViewOf(const Camera& camera) -> View
                           .bottom = static_cast<float>(camera.field_6C_screen_px_height)},
                 .room = PortRadarMap::kSingleScreenRoom};
     }
-    if (gForcedOpen.load(std::memory_order_acquire))
-    {
-        // Under a menu over the top half (the multiplayer scoreboard), with a small margin round it
-        constexpr float kMenuShare = 0.5F;
-        constexpr float kRoomTop = 4.0F;
-        constexpr float kRoomBottom = 6.0F;
-        view.edges.top += (view.edges.bottom - view.edges.top) * kMenuShare;
-        view.room.top = kRoomTop;
-        view.room.bottom = kRoomBottom;
-    }
     return view;
 }
 
@@ -112,16 +101,10 @@ auto Moved(const Window& window, const Box& box, PortRadarMap::Blocks player) ->
 }
 } // namespace
 
-void PortRadarMap::SetForcedOpen(bool open)
-{
-    gForcedOpen.store(open, std::memory_order_release);
-}
-
 auto PortRadarMap::Wanted() -> bool
 {
     const Game* game = gGame_0x40_67E008;
-    return game != nullptr && (game->IsPaused_416BC0() || gForcedOpen.load(std::memory_order_acquire)) &&
-           !game->field_38_local_player->field_78A_show_quit_message;
+    return game != nullptr && game->IsPaused_416BC0() && !game->field_38_local_player->field_78A_show_quit_message;
 }
 
 void PortRadarMap::Draw(const Hud_Arrow_7C_Array& arrows, const Camera& camera, const Ped& player)

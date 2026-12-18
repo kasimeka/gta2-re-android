@@ -413,39 +413,6 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                         initial,
                         onChange,
                     )
-
-                override fun addButton(
-                    title: String,
-                    summary: String,
-                    buttonLabel: String,
-                    onClick: (Context) -> Unit,
-                ): RowHandle {
-                    val row =
-                        LinearLayout(parent.context).apply {
-                            orientation = LinearLayout.VERTICAL
-                            setPadding(0, pad / 2, 0, pad / 2)
-                        }
-                    row.addView(TextView(parent.context).apply { text = title })
-                    if (summary.isNotEmpty()) {
-                        row.addView(
-                            TextView(parent.context).apply {
-                                text = summary
-                                textSize = 12f
-                            }
-                        )
-                    }
-                    val btn =
-                        android.widget.Button(parent.context).apply {
-                            text = buttonLabel
-                            setOnClickListener { onClick(parent.context) }
-                        }
-                    row.addView(btn)
-                    parent.addView(row)
-                    return RowHandle { usable ->
-                        row.alpha = if (usable) 1f else 0.45f
-                        btn.isEnabled = usable
-                    }
-                }
             }
         mod.addRows(rows, draft.mods[mod]) { change ->
             draft = draft.copy(mods = draft.mods.with(mod, change(draft.mods[mod])))

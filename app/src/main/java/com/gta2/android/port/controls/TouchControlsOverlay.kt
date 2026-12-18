@@ -28,7 +28,6 @@ import com.gta2.android.features.dualscreen.HudContentListener
 import com.gta2.android.features.dualscreen.PanelStyle
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
-import kotlin.math.min
 
 /**
  * The multi-touch gamepad over the game, with a pad for each control mode (menus, on foot, in a car).
@@ -41,10 +40,6 @@ import kotlin.math.min
 class TouchControlsOverlay(
     context: Context,
     private val onOpenSettings: () -> Unit,
-    private val onOpenMultiplayer: () -> Unit = {},
-    private val onToggleMultiplayerOverlay: () -> Unit = {},
-    /** Where the game's view ends, in view pixels: above the dual-screen HUD panels, or the bottom. UI thread. */
-    private val onGameViewBottom: (Float) -> Unit = {},
 ) : View(context) {
 
     private var config = OverlayConfig.DEFAULT
@@ -159,8 +154,7 @@ class TouchControlsOverlay(
 
     private fun stickKind(): StickKind = stickKind(pad, config.walk, scheme())
 
-    private fun shown(): Array<ButtonId> =
-        shownButtons(pad, config.walk, scheme(), config.showMultiplayerButton, config.inMultiplayerGame)
+    private fun shown(): Array<ButtonId> = shownButtons(pad, config.walk, scheme())
 
     private fun showsDualScreenPanels(): Boolean =
         when (config.portraitPanels) {
@@ -337,7 +331,6 @@ class TouchControlsOverlay(
                 layOutPanels(layout, width.toFloat(), height.toFloat())
                 panelsStale = false
                 upload.keepHudPanels(panels.hudLeft, panels.hudRight)
-                onGameViewBottom(min(panels.hudLeft.top, panels.hudRight.top))
             } else {
                 upload.keepHudPanelsAsSent()
             }
@@ -345,7 +338,6 @@ class TouchControlsOverlay(
             stripShift = 0f
             panelsStale = true
             upload.keepHudPanelsAsSent()
-            onGameViewBottom(height.toFloat())
         }
     }
 
@@ -645,8 +637,6 @@ class TouchControlsOverlay(
         if (id != null) {
             return when (val pressed = id.action) {
                 ButtonAction.OpenSettings -> true
-                ButtonAction.OpenMultiplayer -> false.also { onOpenMultiplayer() }
-                ButtonAction.ToggleMultiplayer -> false.also { onToggleMultiplayerOverlay() }
                 is ButtonAction.Key -> false.also { holdButton(id, pressed.key, pid) }
             }
         }
@@ -708,9 +698,7 @@ class TouchControlsOverlay(
     private fun keyOf(id: ButtonId): GameKey =
         when (val action = id.action) {
             is ButtonAction.Key -> action.key
-            ButtonAction.OpenSettings,
-            ButtonAction.OpenMultiplayer,
-            ButtonAction.ToggleMultiplayer -> error("$id is tapped, never held")
+            ButtonAction.OpenSettings -> error("$id is tapped, never held")
         }
 
     /** Moves the knob to the active stick pointer and sends what changed. */
@@ -832,4 +820,4 @@ private const val RECT_CORNER = 0.35f
 private const val LABEL_ALPHA_BOOST = 1.4f
 
 // While the pause map takes the fingers, the only buttons that still work: the pause screen's.
-private val PAUSE_SCREEN_BUTTONS = setOf(ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS, ButtonId.MULTIPLAYER)
+private val PAUSE_SCREEN_BUTTONS = setOf(ButtonId.ESCAPE, ButtonId.PAUSE, ButtonId.OPTIONS)

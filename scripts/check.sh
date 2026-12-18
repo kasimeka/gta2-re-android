@@ -161,8 +161,6 @@ gradle detekt
 # so unusedFunction sees its calls into the port, but only src/ is reported. port/win32/prefix.h is force-included as in the
 # build: without it upstream headers such as mss.h stop the preprocessor and whole files go unanalysed.
 step "C++ static analysis of src/ (cppcheck)"
-# The native build's configure checks out its FetchContent libraries (build/_deps), whose headers src/ includes
-gradle -q ':app:configureCMakeRelWithDebInfo[arm64-v8a]'
 mkdir -p build/cppcheck
 sdk_includes=()
 for sdk in src/port/*/sdk; do
@@ -170,10 +168,10 @@ for sdk in src/port/*/sdk; do
 done
 cppcheck --enable=all --check-level=exhaustive --std=c++23 --language=c++ --error-exitcode=1 --inline-suppr --quiet \
   -j 8 --cppcheck-build-dir=build/cppcheck --suppress=missingIncludeSystem --suppress=checkersReport \
-  '--suppress=*:build/src/*' '--suppress=*:build/_deps/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
+  '--suppress=*:build/src/*' '--suppress=*:src/third_party/*' --include=src/port/win32/prefix.h \
   -DGTA2_MODS "${defines[@]}" \
   -Isrc -Isrc/port -Isrc/features -Isrc/mods "${sdk_includes[@]}" -Isrc/mods/lighting \
-  -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases -Ibuild/_deps/reg2_net-src/include \
+  -Ibuild/src/Source -Ibuild/src -Ibuild/case-aliases \
   src build/src/Source
 
 step "Unused dependencies (dependency-analysis)"

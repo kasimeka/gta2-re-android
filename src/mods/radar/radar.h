@@ -6,11 +6,9 @@
 #include <stdint.h>
 
 #include <algorithm>
-#include <optional>
 
 #include "radar/radar_layout.h"
 
-class Camera;
 class Hud_Arrow_7C_Array;
 
 namespace PortRadar
@@ -69,8 +67,6 @@ void SetHudArrows(HudArrows arrows);
 // From Hud::DrawGui, after the HUD's lower part: draws the radar, or while the game is paused the pause map, with the
 // arrows the HUD shows.
 void Draw(const Hud_Arrow_7C_Array& arrows);
-// Where the radar's square sits in the HUD's units while it is shown, for what is laid out around it; none when hidden.
-std::optional<Box> ShownBox(const Camera& camera);
 // Where one of the game's arrows points: at its target on screen (it moves in over it), or towards one off screen.
 enum class ArrowTarget : uint8_t
 {

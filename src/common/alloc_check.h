@@ -38,22 +38,7 @@ void AssertNoneSince(Counts before, const char* where);
 // stack is seen (GTA2_ALLOC site lines, symbolized by scripts/alloc_sites.py), and the thread carries on. Only one
 // thread watches at a time.
 void Watch(bool watched);
-// While one lives, its thread's allocator calls go uncounted (nestable): code a checked refresh calls into that
-// allocates by design, the reg2-multiplayer slice's netcode. Declared [[maybe_unused]]: in other builds it is empty.
-class Exempt
-{
-  public:
-    Exempt();
-    ~Exempt();
-    Exempt(const Exempt&) = delete;
-    auto operator=(const Exempt&) -> Exempt& = delete;
-    Exempt(Exempt&&) = delete;
-    auto operator=(Exempt&&) -> Exempt& = delete;
-};
 #else
-class Exempt
-{
-};
 inline Counts ThisThread()
 {
     return {};

@@ -1,6 +1,5 @@
 package com.gta2.android.port.settings
 
-import android.content.Context
 import com.gta2.android.port.controls.SpareTouches
 import com.gta2.android.port.power.PowerBudget
 
@@ -30,22 +29,6 @@ internal interface ModSlice<S : Any> {
      */
     fun apply(settings: S, game: GameSettings, budget: PowerBudget)
 
-    fun menuAction(settings: S): ((Context) -> Unit)? = null
-
-    fun scoreboardOverlay(context: Context): ScoreboardOverlay? = null
-
-    interface ScoreboardOverlay {
-        val overlayView: android.view.View?
-            get() = null
-
-        fun toggle()
-
-        fun setOnActiveChanged(listener: (Boolean) -> Unit)
-
-        /** Where the game's view ends, in view pixels (above the dual-screen HUD panels, or the bottom). */
-        fun setGameViewBottom(px: Float) = Unit
-    }
-
     /**
      * The touches the mod takes that the touch controls leave (the radar's pause map), or none; [tapSlopPx] is how far
      * a tap may wander, in view pixels.
@@ -65,8 +48,6 @@ internal interface ModRows {
     fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit): RowHandle
 
     fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
-
-    fun addButton(title: String, summary: String, buttonLabel: String, onClick: (Context) -> Unit): RowHandle
 }
 
 /** One of a choice row's options: its value, its label and the description under it. */
@@ -91,9 +72,6 @@ internal class ModSettings private constructor(private val values: Map<ModSlice<
     override fun hashCode() = values.hashCode()
 
     override fun toString() = values.toString()
-
-    @Suppress("UNCHECKED_CAST")
-    fun <S : Any> menuAction(mod: ModSlice<S>): ((Context) -> Unit)? = mod.menuAction(this[mod])
 
     companion object {
         val DEFAULTS = ModSettings(emptyMap())

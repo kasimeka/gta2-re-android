@@ -1,5 +1,4 @@
-// NetPlay and NetUi offline, built when no netcode is (the reg2-multiplayer mod's net_classes.cpp delegates them to
-// reg2client): no session to join, one player, nothing sent or received.
+// NetPlay and NetUi offline: no session to join, one player, nothing sent or received.
 // NOLINTBEGIN(readability-convert-member-functions-to-static,cppcoreguidelines-pro-type-member-init):
 // upstream declares these classes and members
 // cppcheck-suppress-file functionStatic ; upstream declares them members

@@ -11,7 +11,6 @@ namespace PortRadarMap
 {
 // The game is paused without its quit question: the pause screen has room for the map. Game thread.
 bool Wanted();
-void SetForcedOpen(bool open);
 
 // Draws the map; the first Draw after Close opens it on the player. Game thread.
 void Draw(const Hud_Arrow_7C_Array& arrows, const Camera& camera, const Ped& player);

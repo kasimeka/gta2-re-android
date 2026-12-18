@@ -24,9 +24,6 @@
 -keepclassmembers class com.gta2.android.mods.radar.map.PauseMapNative {
     static void onPauseMapShown(boolean);
 }
--keepclassmembers class com.gta2.android.mods.reg2multiplayer.Reg2MultiplayerBridge {
-    static void onNativeState(int, int, java.lang.String, boolean, java.lang.String[]);
-}
 # Swappy (src/third_party/swappy) builds it and calls these by name and signature.
 -keep class com.gta2.android.port.framepacing.SwappyDisplayManager {
     <init>(long, android.app.Activity);
