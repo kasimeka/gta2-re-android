@@ -35,7 +35,7 @@
     <string name="slider_increase">Увеличить: %1$s</string>
     <string name="language_title">Язык игры</string>
     <string name="language_match_phone">Как на телефоне</string>
-    <string name="language_match_phone_summary">Язык телефона, если он есть в данных игры, иначе английский; применяется при следующем открытии меню игры</string>
+    <string name="language_match_phone_summary">Язык телефона, если он есть в данных игры, иначе английский</string>
     <string name="settings_title">Настройки GTA2</string>
     <string name="settings_apply">Применить</string>
     <string name="power_saving">Энергосбережение</string>

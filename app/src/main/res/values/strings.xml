@@ -46,7 +46,7 @@
     <string name="slider_increase">Increase %1$s</string>
     <string name="language_title">Game language</string>
     <string name="language_match_phone">Match phone</string>
-    <string name="language_match_phone_summary">The phone’s language when the game data has it, otherwise English; applies the next time the game’s menu opens</string>
+    <string name="language_match_phone_summary">The phone’s language when the game data has it, otherwise English</string>
     <string name="settings_title">GTA2 Settings</string>
     <string name="settings_apply">Apply</string>
     <string name="power_saving">Power saving</string>

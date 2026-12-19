@@ -35,7 +35,7 @@
     <string name="slider_increase">Aumenta %1$s</string>
     <string name="language_title">Lingua del gioco</string>
     <string name="language_match_phone">Come il telefono</string>
-    <string name="language_match_phone_summary">La lingua del telefono se i dati del gioco la contengono, altrimenti l’inglese; vale dalla prossima apertura del menu del gioco</string>
+    <string name="language_match_phone_summary">La lingua del telefono se i dati del gioco la contengono, altrimenti l’inglese</string>
     <string name="settings_title">Impostazioni di GTA2</string>
     <string name="settings_apply">Applica</string>
     <string name="power_saving">Risparmio energetico</string>

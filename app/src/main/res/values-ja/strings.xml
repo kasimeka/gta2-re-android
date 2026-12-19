@@ -35,7 +35,7 @@
     <string name="slider_increase">%1$sを上げる</string>
     <string name="language_title">ゲームの言語</string>
     <string name="language_match_phone">スマホに合わせる</string>
-    <string name="language_match_phone_summary">ゲームデータにあればスマホの言語、なければ英語。次にゲームのメニューを開いたときに反映されます</string>
+    <string name="language_match_phone_summary">ゲームデータにあればスマホの言語、なければ英語</string>
     <string name="settings_title">GTA2の設定</string>
     <string name="settings_apply">適用</string>
     <string name="power_saving">省電力</string>

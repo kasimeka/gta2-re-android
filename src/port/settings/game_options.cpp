@@ -9,11 +9,13 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <memory>
 #include <optional>
 #include <string_view>
 #include <utility>
 #include <variant>
 
+#include "common/gta2_assert.h"
 #include "common/overloaded.h"
 #include "common/port_api.h"
 #include "game/game.h"
@@ -22,6 +24,8 @@
 
 #include "Frontend.hpp"
 #include "Hud.hpp"
+#include "KanjiFont.hpp"
+#include "TextTable.hpp"
 #include "debug.hpp"
 #include "root_sound.hpp"
 
@@ -155,9 +159,62 @@ void Store(const GameOptions& checked)
     gta2_port_set_keyboard_layout(static_cast<uint16_t>(checked.Keyboard()));
 }
 
+// The frontend and the level make the kanji font when they start in Japanese and free it when they end; a switch to
+// Japanese in between makes it too. A switch away keeps it: text already on screen may still be drawn with it.
+void EnsureKanjiFont()
+{
+    if (gKanjiFont_6F5168 == nullptr)
+    {
+        gKanjiFont_6F5168 = new KanjiFont(); // NOLINT(cppcoreguidelines-owning-memory): the game owns and frees it
+        gKanjiFont_6F5168->InitGlyphCaches_4D2B40();
+    }
+}
+
+// Re-entering these pages has effects of its own: the intro reopens its video, parental control clears the password.
+constexpr auto SafeToReenter(u16 page) -> bool
+{
+    return page != MENUPAGE_PLAY_INTRO && page != MENUPAGE_PARENTAL_CONTROL;
+}
+
+// The game loads its text and picks its fonts when its menu or a level starts; a language picked meanwhile reloads the
+// table in place and picks the fonts again, as the game's own refreshes do. Nothing keeps a pointer into the table
+// between refreshes: the HUD and the menus copy the text they show.
+void SwitchLanguage(PortSettings::GameLanguage language)
+{
+    TextTable* const text = gText_0x14_704DFC;
+    if (text == nullptr || text->field_10_lang_code == static_cast<char_type>(language))
+    {
+        return;
+    }
+    std::destroy_at(text);
+    std::construct_at(text); // reads the language option Store just wrote
+    GTA2_ASSERT(text->field_10_lang_code == static_cast<char_type>(language), "the language option holds '%c'",
+                text->field_10_lang_code);
+    text->Load_5B5E90();
+    if (language == PortSettings::GameLanguage::Japanese)
+    {
+        EnsureKanjiFont();
+    }
+    if (Frontend* const frontend = gFrontend_67DC84)
+    {
+        frontend->SetFontTypes_4AF0E0();
+        // The pages copied their text when built; the current page's own text (names, scores) is filled on entry.
+        frontend->SetupMenuStringsOptionsElements_4B0220();
+        if (SafeToReenter(frontend->field_132_current_page_idx))
+        {
+            frontend->ChangeMenuPage_4B3170(frontend->field_132_current_page_idx);
+        }
+    }
+    if (gHud_2B00_706620 != nullptr)
+    {
+        gHud_2B00_706620->RecalcTextLayout_5D6AB0();
+    }
+}
+
 // Applies everything to the running game, which itself only reads most of these at start-up.
 void ApplyToRunningGame(const GameOptions& checked)
 {
+    SwitchLanguage(checked.Language());
     const PortSettings::GameOptionValues& options = checked.Values();
     Init_FrameRateLightingAndExplodingScores_5D8EB0(); // frame rate limit, exploding scores (and the dusk switch)
     SetGamma_5D9910(options.gamma);
