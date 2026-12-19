@@ -29,6 +29,8 @@ struct StickPosition
 void QueueKey(const Keyboard::KeyEvent& event);
 // UI thread: none when the stick was let go.
 void QueueStick(std::optional<StickPosition> held);
+// UI thread: a character from the system keyboard, typed as the key that types it in the game's keyboard layout.
+void QueueTyped(char16_t character);
 
 // Applies the queued keys and stick moves, then turns the analog stick into the game's direction keys, before the
 // engine reads input.

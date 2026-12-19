@@ -47,6 +47,11 @@ void SetKey(JNIEnv* /*unused*/, jobject /*unused*/, jint scancode, jint virtualK
     PortControls::QueueKey(ParseKey(scancode, virtualKey, down, character));
 }
 
+void TypeChar(JNIEnv* /*unused*/, jobject /*unused*/, jchar character)
+{
+    PortControls::QueueTyped(static_cast<char16_t>(character));
+}
+
 void SetStick(JNIEnv* /*unused*/, jobject /*unused*/, jfloat dx, jfloat dy, jboolean active)
 {
     PortControls::QueueStick((active != 0U) ? std::optional<PortControls::StickPosition>({.x = dx, .y = dy})
@@ -131,6 +136,7 @@ auto RegisterNatives(JNIEnv* env) -> bool
 {
     static const auto kMethods = std::to_array({
         Jni::Native("setKey", "(IIZI)V", SetKey),
+        Jni::Native("typeChar", "(C)V", TypeChar),
         Jni::Native("releaseAllKeys", "()V", ReleaseAllKeysNative),
         Jni::Native("setStick", "(FFZ)V", SetStick),
         Jni::Native("setControlsLayer", "(Ljava/nio/ByteBuffer;II)V", SetControlsLayer),

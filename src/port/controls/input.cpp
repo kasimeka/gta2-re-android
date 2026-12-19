@@ -10,17 +10,20 @@
 #include <cstdint>
 #include <numbers>
 #include <optional>
-#include <type_traits>
+#include <span>
 #include <utility>
 #include <variant>
 
 #include "Frontend.hpp"
 #include "common/log.h"
 #include "Game.hpp"
+#include "KeyboardLayout.hpp"
 #include "Ped.hpp"
 #include "Player.hpp"
 #include "char.hpp"
 #include "sprite.hpp"
+#include "types.hpp"
+#include "common/overloaded.h"
 #include "common/port_api.h"
 #include "common/spsc_ring.h"
 #include "controls/controls.h"
@@ -40,7 +43,12 @@ struct StickSample
 {
     std::optional<StickPosition> held; // none: the stick was let go
 };
-using InputEvent = std::variant<KeyEvent, StickSample>;
+// A character from the system keyboard, pressed as the key that types it in the game's keyboard layout.
+struct TypedChar
+{
+    char16_t character;
+};
+using InputEvent = std::variant<KeyEvent, StickSample, TypedChar>;
 
 // UI-thread input waiting for the next refresh, at most. A refresh drains all of it; this holds a long stall (a
 // level loading) of touches, keys and stick moves.
@@ -317,6 +325,118 @@ void UpdateStick()
     SetSynthDirs(DecideStickKeys(gStick, OnFootFacing(), ReverseNow()));
 }
 
+// The character set of a data/keyboard/*_kb.cfg file: Windows-1251 for Russian's, Latin-1 for the others'.
+enum class CodePage : uint8_t
+{
+    Latin1,
+    Windows1251,
+};
+
+// KeyboardLayout::field_200_keyBoardLayout for rus_kb.cfg (KbLang_Russian in KeyboardLayout.cpp).
+constexpr s32 kRussianLayout = 6;
+
+constexpr auto CodePageOf(s32 layout) -> CodePage
+{
+    return layout == kRussianLayout ? CodePage::Windows1251 : CodePage::Latin1;
+}
+
+// The byte a keyboard file holds for [character]; none for a character its code page lacks.
+constexpr auto ByteOf(CodePage page, char16_t character) -> std::optional<uint8_t>
+{
+    constexpr char16_t kAsciiEnd = 0x80;
+    constexpr char16_t kLatin1End = 0x100;
+    constexpr char16_t kCyrillicA = u'\u0410';
+    constexpr char16_t kCyrillicYaSmall = u'\u044F';
+    constexpr uint8_t kCp1251A = 0xC0;
+    constexpr uint8_t kCp1251Yo = 0xA8;
+    constexpr uint8_t kCp1251YoSmall = 0xB8;
+    if (character < kAsciiEnd)
+    {
+        return static_cast<uint8_t>(character);
+    }
+    switch (page)
+    {
+    case CodePage::Latin1:
+        return character < kLatin1End ? std::optional{static_cast<uint8_t>(character)} : std::nullopt;
+    case CodePage::Windows1251:
+        if (character >= kCyrillicA && character <= kCyrillicYaSmall)
+        {
+            return static_cast<uint8_t>(character - kCyrillicA + kCp1251A);
+        }
+        if (character == u'\u0401') // Ё
+        {
+            return kCp1251Yo;
+        }
+        if (character == u'\u0451') // ё
+        {
+            return kCp1251YoSmall;
+        }
+        return std::nullopt;
+    }
+    std::unreachable();
+}
+// NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
+static_assert(ByteOf(CodePage::Windows1251, u'\u042F') == 0xDF && ByteOf(CodePage::Windows1251, u'\u0430') == 0xE0);
+static_assert(ByteOf(CodePage::Latin1, u'\u00E9') == 0xE9 && !ByteOf(CodePage::Windows1251, u'\u00E9'));
+static_assert(!ByteOf(CodePage::Latin1, u'\u0449') && ByteOf(CodePage::Windows1251, u'Q') == u'Q');
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
+
+// The files list letters as capitals.
+constexpr auto CapitalOf(char16_t character) -> char16_t
+{
+    constexpr char16_t kCaseOffset = 0x20;
+    const bool asciiSmall = character >= u'a' && character <= u'z';
+    const bool latin1Small = character >= u'\u00E0' && character <= u'\u00FE' && character != u'\u00F7'; // ÷
+    const bool cyrillicSmall = character >= u'\u0430' && character <= u'\u044F';
+    if (character == u'\u0451') // ё
+    {
+        return u'\u0401';
+    }
+    return (asciiSmall || latin1Small || cyrillicSmall) ? static_cast<char16_t>(character - kCaseOffset) : character;
+}
+static_assert(CapitalOf(u'q') == u'Q' && CapitalOf(u'\u00E9') == u'\u00C9' && CapitalOf(u'\u00F7') == u'\u00F7');
+static_assert(CapitalOf(u'\u0447') == u'\u0427' && CapitalOf(u'\u044F') == u'\u042F' && CapitalOf(u'1') == u'1');
+
+constexpr Dik kSpace{0x39};
+constexpr size_t kLayoutKeys = 256;
+
+// The key that types [character] with [keys], a layout in [page]; the name entry treats space as its own key.
+constexpr auto ScanCodeOf(std::span<const s16, kLayoutKeys> keys, CodePage page, char16_t character)
+    -> std::optional<Dik>
+{
+    if (character == u' ')
+    {
+        return kSpace;
+    }
+    for (const char16_t candidate : {character, CapitalOf(character)})
+    {
+        const std::optional<uint8_t> wanted = ByteOf(page, candidate);
+        const auto found = wanted ? std::ranges::find(keys, static_cast<s16>(*wanted)) : keys.end();
+        if (found != keys.end())
+        {
+            return Dik{static_cast<uint8_t>(found - keys.begin())};
+        }
+    }
+    return std::nullopt;
+}
+
+void ApplyTyped(TypedChar typed)
+{
+    // The game's own name entry does the same before each key it reads.
+    KeyboardLayout::RecreateIfLayoutChanged_4D5FD0();
+    const KeyboardLayout& layout = *gKeybrd_0x204_6F52F4;
+    const std::optional<Dik> dik =
+        ScanCodeOf(layout.field_0_keys, CodePageOf(layout.field_200_keyBoardLayout), typed.character);
+    if (!dik)
+    {
+        return;
+    }
+    for (const KeyAction action : {KeyAction::Down, KeyAction::Up})
+    {
+        Keyboard::Apply({.dik = *dik, .vk = Vk{0}, .action = action, .typed = std::nullopt});
+    }
+}
+
 void ApplyKey(const KeyEvent& event)
 {
     if (const std::optional<Direction> direction = DirectionOf(event.dik))
@@ -330,20 +450,12 @@ void ApplyKey(const KeyEvent& event)
 
 void Apply(const InputEvent& event)
 {
-    std::visit(
-        [](const auto& event) {
-            using E = std::decay_t<decltype(event)>;
-            if constexpr (std::is_same_v<E, KeyEvent>)
-            {
-                ApplyKey(event);
-            }
-            else
-            {
-                static_assert(std::is_same_v<E, StickSample>);
-                gStick = event.held;
-            }
-        },
-        event);
+    std::visit(Overloaded{
+                   [](const KeyEvent& key) { ApplyKey(key); },
+                   [](const StickSample& stick) { gStick = stick.held; },
+                   [](TypedChar typed) { ApplyTyped(typed); },
+               },
+               event);
 }
 
 void DiscardPending()
@@ -401,6 +513,11 @@ void QueueKey(const KeyEvent& event)
 void QueueStick(std::optional<StickPosition> held)
 {
     Queue(StickSample{held});
+}
+
+void QueueTyped(char16_t character)
+{
+    Queue(TypedChar{character});
 }
 
 void BeforeFrame()

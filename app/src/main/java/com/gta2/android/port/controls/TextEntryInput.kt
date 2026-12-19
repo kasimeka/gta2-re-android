@@ -11,7 +11,7 @@ import android.view.inputmethod.InputMethodManager
 
 /**
  * An invisible view the system keyboard types into while the game asks for text (a new player's name, a password). Each
- * character goes to the game as the key that types it (TextKeys); backspace and Done as their keys.
+ * character goes to the game as the key that types it in the game's keyboard layout; backspace and Done as their keys.
  */
 // Only ever created in code, never inflated from XML.
 @Suppress("ViewConstructor")
@@ -47,7 +47,7 @@ internal class TextEntryInput(context: Context) : View(context) {
         return object : BaseInputConnection(this, false) {
             override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
                 if (text != null) {
-                    for (i in text.indices) TextKeys.forChar(text[i])?.let(ControlsNative::tap)
+                    text.forEach(ControlsNative::typeChar)
                 }
                 return true
             }
@@ -64,7 +64,7 @@ internal class TextEntryInput(context: Context) : View(context) {
                     KeyEvent.KEYCODE_ENTER -> ControlsNative.tap(GameKey.RETURN)
                     else -> {
                         val code = event.unicodeChar
-                        if (code > 0) TextKeys.forChar(code.toChar())?.let(ControlsNative::tap)
+                        if (code > 0) ControlsNative.typeChar(code.toChar())
                     }
                 }
                 return true

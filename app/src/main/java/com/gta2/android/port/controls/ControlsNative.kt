@@ -25,6 +25,9 @@ internal object ControlsNative {
         keyUp(key)
     }
 
+    /** Types [ch] with the key that types it in the game's keyboard layout, if any. UI thread only. */
+    external fun typeChar(ch: Char)
+
     /** Releases the direction keys [from] holds that [to] doesn't, then presses the ones it adds. UI thread only. */
     fun changeDirection(from: Direction, to: Direction) {
         if (from.throttle != to.throttle) {
