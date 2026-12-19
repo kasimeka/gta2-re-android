@@ -152,8 +152,8 @@ android {
         applicationId = "com.gta2.android"
         minSdk = 28
         targetSdk = 37
-        versionCode = 9
-        versionName = "1.5.1"
+        versionCode = 10
+        versionName = "1.5.2"
 
         ndk {
             // The native library is arm64-only on purpose; x86 ChromeOS is not a target.
