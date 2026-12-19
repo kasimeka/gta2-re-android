@@ -2,6 +2,7 @@ package com.gta2.android.port.gamedataimport
 
 import androidx.annotation.StringRes
 import com.gta2.android.R
+import com.gta2.android.port.settings.GameLanguage
 import java.io.File
 import java.net.HttpURLConnection
 import java.net.MalformedURLException
@@ -15,7 +16,9 @@ private const val READY_SUFFIX = ".ready"
 private const val TRASH_SUFFIX = ".old"
 private const val BYTES_PER_MB = 1_000_000.0
 private val DATA_DIR_NAMES = listOf("data", "DATA")
-private val TEXT_FILE_NAMES = listOf("e.gxt", "E.GXT")
+// The text of any of the game's languages (a Russian or Japanese edition may have no English).
+private val TEXT_FILE_NAMES =
+    GameLanguage.entries.flatMap { listOf("${it.letter}.gxt", "${it.letter.uppercaseChar()}.GXT") }
 private val URL_SCHEMES = listOf("http://", "https://")
 private val ZIP_MAGIC = byteArrayOf(0x50, 0x4B)
 private const val INSTALLER_NAME = "GTA2.exe"
@@ -23,7 +26,7 @@ private const val DATA_PREFIX = "data/"
 private const val DATA_FOLDER_NAME = "data"
 private val MAP_EXTENSIONS = listOf(".gmp", ".sty")
 
-/** The first of [candidates] whose data folder holds the game's English text, as far as [readable] can tell. */
+/** The first of [candidates] whose data folder holds the game's text in a language, as far as [readable] can tell. */
 internal fun firstGameDataDir(candidates: List<File>, readable: (File) -> Boolean): File? =
     candidates.firstOrNull { dir ->
         DATA_DIR_NAMES.map { File(dir, it) }
