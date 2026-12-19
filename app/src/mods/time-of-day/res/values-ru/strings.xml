@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Время суток</string>
+    <string name="mod_time_of_day_cycle">День и ночь</string>
+    <string name="mod_time_of_day_cycle_summary">Свет меняется в течение 12-минутных суток</string>
+    <string name="mod_time_of_day_dusk">Всегда сумерки</string>
+    <string name="mod_time_of_day_dusk_summary">Тусклый свет, с включёнными фонарями и окнами домов</string>
+    <string name="mod_time_of_day_noon">Всегда полдень</string>
+    <string name="mod_time_of_day_noon_summary">Яркий дневной свет</string>
+</resources>

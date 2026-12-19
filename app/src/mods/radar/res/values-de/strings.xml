@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">Radar</string>
+    <string name="mod_radar_summary">Eine Karte der Umgebung, mit den Zielen der Pfeile darauf</string>
+    <string name="mod_radar_size">Radargröße</string>
+    <string name="mod_radar_size_summary">Wie groß das Radar ist; 100% ist seine normale Größe</string>
+    <string name="mod_radar_no_arrows">Pfeile ausblenden</string>
+    <string name="mod_radar_no_arrows_summary">Die Pfeile des Spiels zu Zielen außerhalb des Bildschirms ausblenden; das Radar zeigt sie weiter. Pfeile über einem Ziel auf dem Bildschirm bleiben</string>
+</resources>

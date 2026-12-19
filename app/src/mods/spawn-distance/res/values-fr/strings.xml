@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_spawn_distance">Distance d’apparition</string>
+    <string name="mod_spawn_distance_summary">Où voitures et passants apparaissent et disparaissent : à 100%, juste hors de l’écran, comme à l’origine ; en dessous, à l’écran</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_spawn_distance">Дальность появления</string>
+    <string name="mod_spawn_distance_summary">Где появляются и исчезают машины и люди: 100% — сразу за краем экрана, как в оригинале; меньше — прямо на экране</string>
+</resources>

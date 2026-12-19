@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Hora del día</string>
+    <string name="mod_time_of_day_cycle">Día y noche</string>
+    <string name="mod_time_of_day_cycle_summary">La luz cambia a lo largo de un día de 12 minutos</string>
+    <string name="mod_time_of_day_dusk">Siempre atardecer</string>
+    <string name="mod_time_of_day_dusk_summary">Luz tenue, con las luces de las calles y los edificios encendidas</string>
+    <string name="mod_time_of_day_noon">Siempre mediodía</string>
+    <string name="mod_time_of_day_noon_summary">Plena luz del día</string>
+</resources>

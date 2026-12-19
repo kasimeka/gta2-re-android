@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_church_arrow">教会の矢印</string>
+    <string name="mod_church_arrow_summary">地区の教会 (セーブする場所) を指す矢印を追加します</string>
+</resources>

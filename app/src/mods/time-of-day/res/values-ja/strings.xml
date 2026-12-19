@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">時間帯</string>
+    <string name="mod_time_of_day_cycle">昼と夜</string>
+    <string name="mod_time_of_day_cycle_summary">12分間の一日を通して光が変わります</string>
+    <string name="mod_time_of_day_dusk">常に夕暮れ</string>
+    <string name="mod_time_of_day_dusk_summary">薄暗い光で、街灯と建物の明かりがついています</string>
+    <string name="mod_time_of_day_noon">常に正午</string>
+    <string name="mod_time_of_day_noon_summary">真昼の明るさ</string>
+</resources>

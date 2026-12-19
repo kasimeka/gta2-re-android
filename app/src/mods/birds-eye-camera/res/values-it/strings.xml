@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_birds_eye_camera">Telecamera a volo d’uccello</string>
+    <string name="mod_birds_eye_camera_summary">Resta con lo zoom indietro invece di avvicinarti e allontanarti con la velocità di guida</string>
+</resources>

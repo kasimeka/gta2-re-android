@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Tageszeit</string>
+    <string name="mod_time_of_day_cycle">Tag und Nacht</string>
+    <string name="mod_time_of_day_cycle_summary">Das Licht ändert sich über einen 12-minütigen Tag</string>
+    <string name="mod_time_of_day_dusk">Immer Dämmerung</string>
+    <string name="mod_time_of_day_dusk_summary">Gedämpftes Licht, mit Straßen- und Gebäudebeleuchtung an</string>
+    <string name="mod_time_of_day_noon">Immer Mittag</string>
+    <string name="mod_time_of_day_noon_summary">Volles Tageslicht</string>
+</resources>

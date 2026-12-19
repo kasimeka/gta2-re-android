@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">レーダー</string>
+    <string name="mod_radar_summary">まわりの地図に、矢印が指す目標を表示します</string>
+    <string name="mod_radar_size">レーダーの大きさ</string>
+    <string name="mod_radar_size_summary">レーダーの大きさ。100%が通常の大きさです</string>
+    <string name="mod_radar_no_arrows">矢印を隠す</string>
+    <string name="mod_radar_no_arrows_summary">画面外の目標を指すゲームの矢印を隠します。レーダーには表示されます。画面内の目標の上の矢印は残ります</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_spawn_distance">Spawn-Entfernung</string>
+    <string name="mod_spawn_distance_summary">Wo Autos und Leute auftauchen und verschwinden: 100% ist knapp außerhalb des Bildschirms, wie im Original; darunter auf dem Bildschirm</string>
+</resources>

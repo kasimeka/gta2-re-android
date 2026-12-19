@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_church_arrow">Flèche de l’église</string>
+    <string name="mod_church_arrow_summary">Une flèche de plus qui pointe vers l’église du quartier, où l’on sauvegarde</string>
+</resources>

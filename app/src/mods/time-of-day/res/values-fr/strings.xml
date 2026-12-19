@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Moment de la journée</string>
+    <string name="mod_time_of_day_cycle">Jour et nuit</string>
+    <string name="mod_time_of_day_cycle_summary">La lumière change au fil d’une journée de 12 minutes</string>
+    <string name="mod_time_of_day_dusk">Toujours le crépuscule</string>
+    <string name="mod_time_of_day_dusk_summary">Lumière faible, avec l’éclairage des rues et des bâtiments allumé</string>
+    <string name="mod_time_of_day_noon">Toujours midi</string>
+    <string name="mod_time_of_day_noon_summary">Pleine lumière du jour</string>
+</resources>

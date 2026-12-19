@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_lighting">Éclairage dynamique</string>
+    <string name="mod_lighting_summary">Phares, feux stop, coups de feu, incendies et explosions éclairent ce qui les entoure</string>
+</resources>

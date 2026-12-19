@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Ora del giorno</string>
+    <string name="mod_time_of_day_cycle">Giorno e notte</string>
+    <string name="mod_time_of_day_cycle_summary">La luce cambia nel corso di un giorno di 12 minuti</string>
+    <string name="mod_time_of_day_dusk">Sempre crepuscolo</string>
+    <string name="mod_time_of_day_dusk_summary">Luce fioca, con le luci delle strade e degli edifici accese</string>
+    <string name="mod_time_of_day_noon">Sempre mezzogiorno</string>
+    <string name="mod_time_of_day_noon_summary">Piena luce del giorno</string>
+</resources>

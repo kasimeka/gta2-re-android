@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">Радар</string>
+    <string name="mod_radar_summary">Карта окрестностей с целями стрелок на ней</string>
+    <string name="mod_radar_size">Размер радара</string>
+    <string name="mod_radar_size_summary">Насколько велик радар; 100% — обычный размер</string>
+    <string name="mod_radar_no_arrows">Скрыть стрелки</string>
+    <string name="mod_radar_no_arrows_summary">Скрыть стрелки игры к целям за экраном; радар всё равно их показывает. Стрелки над целью на экране остаются</string>
+</resources>

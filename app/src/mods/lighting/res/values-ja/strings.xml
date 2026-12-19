@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_lighting">ダイナミックライティング</string>
+    <string name="mod_lighting_summary">ヘッドライト、ブレーキランプ、銃火、炎、爆発がまわりを照らします</string>
+</resources>

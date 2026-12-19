@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_spawn_distance">出現距離</string>
+    <string name="mod_spawn_distance_summary">車や人が現れたり消えたりする位置。100%は元のとおり画面のすぐ外、それより下は画面内です</string>
+</resources>

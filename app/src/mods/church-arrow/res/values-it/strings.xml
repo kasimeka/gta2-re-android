@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_church_arrow">Freccia della chiesa</string>
+    <string name="mod_church_arrow_summary">Una freccia in più che punta alla chiesa del distretto, dove si salva la partita</string>
+</resources>

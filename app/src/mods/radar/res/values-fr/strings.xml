@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">Radar</string>
+    <string name="mod_radar_summary">Une carte des environs, avec les cibles des flèches dessus</string>
+    <string name="mod_radar_size">Taille du radar</string>
+    <string name="mod_radar_size_summary">Taille du radar ; sa taille habituelle est 100%</string>
+    <string name="mod_radar_no_arrows">Masquer les flèches</string>
+    <string name="mod_radar_no_arrows_summary">Masquer les flèches du jeu vers les cibles hors de l’écran ; le radar les montre toujours. Les flèches au-dessus d’une cible à l’écran restent</string>
+</resources>

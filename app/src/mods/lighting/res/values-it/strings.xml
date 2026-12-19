@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_lighting">Illuminazione dinamica</string>
+    <string name="mod_lighting_summary">Fari, luci dei freni, spari, incendi ed esplosioni illuminano ciò che li circonda</string>
+</resources>

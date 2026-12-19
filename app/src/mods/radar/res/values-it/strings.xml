@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">Radar</string>
+    <string name="mod_radar_summary">Una mappa della zona intorno a te, con gli obiettivi delle frecce</string>
+    <string name="mod_radar_size">Dimensione del radar</string>
+    <string name="mod_radar_size_summary">Quanto è grande il radar; 100% è la dimensione normale</string>
+    <string name="mod_radar_no_arrows">Nascondi le frecce</string>
+    <string name="mod_radar_no_arrows_summary">Nascondi le frecce del gioco verso gli obiettivi fuori dallo schermo; il radar li mostra comunque. Le frecce sopra un obiettivo sullo schermo restano</string>
+</resources>
