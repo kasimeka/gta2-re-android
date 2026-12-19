@@ -48,7 +48,7 @@ internal object SettingsStore {
 
     private val codecs: List<PropertyCodec<GameSettings, *>> =
         with(CodecsFor<GameSettings>()) {
-            listOf(
+            listOf<PropertyCodec<GameSettings, *>>(
                 bool("widescreen", { it.widescreen }, { s, v -> s.copy(widescreen = v) }),
                 bool("interpolation", { it.interpolation }, { s, v -> s.copy(interpolation = v) }),
                 bool("showTouchControls", { it.showTouchControls }, { s, v -> s.copy(showTouchControls = v) }),
@@ -75,6 +75,16 @@ internal object SettingsStore {
                 int("gamma", { it.gamma }, { s, v -> s.copy(gamma = v) }),
                 int("sfxVolume", { it.sfxVolume }, { s, v -> s.copy(sfxVolume = v) }),
                 int("musicVolume", { it.musicVolume }, { s, v -> s.copy(musicVolume = v) }),
+                PropertyCodec(
+                    key = "language",
+                    get = { it.language },
+                    set = { s, v -> s.copy(language = v) },
+                    encode = LanguageChoice::idOf,
+                    decode = { raw ->
+                        LanguageChoice.fromId(raw)?.let { Result.success(it) }
+                            ?: Result.failure(IllegalArgumentException("language: unknown '$raw'"))
+                    },
+                ),
             )
         } + Orientation.entries.flatMap(::orientedCodecs)
 

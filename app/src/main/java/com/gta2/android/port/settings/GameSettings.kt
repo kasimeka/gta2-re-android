@@ -43,6 +43,7 @@ internal data class GameSettings(
     val gamma: Int = 10,
     val sfxVolume: Int = 127,
     val musicVolume: Int = 100,
+    val language: LanguageChoice = LanguageChoice.MatchPhone,
     /** The mods' own settings (ModSlice). */
     val mods: ModSettings = ModSettings.DEFAULTS,
 ) {

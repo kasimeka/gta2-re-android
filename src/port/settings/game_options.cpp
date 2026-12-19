@@ -5,9 +5,13 @@
 #include <types.hpp>
 #include <windows.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
+#include <string_view>
+#include <utility>
 #include <variant>
 
 #include "common/overloaded.h"
@@ -30,19 +34,49 @@ using PortSettings::RegistryKey;
 
 // The 3D sound setting last applied to the running game; none before the first apply.
 std::optional<bool> gApplied3dSound;
+// The options the app sent last; none before the first. The app sends them before the game boots, so seeding the
+// registry's defaults writes them again on top.
+std::optional<GameOptions> gSent;
 
 struct Remove
 {
 };
-// A registry value set to a number, or removed.
-using RegistryChange = std::variant<DWORD, Remove>;
+// A registry value set to a number or a string, or removed.
+using RegistryChange = std::variant<DWORD, const char*, Remove>;
 struct RegistryWrite
 {
     RegistryKey key{};
     const char* name{};
     RegistryChange change;
 };
-constexpr std::size_t kGameOptionWrites = 8;
+constexpr std::size_t kGameOptionWrites = 9;
+
+constexpr auto LetterOf(PortSettings::GameLanguage language) -> const char*
+{
+    using PortSettings::GameLanguage;
+    switch (language)
+    {
+    case GameLanguage::English:
+        return "e";
+    case GameLanguage::French:
+        return "f";
+    case GameLanguage::German:
+        return "g";
+    case GameLanguage::Italian:
+        return "i";
+    case GameLanguage::Spanish:
+        return "s";
+    case GameLanguage::Japanese:
+        return "j";
+    case GameLanguage::Russian:
+        return "r";
+    }
+    std::unreachable();
+}
+static_assert(std::ranges::all_of(PortSettings::kGameLanguages, [](PortSettings::GameLanguage language) {
+    const char letter = static_cast<char>(language);
+    return std::string_view{LetterOf(language)} == std::string_view{&letter, 1};
+}));
 
 // Each option stored where the game reads it: Init_FrameRateLightingAndExplodingScores_5D8EB0 and the game's own
 // later reads (3D sound, volumes) take them from there. Its dusk switch is the time of day slice's.
@@ -61,6 +95,7 @@ constexpr auto RegistryWrites(const GameOptions& checked) -> std::array<Registry
         {.key = RegistryKey::Sound,
          .name = "do_3d_sound",
          .change = options.sound3d ? RegistryChange{DWORD{1}} : RegistryChange{Remove{}}},
+        {.key = RegistryKey::Option, .name = "language", .change = LetterOf(checked.Language())},
     }};
 }
 // NOLINTBEGIN(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers): test data
@@ -72,8 +107,13 @@ constexpr PortSettings::GameOptionValues kTestValues{.explodingScores = false,
                                                      .sfxVolume = 127,
                                                      .musicVolume = 0,
                                                      .sound3d = false};
-// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
-static_assert(std::holds_alternative<Remove>(RegistryWrites(*GameOptions::Of(kTestValues)).back().change));
+constexpr std::optional<GameOptions> kTestOptions = GameOptions::Of(kTestValues, u'r', 0x0419);
+constexpr std::array<RegistryWrite, kGameOptionWrites> kTestWrites = RegistryWrites(*kTestOptions);
+static_assert(std::holds_alternative<Remove>(std::ranges::find_if(kTestWrites, [](const RegistryWrite& w) {
+                                                 return std::string_view{w.name} == "do_3d_sound";
+                                             })->change));
+static_assert(kTestOptions->Language() == PortSettings::GameLanguage::Russian &&
+              kTestOptions->Keyboard() == PortSettings::KeyboardLayout::Russian);
 static_assert(!GameOptions::Of({.explodingScores = false,
                                 .maxFrameRate = false,
                                 .showPlayerNames = false,
@@ -81,16 +121,38 @@ static_assert(!GameOptions::Of({.explodingScores = false,
                                 .gamma = 0,
                                 .sfxVolume = 0,
                                 .musicVolume = 0,
-                                .sound3d = false}));
+                                .sound3d = false},
+                               u'e', 0x0409));
+static_assert(!GameOptions::Of({.explodingScores = false,
+                                .maxFrameRate = false,
+                                .showPlayerNames = false,
+                                .textSpeed = 3,
+                                .gamma = 0,
+                                .sfxVolume = 0,
+                                .musicVolume = 0,
+                                .sound3d = false},
+                               u'x', 0x0409));
+// NOLINTEND(readability-magic-numbers,cppcoreguidelines-avoid-magic-numbers)
 
 void Write(const RegistryWrite& w)
 {
     const char* path = PortSettings::PathOf(w.key);
     std::visit(Overloaded{
                    [&](DWORD value) { gta2_port_reg_set_dword(path, w.name, value); },
+                   [&](const char* value) { gta2_port_reg_set_string(path, w.name, value); },
                    [&](Remove) { gta2_port_reg_delete(path, w.name); },
                },
                w.change);
+}
+
+// Stores each option where the game reads it.
+void Store(const GameOptions& checked)
+{
+    for (const RegistryWrite& w : RegistryWrites(checked))
+    {
+        Write(w);
+    }
+    gta2_port_set_keyboard_layout(static_cast<uint16_t>(checked.Keyboard()));
 }
 
 // Applies everything to the running game, which itself only reads most of these at start-up.
@@ -120,10 +182,8 @@ void ApplyToRunningGame(const GameOptions& checked)
 
 void PortSettings::ApplyGameOptions(const GameOptions& options)
 {
-    for (const RegistryWrite& w : RegistryWrites(options))
-    {
-        Write(w);
-    }
+    gSent = options;
+    Store(options);
     if (PortGame::IsStarted())
     {
         ApplyToRunningGame(options);
@@ -154,6 +214,10 @@ void SeedRegistryDefaults()
     for (const RegistryDefault& entry : kRegistryDefaults)
     {
         std::visit(WriteValue{.path = PathOf(entry.key), .name = entry.name}, entry.value);
+    }
+    if (gSent)
+    {
+        Store(*gSent);
     }
 }
 

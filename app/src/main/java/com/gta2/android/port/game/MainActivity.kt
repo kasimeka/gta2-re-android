@@ -39,7 +39,9 @@ import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.power.PowerSaving
 import com.gta2.android.port.rendering.FrameCap
 import com.gta2.android.port.rendering.Rendering
+import com.gta2.android.port.settings.GameLanguage
 import com.gta2.android.port.settings.GameSettings
+import com.gta2.android.port.settings.InstalledLanguages
 import com.gta2.android.port.settings.Settings
 import com.gta2.android.port.settings.SettingsDialog
 import com.gta2.android.port.settings.SettingsStore
@@ -69,6 +71,8 @@ private sealed interface Session {
         val overlay: TouchControlsOverlay,
         val engine: Engine,
         val settingsDialog: SettingsDialogState,
+        /** The languages the game data holds. */
+        val languages: InstalledLanguages,
     ) : Session
 }
 
@@ -233,7 +237,8 @@ class MainActivity : AppCompatActivity() {
 
         val overlay = newOverlay()
 
-        session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED)
+        val languages = InstalledLanguages.scan(File(gameDir, GAME_DATA_DIR_NAME))
+        session = Session.Game(surfaceView, overlay, Engine.STARTING, SettingsDialogState.CLOSED, languages)
         GameStyle.loadAsync(gameDir) { style -> runOnUiThread { overlay.gameStyle = style } }
         // Typed text goes to the game as key taps; the overlay shows its menu buttons meanwhile.
         val textInput = TextEntryInput(this)
@@ -263,8 +268,15 @@ class MainActivity : AppCompatActivity() {
         // The game's renderer draws the controls; the overlay hands it their look on the GL thread.
         overlay.onGameThread = GameThread::post
         rootLayout.addView(textInput, FrameLayout.LayoutParams(1, 1))
+        // Queued before the game's thread starts, so it runs before the engine boots: the frontend reads its language
+        // when it starts.
+        val options = gameOptions(settings, Feature.BUILT, languageSources(languages))
+        GameThread.post { Settings.applyGameOptions(options) }
         GameNative.start(gameDir.absolutePath, mediaDir.absolutePath, this)
     }
+
+    private fun languageSources(installed: InstalledLanguages) =
+        LanguageSources(GameLanguage.ofAndroidLanguage(resources.configuration.locales[0].language), installed)
 
     private fun openSettingsDialog(tab: SettingsDialog.Tab) {
         val game =
@@ -285,6 +297,7 @@ class MainActivity : AppCompatActivity() {
             this,
             settings,
             Mods.ALL,
+            game.languages.languages,
             initialTab = tab,
             SettingsDialog.Actions(
                 onApply = { updated ->
@@ -323,18 +336,27 @@ class MainActivity : AppCompatActivity() {
     }
 
     internal fun applySettings() {
+        val game =
+            when (val current = session) {
+                Session.NoGame -> return
+                is Session.Game -> current
+            }
         val s = settings
         SettingsStore.save(settingsFile, s, Mods.ALL)
-        val config = nativeConfig(s, refreshPowerBudget(), Feature.BUILT, Mods.ALL, runningSurfaceSize())
+        val config =
+            nativeConfig(
+                s,
+                refreshPowerBudget(),
+                Feature.BUILT,
+                Mods.ALL,
+                runningSurfaceSize(),
+                languageSources(game.languages),
+            )
         GameThread.post { applyNative(config) }
         applySpatialization()
-        when (val game = session) {
-            Session.NoGame -> Unit
-            is Session.Game ->
-                game.overlay.apply {
-                    visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
-                    configure(overlayConfig(s, Feature.BUILT))
-                }
+        game.overlay.apply {
+            visibility = if (s.showTouchControls) View.VISIBLE else View.GONE
+            configure(overlayConfig(s, Feature.BUILT))
         }
     }
 
@@ -408,6 +430,7 @@ class MainActivity : AppCompatActivity() {
 
 // The game's saves folder (its player\), under the media folder.
 private const val SAVES_DIR_NAME = "player"
+private const val GAME_DATA_DIR_NAME = "data"
 
 // How far a finger may wander and still tap the pause map (density-independent pixels).
 private const val TAP_SLOP_DP = 12f

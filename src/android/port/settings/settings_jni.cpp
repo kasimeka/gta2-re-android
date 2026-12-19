@@ -23,7 +23,7 @@ jmethodID gOnOpenGameSettings = nullptr;
 
 void ApplyGameOptionsNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean explodingScores, jboolean maxFrameRate,
                             jboolean showPlayerNames, jint textSpeed, jint gamma, jint sfxVolume, jint musicVolume,
-                            jboolean sound3d)
+                            jboolean sound3d, jchar language, jint keyboardLayout)
 {
     const std::optional<PortSettings::GameOptions> options =
         PortSettings::GameOptions::Of({.explodingScores = explodingScores != JNI_FALSE,
@@ -33,9 +33,11 @@ void ApplyGameOptionsNative(JNIEnv* /*unused*/, jobject /*unused*/, jboolean exp
                                        .gamma = gamma,
                                        .sfxVolume = sfxVolume,
                                        .musicVolume = musicVolume,
-                                       .sound3d = sound3d != JNI_FALSE});
-    GTA2_ASSERT(options.has_value(), "game options out of range: text speed %d, gamma %d, volumes %d and %d", textSpeed,
-                gamma, sfxVolume, musicVolume);
+                                       .sound3d = sound3d != JNI_FALSE},
+                                      static_cast<char16_t>(language), keyboardLayout);
+    GTA2_ASSERT(options.has_value(),
+                "game options out of range: text speed %d, gamma %d, volumes %d and %d, language %u, keyboard 0x%x",
+                textSpeed, gamma, sfxVolume, musicVolume, static_cast<unsigned>(language), keyboardLayout);
     PortSettings::ApplyGameOptions(*options);
 }
 } // namespace
@@ -55,7 +57,7 @@ void PortSettings::OpenGameSettings()
 auto PortSettings::RegisterNatives(JNIEnv* env) -> bool
 {
     static const auto kMethods = std::to_array({
-        Jni::Native("applyGameOptions", "(ZZZIIIIZ)V", ApplyGameOptionsNative),
+        Jni::Native("applyGameOptions", "(ZZZIIIIZCI)V", ApplyGameOptionsNative),
     });
     if (!Jni::RegisterNatives(env, kClass, kMethods))
     {

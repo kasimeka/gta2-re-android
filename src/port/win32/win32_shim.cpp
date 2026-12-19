@@ -62,6 +62,8 @@ int gCursorCount = 0;
 bool gShown = false;
 FixedRing<MSG, kMaxMessages> gQueue;
 Win32Shim::ExportLookup gExportLookup = nullptr;
+constexpr uint16_t kUsEnglish = 0x0409;
+uint16_t gKeyboardLayout = kUsEnglish;
 
 auto Lower(const char* text) -> std::string
 {
@@ -145,6 +147,11 @@ void gta2_port_reg_set_string(const char* path, const char* name, const char* va
     RegValue& v = Registry()[Lower(path)][Lower(name)];
     v.type = REG_SZ;
     v.data.assign(value, value + strlen(value) + 1);
+}
+
+void gta2_port_set_keyboard_layout(uint16_t languageId)
+{
+    gKeyboardLayout = languageId;
 }
 
 // Some settings are flags by presence alone (the game's "do_3d_sound"), so turning them off removes them.
@@ -249,7 +256,8 @@ auto GetComputerNameA(LPSTR buf, LPDWORD size) -> BOOL
 }
 auto GetKeyboardLayoutNameA(LPSTR buf) -> BOOL
 {
-    strcpy(buf, "00000409"); // US English
+    // A KLID: eight hex digits, the language id in the low four.
+    snprintf(buf, KL_NAMELENGTH, "%08X", static_cast<unsigned>(gKeyboardLayout));
     return TRUE;
 }
 auto ShellExecuteA(HWND /*unused*/, LPCSTR /*unused*/, LPCSTR file, LPCSTR /*unused*/, LPCSTR /*unused*/,

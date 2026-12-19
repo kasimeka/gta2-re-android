@@ -44,4 +44,7 @@
     <string name="slider_value">%1$s: %2$d%3$s</string>
     <string name="slider_decrease">Decrease %1$s</string>
     <string name="slider_increase">Increase %1$s</string>
+    <string name="language_title">Game language</string>
+    <string name="language_match_phone">Match phone</string>
+    <string name="language_match_phone_summary">The phone\'s language when the game data has it, otherwise English; applies the next time the game\'s menu opens</string>
 </resources>

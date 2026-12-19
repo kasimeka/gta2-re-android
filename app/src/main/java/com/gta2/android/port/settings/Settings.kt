@@ -12,6 +12,7 @@ internal data class GameOptions(
     val sfxVolume: Int,
     val musicVolume: Int,
     val do3dSound: Boolean,
+    val language: LanguageSetup,
 )
 
 /** The settings slice's facade on the native side: game options written to the game's registry. */
@@ -27,6 +28,8 @@ internal object Settings {
             sfxVolume = options.sfxVolume,
             musicVolume = options.musicVolume,
             do3dSound = options.do3dSound,
+            language = options.language.language.letter,
+            keyboardLayout = options.language.keyboard.languageId,
         )
 
     /** The game's frontend asked for the settings screen; called on the game's thread. */
@@ -39,7 +42,7 @@ private object SettingsNative {
         NativeLibrary.load()
     }
 
-    /** Numbers within [SettingLimits]; native asserts the ranges. */
+    /** Numbers within [SettingLimits], a GameLanguage letter and a KeyboardLayout id; native asserts them. */
     @Suppress("LongParameterList") // JNI: one plain value per game option
     external fun applyGameOptions(
         explodingScores: Boolean,
@@ -50,6 +53,8 @@ private object SettingsNative {
         sfxVolume: Int,
         musicVolume: Int,
         do3dSound: Boolean,
+        language: Char,
+        keyboardLayout: Int,
     )
 
     @JvmStatic

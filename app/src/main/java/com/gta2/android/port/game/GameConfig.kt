@@ -8,9 +8,12 @@ import com.gta2.android.port.controls.OverlayConfig
 import com.gta2.android.port.controls.PortraitPanels
 import com.gta2.android.port.controls.WalkStick
 import com.gta2.android.port.power.PowerBudget
+import com.gta2.android.port.settings.GameLanguage
 import com.gta2.android.port.settings.GameOptions
 import com.gta2.android.port.settings.GameSettings
+import com.gta2.android.port.settings.InstalledLanguages
 import com.gta2.android.port.settings.ModSlice
+import com.gta2.android.port.settings.languageSetup
 
 // The game's frame is 640 x 480; widescreen widens it to the surface's aspect, up to double.
 private const val REF_HEIGHT = 480.0
@@ -56,31 +59,44 @@ private fun <S : Any> applying(mod: ModSlice<S>, settings: GameSettings, budget:
 }
 
 /**
- * What [settings] ask of the native side, within what the power [budget] allows and this build's [features] and [mods].
+ * What the game's language follows: the phone's language (none when the game has no such language) and what the game
+ * data holds.
  */
+internal data class LanguageSources(val phone: GameLanguage?, val installed: InstalledLanguages)
+
+/** The options [settings] store in the game's registry, in this build ([features]) and with [languages]. */
+internal fun gameOptions(settings: GameSettings, features: Set<Feature>, languages: LanguageSources) =
+    GameOptions(
+        explodingScores = settings.explodingScores,
+        maxFrameRate = settings.maxFrameRate,
+        showPlayerNames = settings.showPlayerNames,
+        textSpeed = settings.textSpeed,
+        gamma = settings.gamma,
+        sfxVolume = settings.sfxVolume,
+        musicVolume = settings.musicVolume,
+        do3dSound = Feature.SOUND_3D in features && settings.do3dSound,
+        language = languageSetup(settings.language, languages.phone, languages.installed),
+    )
+
+/**
+ * What [settings] ask of the native side, within what the power [budget] allows and this build's [features] and [mods],
+ * with [languages].
+ */
+@Suppress("LongParameterList") // each one a separate input the settings are weighed against
 internal fun nativeConfig(
     settings: GameSettings,
     budget: PowerBudget,
     features: Set<Feature>,
     mods: List<ModSlice<*>>,
     size: SurfaceSize?,
+    languages: LanguageSources,
 ) =
     NativeConfig(
         interpolation = Feature.INTERPOLATION in features && settings.interpolation && budget.interpolation,
         dualScreen = dualScreen(settings, features),
         viewportHudScale = settings.portraitViewportHudScale / PERCENT,
         masterVolume = settings.masterVolume,
-        options =
-            GameOptions(
-                explodingScores = settings.explodingScores,
-                maxFrameRate = settings.maxFrameRate,
-                showPlayerNames = settings.showPlayerNames,
-                textSpeed = settings.textSpeed,
-                gamma = settings.gamma,
-                sfxVolume = settings.sfxVolume,
-                musicVolume = settings.musicVolume,
-                do3dSound = Feature.SOUND_3D in features && settings.do3dSound,
-            ),
+        options = gameOptions(settings, features, languages),
         mods = mods.map { applying(it, settings, budget) },
         view = size?.let { viewFor(settings, it) },
     )

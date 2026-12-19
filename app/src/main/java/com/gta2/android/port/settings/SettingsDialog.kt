@@ -44,10 +44,19 @@ internal object SettingsDialog {
     )
 
     /**
-     * Shows [settings] (already normalised) for editing, on [initialTab], with [mods]' rows on the Mods tab. The Game
-     * tab's "Change game data" runs with this dialog still open.
+     * Shows [settings] (already normalised) for editing, on [initialTab], with [mods]' rows on the Mods tab and the
+     * [languages] the game data holds on the Game tab. The Game tab's "Change game data" runs with this dialog still
+     * open.
      */
-    fun show(context: Context, settings: GameSettings, mods: List<ModSlice<*>>, initialTab: Tab, actions: Actions) {
+    @Suppress("LongParameterList") // the dialog's inputs, each from a different slice
+    fun show(
+        context: Context,
+        settings: GameSettings,
+        mods: List<ModSlice<*>>,
+        languages: Set<GameLanguage>,
+        initialTab: Tab,
+        actions: Actions,
+    ) {
         val form = SettingsForm(context, settings)
         // A build without mods has no Mods tab.
         val shown = Tab.entries.filter { it != Tab.MODS || mods.isNotEmpty() }
@@ -55,7 +64,7 @@ internal object SettingsDialog {
         val tabs = form.addTabBar(form.root, shown, Tab::label, first, TabBarPads(0, form.pad / 2))
         form.fillDisplay(tabs.getValue(Tab.DISPLAY))
         form.fillControls(tabs.getValue(Tab.CONTROLS))
-        form.fillGame(tabs.getValue(Tab.GAME), actions.onChangeGameData)
+        form.fillGame(tabs.getValue(Tab.GAME), languages, actions.onChangeGameData)
         tabs[Tab.MODS]?.let { form.fillMods(it, mods) }
         val content =
             LinearLayout(context).apply {
@@ -227,9 +236,17 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 RadioButton(context).apply {
                     id = View.generateViewId()
                     text =
-                        SpannableStringBuilder(label)
-                            .append('\n')
-                            .append(summary, RelativeSizeSpan(CHOICE_SUMMARY_SIZE), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+                        if (summary.isEmpty()) {
+                            label
+                        } else {
+                            SpannableStringBuilder(label)
+                                .append('\n')
+                                .append(
+                                    summary,
+                                    RelativeSizeSpan(CHOICE_SUMMARY_SIZE),
+                                    Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+                                )
+                        }
                     setPadding(quarterPad, quarterPad, 0, quarterPad)
                     setOnCheckedChangeListener { _, checked -> if (checked) onChange(value) }
                 }
@@ -523,7 +540,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
     }
 
-    fun fillGame(tab: LinearLayout, onChangeGameData: () -> Unit) {
+    fun fillGame(tab: LinearLayout, languages: Set<GameLanguage>, onChangeGameData: () -> Unit) {
+        addLanguage(tab, languages)
         addSlider(
             tab,
             Slider("Master volume", "Everything the game plays", "", SettingLimits.VOLUME),
@@ -552,6 +570,24 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             }
         }
         addGameplay(tab, onChangeGameData)
+    }
+
+    // Match phone, then each language the game data holds (and the one picked, even if its files have gone), by its
+    // own name.
+    private fun addLanguage(tab: LinearLayout, languages: Set<GameLanguage>) {
+        val picked = (draft.language as? LanguageChoice.Fixed)?.language
+        val listed = GameLanguage.entries.filter { it in languages || it == picked }
+        val choices =
+            listOf(
+                Triple<LanguageChoice, String, String>(
+                    LanguageChoice.MatchPhone,
+                    context.getString(R.string.language_match_phone),
+                    context.getString(R.string.language_match_phone_summary),
+                )
+            ) + listed.map { Triple(LanguageChoice.Fixed(it), it.ownName, "") }
+        addChoice(tab, context.getString(R.string.language_title), choices, draft.language) {
+            draft = draft.copy(language = it)
+        }
     }
 
     private fun addGameplay(tab: LinearLayout, onChangeGameData: () -> Unit) {

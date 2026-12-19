@@ -17,6 +17,8 @@ void gta2_port_post_message(UINT msg, WPARAM wp, LPARAM lp);
 void gta2_port_reg_set_dword(const char* path, const char* name, DWORD value);
 void gta2_port_reg_set_string(const char* path, const char* name, const char* value);
 void gta2_port_reg_delete(const char* path, const char* name);
+// win32_shim.cpp: the keyboard layout GetKeyboardLayoutNameA reports, as a Windows language id; US English until set.
+void gta2_port_set_keyboard_layout(uint16_t languageId);
 
 // crt_compat.cpp: monotonic milliseconds.
 double gta2_port_now_ms();
