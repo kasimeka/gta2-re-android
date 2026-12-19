@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_spawn_distance">Spawn distance</string>
+    <string name="mod_spawn_distance_summary">Where cars and people appear and disappear: 100% is just off screen, as in the original; below that, on screen</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.gta2.android.port.settings
 
+import androidx.annotation.StringRes
 import com.gta2.android.port.controls.SpareTouches
 import com.gta2.android.port.power.PowerBudget
 
@@ -41,20 +42,30 @@ internal fun interface RowHandle {
     fun setUsable(usable: Boolean)
 }
 
-/** The Mods tab, as a mod adds its rows to it. */
+/** The Mods tab, as a mod adds its rows to it; texts are string resources. */
 internal interface ModRows {
-    fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit): RowHandle
+    fun addSwitch(
+        @StringRes title: Int,
+        @StringRes summary: Int,
+        initial: Boolean,
+        onChange: (Boolean) -> Unit,
+    ): RowHandle
 
     fun addSlider(slider: Slider, initial: Int, onChange: (Int) -> Unit): RowHandle
 
-    fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
+    fun <T> addChoice(@StringRes title: Int, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit)
 }
 
 /** One of a choice row's options: its value, its label and the description under it. */
-internal class Choice<T>(val value: T, val label: String, val summary: String)
+internal class Choice<T>(val value: T, @field:StringRes val label: Int, @field:StringRes val summary: Int)
 
 /** A slider's title, its description, the unit shown after its value, and its range. */
-internal class Slider(val title: String, val summary: String, val unit: String, val range: IntRange)
+internal class Slider(
+    @field:StringRes val title: Int,
+    @field:StringRes val summary: Int,
+    val unit: String,
+    val range: IntRange,
+)
 
 /** Each mod's settings, as its own value; a mod without one here has its [ModSlice.default]. */
 internal class ModSettings private constructor(private val values: Map<ModSlice<*>, Any>) {

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_radar">Radar</string>
+    <string name="mod_radar_summary">A map of the area around you, with the arrows’ targets on it</string>
+    <string name="mod_radar_size">Radar size</string>
+    <string name="mod_radar_size_summary">How big the radar is; 100% is its usual size</string>
+    <string name="mod_radar_no_arrows">Disable arrows</string>
+    <string name="mod_radar_no_arrows_summary">Hide the game’s arrows to targets off screen; the radar still shows them. Arrows over a target on screen stay</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_lighting">Dynamic lighting</string>
+    <string name="mod_lighting_summary">Headlights, brake lights, gunfire, fires and explosions light up their surroundings</string>
+</resources>

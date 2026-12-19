@@ -1,5 +1,6 @@
 package com.gta2.android.mods.lighting
 
+import com.gta2.android.R
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
 import com.gta2.android.port.settings.GameSettings
@@ -15,8 +16,8 @@ internal object LightingMod : ModSlice<Boolean> {
 
     override fun addRows(rows: ModRows, settings: Boolean, edit: ((Boolean) -> Boolean) -> Unit) {
         rows.addSwitch(
-            "Dynamic lighting",
-            "Headlights, brake lights, gunfire, fires and explosions light up their surroundings",
+            R.string.mod_lighting,
+            R.string.mod_lighting_summary,
             settings,
         ) { on ->
             edit { on }

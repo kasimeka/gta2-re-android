@@ -1,5 +1,6 @@
 package com.gta2.android.mods.spawndistance
 
+import com.gta2.android.R
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
 import com.gta2.android.port.settings.GameSettings
@@ -22,8 +23,8 @@ internal object SpawnDistanceMod : ModSlice<Int> {
     override fun addRows(rows: ModRows, settings: Int, edit: ((Int) -> Int) -> Unit) {
         rows.addSlider(
             Slider(
-                "Spawn distance",
-                "Where cars and people appear and disappear: 100% is just off screen, as in the original; below that, on screen",
+                R.string.mod_spawn_distance,
+                R.string.mod_spawn_distance_summary,
                 "%",
                 DISTANCE,
             ),

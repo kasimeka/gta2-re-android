@@ -1,5 +1,6 @@
 package com.gta2.android.mods.timeofday
 
+import com.gta2.android.R
 import com.gta2.android.common.NativeLibrary
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.Choice
@@ -17,11 +18,11 @@ internal object TimeOfDayMod : ModSlice<TimeOfDay> {
 
     override fun addRows(rows: ModRows, settings: TimeOfDay, edit: ((TimeOfDay) -> TimeOfDay) -> Unit) {
         rows.addChoice(
-            "Time of day",
+            R.string.mod_time_of_day,
             listOf(
-                Choice(TimeOfDay.CYCLE, "Day and night", "The light changes through a 12-minute day"),
-                Choice(TimeOfDay.DUSK, "Always dusk", "Dim light, with the street and building lights on"),
-                Choice(TimeOfDay.NOON, "Always noon", "Full daylight"),
+                Choice(TimeOfDay.CYCLE, R.string.mod_time_of_day_cycle, R.string.mod_time_of_day_cycle_summary),
+                Choice(TimeOfDay.DUSK, R.string.mod_time_of_day_dusk, R.string.mod_time_of_day_dusk_summary),
+                Choice(TimeOfDay.NOON, R.string.mod_time_of_day_noon, R.string.mod_time_of_day_noon_summary),
             ),
             settings,
         ) { time ->

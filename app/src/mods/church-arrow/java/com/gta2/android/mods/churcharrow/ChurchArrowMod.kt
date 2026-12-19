@@ -1,5 +1,6 @@
 package com.gta2.android.mods.churcharrow
 
+import com.gta2.android.R
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
 import com.gta2.android.port.settings.GameSettings
@@ -22,8 +23,8 @@ internal object ChurchArrowMod : ModSlice<ChurchArrowMode> {
         edit: ((ChurchArrowMode) -> ChurchArrowMode) -> Unit,
     ) {
         rows.addSwitch(
-            "Church arrow",
-            "An extra arrow pointing at the district's church, where you save the game",
+            R.string.mod_church_arrow,
+            R.string.mod_church_arrow_summary,
             settings == ChurchArrowMode.SHOWN,
         ) { shown ->
             edit { ChurchArrowMode.of(shown) }

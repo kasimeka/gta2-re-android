@@ -74,10 +74,10 @@ internal object SettingsDialog {
         form.root.addView(ScrollView(context).apply { addView(content) })
 
         AlertDialog.Builder(context)
-            .setTitle("GTA2 Settings")
+            .setTitle(R.string.settings_title)
             .setView(form.root)
-            .setPositiveButton("Apply") { _, _ -> actions.onApply(form.draft) }
-            .setNegativeButton("Close", null)
+            .setPositiveButton(R.string.settings_apply) { _, _ -> actions.onApply(form.draft) }
+            .setNegativeButton(R.string.close, null)
             .setOnDismissListener { actions.onDismiss() }
             .show()
     }
@@ -105,6 +105,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             orientation = LinearLayout.VERTICAL
             setPadding(pad, pad / 2, pad, pad)
         }
+
+    fun str(@StringRes id: Int): String = context.getString(id)
 
     // A setting's title, in the theme's primary text colour (plain TextViews default to a dimmer one).
     private val primaryText =
@@ -224,7 +226,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     fun <T> addChoice(
         parent: LinearLayout,
         title: String,
-        choices: List<Triple<T, String, String>>,
+        choices: List<Triple<T, String, String?>>,
         initial: T,
         onChange: (T) -> Unit,
     ) {
@@ -236,7 +238,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 RadioButton(context).apply {
                     id = View.generateViewId()
                     text =
-                        if (summary.isEmpty()) {
+                        if (summary == null) {
                             label
                         } else {
                             SpannableStringBuilder(label)
@@ -262,7 +264,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     // − and + icon buttons at the slider's ends (Material 3 slider guidelines) step one unit per tap and keep stepping
     // while held: a drag lands on an exact value only by luck.
     fun addSlider(parent: LinearLayout, slider: Slider, initial: Int, onChange: (Int) -> Unit): View {
-        fun labelText(value: Int) = context.getString(R.string.slider_value, slider.title, value, slider.unit)
+        val title = str(slider.title)
+        fun labelText(value: Int) = context.getString(R.string.slider_value, title, value, slider.unit)
         val label = titleView(labelText(initial)).apply { setPadding(0, pad / 2, 0, 0) }
         val bar =
             SeekBar(context).apply {
@@ -290,15 +293,15 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             LinearLayout(context).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
-                addView(stepButton(bar, -1, R.drawable.ic_remove, R.string.slider_decrease, slider.title))
+                addView(stepButton(bar, -1, R.drawable.ic_remove, R.string.slider_decrease, title))
                 addView(bar, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-                addView(stepButton(bar, 1, R.drawable.ic_add, R.string.slider_increase, slider.title))
+                addView(stepButton(bar, 1, R.drawable.ic_add, R.string.slider_increase, title))
             }
         val container =
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 addView(label)
-                addView(summaryView(slider.summary))
+                addView(summaryView(str(slider.summary)))
                 addView(row)
             }
         parent.addView(container)
@@ -352,19 +355,19 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     fun fillDisplay(tab: LinearLayout) {
         addChoice(
             tab,
-            "Power saving",
+            str(R.string.power_saving),
             listOf(
                 Triple(
                     PowerSavingMode.WITH_BATTERY_SAVER,
-                    "With battery saver",
-                    "Saves power while Android's battery saver is on",
+                    str(R.string.power_saving_battery_saver),
+                    str(R.string.power_saving_battery_saver_summary),
                 ),
                 Triple(
                     PowerSavingMode.ALWAYS,
-                    "Always",
-                    "30 fps at 60 Hz, without frame interpolation or dynamic lighting",
+                    str(R.string.power_saving_always),
+                    str(R.string.power_saving_always_summary),
                 ),
-                Triple(PowerSavingMode.OFF, "Off", "Every frame the screen can show, with all effects"),
+                Triple(PowerSavingMode.OFF, str(R.string.power_saving_off), str(R.string.power_saving_off_summary)),
             ),
             draft.powerSaving,
         ) {
@@ -372,8 +375,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
         addSwitch(
             tab,
-            "Widescreen",
-            "In landscape, fill the screen's width instead of the original 4:3 frame",
+            str(R.string.widescreen),
+            str(R.string.widescreen_summary),
             draft.widescreen,
         ) {
             draft = draft.copy(widescreen = it)
@@ -381,8 +384,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         if (Feature.INTERPOLATION in Feature.BUILT) {
             addSwitch(
                 tab,
-                "Frame interpolation",
-                "Draw a frame on every screen refresh, moving everything smoothly between game steps",
+                str(R.string.interpolation),
+                str(R.string.interpolation_summary),
                 draft.interpolation,
             ) {
                 draft = draft.copy(interpolation = it)
@@ -412,8 +415,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     private fun <S : Any> addModRows(mod: ModSlice<S>, parent: LinearLayout, changed: () -> Unit) {
         val rows =
             object : ModRows {
-                override fun addSwitch(title: String, summary: String, initial: Boolean, onChange: (Boolean) -> Unit) =
-                    this@SettingsForm.addSwitch(parent, title, summary, initial, onChange).let { row ->
+                override fun addSwitch(title: Int, summary: Int, initial: Boolean, onChange: (Boolean) -> Unit) =
+                    this@SettingsForm.addSwitch(parent, str(title), str(summary), initial, onChange).let { row ->
                         RowHandle { setUsable(row, it) }
                     }
 
@@ -422,11 +425,11 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                         RowHandle { setUsable(row, it) }
                     }
 
-                override fun <T> addChoice(title: String, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit) =
+                override fun <T> addChoice(title: Int, choices: List<Choice<T>>, initial: T, onChange: (T) -> Unit) =
                     this@SettingsForm.addChoice(
                         parent,
-                        title,
-                        choices.map { Triple(it.value, it.label, it.summary) },
+                        str(title),
+                        choices.map { Triple(it.value, str(it.label), str(it.summary)) },
                         initial,
                         onChange,
                     )
@@ -440,28 +443,27 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     private fun addView(tab: LinearLayout) {
         addSlider(
             tab,
-            Slider("Gamma", "Brightness of the mid-tones; 10 is the original", "", SettingLimits.GAMMA),
+            Slider(R.string.gamma, R.string.gamma_summary, "", SettingLimits.GAMMA),
             draft.gamma,
         ) {
             draft = draft.copy(gamma = it)
         }
 
-        val zoomSummary = "How far out the camera sees; 100% is the original"
         addOrientationTabs(tab).forEach { (o, body) ->
-            addSlider(body, Slider("Camera zoom", zoomSummary, "%", SettingLimits.ZOOM), draft.of(o).zoom) {
+            addSlider(body, Slider(R.string.zoom, R.string.zoom_summary, "%", SettingLimits.ZOOM), draft.of(o).zoom) {
                 draft = draft.with(o) { s -> s.copy(zoom = it) }
             }
         }
     }
 
     fun fillControls(tab: LinearLayout) {
-        addSwitch(tab, "Touch controls", "Show the on-screen buttons and stick", draft.showTouchControls) {
+        addSwitch(tab, str(R.string.touch_controls), str(R.string.touch_controls_summary), draft.showTouchControls) {
             draft = draft.copy(showTouchControls = it)
         }
         addSwitch(
             tab,
-            "8-way walking",
-            "On foot, the stick walks you the way you push it instead of turning you",
+            str(R.string.walk_8_way),
+            str(R.string.walk_8_way_summary),
             draft.modern8WayWalk,
         ) {
             draft = draft.copy(modern8WayWalk = it)
@@ -478,8 +480,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 }
         addSwitch(
             body,
-            "Compact controls",
-            "The less-used buttons go in a strip above the stick and the main buttons",
+            str(R.string.compact_controls),
+            str(R.string.compact_controls_summary),
             draft.of(o).scheme == ControlScheme.COMPACT,
         ) {
             draft = draft.with(o) { s -> s.copy(scheme = if (it) ControlScheme.COMPACT else ControlScheme.CLASSIC) }
@@ -487,8 +489,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         if (dualScreenRows) {
             addSwitch(
                 body,
-                "Dual-screen HUD",
-                "The game on top, with the HUD and controls in panels below it",
+                str(R.string.dual_screen_hud),
+                str(R.string.dual_screen_hud_summary),
                 draft.portraitDualScreen,
             ) {
                 draft = draft.copy(portraitDualScreen = it)
@@ -496,7 +498,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
         addSlider(
             body,
-            Slider("HUD scale", "Size of the money, lives, health and wanted level", "%", SettingLimits.HUD_SCALE),
+            Slider(R.string.hud_scale, R.string.hud_scale_summary, "%", SettingLimits.HUD_SCALE),
             draft.of(o).hudScale,
         ) {
             draft = draft.with(o) { s -> s.copy(hudScale = it) }
@@ -505,8 +507,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             addSlider(
                 body,
                 Slider(
-                    "Game view HUD scale",
-                    "Size of zone names, arrows and messages over the game",
+                    R.string.viewport_hud_scale,
+                    R.string.viewport_hud_scale_summary,
                     "%",
                     SettingLimits.VIEWPORT_HUD_SCALE,
                 ),
@@ -522,8 +524,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         addSlider(
             body,
             Slider(
-                "Touch controls opacity",
-                "How solid the touch controls look; lower shows more of the game through them",
+                R.string.touch_opacity,
+                R.string.touch_opacity_summary,
                 "%",
                 SettingLimits.TOUCH_OPACITY,
             ),
@@ -533,7 +535,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         }
         addSlider(
             body,
-            Slider("Touch controls size", "Size of the touch controls", "%", SettingLimits.TOUCH_SCALE),
+            Slider(R.string.touch_size, R.string.touch_size_summary, "%", SettingLimits.TOUCH_SCALE),
             draft.of(o).touchScale,
         ) {
             draft = draft.with(o) { s -> s.copy(touchScale = it) }
@@ -544,26 +546,30 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         addLanguage(tab, languages)
         addSlider(
             tab,
-            Slider("Master volume", "Everything the game plays", "", SettingLimits.VOLUME),
+            Slider(R.string.master_volume, R.string.master_volume_summary, "", SettingLimits.VOLUME),
             draft.masterVolume,
         ) {
             draft = draft.copy(masterVolume = it)
         }
         addSlider(
             tab,
-            Slider("Sound effects volume", "Engines, gunfire, voices and the city", "", SettingLimits.VOLUME),
+            Slider(R.string.sfx_volume, R.string.sfx_volume_summary, "", SettingLimits.VOLUME),
             draft.sfxVolume,
         ) {
             draft = draft.copy(sfxVolume = it)
         }
-        addSlider(tab, Slider("Music volume", "The car radio", "", SettingLimits.VOLUME), draft.musicVolume) {
+        addSlider(
+            tab,
+            Slider(R.string.music_volume, R.string.music_volume_summary, "", SettingLimits.VOLUME),
+            draft.musicVolume,
+        ) {
             draft = draft.copy(musicVolume = it)
         }
         if (Feature.SOUND_3D in Feature.BUILT) {
             addSwitch(
                 tab,
-                "3D sound",
-                "Sounds placed around you, in surround on headphones with spatial audio",
+                str(R.string.sound_3d),
+                str(R.string.sound_3d_summary),
                 draft.do3dSound,
             ) {
                 draft = draft.copy(do3dSound = it)
@@ -579,13 +585,13 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
         val listed = GameLanguage.entries.filter { it in languages || it == picked }
         val choices =
             listOf(
-                Triple<LanguageChoice, String, String>(
+                Triple<LanguageChoice, String, String?>(
                     LanguageChoice.MatchPhone,
-                    context.getString(R.string.language_match_phone),
-                    context.getString(R.string.language_match_phone_summary),
+                    str(R.string.language_match_phone),
+                    str(R.string.language_match_phone_summary),
                 )
-            ) + listed.map { Triple(LanguageChoice.Fixed(it), it.ownName, "") }
-        addChoice(tab, context.getString(R.string.language_title), choices, draft.language) {
+            ) + listed.map { Triple(LanguageChoice.Fixed(it), it.ownName, null) }
+        addChoice(tab, str(R.string.language_title), choices, draft.language) {
             draft = draft.copy(language = it)
         }
     }
@@ -593,31 +599,31 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
     private fun addGameplay(tab: LinearLayout, onChangeGameData: () -> Unit) {
         addSwitch(
             tab,
-            "Exploding scores",
-            "Points burst out of the entity you score them on",
+            str(R.string.exploding_scores),
+            str(R.string.exploding_scores_summary),
             draft.explodingScores,
         ) {
             draft = draft.copy(explodingScores = it)
         }
         addSwitch(
             tab,
-            "Frame rate limiter",
-            "Keeps the game at its original speed when frame interpolation is off",
+            str(R.string.frame_limiter),
+            str(R.string.frame_limiter_summary),
             draft.maxFrameRate,
         ) {
             draft = draft.copy(maxFrameRate = it)
         }
         addSwitch(
             tab,
-            "Player names",
-            "Show names over other players in multiplayer games",
+            str(R.string.player_names),
+            str(R.string.player_names_summary),
             draft.showPlayerNames,
         ) {
             draft = draft.copy(showPlayerNames = it)
         }
         addSlider(
             tab,
-            Slider("Message duration", "How long messages stay on screen", "", SettingLimits.TEXT_SPEED),
+            Slider(R.string.text_speed, R.string.text_speed_summary, "", SettingLimits.TEXT_SPEED),
             draft.textSpeed,
         ) {
             draft = draft.copy(textSpeed = it)
@@ -626,10 +632,8 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             LinearLayout(context).apply {
                 orientation = LinearLayout.VERTICAL
                 setPadding(0, pad, 0, 0)
-                addView(titleView("Game data"))
-                addView(
-                    summaryView("Select another GTA2 folder or download the game again; saves and settings are kept")
-                )
+                addView(titleView(str(R.string.game_data)))
+                addView(summaryView(str(R.string.game_data_summary)))
                 addView(
                     Button(context).apply {
                         setText(R.string.swap_title)

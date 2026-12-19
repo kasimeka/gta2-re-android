@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_birds_eye_camera">Bird’s-eye camera</string>
+    <string name="mod_birds_eye_camera_summary">Stay zoomed out instead of zooming in and out with driving speed</string>
+</resources>

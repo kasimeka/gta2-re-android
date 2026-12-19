@@ -28,7 +28,7 @@ internal object GameDataSwapDialog {
                         addView(screen.body)
                     }
                 )
-                .setNegativeButton(R.string.swap_close, null)
+                .setNegativeButton(R.string.close, null)
                 .setOnDismissListener { screen.cancel() }
                 .show()
     }

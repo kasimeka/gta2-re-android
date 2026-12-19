@@ -1,5 +1,6 @@
 package com.gta2.android.mods.radar
 
+import com.gta2.android.R
 import com.gta2.android.mods.radar.map.PauseMap
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
@@ -41,8 +42,8 @@ internal object RadarMod : ModSlice<RadarSettings> {
     override fun addRows(rows: ModRows, settings: RadarSettings, edit: ((RadarSettings) -> RadarSettings) -> Unit) {
         var sizeRow: RowHandle? = null
         rows.addSwitch(
-            "Radar",
-            "A map of the area around you, with the arrows' targets on it",
+            R.string.mod_radar,
+            R.string.mod_radar_summary,
             settings.mode == RadarMode.SHOWN,
         ) { shown ->
             sizeRow?.setUsable(shown)
@@ -51,15 +52,15 @@ internal object RadarMod : ModSlice<RadarSettings> {
         sizeRow =
             rows
                 .addSlider(
-                    Slider("Radar size", "How big the radar is; 100% is its usual size", "%", SIZE),
+                    Slider(R.string.mod_radar_size, R.string.mod_radar_size_summary, "%", SIZE),
                     settings.size,
                 ) { size ->
                     edit { it.copy(size = size) }
                 }
                 .also { it.setUsable(settings.mode == RadarMode.SHOWN) }
         rows.addSwitch(
-            "Disable arrows",
-            "Hide the game's arrows to targets off screen; the radar still shows them. Arrows over a target on screen stay",
+            R.string.mod_radar_no_arrows,
+            R.string.mod_radar_no_arrows_summary,
             settings.arrows == HudArrows.HIDDEN,
         ) { disabled ->
             edit { it.copy(arrows = HudArrows.of(shown = !disabled)) }

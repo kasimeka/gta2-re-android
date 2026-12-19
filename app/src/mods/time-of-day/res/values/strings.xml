@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="mod_time_of_day">Time of day</string>
+    <string name="mod_time_of_day_cycle">Day and night</string>
+    <string name="mod_time_of_day_cycle_summary">The light changes through a 12-minute day</string>
+    <string name="mod_time_of_day_dusk">Always dusk</string>
+    <string name="mod_time_of_day_dusk_summary">Dim light, with the street and building lights on</string>
+    <string name="mod_time_of_day_noon">Always noon</string>
+    <string name="mod_time_of_day_noon_summary">Full daylight</string>
+</resources>

@@ -1,5 +1,6 @@
 package com.gta2.android.mods.birdseyecamera
 
+import com.gta2.android.R
 import com.gta2.android.port.power.PowerBudget
 import com.gta2.android.port.settings.CodecsFor
 import com.gta2.android.port.settings.GameSettings
@@ -17,8 +18,8 @@ internal object BirdsEyeCameraMod : ModSlice<CameraHeight> {
 
     override fun addRows(rows: ModRows, settings: CameraHeight, edit: ((CameraHeight) -> CameraHeight) -> Unit) {
         rows.addSwitch(
-            "Bird's-eye camera",
-            "Stay zoomed out instead of zooming in and out with driving speed",
+            R.string.mod_birds_eye_camera,
+            R.string.mod_birds_eye_camera_summary,
             settings == CameraHeight.BIRDS_EYE,
         ) { birdsEye ->
             edit { CameraHeight.of(birdsEye) }
