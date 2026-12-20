@@ -3,6 +3,9 @@ package com.gta2.android.port.settings
 import android.annotation.SuppressLint
 import android.app.AlertDialog
 import android.content.Context
+import android.content.Intent
+import android.os.Handler
+import android.os.Looper
 import android.text.SpannableStringBuilder
 import android.text.Spanned
 import android.text.style.RelativeSizeSpan
@@ -17,16 +20,19 @@ import android.widget.RadioGroup
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import androidx.annotation.DrawableRes
 import androidx.annotation.StringRes
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import com.google.android.material.button.MaterialButton
 import com.gta2.android.R
 import com.gta2.android.common.Feature
 import com.gta2.android.common.Orientation
 import com.gta2.android.port.controls.ControlScheme
 import com.gta2.android.port.power.PowerSavingMode
+import com.gta2.android.port.update.UpdateCheck
 
 internal object SettingsDialog {
     enum class Tab(@field:StringRes val label: Int) {
@@ -576,6 +582,7 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
             }
         }
         addGameplay(tab, onChangeGameData)
+        addUpdateCheck(tab)
     }
 
     // Match phone, then each language the game data holds (and the one picked, even if its files have gone), by its
@@ -642,6 +649,74 @@ private class SettingsForm(private val context: Context, settings: GameSettings)
                 )
             }
         )
+    }
+
+    private fun addUpdateCheck(tab: LinearLayout) {
+        val versionName = UpdateCheck.currentVersionName(context)
+        tab.addView(
+            LinearLayout(context).apply {
+                orientation = LinearLayout.VERTICAL
+                setPadding(0, pad, 0, 0)
+                addView(titleView(str(R.string.check_for_updates)))
+                addView(summaryView(context.getString(R.string.check_for_updates_summary, versionName)))
+                addView(
+                    Button(context).apply {
+                        setText(R.string.check_for_updates)
+                        setOnClickListener { checkForUpdates(this) }
+                    }
+                )
+            }
+        )
+    }
+
+    private fun checkForUpdates(button: Button) {
+        button.isEnabled = false
+        Toast.makeText(context, R.string.update_checking, Toast.LENGTH_SHORT).show()
+        val appContext = context.applicationContext
+        val main = Handler(Looper.getMainLooper())
+        Thread {
+                val result = UpdateCheck.check(appContext)
+                main.post {
+                    val activity = context as? android.app.Activity
+                    if (activity?.isFinishing == true || activity?.isDestroyed == true) return@post
+                    button.isEnabled = true
+                    showUpdateResult(result)
+                }
+            }
+            .start()
+    }
+
+    private fun showUpdateResult(result: UpdateCheck.Result) {
+        when (result) {
+            is UpdateCheck.Result.UpToDate ->
+                Toast.makeText(context, R.string.update_up_to_date, Toast.LENGTH_SHORT).show()
+            is UpdateCheck.Result.Failed -> Toast.makeText(context, result.message, Toast.LENGTH_LONG).show()
+            is UpdateCheck.Result.Available -> showUpdateAvailable(result.release)
+        }
+    }
+
+    private fun showUpdateAvailable(release: UpdateCheck.Release) {
+        val notes =
+            release.changes
+                .mapNotNull { it.notes.takeIf(String::isNotBlank) }
+                .joinToString("\n\n")
+                .ifBlank { release.pageUrl }
+        AlertDialog.Builder(context)
+            .setTitle(context.getString(R.string.update_available_title, release.version.toString()))
+            .setMessage(notes)
+            .setPositiveButton(R.string.update_download) { _, _ -> openUrl(release.downloadUrl) }
+            .setNeutralButton(R.string.update_release_page) { _, _ -> openUrl(release.pageUrl) }
+            .setNegativeButton(R.string.close, null)
+            .show()
+    }
+
+    private fun openUrl(url: String) {
+        runCatching {
+                context.startActivity(Intent(Intent.ACTION_VIEW, url.toUri()))
+            }
+            .onFailure {
+                Toast.makeText(context, R.string.update_check_failed, Toast.LENGTH_SHORT).show()
+            }
     }
 }
 

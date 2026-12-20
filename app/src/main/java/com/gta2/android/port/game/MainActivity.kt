@@ -46,6 +46,7 @@ import com.gta2.android.port.settings.Settings
 import com.gta2.android.port.settings.SettingsDialog
 import com.gta2.android.port.settings.SettingsStore
 import com.gta2.android.port.sound.Sound
+import com.gta2.android.port.update.UpdateCheck
 import java.io.File
 import kotlin.system.exitProcess
 
@@ -116,6 +117,7 @@ class MainActivity : AppCompatActivity() {
         } else {
             showFirstRunImport(this, rootLayout, folderPicker, ::launchFoundGame)
         }
+        UpdateCheck.maybeNotifyOnLaunch(this)
     }
 
     private fun launchFoundGame() {
