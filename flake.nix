@@ -50,8 +50,9 @@
           ndkBin = "${ndkRoot}/toolchains/llvm/prebuilt/${ndkHost}-x86_64/bin";
           # The NDK's own clang-tidy and clang-format, the same LLVM as the compiler that builds the port. A package
           # of their own, so they come before the stdenv's clang tools on PATH.
-          # Perfetto's trace processor (SQL over traces and heap profiles), the prebuilt release matching pkgs.perfetto:
-          # nixpkgs ships only the perfetto, traced and traced_probes binaries.
+          # Perfetto's trace processor (SQL over traces and heap profiles), a prebuilt release: nixpkgs ships only the
+          # perfetto, traced and traced_probes binaries. Not pkgs.perfetto's version, as 59.2 has no Linux builds.
+          traceProcessorVersion = "59.1";
           traceProcessorArtifact =
             {
               aarch64-darwin = {
@@ -72,11 +73,11 @@
               };
             }
             .${system};
-          traceProcessor = pkgs.runCommand "trace-processor-${pkgs.perfetto.version}" { } ''
+          traceProcessor = pkgs.runCommand "trace-processor-${traceProcessorVersion}" { } ''
             mkdir -p $out/bin
             install -m 755 ${
               pkgs.fetchurl {
-                url = "https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v${pkgs.perfetto.version}/${traceProcessorArtifact.dir}/trace_processor_shell";
+                url = "https://commondatastorage.googleapis.com/perfetto-luci-artifacts/v${traceProcessorVersion}/${traceProcessorArtifact.dir}/trace_processor_shell";
                 inherit (traceProcessorArtifact) sha256;
               }
             } $out/bin/trace_processor
